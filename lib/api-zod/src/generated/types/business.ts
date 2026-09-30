@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BusinessStatus } from './businessStatus';
+import type { BusinessSubscriptionPeriod } from './businessSubscriptionPeriod';
+import type { BusinessSubscriptionPlan } from './businessSubscriptionPlan';
+import type { BusinessSubscriptionStatus } from './businessSubscriptionStatus';
 import type { SupportedLanguage } from './supportedLanguage';
 
 export interface Business {
@@ -40,6 +43,21 @@ export interface Business {
   placeImageUrl: string | null;
   defaultLanguage: SupportedLanguage;
   status: BusinessStatus;
+  subscriptionPeriod: BusinessSubscriptionPeriod;
+  subscriptionPlan: BusinessSubscriptionPlan;
+  subscriptionStatus: BusinessSubscriptionStatus;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  subscriptionPriceCents: number | null;
+  /**
+     * @minLength 3
+     * @maxLength 3
+     * @pattern ^[A-Z]{3}$
+     */
+  subscriptionCurrency: string;
   /** @nullable */
   archivedAt: Date | null;
   /** @nullable */

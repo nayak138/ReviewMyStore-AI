@@ -18,7 +18,7 @@ import {
   AlertCircle,
   Loader2,
   Star,
-  Users,
+  Settings2,
 } from "lucide-react";
 import { 
   useListBusinesses,
@@ -34,6 +34,7 @@ import {
   Business,
   type PlaceAutocompleteSuggestion,
   type SupportedLanguage,
+  type BusinessSubscriptionStatus,
 } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BusinessSearch } from "@/components/business-search";
-import { BusinessTeamsCard } from "@/components/teams/business-teams-card";
+import {
+  BusinessSettingsDialog,
+  subscriptionStatusClass,
+  subscriptionStatusLabels,
+} from "@/components/business/business-settings-dialog";
 import { placePhotoUrl } from "@/lib/selected-place";
 import { LANGUAGES } from "@/lib/languages";
 import { useToast } from "@/hooks/use-toast";
@@ -111,7 +116,10 @@ export default function Businesses() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingBusiness, setEditingBusiness] = useState<Business | null>(null);
-  const [teamBusiness, setTeamBusiness] = useState<Business | null>(null);
+  const [settingsBusiness, setSettingsBusiness] = useState<Business | null>(null);
+  const [subscriptionStatusFilter, setSubscriptionStatusFilter] = useState<
+    "ALL" | BusinessSubscriptionStatus
+  >("ALL");
 
   // Create-flow only: "search" = Google Places lookup, "form" = confirm/edit details
   const [createStep, setCreateStep] = useState<"search" | "form">("search");
@@ -362,12 +370,23 @@ export default function Businesses() {
   if (!isSignedIn) return <Redirect to="/sign-in" />;
 
   const businesses = data?.businesses || [];
-  const filteredBusinesses = businesses.filter(b => 
-    b.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    b.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredBusinesses = businesses.filter((business) => {
+    const matchesSearch =
+      business.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      business.category.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSubscriptionStatus =
+      subscriptionStatusFilter === "ALL" ||
+      business.subscriptionStatus === subscriptionStatusFilter;
+    return matchesSearch && matchesSubscriptionStatus;
+  });
 
   const activeCount = businesses.filter(b => !b.archivedAt && b.status === "ACTIVE").length;
+  const subscriptionStatusCounts: Record<"ALL" | BusinessSubscriptionStatus, number> = {
+    ALL: businesses.length,
+    ACTIVE: businesses.filter((business) => business.subscriptionStatus === "ACTIVE").length,
+    EXPIRING_SOON: businesses.filter((business) => business.subscriptionStatus === "EXPIRING_SOON").length,
+    EXPIRED: businesses.filter((business) => business.subscriptionStatus === "EXPIRED").length,
+  };
 
   return (
     <AppLayout title="Businesses">
@@ -405,6 +424,34 @@ export default function Businesses() {
           </div>
         </div>
 
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Filter businesses by subscription status"
+          data-testid="subscription-status-filters"
+        >
+          <span className="mr-1 text-sm font-medium text-muted-foreground">Subscriptions</span>
+          {(["ALL", "ACTIVE", "EXPIRING_SOON", "EXPIRED"] as const).map((filter) => {
+            const label = filter === "ALL" ? "All" : subscriptionStatusLabels[filter];
+            return (
+              <Button
+                key={filter}
+                type="button"
+                size="sm"
+                variant={subscriptionStatusFilter === filter ? "default" : "outline"}
+                aria-pressed={subscriptionStatusFilter === filter}
+                onClick={() => setSubscriptionStatusFilter(filter)}
+                data-testid={`filter-subscription-${filter.toLowerCase()}`}
+              >
+                {label}
+                <span className="ml-1.5 tabular-nums opacity-75">
+                  {subscriptionStatusCounts[filter]}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+
         {/* Business List */}
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           {isLoading ? (
@@ -439,8 +486,8 @@ export default function Businesses() {
               </div>
               <h3 className="text-xl font-semibold text-foreground">No businesses found</h3>
               <p className="text-muted-foreground mt-2 max-w-md">
-                {searchQuery
-                  ? "Try adjusting your search terms."
+                {searchQuery || subscriptionStatusFilter !== "ALL"
+                  ? "Try adjusting your search or subscription filter."
                   : isTeamMember
                     ? "Your business access may have been removed. Contact the business owner for help."
                     : "You haven't added any businesses yet. Add your first business to start collecting reviews."}
@@ -492,6 +539,17 @@ export default function Businesses() {
                       ) : (
                         <Badge variant="secondary" className="shrink-0">{business.status}</Badge>
                       )}
+                      <Badge
+                        variant="outline"
+                        className={cn("shrink-0", subscriptionStatusClass(business.subscriptionStatus))}
+                        aria-label={`Subscription ${subscriptionStatusLabels[business.subscriptionStatus]}`}
+                        data-testid={`subscription-status-${business.id}`}
+                      >
+                        {subscriptionStatusLabels[business.subscriptionStatus]}
+                      </Badge>
+                      <Badge variant="secondary" className="shrink-0">
+                        {business.subscriptionPlan}
+                      </Badge>
                     </div>
 
                     <div className="mt-1.5 flex min-w-0 items-center gap-3 text-xs">
@@ -532,8 +590,8 @@ export default function Businesses() {
                       <DropdownMenuItem onClick={() => handleOpenEdit(business)}>
                         <Pencil className="mr-2 h-4 w-4" /> Edit Details
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setTeamBusiness(business)}>
-                        <Users className="mr-2 h-4 w-4" /> Manage team access
+                      <DropdownMenuItem onClick={() => setSettingsBusiness(business)}>
+                        <Settings2 className="mr-2 h-4 w-4" /> Settings
                       </DropdownMenuItem>
 
                       <DropdownMenuSeparator />
@@ -847,31 +905,13 @@ export default function Businesses() {
         </DialogContent>
       </Dialog>
 
-      {/* Business team access */}
-      <Dialog
-        open={teamBusiness !== null}
+      <BusinessSettingsDialog
+        business={settingsBusiness}
+        open={settingsBusiness !== null}
         onOpenChange={(open) => {
-          if (!open) setTeamBusiness(null);
+          if (!open) setSettingsBusiness(null);
         }}
-      >
-        <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto p-3 sm:p-6">
-          {teamBusiness && (
-            <>
-              <DialogHeader className="sr-only">
-                <DialogTitle>Team access for {teamBusiness.name}</DialogTitle>
-                <DialogDescription>
-                  Invite teammates and manage their access to {teamBusiness.name}.
-                </DialogDescription>
-              </DialogHeader>
-              <BusinessTeamsCard
-                key={teamBusiness.id}
-                businessId={teamBusiness.id}
-                businessName={teamBusiness.name}
-              />
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      />
 
       {/* Confirmation Dialog */}
       <Dialog open={confirmDialog.isOpen} onOpenChange={(open) => setConfirmDialog(prev => ({ ...prev, isOpen: open }))}>

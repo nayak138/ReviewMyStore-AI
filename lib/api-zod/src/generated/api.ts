@@ -1533,6 +1533,16 @@ export const ListBusinessesQueryParams = zod.object({
   "includeArchived": zod.coerce.boolean().default(listBusinessesQueryIncludeArchivedDefault)
 })
 
+export const listBusinessesResponseBusinessesItemSubscriptionPriceCentsMin = 0;
+export const listBusinessesResponseBusinessesItemSubscriptionPriceCentsMax = 2147483647;
+
+export const listBusinessesResponseBusinessesItemSubscriptionCurrencyMin = 3;
+export const listBusinessesResponseBusinessesItemSubscriptionCurrencyMax = 3;
+
+
+export const listBusinessesResponseBusinessesItemSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
 export const ListBusinessesResponse = zod.object({
   "businesses": zod.array(zod.object({
   "id": zod.uuid(),
@@ -1554,6 +1564,11 @@ export const ListBusinessesResponse = zod.object({
   "placeImageUrl": zod.string().nullable(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(listBusinessesResponseBusinessesItemSubscriptionPriceCentsMin).max(listBusinessesResponseBusinessesItemSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(listBusinessesResponseBusinessesItemSubscriptionCurrencyMin).max(listBusinessesResponseBusinessesItemSubscriptionCurrencyMax).regex(listBusinessesResponseBusinessesItemSubscriptionCurrencyRegExp),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1591,6 +1606,16 @@ export const CreateBusinessBody = zod.object({
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
 })
 
+export const createBusinessResponseSubscriptionPriceCentsMin = 0;
+export const createBusinessResponseSubscriptionPriceCentsMax = 2147483647;
+
+export const createBusinessResponseSubscriptionCurrencyMin = 3;
+export const createBusinessResponseSubscriptionCurrencyMax = 3;
+
+
+export const createBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
 export const CreateBusinessResponse = zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
@@ -1611,6 +1636,11 @@ export const CreateBusinessResponse = zod.object({
   "placeImageUrl": zod.string().nullable(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(createBusinessResponseSubscriptionPriceCentsMin).max(createBusinessResponseSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(createBusinessResponseSubscriptionCurrencyMin).max(createBusinessResponseSubscriptionCurrencyMax).regex(createBusinessResponseSubscriptionCurrencyRegExp),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1624,6 +1654,16 @@ export const CreateBusinessResponse = zod.object({
 export const GetBusinessParams = zod.object({
   "id": zod.uuid()
 })
+
+export const getBusinessResponseSubscriptionPriceCentsMin = 0;
+export const getBusinessResponseSubscriptionPriceCentsMax = 2147483647;
+
+export const getBusinessResponseSubscriptionCurrencyMin = 3;
+export const getBusinessResponseSubscriptionCurrencyMax = 3;
+
+
+export const getBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
 
 export const GetBusinessResponse = zod.object({
   "id": zod.uuid(),
@@ -1645,6 +1685,11 @@ export const GetBusinessResponse = zod.object({
   "placeImageUrl": zod.string().nullable(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(getBusinessResponseSubscriptionPriceCentsMin).max(getBusinessResponseSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(getBusinessResponseSubscriptionCurrencyMin).max(getBusinessResponseSubscriptionCurrencyMax).regex(getBusinessResponseSubscriptionCurrencyRegExp),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1664,6 +1709,14 @@ export const UpdateBusinessParams = zod.object({
 
 
 export const updateBusinessBodySlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+export const updateBusinessBodySubscriptionPriceCentsMin = 0;
+export const updateBusinessBodySubscriptionPriceCentsMax = 2147483647;
+
+export const updateBusinessBodySubscriptionCurrencyMin = 3;
+export const updateBusinessBodySubscriptionCurrencyMax = 3;
+
+
+export const updateBusinessBodySubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
 
 
 export const UpdateBusinessBody = zod.object({
@@ -1682,8 +1735,23 @@ export const UpdateBusinessBody = zod.object({
   "googleRating": zod.number().nullish(),
   "googleReviewCount": zod.int().nullish(),
   "placeImageUrl": zod.string().nullish(),
-  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional(),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']).optional(),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']).optional(),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']).optional(),
+  "subscriptionPriceCents": zod.int().min(updateBusinessBodySubscriptionPriceCentsMin).max(updateBusinessBodySubscriptionPriceCentsMax).nullish(),
+  "subscriptionCurrency": zod.string().min(updateBusinessBodySubscriptionCurrencyMin).max(updateBusinessBodySubscriptionCurrencyMax).regex(updateBusinessBodySubscriptionCurrencyRegExp).optional()
 })
+
+export const updateBusinessResponseSubscriptionPriceCentsMin = 0;
+export const updateBusinessResponseSubscriptionPriceCentsMax = 2147483647;
+
+export const updateBusinessResponseSubscriptionCurrencyMin = 3;
+export const updateBusinessResponseSubscriptionCurrencyMax = 3;
+
+
+export const updateBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
 
 export const UpdateBusinessResponse = zod.object({
   "id": zod.uuid(),
@@ -1705,6 +1773,11 @@ export const UpdateBusinessResponse = zod.object({
   "placeImageUrl": zod.string().nullable(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(updateBusinessResponseSubscriptionPriceCentsMin).max(updateBusinessResponseSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(updateBusinessResponseSubscriptionCurrencyMin).max(updateBusinessResponseSubscriptionCurrencyMax).regex(updateBusinessResponseSubscriptionCurrencyRegExp),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1799,6 +1872,16 @@ export const ArchiveBusinessParams = zod.object({
   "id": zod.uuid()
 })
 
+export const archiveBusinessResponseSubscriptionPriceCentsMin = 0;
+export const archiveBusinessResponseSubscriptionPriceCentsMax = 2147483647;
+
+export const archiveBusinessResponseSubscriptionCurrencyMin = 3;
+export const archiveBusinessResponseSubscriptionCurrencyMax = 3;
+
+
+export const archiveBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
 export const ArchiveBusinessResponse = zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
@@ -1819,6 +1902,11 @@ export const ArchiveBusinessResponse = zod.object({
   "placeImageUrl": zod.string().nullable(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(archiveBusinessResponseSubscriptionPriceCentsMin).max(archiveBusinessResponseSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(archiveBusinessResponseSubscriptionCurrencyMin).max(archiveBusinessResponseSubscriptionCurrencyMax).regex(archiveBusinessResponseSubscriptionCurrencyRegExp),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1832,6 +1920,16 @@ export const ArchiveBusinessResponse = zod.object({
 export const RestoreBusinessParams = zod.object({
   "id": zod.uuid()
 })
+
+export const restoreBusinessResponseSubscriptionPriceCentsMin = 0;
+export const restoreBusinessResponseSubscriptionPriceCentsMax = 2147483647;
+
+export const restoreBusinessResponseSubscriptionCurrencyMin = 3;
+export const restoreBusinessResponseSubscriptionCurrencyMax = 3;
+
+
+export const restoreBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
 
 export const RestoreBusinessResponse = zod.object({
   "id": zod.uuid(),
@@ -1853,6 +1951,11 @@ export const RestoreBusinessResponse = zod.object({
   "placeImageUrl": zod.string().nullable(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(restoreBusinessResponseSubscriptionPriceCentsMin).max(restoreBusinessResponseSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(restoreBusinessResponseSubscriptionCurrencyMin).max(restoreBusinessResponseSubscriptionCurrencyMax).regex(restoreBusinessResponseSubscriptionCurrencyRegExp),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1870,6 +1973,16 @@ export const SetBusinessStatusParams = zod.object({
 export const SetBusinessStatusBody = zod.object({
   "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED'])
 })
+
+export const setBusinessStatusResponseSubscriptionPriceCentsMin = 0;
+export const setBusinessStatusResponseSubscriptionPriceCentsMax = 2147483647;
+
+export const setBusinessStatusResponseSubscriptionCurrencyMin = 3;
+export const setBusinessStatusResponseSubscriptionCurrencyMax = 3;
+
+
+export const setBusinessStatusResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
 
 export const SetBusinessStatusResponse = zod.object({
   "id": zod.uuid(),
@@ -1891,6 +2004,11 @@ export const SetBusinessStatusResponse = zod.object({
   "placeImageUrl": zod.string().nullable(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(setBusinessStatusResponseSubscriptionPriceCentsMin).max(setBusinessStatusResponseSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(setBusinessStatusResponseSubscriptionCurrencyMin).max(setBusinessStatusResponseSubscriptionCurrencyMax).regex(setBusinessStatusResponseSubscriptionCurrencyRegExp),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),

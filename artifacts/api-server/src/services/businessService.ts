@@ -149,7 +149,17 @@ export async function createBusiness(
   return business;
 }
 
-export type UpdateBusinessInput = Partial<CreateBusinessInput>;
+export type UpdateBusinessInput = Partial<CreateBusinessInput> &
+  Partial<
+    Pick<
+      Business,
+      | "subscriptionPeriod"
+      | "subscriptionPlan"
+      | "subscriptionStatus"
+      | "subscriptionPriceCents"
+      | "subscriptionCurrency"
+    >
+  >;
 
 export async function updateBusiness(
   organizationId: string,

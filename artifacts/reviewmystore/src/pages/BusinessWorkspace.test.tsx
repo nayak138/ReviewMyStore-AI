@@ -18,6 +18,12 @@ const mocks = vi.hoisted(() => {
       slug: "northstar-coffee",
       status: "ACTIVE",
       archivedAt: null,
+      createdAt: "2026-01-15T10:00:00.000Z",
+      subscriptionPeriod: "MONTHLY",
+      subscriptionPlan: "BASIC",
+      subscriptionStatus: "ACTIVE",
+      subscriptionPriceCents: null,
+      subscriptionCurrency: "USD",
     },
   ];
 
@@ -88,6 +94,10 @@ const mocks = vi.hoisted(() => {
     isPending: false,
     isError: false,
   };
+  const businessUpdateMutation = {
+    mutate: vi.fn(),
+    isPending: false,
+  };
 
   return {
     businesses,
@@ -96,6 +106,7 @@ const mocks = vi.hoisted(() => {
     keywordMutation,
     accountDataExportMutation,
     accountDeactivationMutation,
+    businessUpdateMutation,
     teamBusinessQueries: [] as string[],
     navigate: vi.fn(),
     mutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -205,7 +216,7 @@ vi.mock("@workspace/api-client-react", () => ({
   useListPrivateFeedback: () => ({ data: { feedback: [] }, isLoading: false }),
   useUpdatePrivateFeedbackStatus: mocks.mutation,
   useCreateBusiness: mocks.mutation,
-  useUpdateBusiness: mocks.mutation,
+  useUpdateBusiness: () => mocks.businessUpdateMutation,
   useDeleteBusiness: mocks.mutation,
   useArchiveBusiness: mocks.mutation,
   useRestoreBusiness: mocks.mutation,
@@ -236,9 +247,11 @@ vi.mock("@workspace/api-client-react", () => ({
 
 afterEach(() => {
   cleanup();
+  mocks.businesses.splice(1);
   mocks.navigate.mockClear();
   mocks.qrError = null;
   mocks.qrRefetch.mockReset();
+  mocks.businessUpdateMutation.mutate.mockReset();
   mocks.keywordMutation.mutate.mockReset();
   mocks.keywordMutation.mutateAsync.mockClear();
   vi.unstubAllGlobals();
@@ -275,20 +288,76 @@ describe("authenticated business workspace", () => {
     expect(screen.getByDisplayValue("Northstar Coffee")).toBeInTheDocument();
   });
 
-  it("opens team invitations and permissions from the selected business actions", async () => {
+  it("opens team invitations and permissions from the selected business settings", async () => {
     const user = userEvent.setup();
     mocks.teamBusinessQueries.length = 0;
     renderWithQueryClient(<Businesses />);
 
     const businessCard = screen.getByRole("link", { name: "Open Northstar Coffee workspace" });
     await user.click(within(businessCard).getByRole("button", { name: "Actions for Northstar Coffee" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Manage team access" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Team access for Northstar Coffee" });
+    const dialog = await screen.findByRole("dialog", { name: "Settings for Northstar Coffee" });
     expect(within(dialog).getByTestId("business-teams-section")).toBeInTheDocument();
     expect(within(dialog).getByTestId("teams-business-name")).toHaveTextContent("Northstar Coffee");
     expect(within(dialog).queryByTestId("teams-business-selector")).not.toBeInTheDocument();
     expect(mocks.teamBusinessQueries).toContain("business-1");
+  });
+
+  it("saves per-business subscription settings and shows the creation date", async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(<Businesses />);
+
+    const businessCard = screen.getByRole("link", { name: "Open Northstar Coffee workspace" });
+    await user.click(within(businessCard).getByRole("button", { name: "Actions for Northstar Coffee" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Settings for Northstar Coffee" });
+    expect(within(dialog).getByTestId("business-created-date"))
+      .toHaveAttribute("datetime", "2026-01-15T10:00:00.000Z");
+    expect(within(dialog).getByRole("heading", { name: "Team Access" })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("combobox", { name: "Subscription period" }));
+    await user.click(screen.getByRole("option", { name: "Yearly" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Subscription plan" }));
+    await user.click(screen.getByRole("option", { name: "Advanced" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Subscription status" }));
+    await user.click(screen.getByRole("option", { name: "Expiring Soon" }));
+    await user.type(within(dialog).getByLabelText("Custom subscription price"), "89.99");
+    await user.clear(within(dialog).getByLabelText("Subscription price currency"));
+    await user.type(within(dialog).getByLabelText("Subscription price currency"), "inr");
+    await user.click(within(dialog).getByRole("button", { name: "Save settings" }));
+
+    await waitFor(() => {
+      expect(mocks.businessUpdateMutation.mutate).toHaveBeenCalledWith({
+        id: "business-1",
+        data: {
+          subscriptionPeriod: "YEARLY",
+          subscriptionPlan: "ADVANCED",
+          subscriptionStatus: "EXPIRING_SOON",
+          subscriptionPriceCents: 8_999,
+          subscriptionCurrency: "INR",
+        },
+      });
+    });
+  });
+
+  it("filters businesses by subscription label", async () => {
+    const user = userEvent.setup();
+    mocks.businesses.push({
+      ...mocks.businesses[0],
+      id: "business-2",
+      name: "Harbor Books",
+      slug: "harbor-books",
+      subscriptionStatus: "EXPIRED",
+      subscriptionPlan: "PRO",
+    });
+    renderWithQueryClient(<Businesses />);
+
+    await user.click(screen.getByRole("button", { name: /Expired/ }));
+
+    expect(screen.getByRole("link", { name: "Open Harbor Books workspace" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open Northstar Coffee workspace" })).not.toBeInTheDocument();
   });
 
   it("keeps the selected business in every workspace tab", () => {

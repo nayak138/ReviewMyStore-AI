@@ -21,7 +21,6 @@ export const businessStatusEnum = pgEnum("business_status", [
   "SUSPENDED",
   "DISABLED",
 ]);
-
 // A single storefront/location owned by an Organization. Every Business
 // belongs to exactly one Organization; RBAC (enforced in the service layer,
 // not just the route) must always scope queries by the caller's
@@ -82,6 +81,19 @@ export const businessesTable = pgTable(
     // cents) and is used only for manual invoice estimates.
     quotedMonthlyBaseAmountCents: integer("quoted_monthly_base_amount_cents"),
     quotedMonthlyCurrency: text("quoted_monthly_currency")
+      .notNull()
+      .default("USD"),
+    subscriptionPeriod: text("subscription_period")
+      .notNull()
+      .default("MONTHLY"),
+    subscriptionPlan: text("subscription_plan")
+      .notNull()
+      .default("BASIC"),
+    subscriptionStatus: text("subscription_status")
+      .notNull()
+      .default("ACTIVE"),
+    subscriptionPriceCents: integer("subscription_price_cents"),
+    subscriptionCurrency: text("subscription_currency")
       .notNull()
       .default("USD"),
     status: businessStatusEnum("status").notNull().default("ACTIVE"),

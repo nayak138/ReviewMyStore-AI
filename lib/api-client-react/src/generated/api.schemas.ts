@@ -639,6 +639,32 @@ export interface PublicAgencyInvitation {
   expiresAt: string;
 }
 
+export type BusinessSubscriptionPeriod = typeof BusinessSubscriptionPeriod[keyof typeof BusinessSubscriptionPeriod];
+
+
+export const BusinessSubscriptionPeriod = {
+  MONTHLY: 'MONTHLY',
+  YEARLY: 'YEARLY',
+} as const;
+
+export type BusinessSubscriptionPlan = typeof BusinessSubscriptionPlan[keyof typeof BusinessSubscriptionPlan];
+
+
+export const BusinessSubscriptionPlan = {
+  BASIC: 'BASIC',
+  PRO: 'PRO',
+  ADVANCED: 'ADVANCED',
+} as const;
+
+export type BusinessSubscriptionStatus = typeof BusinessSubscriptionStatus[keyof typeof BusinessSubscriptionStatus];
+
+
+export const BusinessSubscriptionStatus = {
+  ACTIVE: 'ACTIVE',
+  EXPIRING_SOON: 'EXPIRING_SOON',
+  EXPIRED: 'EXPIRED',
+} as const;
+
 export type SupportedLanguage = typeof SupportedLanguage[keyof typeof SupportedLanguage];
 
 
@@ -700,6 +726,21 @@ export interface Business {
   placeImageUrl: string | null;
   defaultLanguage: SupportedLanguage;
   status: BusinessStatus;
+  subscriptionPeriod: BusinessSubscriptionPeriod;
+  subscriptionPlan: BusinessSubscriptionPlan;
+  subscriptionStatus: BusinessSubscriptionStatus;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  subscriptionPriceCents: number | null;
+  /**
+     * @minLength 3
+     * @maxLength 3
+     * @pattern ^[A-Z]{3}$
+     */
+  subscriptionCurrency: string;
   /** @nullable */
   archivedAt: string | null;
   /** @nullable */
@@ -784,6 +825,21 @@ export interface BusinessUpdateInput {
   /** @nullable */
   placeImageUrl?: string | null;
   defaultLanguage?: SupportedLanguage;
+  subscriptionPeriod?: BusinessSubscriptionPeriod;
+  subscriptionPlan?: BusinessSubscriptionPlan;
+  subscriptionStatus?: BusinessSubscriptionStatus;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  subscriptionPriceCents?: number | null;
+  /**
+     * @minLength 3
+     * @maxLength 3
+     * @pattern ^[A-Z]{3}$
+     */
+  subscriptionCurrency?: string;
 }
 
 export interface BusinessStatusInput {

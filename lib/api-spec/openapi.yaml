@@ -4020,6 +4020,18 @@ components:
       type: string
       enum: [ACTIVE, SUSPENDED, DISABLED]
 
+    BusinessSubscriptionPeriod:
+      type: string
+      enum: [MONTHLY, YEARLY]
+
+    BusinessSubscriptionPlan:
+      type: string
+      enum: [BASIC, PRO, ADVANCED]
+
+    BusinessSubscriptionStatus:
+      type: string
+      enum: [ACTIVE, EXPIRING_SOON, EXPIRED]
+
     Business:
       type: object
       properties:
@@ -4063,6 +4075,21 @@ components:
           $ref: "#/components/schemas/SupportedLanguage"
         status:
           $ref: "#/components/schemas/BusinessStatus"
+        subscriptionPeriod:
+          $ref: "#/components/schemas/BusinessSubscriptionPeriod"
+        subscriptionPlan:
+          $ref: "#/components/schemas/BusinessSubscriptionPlan"
+        subscriptionStatus:
+          $ref: "#/components/schemas/BusinessSubscriptionStatus"
+        subscriptionPriceCents:
+          type: ["integer", "null"]
+          minimum: 0
+          maximum: 2147483647
+        subscriptionCurrency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          minLength: 3
+          maxLength: 3
         archivedAt:
           type: ["string", "null"]
           format: date-time
@@ -4092,6 +4119,11 @@ components:
         - placeImageUrl
         - defaultLanguage
         - status
+        - subscriptionPeriod
+        - subscriptionPlan
+        - subscriptionStatus
+        - subscriptionPriceCents
+        - subscriptionCurrency
         - archivedAt
         - deletedAt
         - createdAt
@@ -4190,6 +4222,21 @@ components:
           type: ["string", "null"]
         defaultLanguage:
           $ref: "#/components/schemas/SupportedLanguage"
+        subscriptionPeriod:
+          $ref: "#/components/schemas/BusinessSubscriptionPeriod"
+        subscriptionPlan:
+          $ref: "#/components/schemas/BusinessSubscriptionPlan"
+        subscriptionStatus:
+          $ref: "#/components/schemas/BusinessSubscriptionStatus"
+        subscriptionPriceCents:
+          type: ["integer", "null"]
+          minimum: 0
+          maximum: 2147483647
+        subscriptionCurrency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          minLength: 3
+          maxLength: 3
 
     BusinessStatusInput:
       type: object

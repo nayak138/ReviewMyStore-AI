@@ -11,6 +11,7 @@ Multi-tenant SaaS that helps local businesses collect more Google Reviews using 
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/scripts run ensure-team-schema` — apply the additive team enums/tables/indexes to development (never production)
+- `pnpm --filter @workspace/scripts run ensure-business-subscription-schema` — add manual per-business subscription settings to development (never production)
 - `pnpm --filter @workspace/scripts run verify-team-schema` — fail-fast readiness check for the development database
 - Required env: `DATABASE_URL` — Postgres connection string
 - Required secrets: `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_PUBLISHABLE_KEY` (Replit-managed Clerk)
