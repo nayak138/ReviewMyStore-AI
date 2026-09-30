@@ -122,7 +122,7 @@ const clerkAppearance = {
     socialButtonsBlockButton:
       "!h-11 !rounded-lg !border-slate-300 !bg-white !text-slate-900 hover:!bg-slate-50 transition-colors",
     formButtonPrimary:
-      "!h-11 !w-full !rounded-lg !bg-slate-950 !text-white hover:!bg-slate-800 transition-all shadow-sm",
+      "!h-11 !w-full !rounded-lg !border-blue-700 !bg-blue-700 !text-white hover:!bg-blue-800 hover:!border-blue-800 focus-visible:!ring-2 focus-visible:!ring-blue-300 transition-all shadow-sm",
     formFieldInput:
       "!h-11 !w-full !rounded-lg !bg-white !border-slate-300 !pr-[3.25rem] !text-slate-950 placeholder:!text-slate-500 focus:!border-blue-700 focus:!ring-2 focus:!ring-blue-100 transition-all",
     formFieldInputShowPasswordButton:
@@ -134,6 +134,14 @@ const clerkAppearance = {
       "!h-14 !w-12 !rounded-lg !border-slate-300 !bg-white !p-0 !text-center !text-xl !font-semibold !text-slate-950 !shadow-sm focus:!border-blue-700 focus:!ring-2 focus:!ring-blue-100",
     formFieldRow: "mb-4",
     main: "w-full",
+  },
+};
+
+const signInAppearance = {
+  ...clerkAppearance,
+  elements: {
+    ...clerkAppearance.elements,
+    footerAction: "!hidden",
   },
 };
 
@@ -200,17 +208,15 @@ export function SignInPage() {
               Your session expired. Please sign in again.
             </div>
           )}
-          <SignIn
-            routing="path"
-            path={`${basePath}/sign-in`}
-            signUpUrl={`${basePath}/sign-up`}
-            appearance={{
-              elements: {
-                footerAction: "!hidden",
-              },
-            }}
-             fallbackRedirectUrl={withBasePath(returnTo)}
-          />
+          <div className="clerk-auth-controls">
+            <SignIn
+              routing="path"
+              path={`${basePath}/sign-in`}
+              signUpUrl={`${basePath}/sign-up`}
+              appearance={signInAppearance}
+              fallbackRedirectUrl={withBasePath(returnTo)}
+            />
+          </div>
         </div>
       </div>
     </AuthLayout>
