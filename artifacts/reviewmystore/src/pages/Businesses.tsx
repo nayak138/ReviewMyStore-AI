@@ -148,6 +148,7 @@ export default function Businesses() {
       enabled: isLoaded && !!isSignedIn,
       queryKey: getListBusinessesQueryKey({ includeArchived: true }),
       refetchOnMount: "always",
+      refetchInterval: 60 * 60 * 1000,
       retry: 2,
     }
   });

@@ -1541,6 +1541,7 @@ export const listBusinessesResponseBusinessesItemSubscriptionCurrencyMax = 3;
 
 
 export const listBusinessesResponseBusinessesItemSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const listBusinessesResponseBusinessesItemRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const ListBusinessesResponse = zod.object({
@@ -1569,6 +1570,7 @@ export const ListBusinessesResponse = zod.object({
   "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
   "subscriptionPriceCents": zod.int().min(listBusinessesResponseBusinessesItemSubscriptionPriceCentsMin).max(listBusinessesResponseBusinessesItemSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(listBusinessesResponseBusinessesItemSubscriptionCurrencyMin).max(listBusinessesResponseBusinessesItemSubscriptionCurrencyMax).regex(listBusinessesResponseBusinessesItemSubscriptionCurrencyRegExp),
+  "renewalDate": zod.string().regex(listBusinessesResponseBusinessesItemRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1614,6 +1616,7 @@ export const createBusinessResponseSubscriptionCurrencyMax = 3;
 
 
 export const createBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const createBusinessResponseRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const CreateBusinessResponse = zod.object({
@@ -1641,6 +1644,7 @@ export const CreateBusinessResponse = zod.object({
   "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
   "subscriptionPriceCents": zod.int().min(createBusinessResponseSubscriptionPriceCentsMin).max(createBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(createBusinessResponseSubscriptionCurrencyMin).max(createBusinessResponseSubscriptionCurrencyMax).regex(createBusinessResponseSubscriptionCurrencyRegExp),
+  "renewalDate": zod.string().regex(createBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1663,6 +1667,7 @@ export const getBusinessResponseSubscriptionCurrencyMax = 3;
 
 
 export const getBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const getBusinessResponseRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const GetBusinessResponse = zod.object({
@@ -1690,6 +1695,7 @@ export const GetBusinessResponse = zod.object({
   "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
   "subscriptionPriceCents": zod.int().min(getBusinessResponseSubscriptionPriceCentsMin).max(getBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(getBusinessResponseSubscriptionCurrencyMin).max(getBusinessResponseSubscriptionCurrencyMax).regex(getBusinessResponseSubscriptionCurrencyRegExp),
+  "renewalDate": zod.string().regex(getBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1717,6 +1723,7 @@ export const updateBusinessBodySubscriptionCurrencyMax = 3;
 
 
 export const updateBusinessBodySubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const updateBusinessBodyRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const UpdateBusinessBody = zod.object({
@@ -1738,9 +1745,9 @@ export const UpdateBusinessBody = zod.object({
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional(),
   "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']).optional(),
   "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']).optional(),
-  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']).optional(),
   "subscriptionPriceCents": zod.int().min(updateBusinessBodySubscriptionPriceCentsMin).max(updateBusinessBodySubscriptionPriceCentsMax).nullish(),
-  "subscriptionCurrency": zod.string().min(updateBusinessBodySubscriptionCurrencyMin).max(updateBusinessBodySubscriptionCurrencyMax).regex(updateBusinessBodySubscriptionCurrencyRegExp).optional()
+  "subscriptionCurrency": zod.string().min(updateBusinessBodySubscriptionCurrencyMin).max(updateBusinessBodySubscriptionCurrencyMax).regex(updateBusinessBodySubscriptionCurrencyRegExp).optional(),
+  "renewalDate": zod.string().regex(updateBusinessBodyRenewalDateRegExp).nullish().describe('Calendar date in UTC, formatted as YYYY-MM-DD. Null clears the renewal date.')
 })
 
 export const updateBusinessResponseSubscriptionPriceCentsMin = 0;
@@ -1751,6 +1758,7 @@ export const updateBusinessResponseSubscriptionCurrencyMax = 3;
 
 
 export const updateBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const updateBusinessResponseRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const UpdateBusinessResponse = zod.object({
@@ -1778,6 +1786,7 @@ export const UpdateBusinessResponse = zod.object({
   "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
   "subscriptionPriceCents": zod.int().min(updateBusinessResponseSubscriptionPriceCentsMin).max(updateBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(updateBusinessResponseSubscriptionCurrencyMin).max(updateBusinessResponseSubscriptionCurrencyMax).regex(updateBusinessResponseSubscriptionCurrencyRegExp),
+  "renewalDate": zod.string().regex(updateBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1880,6 +1889,7 @@ export const archiveBusinessResponseSubscriptionCurrencyMax = 3;
 
 
 export const archiveBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const archiveBusinessResponseRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const ArchiveBusinessResponse = zod.object({
@@ -1907,6 +1917,7 @@ export const ArchiveBusinessResponse = zod.object({
   "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
   "subscriptionPriceCents": zod.int().min(archiveBusinessResponseSubscriptionPriceCentsMin).max(archiveBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(archiveBusinessResponseSubscriptionCurrencyMin).max(archiveBusinessResponseSubscriptionCurrencyMax).regex(archiveBusinessResponseSubscriptionCurrencyRegExp),
+  "renewalDate": zod.string().regex(archiveBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1929,6 +1940,7 @@ export const restoreBusinessResponseSubscriptionCurrencyMax = 3;
 
 
 export const restoreBusinessResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const restoreBusinessResponseRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const RestoreBusinessResponse = zod.object({
@@ -1956,6 +1968,7 @@ export const RestoreBusinessResponse = zod.object({
   "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
   "subscriptionPriceCents": zod.int().min(restoreBusinessResponseSubscriptionPriceCentsMin).max(restoreBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(restoreBusinessResponseSubscriptionCurrencyMin).max(restoreBusinessResponseSubscriptionCurrencyMax).regex(restoreBusinessResponseSubscriptionCurrencyRegExp),
+  "renewalDate": zod.string().regex(restoreBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1982,6 +1995,7 @@ export const setBusinessStatusResponseSubscriptionCurrencyMax = 3;
 
 
 export const setBusinessStatusResponseSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const setBusinessStatusResponseRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const SetBusinessStatusResponse = zod.object({
@@ -2009,6 +2023,7 @@ export const SetBusinessStatusResponse = zod.object({
   "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
   "subscriptionPriceCents": zod.int().min(setBusinessStatusResponseSubscriptionPriceCentsMin).max(setBusinessStatusResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(setBusinessStatusResponseSubscriptionCurrencyMin).max(setBusinessStatusResponseSubscriptionCurrencyMax).regex(setBusinessStatusResponseSubscriptionCurrencyRegExp),
+  "renewalDate": zod.string().regex(setBusinessStatusResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),

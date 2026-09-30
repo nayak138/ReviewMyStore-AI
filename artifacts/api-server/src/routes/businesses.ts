@@ -18,6 +18,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import {
   BusinessNotFoundError,
   DuplicateBusinessPlaceError,
+  InvalidBusinessRenewalDateError,
   archiveBusiness,
   createBusiness,
   generateUniqueBusinessSlug,
@@ -26,6 +27,7 @@ import {
   setBusinessStatus,
   softDeleteBusiness,
   updateBusiness,
+  withDerivedBusinessSubscriptionStatus,
 } from "../services/businessService";
 import { getDashboardSummary } from "../services/dashboardService";
 import { getBusinessAnalytics } from "../services/businessAnalyticsService";
@@ -82,7 +84,9 @@ router.get("/businesses", requireAuth, async (req, res) => {
   if (!organizationId) return;
 
   const includeArchived = req.query.includeArchived !== "false";
-  const businesses = await listAccessibleBusinesses(req.appUser!, includeArchived);
+  const businesses = (
+    await listAccessibleBusinesses(req.appUser!, includeArchived)
+  ).map(withDerivedBusinessSubscriptionStatus);
   res.json(ListBusinessesResponse.parse({ businesses }));
 });
 
@@ -222,6 +226,14 @@ router.patch("/businesses/:id", requireAuth, async (req, res) => {
     );
     res.json(UpdateBusinessResponse.parse(business));
   } catch (err) {
+    if (err instanceof InvalidBusinessRenewalDateError) {
+      res.status(400).json({
+        success: false,
+        code: "INVALID_RENEWAL_DATE",
+        message: err.message,
+      });
+      return;
+    }
     if (err instanceof BusinessNotFoundError) return notFound(res, err);
     if (err instanceof DuplicateBusinessPlaceError) {
       res.status(409).json({

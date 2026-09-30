@@ -25,12 +25,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BusinessTeamsCard } from "@/components/teams/business-teams-card";
 import { useToast } from "@/hooks/use-toast";
 
-const subscriptionStatuses: BusinessSubscriptionStatus[] = [
-  "ACTIVE",
-  "EXPIRING_SOON",
-  "EXPIRED",
-];
-
 const subscriptionPeriods: BusinessSubscriptionPeriod[] = ["MONTHLY", "YEARLY"];
 const subscriptionPlans: BusinessSubscriptionPlan[] = ["BASIC", "PRO", "ADVANCED"];
 
@@ -74,7 +68,7 @@ export function BusinessSettingsDialog({
   const { toast } = useToast();
   const [period, setPeriod] = useState<BusinessSubscriptionPeriod>("MONTHLY");
   const [plan, setPlan] = useState<BusinessSubscriptionPlan>("BASIC");
-  const [status, setStatus] = useState<BusinessSubscriptionStatus>("ACTIVE");
+  const [renewalDate, setRenewalDate] = useState("");
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState("USD");
 
@@ -82,7 +76,7 @@ export function BusinessSettingsDialog({
     if (!business || !open) return;
     setPeriod(business.subscriptionPeriod);
     setPlan(business.subscriptionPlan);
-    setStatus(business.subscriptionStatus);
+    setRenewalDate(business.renewalDate ?? "");
     setPrice(moneyInputValue(business.subscriptionPriceCents));
     setCurrency(business.subscriptionCurrency);
   }, [
@@ -128,10 +122,10 @@ export function BusinessSettingsDialog({
       data: {
         subscriptionPeriod: period,
         subscriptionPlan: plan,
-        subscriptionStatus: status,
         subscriptionPriceCents:
           priceAmount === null ? null : Math.round(priceAmount * 100),
         subscriptionCurrency: normalizedCurrency,
+        renewalDate: renewalDate || null,
       },
     });
   };
@@ -145,7 +139,7 @@ export function BusinessSettingsDialog({
             Settings{business ? ` for ${business.name}` : ""}
           </DialogTitle>
           <DialogDescription>
-            Manage this business’s team access and manual subscription details.
+            Manage this business’s team access and subscription renewal details.
           </DialogDescription>
         </DialogHeader>
 
@@ -171,8 +165,11 @@ export function BusinessSettingsDialog({
                       {createdDateLabel(business.createdAt)}
                     </time>
                   </div>
-                  <Badge variant="outline" className={subscriptionStatusClass(status)}>
-                    {subscriptionStatusLabels[status]}
+                  <Badge
+                    variant="outline"
+                    className={subscriptionStatusClass(business.subscriptionStatus)}
+                  >
+                    {subscriptionStatusLabels[business.subscriptionStatus]}
                   </Badge>
                 </div>
 
@@ -216,24 +213,16 @@ export function BusinessSettingsDialog({
                   </label>
 
                   <label className="space-y-1.5 text-sm sm:col-span-2">
-                    <span className="font-medium">Subscription status</span>
-                    <Select
-                      value={status}
-                      onValueChange={(value) => setStatus(value as BusinessSubscriptionStatus)}
-                    >
-                      <SelectTrigger aria-label="Subscription status">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {subscriptionStatuses.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {subscriptionStatusLabels[option]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <span className="font-medium">Renewal date</span>
+                    <Input
+                      type="date"
+                      value={renewalDate}
+                      onChange={(event) => setRenewalDate(event.target.value)}
+                      aria-label="Subscription renewal date"
+                      data-testid="input-business-renewal-date"
+                    />
                     <span className="block text-xs text-muted-foreground">
-                      Set this label manually; the business list can be filtered by it.
+                      Past dates are Expired. Today through 30 days ahead is Expiring Soon. Without a date, the status is Active.
                     </span>
                   </label>
                 </div>

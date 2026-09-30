@@ -58,6 +58,12 @@ export interface Business {
      * @pattern ^[A-Z]{3}$
      */
   subscriptionCurrency: string;
+  /**
+     * Calendar date in UTC, formatted as YYYY-MM-DD.
+     * @nullable
+     * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  renewalDate: string | null;
   /** @nullable */
   archivedAt: Date | null;
   /** @nullable */

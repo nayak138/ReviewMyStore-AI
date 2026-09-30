@@ -1,6 +1,11 @@
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { db, businessesTable, type Business } from "@workspace/db";
 import { normalizeBusinessUrls } from "./businessUrlValidation";
+import {
+  deriveBusinessSubscriptionStatus,
+  isValidCalendarDate,
+  type DerivedBusinessSubscriptionStatus,
+} from "./businessSubscription";
 
 export class BusinessNotFoundError extends Error {
   constructor(id: string) {
@@ -103,18 +108,21 @@ export async function listBusinesses(
   ];
   if (!includeArchived) conditions.push(isNull(businessesTable.archivedAt));
 
-  return db
+  const businesses = await db
     .select()
     .from(businessesTable)
     .where(and(...conditions))
     .orderBy(desc(businessesTable.createdAt));
+  return businesses.map(withDerivedBusinessSubscriptionStatus);
 }
 
 export async function getBusiness(
   organizationId: string,
   id: string,
 ): Promise<Business> {
-  return findOrgBusiness(organizationId, id);
+  return withDerivedBusinessSubscriptionStatus(
+    await findOrgBusiness(organizationId, id),
+  );
 }
 
 export interface CreateBusinessInput {
@@ -146,7 +154,7 @@ export async function createBusiness(
     .insert(businessesTable)
     .values({ organizationId, ...normalizedInput })
     .returning();
-  return business;
+  return withDerivedBusinessSubscriptionStatus(business);
 }
 
 export type UpdateBusinessInput = Partial<CreateBusinessInput> &
@@ -155,9 +163,9 @@ export type UpdateBusinessInput = Partial<CreateBusinessInput> &
       Business,
       | "subscriptionPeriod"
       | "subscriptionPlan"
-      | "subscriptionStatus"
       | "subscriptionPriceCents"
       | "subscriptionCurrency"
+      | "renewalDate"
     >
   >;
 
@@ -167,6 +175,12 @@ export async function updateBusiness(
   input: UpdateBusinessInput,
 ): Promise<Business> {
   const normalizedInput = normalizeBusinessUrls(input);
+  if (
+    normalizedInput.renewalDate !== undefined &&
+    !isValidCalendarDate(normalizedInput.renewalDate)
+  ) {
+    throw new InvalidBusinessRenewalDateError();
+  }
   await findOrgBusiness(organizationId, id);
   await ensureUniqueGooglePlace(
     organizationId,
@@ -178,7 +192,7 @@ export async function updateBusiness(
     .set({ ...normalizedInput, updatedAt: new Date() })
     .where(eq(businessesTable.id, id))
     .returning();
-  return updated;
+  return withDerivedBusinessSubscriptionStatus(updated);
 }
 
 export async function softDeleteBusiness(
@@ -202,7 +216,7 @@ export async function archiveBusiness(
     .set({ archivedAt: new Date(), updatedAt: new Date() })
     .where(eq(businessesTable.id, id))
     .returning();
-  return updated;
+  return withDerivedBusinessSubscriptionStatus(updated);
 }
 
 export async function restoreBusiness(
@@ -215,7 +229,7 @@ export async function restoreBusiness(
     .set({ archivedAt: null, updatedAt: new Date() })
     .where(eq(businessesTable.id, id))
     .returning();
-  return updated;
+  return withDerivedBusinessSubscriptionStatus(updated);
 }
 
 export async function setBusinessStatus(
@@ -229,5 +243,23 @@ export async function setBusinessStatus(
     .set({ status, updatedAt: new Date() })
     .where(eq(businessesTable.id, id))
     .returning();
-  return updated;
+  return withDerivedBusinessSubscriptionStatus(updated);
+}
+
+export class InvalidBusinessRenewalDateError extends Error {
+  constructor() {
+    super("Renewal date must be a valid calendar date in YYYY-MM-DD format.");
+    this.name = "InvalidBusinessRenewalDateError";
+  }
+}
+
+export function withDerivedBusinessSubscriptionStatus<T extends Business>(
+  business: T,
+): Omit<T, "subscriptionStatus"> & {
+  subscriptionStatus: DerivedBusinessSubscriptionStatus;
+} {
+  return {
+    ...business,
+    subscriptionStatus: deriveBusinessSubscriptionStatus(business.renewalDate),
+  };
 }

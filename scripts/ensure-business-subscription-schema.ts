@@ -11,7 +11,8 @@ try {
       ADD COLUMN IF NOT EXISTS "subscription_plan" text NOT NULL DEFAULT 'BASIC',
       ADD COLUMN IF NOT EXISTS "subscription_status" text NOT NULL DEFAULT 'ACTIVE',
       ADD COLUMN IF NOT EXISTS "subscription_price_cents" integer,
-      ADD COLUMN IF NOT EXISTS "subscription_currency" text NOT NULL DEFAULT 'USD';
+      ADD COLUMN IF NOT EXISTS "subscription_currency" text NOT NULL DEFAULT 'USD',
+      ADD COLUMN IF NOT EXISTS "renewal_date" date;
   `);
   console.log(
     "Business subscription settings schema is applied to the development database.",

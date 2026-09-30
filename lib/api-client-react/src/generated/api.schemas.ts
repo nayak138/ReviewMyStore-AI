@@ -741,6 +741,12 @@ export interface Business {
      * @pattern ^[A-Z]{3}$
      */
   subscriptionCurrency: string;
+  /**
+     * Calendar date in UTC, formatted as YYYY-MM-DD.
+     * @nullable
+     * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  renewalDate: string | null;
   /** @nullable */
   archivedAt: string | null;
   /** @nullable */
@@ -827,7 +833,6 @@ export interface BusinessUpdateInput {
   defaultLanguage?: SupportedLanguage;
   subscriptionPeriod?: BusinessSubscriptionPeriod;
   subscriptionPlan?: BusinessSubscriptionPlan;
-  subscriptionStatus?: BusinessSubscriptionStatus;
   /**
      * @minimum 0
      * @maximum 2147483647
@@ -840,6 +845,12 @@ export interface BusinessUpdateInput {
      * @pattern ^[A-Z]{3}$
      */
   subscriptionCurrency?: string;
+  /**
+     * Calendar date in UTC, formatted as YYYY-MM-DD. Null clears the renewal date.
+     * @nullable
+     * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  renewalDate?: string | null;
 }
 
 export interface BusinessStatusInput {
