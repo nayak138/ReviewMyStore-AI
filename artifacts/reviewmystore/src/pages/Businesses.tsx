@@ -19,6 +19,7 @@ import {
   Loader2,
   Star,
   Settings2,
+  CalendarDays,
 } from "lucide-react";
 import { 
   useListBusinesses,
@@ -60,6 +61,7 @@ import * as z from "zod";
 import { cn } from "@/lib/utils";
 import { facebookUrlSchema, instagramUrlSchema, websiteUrlSchema } from "@/lib/urlValidation";
 import { useTeamAccess } from "@/hooks/use-team-access";
+import { formatBusinessRenewalDate } from "@/lib/business-renewal-date";
 
 const businessSchema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -501,7 +503,9 @@ export default function Businesses() {
               )}
             </div>
           ) : (
-            filteredBusinesses.map((business) => (
+            filteredBusinesses.map((business) => {
+              const renewalDateLabel = formatBusinessRenewalDate(business.renewalDate);
+              return (
                 <div
                   key={business.id}
                   className={cn(
@@ -553,11 +557,22 @@ export default function Businesses() {
                       </Badge>
                     </div>
 
-                    <div className="mt-1.5 flex min-w-0 items-center gap-3 text-xs">
+                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                       <span className="flex min-w-0 items-center text-muted-foreground">
                         <MapPin className="mr-1 h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{business.category}</span>
                       </span>
+                      {renewalDateLabel && business.renewalDate && (
+                        <time
+                          className="flex shrink-0 items-center text-muted-foreground"
+                          dateTime={business.renewalDate}
+                          aria-label={`Renewal date ${renewalDateLabel}`}
+                          data-testid={`business-renewal-date-${business.id}`}
+                        >
+                          <CalendarDays className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          Renews {renewalDateLabel}
+                        </time>
+                      )}
                       <span
                         className="hidden min-w-0 items-center text-muted-foreground sm:flex"
                         title={`/${business.slug}`}
@@ -632,7 +647,8 @@ export default function Businesses() {
                     </DropdownMenuContent>
                   </DropdownMenu>}
                 </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
