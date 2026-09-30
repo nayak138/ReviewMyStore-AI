@@ -156,29 +156,6 @@
   transform: translateY(-1px);
 }
 
-/* Keep Clerk primary actions (including password recovery) on their own theme. */
-.clerk-auth-controls
-  button:not([type="submit"]):not([aria-label]):not(.cl-formButtonPrimary) {
-  align-items: center !important;
-  background-color: #ffffff !important;
-  border: 1px solid #94a3b8 !important;
-  border-radius: 0.75rem !important;
-  color: #334155 !important;
-  font-weight: 600 !important;
-  min-height: 2.75rem !important;
-  width: 100% !important;
-  padding: 0.625rem 1rem !important;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease !important;
-}
-
-.clerk-auth-controls
-  button:not([type="submit"]):not([aria-label]):not(.cl-formButtonPrimary):hover {
-  background-color: #f8fafc !important;
-  border-color: #64748b !important;
-}
-
 .cl-socialButtonsBlockButton {
   background-color: #ffffff !important;
   border-color: #94a3b8 !important;
