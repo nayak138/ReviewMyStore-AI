@@ -100,7 +100,7 @@ const clerkAppearance = {
     borderRadius: "0.875rem",
   },
   elements: {
-    rootBox: "w-full flex justify-center !text-slate-950",
+    rootBox: "!w-full !max-w-none flex justify-center !text-slate-950",
     cardBox:
       "!w-full !max-w-none !bg-transparent !border-0 !shadow-none !rounded-none !p-0 !text-slate-950",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none !p-0",
@@ -149,7 +149,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-[100dvh] bg-white text-slate-950">
       <main className="mx-auto flex min-h-[100dvh] w-full flex-col items-center justify-center px-5 py-10 sm:px-8">
-        <div className="w-full max-w-[560px]">
+        <div className="w-full max-w-[440px]">
           <div className="border-b border-slate-200 pb-6">
             <img
               src={BRAND_LOGO_LIGHT}

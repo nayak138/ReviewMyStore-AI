@@ -18,6 +18,9 @@
   color: #0f172a !important;
 }
 
+.cl-rootBox,
+.cl-cardBox,
+.cl-card,
 .cl-main,
 .cl-form,
 .cl-socialButtons,
@@ -26,6 +29,12 @@
 .cl-dividerRow {
   width: 100% !important;
   max-width: none !important;
+}
+
+.clerk-auth-controls,
+.clerk-auth-controls > div {
+  max-width: none !important;
+  width: 100% !important;
 }
 
 .auth-form-section form,
