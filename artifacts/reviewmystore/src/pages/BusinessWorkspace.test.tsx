@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => {
       subscriptionStatus: "ACTIVE",
       subscriptionPriceCents: null,
       subscriptionCurrency: "USD",
+      renewalReminderDays: 30,
     },
   ];
 
@@ -316,13 +317,15 @@ describe("authenticated business workspace", () => {
     expect(within(dialog).getByTestId("business-created-date"))
       .toHaveAttribute("datetime", "2026-01-15T10:00:00.000Z");
     expect(within(dialog).getByRole("heading", { name: "Team Access" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox", { name: "Renewal reminder" }))
+      .toHaveTextContent("30 days before (default)");
 
     await user.click(within(dialog).getByRole("combobox", { name: "Subscription period" }));
     await user.click(screen.getByRole("option", { name: "Yearly" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Subscription plan" }));
     await user.click(screen.getByRole("option", { name: "Advanced" }));
-    await user.click(within(dialog).getByRole("combobox", { name: "Subscription status" }));
-    await user.click(screen.getByRole("option", { name: "Expiring Soon" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Renewal reminder" }));
+    await user.click(screen.getByRole("option", { name: "14 days before" }));
     await user.type(within(dialog).getByLabelText("Custom subscription price"), "89.99");
     await user.clear(within(dialog).getByLabelText("Subscription price currency"));
     await user.type(within(dialog).getByLabelText("Subscription price currency"), "inr");
@@ -334,9 +337,10 @@ describe("authenticated business workspace", () => {
         data: {
           subscriptionPeriod: "YEARLY",
           subscriptionPlan: "ADVANCED",
-          subscriptionStatus: "EXPIRING_SOON",
+          renewalDate: null,
           subscriptionPriceCents: 8_999,
           subscriptionCurrency: "INR",
+          renewalReminderDays: 14,
         },
       });
     });

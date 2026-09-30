@@ -19,6 +19,7 @@ import {
   BusinessNotFoundError,
   DuplicateBusinessPlaceError,
   InvalidBusinessRenewalDateError,
+  InvalidBusinessRenewalReminderDaysError,
   archiveBusiness,
   createBusiness,
   generateUniqueBusinessSlug,
@@ -230,6 +231,14 @@ router.patch("/businesses/:id", requireAuth, async (req, res) => {
       res.status(400).json({
         success: false,
         code: "INVALID_RENEWAL_DATE",
+        message: err.message,
+      });
+      return;
+    }
+    if (err instanceof InvalidBusinessRenewalReminderDaysError) {
+      res.status(400).json({
+        success: false,
+        code: "INVALID_RENEWAL_REMINDER_DAYS",
         message: err.message,
       });
       return;

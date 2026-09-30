@@ -14,7 +14,8 @@ import {
   usersTable,
 } from "@workspace/db";
 import {
-  getBusinessSubscriptionReminderCutoffDate,
+  BUSINESS_SUBSCRIPTION_REMINDER_DAY_OPTIONS,
+  isBusinessSubscriptionReminderDue,
 } from "./businessSubscription";
 import { sendBusinessSubscriptionRenewalReminder } from "./notificationService";
 
@@ -80,19 +81,31 @@ async function claimReminder(input: {
 
 /**
  * Send one renewal email to every active owner when the renewal date is within
- * 30 calendar days. Delivery rows are keyed by business, owner, and renewal
- * date, so repeated or concurrent job runs cannot resend successful emails.
+ * that business's configured reminder window. Delivery rows are keyed by
+ * business, owner, and renewal date, so repeated or concurrent job runs cannot
+ * resend successful emails.
  */
 export async function processBusinessSubscriptionRenewalReminders(
   now = new Date(),
 ): Promise<BusinessSubscriptionReminderRunResult> {
   const today = now.toISOString().slice(0, 10);
-  const reminderCutoffDate = getBusinessSubscriptionReminderCutoffDate(today);
+  const maximumReminderDays =
+    BUSINESS_SUBSCRIPTION_REMINDER_DAY_OPTIONS[
+      BUSINESS_SUBSCRIPTION_REMINDER_DAY_OPTIONS.length - 1
+    ];
+  const maximumReminderCutoffDate = new Date(`${today}T00:00:00.000Z`);
+  maximumReminderCutoffDate.setUTCDate(
+    maximumReminderCutoffDate.getUTCDate() + maximumReminderDays,
+  );
+  const maximumReminderDate = maximumReminderCutoffDate
+    .toISOString()
+    .slice(0, 10);
   const rows = await db
     .select({
       businessId: businessesTable.id,
       businessName: businessesTable.name,
       renewalDate: businessesTable.renewalDate,
+      renewalReminderDays: businessesTable.renewalReminderDays,
       userId: usersTable.id,
       email: usersTable.email,
     })
@@ -109,22 +122,29 @@ export async function processBusinessSubscriptionRenewalReminders(
       and(
         isNotNull(businessesTable.renewalDate),
         gt(businessesTable.renewalDate, today),
-        lte(businessesTable.renewalDate, reminderCutoffDate),
+        lte(businessesTable.renewalDate, maximumReminderDate),
         isNull(businessesTable.archivedAt),
         isNull(businessesTable.deletedAt),
       ),
     );
+  const dueRows = rows.filter((row) =>
+    isBusinessSubscriptionReminderDue(
+      row.renewalDate,
+      today,
+      row.renewalReminderDays,
+    ),
+  );
 
   const result: BusinessSubscriptionReminderRunResult = {
-    businessCount: new Set(rows.map((row) => row.businessId)).size,
-    recipientCount: rows.length,
+    businessCount: new Set(dueRows.map((row) => row.businessId)).size,
+    recipientCount: dueRows.length,
     claimedCount: 0,
     sentCount: 0,
     failedCount: 0,
     alreadyHandledCount: 0,
   };
 
-  for (const row of rows) {
+  for (const row of dueRows) {
     if (!row.renewalDate || !row.email.trim()) continue;
 
     const reminderId = await claimReminder({

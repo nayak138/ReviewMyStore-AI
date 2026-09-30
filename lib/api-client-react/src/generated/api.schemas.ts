@@ -665,6 +665,19 @@ export const BusinessSubscriptionStatus = {
   EXPIRED: 'EXPIRED',
 } as const;
 
+/**
+ * Number of days before renewal to send the reminder email; defaults to 30.
+ */
+export type BusinessRenewalReminderDays = typeof BusinessRenewalReminderDays[keyof typeof BusinessRenewalReminderDays];
+
+
+export const BusinessRenewalReminderDays = {
+  NUMBER_7: 7,
+  NUMBER_14: 14,
+  NUMBER_30: 30,
+  NUMBER_60: 60,
+} as const;
+
 export type SupportedLanguage = typeof SupportedLanguage[keyof typeof SupportedLanguage];
 
 
@@ -747,6 +760,7 @@ export interface Business {
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
      */
   renewalDate: string | null;
+  renewalReminderDays: BusinessRenewalReminderDays;
   /** @nullable */
   archivedAt: string | null;
   /** @nullable */
@@ -851,6 +865,7 @@ export interface BusinessUpdateInput {
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
      */
   renewalDate?: string | null;
+  renewalReminderDays?: BusinessRenewalReminderDays;
 }
 
 export interface BusinessStatusInput {

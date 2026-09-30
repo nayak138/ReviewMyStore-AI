@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { BusinessRenewalReminderDays } from './businessRenewalReminderDays';
 import type { BusinessSubscriptionPeriod } from './businessSubscriptionPeriod';
 import type { BusinessSubscriptionPlan } from './businessSubscriptionPlan';
 import type { SupportedLanguage } from './supportedLanguage';
@@ -64,4 +65,5 @@ export interface BusinessUpdateInput {
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
      */
   renewalDate?: string | null;
+  renewalReminderDays?: BusinessRenewalReminderDays;
 }

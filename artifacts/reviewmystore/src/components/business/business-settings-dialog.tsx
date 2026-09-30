@@ -4,6 +4,7 @@ import {
   getListBusinessesQueryKey,
   useUpdateBusiness,
   type Business,
+  type BusinessRenewalReminderDays,
   type BusinessSubscriptionPeriod,
   type BusinessSubscriptionPlan,
   type BusinessSubscriptionStatus,
@@ -27,6 +28,10 @@ import { useToast } from "@/hooks/use-toast";
 
 const subscriptionPeriods: BusinessSubscriptionPeriod[] = ["MONTHLY", "YEARLY"];
 const subscriptionPlans: BusinessSubscriptionPlan[] = ["BASIC", "PRO", "ADVANCED"];
+const renewalReminderDaysOptions: BusinessRenewalReminderDays[] = [
+  7, 14, 30, 60,
+];
+const defaultRenewalReminderDays: BusinessRenewalReminderDays = 30;
 
 export const subscriptionStatusLabels: Record<BusinessSubscriptionStatus, string> = {
   ACTIVE: "Active",
@@ -69,6 +74,8 @@ export function BusinessSettingsDialog({
   const [period, setPeriod] = useState<BusinessSubscriptionPeriod>("MONTHLY");
   const [plan, setPlan] = useState<BusinessSubscriptionPlan>("BASIC");
   const [renewalDate, setRenewalDate] = useState("");
+  const [renewalReminderDays, setRenewalReminderDays] =
+    useState<BusinessRenewalReminderDays>(defaultRenewalReminderDays);
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState("USD");
 
@@ -77,6 +84,9 @@ export function BusinessSettingsDialog({
     setPeriod(business.subscriptionPeriod);
     setPlan(business.subscriptionPlan);
     setRenewalDate(business.renewalDate ?? "");
+    setRenewalReminderDays(
+      business.renewalReminderDays ?? defaultRenewalReminderDays,
+    );
     setPrice(moneyInputValue(business.subscriptionPriceCents));
     setCurrency(business.subscriptionCurrency);
   }, [
@@ -126,6 +136,7 @@ export function BusinessSettingsDialog({
           priceAmount === null ? null : Math.round(priceAmount * 100),
         subscriptionCurrency: normalizedCurrency,
         renewalDate: renewalDate || null,
+        renewalReminderDays,
       },
     });
   };
@@ -223,6 +234,35 @@ export function BusinessSettingsDialog({
                     />
                     <span className="block text-xs text-muted-foreground">
                       Past dates are Expired. Today through 30 days ahead is Expiring Soon. Without a date, the status is Active.
+                    </span>
+                  </label>
+
+                  <label className="space-y-1.5 text-sm sm:col-span-2">
+                    <span className="font-medium">Renewal reminder</span>
+                    <Select
+                      value={String(renewalReminderDays)}
+                      onValueChange={(value) => {
+                        const selectedDays = renewalReminderDaysOptions.find(
+                          (days) => String(days) === value,
+                        );
+                        if (selectedDays !== undefined) {
+                          setRenewalReminderDays(selectedDays);
+                        }
+                      }}
+                    >
+                      <SelectTrigger aria-label="Renewal reminder">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {renewalReminderDaysOptions.map((days) => (
+                          <SelectItem key={days} value={String(days)}>
+                            {days} days before{days === defaultRenewalReminderDays ? " (default)" : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <span className="block text-xs text-muted-foreground">
+                      We’ll email active business owners once when the renewal is within this window. The default is 30 days.
                     </span>
                   </label>
                 </div>

@@ -56,6 +56,7 @@ export * from './businessAnalyticsFeedbackStatusStatus';
 export * from './businessAnalyticsSummary';
 export * from './businessCreateInput';
 export * from './businessListResult';
+export * from './businessRenewalReminderDays';
 export * from './businessStatus';
 export * from './businessStatusInput';
 export * from './businessSubscriptionPeriod';

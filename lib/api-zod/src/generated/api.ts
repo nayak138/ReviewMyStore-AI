@@ -1571,6 +1571,7 @@ export const ListBusinessesResponse = zod.object({
   "subscriptionPriceCents": zod.int().min(listBusinessesResponseBusinessesItemSubscriptionPriceCentsMin).max(listBusinessesResponseBusinessesItemSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(listBusinessesResponseBusinessesItemSubscriptionCurrencyMin).max(listBusinessesResponseBusinessesItemSubscriptionCurrencyMax).regex(listBusinessesResponseBusinessesItemSubscriptionCurrencyRegExp),
   "renewalDate": zod.string().regex(listBusinessesResponseBusinessesItemRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1645,6 +1646,7 @@ export const CreateBusinessResponse = zod.object({
   "subscriptionPriceCents": zod.int().min(createBusinessResponseSubscriptionPriceCentsMin).max(createBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(createBusinessResponseSubscriptionCurrencyMin).max(createBusinessResponseSubscriptionCurrencyMax).regex(createBusinessResponseSubscriptionCurrencyRegExp),
   "renewalDate": zod.string().regex(createBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1696,6 +1698,7 @@ export const GetBusinessResponse = zod.object({
   "subscriptionPriceCents": zod.int().min(getBusinessResponseSubscriptionPriceCentsMin).max(getBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(getBusinessResponseSubscriptionCurrencyMin).max(getBusinessResponseSubscriptionCurrencyMax).regex(getBusinessResponseSubscriptionCurrencyRegExp),
   "renewalDate": zod.string().regex(getBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1747,7 +1750,8 @@ export const UpdateBusinessBody = zod.object({
   "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']).optional(),
   "subscriptionPriceCents": zod.int().min(updateBusinessBodySubscriptionPriceCentsMin).max(updateBusinessBodySubscriptionPriceCentsMax).nullish(),
   "subscriptionCurrency": zod.string().min(updateBusinessBodySubscriptionCurrencyMin).max(updateBusinessBodySubscriptionCurrencyMax).regex(updateBusinessBodySubscriptionCurrencyRegExp).optional(),
-  "renewalDate": zod.string().regex(updateBusinessBodyRenewalDateRegExp).nullish().describe('Calendar date in UTC, formatted as YYYY-MM-DD. Null clears the renewal date.')
+  "renewalDate": zod.string().regex(updateBusinessBodyRenewalDateRegExp).nullish().describe('Calendar date in UTC, formatted as YYYY-MM-DD. Null clears the renewal date.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).optional().describe('Number of days before renewal to send the reminder email; defaults to 30.')
 })
 
 export const updateBusinessResponseSubscriptionPriceCentsMin = 0;
@@ -1787,6 +1791,7 @@ export const UpdateBusinessResponse = zod.object({
   "subscriptionPriceCents": zod.int().min(updateBusinessResponseSubscriptionPriceCentsMin).max(updateBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(updateBusinessResponseSubscriptionCurrencyMin).max(updateBusinessResponseSubscriptionCurrencyMax).regex(updateBusinessResponseSubscriptionCurrencyRegExp),
   "renewalDate": zod.string().regex(updateBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1918,6 +1923,7 @@ export const ArchiveBusinessResponse = zod.object({
   "subscriptionPriceCents": zod.int().min(archiveBusinessResponseSubscriptionPriceCentsMin).max(archiveBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(archiveBusinessResponseSubscriptionCurrencyMin).max(archiveBusinessResponseSubscriptionCurrencyMax).regex(archiveBusinessResponseSubscriptionCurrencyRegExp),
   "renewalDate": zod.string().regex(archiveBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1969,6 +1975,7 @@ export const RestoreBusinessResponse = zod.object({
   "subscriptionPriceCents": zod.int().min(restoreBusinessResponseSubscriptionPriceCentsMin).max(restoreBusinessResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(restoreBusinessResponseSubscriptionCurrencyMin).max(restoreBusinessResponseSubscriptionCurrencyMax).regex(restoreBusinessResponseSubscriptionCurrencyRegExp),
   "renewalDate": zod.string().regex(restoreBusinessResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),
@@ -2024,6 +2031,7 @@ export const SetBusinessStatusResponse = zod.object({
   "subscriptionPriceCents": zod.int().min(setBusinessStatusResponseSubscriptionPriceCentsMin).max(setBusinessStatusResponseSubscriptionPriceCentsMax).nullable(),
   "subscriptionCurrency": zod.string().min(setBusinessStatusResponseSubscriptionCurrencyMin).max(setBusinessStatusResponseSubscriptionCurrencyMax).regex(setBusinessStatusResponseSubscriptionCurrencyRegExp),
   "renewalDate": zod.string().regex(setBusinessStatusResponseRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
   "archivedAt": zod.coerce.date().nullable(),
   "deletedAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date(),

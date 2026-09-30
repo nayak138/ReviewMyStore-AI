@@ -7,6 +7,7 @@ import {
   doublePrecision,
   integer,
   date,
+  check,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -98,6 +99,9 @@ export const businessesTable = pgTable(
       .notNull()
       .default("USD"),
     renewalDate: date("renewal_date", { mode: "string" }),
+    renewalReminderDays: integer("renewal_reminder_days")
+      .notNull()
+      .default(30),
     status: businessStatusEnum("status").notNull().default("ACTIVE"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -108,7 +112,13 @@ export const businessesTable = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("businesses_organization_id_idx").on(table.organizationId)],
+  (table) => [
+    index("businesses_organization_id_idx").on(table.organizationId),
+    check(
+      "businesses_renewal_reminder_days_check",
+      sql`${table.renewalReminderDays} IN (7, 14, 30, 60)`,
+    ),
+  ],
 );
 
 export const insertBusinessSchema = createInsertSchema(businessesTable).omit({

@@ -3,6 +3,7 @@ import { db, businessesTable, type Business } from "@workspace/db";
 import { normalizeBusinessUrls } from "./businessUrlValidation";
 import {
   deriveBusinessSubscriptionStatus,
+  isBusinessSubscriptionReminderDays,
   isValidCalendarDate,
   type DerivedBusinessSubscriptionStatus,
 } from "./businessSubscription";
@@ -166,6 +167,7 @@ export type UpdateBusinessInput = Partial<CreateBusinessInput> &
       | "subscriptionPriceCents"
       | "subscriptionCurrency"
       | "renewalDate"
+      | "renewalReminderDays"
     >
   >;
 
@@ -180,6 +182,12 @@ export async function updateBusiness(
     !isValidCalendarDate(normalizedInput.renewalDate)
   ) {
     throw new InvalidBusinessRenewalDateError();
+  }
+  if (
+    normalizedInput.renewalReminderDays !== undefined &&
+    !isBusinessSubscriptionReminderDays(normalizedInput.renewalReminderDays)
+  ) {
+    throw new InvalidBusinessRenewalReminderDaysError();
   }
   await findOrgBusiness(organizationId, id);
   await ensureUniqueGooglePlace(
@@ -250,6 +258,13 @@ export class InvalidBusinessRenewalDateError extends Error {
   constructor() {
     super("Renewal date must be a valid calendar date in YYYY-MM-DD format.");
     this.name = "InvalidBusinessRenewalDateError";
+  }
+}
+
+export class InvalidBusinessRenewalReminderDaysError extends Error {
+  constructor() {
+    super("Renewal reminders must be set to 7, 14, 30, or 60 days before renewal.");
+    this.name = "InvalidBusinessRenewalReminderDaysError";
   }
 }
 

@@ -80,6 +80,7 @@ before(async () => {
       category: "Retail",
       slug: `subscription-reminder-due-${runId}`,
       renewalDate: "2026-10-20",
+      renewalReminderDays: 14,
     })
     .returning({ id: businessesTable.id });
   dueBusinessId = dueBusiness.id;
@@ -121,6 +122,23 @@ after(async () => {
 
 test("reminders go to active owners once per renewal date and retry only failed delivery", async () => {
   const now = new Date("2026-09-30T12:00:00.000Z");
+  const outsideConfiguredWindow =
+    await processBusinessSubscriptionRenewalReminders(now);
+
+  assert.deepEqual(outsideConfiguredWindow, {
+    businessCount: 0,
+    recipientCount: 0,
+    claimedCount: 0,
+    sentCount: 0,
+    failedCount: 0,
+    alreadyHandledCount: 0,
+  });
+  assert.equal(submittedEmails.length, 0);
+
+  await db
+    .update(businessesTable)
+    .set({ renewalDate: "2026-10-10" })
+    .where(eq(businessesTable.id, dueBusinessId));
   const firstRun = await processBusinessSubscriptionRenewalReminders(now);
 
   assert.deepEqual(firstRun, {

@@ -1,6 +1,18 @@
 export const SUBSCRIPTION_EXPIRING_SOON_DAYS = 30;
-export const SUBSCRIPTION_RENEWAL_REMINDER_DAYS =
-  SUBSCRIPTION_EXPIRING_SOON_DAYS;
+export const DEFAULT_BUSINESS_SUBSCRIPTION_REMINDER_DAYS = 30;
+export const BUSINESS_SUBSCRIPTION_REMINDER_DAY_OPTIONS = [
+  7, 14, 30, 60,
+] as const;
+export type BusinessSubscriptionReminderDays =
+  (typeof BUSINESS_SUBSCRIPTION_REMINDER_DAY_OPTIONS)[number];
+
+export function isBusinessSubscriptionReminderDays(
+  value: number,
+): value is BusinessSubscriptionReminderDays {
+  return BUSINESS_SUBSCRIPTION_REMINDER_DAY_OPTIONS.some(
+    (option) => option === value,
+  );
+}
 
 export type DerivedBusinessSubscriptionStatus =
   | "ACTIVE"
@@ -40,21 +52,28 @@ export function deriveBusinessSubscriptionStatus(
 
 export function getBusinessSubscriptionReminderCutoffDate(
   today = new Date().toISOString().slice(0, 10),
+  reminderDays = DEFAULT_BUSINESS_SUBSCRIPTION_REMINDER_DAYS,
 ): string {
+  if (!isBusinessSubscriptionReminderDays(reminderDays)) {
+    throw new RangeError("Unsupported business subscription reminder window.");
+  }
   const cutoff = new Date(`${today}T00:00:00.000Z`);
-  cutoff.setUTCDate(
-    cutoff.getUTCDate() + SUBSCRIPTION_RENEWAL_REMINDER_DAYS,
-  );
+  cutoff.setUTCDate(cutoff.getUTCDate() + reminderDays);
   return cutoff.toISOString().slice(0, 10);
 }
 
 export function isBusinessSubscriptionReminderDue(
   renewalDate: string | null,
   today = new Date().toISOString().slice(0, 10),
+  reminderDays = DEFAULT_BUSINESS_SUBSCRIPTION_REMINDER_DAYS,
 ): boolean {
   return (
     renewalDate !== null &&
+    isBusinessSubscriptionReminderDays(reminderDays) &&
     renewalDate > today &&
-    renewalDate <= getBusinessSubscriptionReminderCutoffDate(today)
+    renewalDate <= getBusinessSubscriptionReminderCutoffDate(
+      today,
+      reminderDays,
+    )
   );
 }

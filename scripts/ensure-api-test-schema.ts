@@ -45,7 +45,18 @@ try {
       ADD COLUMN IF NOT EXISTS "subscription_status" text NOT NULL DEFAULT 'ACTIVE',
       ADD COLUMN IF NOT EXISTS "subscription_price_cents" integer,
       ADD COLUMN IF NOT EXISTS "subscription_currency" text NOT NULL DEFAULT 'USD',
-      ADD COLUMN IF NOT EXISTS "renewal_date" date;
+      ADD COLUMN IF NOT EXISTS "renewal_date" date,
+      ADD COLUMN IF NOT EXISTS "renewal_reminder_days" integer NOT NULL DEFAULT 30;
+  `);
+  await pool.query(`
+    DO $$
+    BEGIN
+      ALTER TABLE "businesses"
+        ADD CONSTRAINT "businesses_renewal_reminder_days_check"
+        CHECK ("renewal_reminder_days" IN (7, 14, 30, 60));
+    EXCEPTION
+      WHEN duplicate_object THEN NULL;
+    END $$;
   `);
 
   await pool.query(`
