@@ -39,7 +39,13 @@ try {
 
     ALTER TABLE "businesses"
       ADD COLUMN IF NOT EXISTS "quoted_monthly_base_amount_cents" integer,
-      ADD COLUMN IF NOT EXISTS "quoted_monthly_currency" text DEFAULT 'USD' NOT NULL;
+      ADD COLUMN IF NOT EXISTS "quoted_monthly_currency" text DEFAULT 'USD' NOT NULL,
+      ADD COLUMN IF NOT EXISTS "subscription_period" text NOT NULL DEFAULT 'MONTHLY',
+      ADD COLUMN IF NOT EXISTS "subscription_plan" text NOT NULL DEFAULT 'BASIC',
+      ADD COLUMN IF NOT EXISTS "subscription_status" text NOT NULL DEFAULT 'ACTIVE',
+      ADD COLUMN IF NOT EXISTS "subscription_price_cents" integer,
+      ADD COLUMN IF NOT EXISTS "subscription_currency" text NOT NULL DEFAULT 'USD',
+      ADD COLUMN IF NOT EXISTS "renewal_date" date;
   `);
 
   await pool.query(`
@@ -62,6 +68,32 @@ try {
       ON "business_social_comments" ("business_id", "provider_comment_id");
     CREATE INDEX IF NOT EXISTS "business_social_comments_organization_id_idx"
       ON "business_social_comments" ("organization_id");
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "business_subscription_reminders" (
+      "id" text PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "business_id" text NOT NULL
+        CONSTRAINT "business_subscription_reminders_business_id_businesses_id_fk"
+        REFERENCES "businesses"("id") ON DELETE cascade,
+      "user_id" text NOT NULL
+        CONSTRAINT "business_subscription_reminders_user_id_users_id_fk"
+        REFERENCES "users"("id") ON DELETE cascade,
+      "renewal_date" date NOT NULL,
+      "status" "notification_delivery_status" DEFAULT 'PENDING' NOT NULL,
+      "attempt_count" integer DEFAULT 1 NOT NULL,
+      "last_attempt_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "sent_at" timestamp with time zone,
+      "delivery_error" text,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS
+      "business_subscription_reminders_business_user_renewal_idx"
+      ON "business_subscription_reminders" ("business_id", "user_id", "renewal_date");
+    CREATE INDEX IF NOT EXISTS "business_subscription_reminders_status_idx"
+      ON "business_subscription_reminders" ("status");
   `);
 
   console.log(

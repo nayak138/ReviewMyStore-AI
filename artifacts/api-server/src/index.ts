@@ -9,6 +9,7 @@ import {
   COMPLETED_RESERVATION_CLEANUP_BATCH_SIZE,
   recoverStalePendingGenerationReservations,
 } from "./services/publicReviewService";
+import { processBusinessSubscriptionRenewalReminders } from "./services/businessSubscriptionReminderService";
 
 const rawPort = process.env["PORT"];
 
@@ -138,6 +139,7 @@ const reservationCleanupTimer = setInterval(
 reservationCleanupTimer.unref();
 
 const PENDING_RESERVATION_RECOVERY_INTERVAL_MS = 5 * 60 * 1000;
+const BUSINESS_SUBSCRIPTION_REMINDER_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 async function runPendingReservationRecovery(): Promise<void> {
   try {
@@ -166,6 +168,33 @@ const pendingReservationRecoveryTimer = setInterval(
 );
 pendingReservationRecoveryTimer.unref();
 
+async function runBusinessSubscriptionRenewalReminders(): Promise<void> {
+  try {
+    const result = await processBusinessSubscriptionRenewalReminders();
+    if (result.claimedCount > 0 || result.failedCount > 0) {
+      logger.info(
+        {
+          ...result,
+          operation: "business_subscription_renewal_reminders",
+        },
+        "Processed business subscription renewal reminders",
+      );
+    }
+  } catch (err) {
+    logger.error(
+      { err, operation: "business_subscription_renewal_reminders" },
+      "Failed to process business subscription renewal reminders",
+    );
+  }
+}
+
+void runBusinessSubscriptionRenewalReminders();
+const businessSubscriptionReminderTimer = setInterval(
+  runBusinessSubscriptionRenewalReminders,
+  BUSINESS_SUBSCRIPTION_REMINDER_INTERVAL_MS,
+);
+businessSubscriptionReminderTimer.unref();
+
 /** How long to wait for in-flight requests to drain before forcing exit. */
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -176,6 +205,7 @@ function shutdown(signal: NodeJS.Signals): void {
   shuttingDown = true;
   clearInterval(reservationCleanupTimer);
   clearInterval(pendingReservationRecoveryTimer);
+  clearInterval(businessSubscriptionReminderTimer);
 
   logger.info({ signal }, "Received shutdown signal; draining connections");
 

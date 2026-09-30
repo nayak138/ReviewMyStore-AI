@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   deriveBusinessSubscriptionStatus,
+  getBusinessSubscriptionReminderCutoffDate,
+  isBusinessSubscriptionReminderDue,
   isValidCalendarDate,
 } from "./businessSubscription";
 
@@ -38,4 +40,12 @@ test("calendar date validation rejects impossible dates", () => {
   assert.equal(isValidCalendarDate("2024-02-29"), true);
   assert.equal(isValidCalendarDate("2026-02-29"), false);
   assert.equal(isValidCalendarDate("2026-13-01"), false);
+});
+
+test("renewal reminders become due within 30 days, but never without a renewal date", () => {
+  assert.equal(getBusinessSubscriptionReminderCutoffDate("2026-09-30"), "2026-10-30");
+  assert.equal(isBusinessSubscriptionReminderDue(null, "2026-09-30"), false);
+  assert.equal(isBusinessSubscriptionReminderDue("2026-10-30", "2026-09-30"), true);
+  assert.equal(isBusinessSubscriptionReminderDue("2026-10-31", "2026-09-30"), false);
+  assert.equal(isBusinessSubscriptionReminderDue("2026-09-30", "2026-09-30"), false);
 });

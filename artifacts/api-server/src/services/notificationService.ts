@@ -314,3 +314,47 @@ export async function sendPrivateFeedbackAlert(data: {
     };
   }
 }
+
+/** Renewal emails are required account-service messages; product-update and
+ * release-announcement preferences do not apply to this transactional notice. */
+export async function sendBusinessSubscriptionRenewalReminder(data: {
+  to: string;
+  businessName: string;
+  renewalDate: string;
+}): Promise<AlertDeliveryResult> {
+  const recipient = data.to.trim();
+  if (!recipient) return summarizeAlertDelivery(0, 0);
+
+  const subject = escSubject(
+    `Upcoming subscription renewal for ${data.businessName}`,
+  );
+  const formattedRenewalDate = new Date(
+    `${data.renewalDate}T00:00:00.000Z`,
+  ).toLocaleDateString("en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
+  const html = `<!DOCTYPE html><html lang="en"><body style="margin:0;padding:32px 16px;font-family:Arial,sans-serif;background:#f5f5f5;"><table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table width="600" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:8px;overflow:hidden;"><tr><td style="background:#0f172a;padding:20px 28px;color:#fff;font-size:18px;font-weight:700;">5-Star.AI</td></tr><tr><td style="padding:28px;"><h2 style="margin:0 0 16px;color:#0f172a;">Subscription renewal coming up</h2><p style="margin:0 0 16px;color:#444;">The subscription for <strong>${esc(data.businessName)}</strong> is scheduled to renew on <strong>${esc(formattedRenewalDate)}</strong>.</p><p style="margin:0;color:#555;">Please review the subscription before the renewal date if anything needs to change.</p></td></tr></table></td></tr></table></body></html>`;
+
+  try {
+    await clerkClient.emails.create({
+      from: { address: CLERK_FROM_EMAIL },
+      to: { address: recipient },
+      subject,
+      html,
+    });
+    return summarizeAlertDelivery(1, 0);
+  } catch (error) {
+    console.error(
+      "[notificationService] Business subscription renewal reminder failed:",
+      error,
+    );
+    return {
+      status: "FAILED",
+      recipientCount: 1,
+      deliveredCount: 0,
+      failedCount: 1,
+      error: "Renewal reminder could not be submitted through Clerk.",
+    };
+  }
+}

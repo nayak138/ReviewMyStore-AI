@@ -1,4 +1,6 @@
 export const SUBSCRIPTION_EXPIRING_SOON_DAYS = 30;
+export const SUBSCRIPTION_RENEWAL_REMINDER_DAYS =
+  SUBSCRIPTION_EXPIRING_SOON_DAYS;
 
 export type DerivedBusinessSubscriptionStatus =
   | "ACTIVE"
@@ -34,4 +36,25 @@ export function deriveBusinessSubscriptionStatus(
   return renewalDate <= expiringSoonThroughDate
     ? "EXPIRING_SOON"
     : "ACTIVE";
+}
+
+export function getBusinessSubscriptionReminderCutoffDate(
+  today = new Date().toISOString().slice(0, 10),
+): string {
+  const cutoff = new Date(`${today}T00:00:00.000Z`);
+  cutoff.setUTCDate(
+    cutoff.getUTCDate() + SUBSCRIPTION_RENEWAL_REMINDER_DAYS,
+  );
+  return cutoff.toISOString().slice(0, 10);
+}
+
+export function isBusinessSubscriptionReminderDue(
+  renewalDate: string | null,
+  today = new Date().toISOString().slice(0, 10),
+): boolean {
+  return (
+    renewalDate !== null &&
+    renewalDate > today &&
+    renewalDate <= getBusinessSubscriptionReminderCutoffDate(today)
+  );
 }
