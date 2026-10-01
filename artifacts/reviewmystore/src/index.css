@@ -161,6 +161,10 @@
     box-shadow 160ms ease !important;
 }
 
+.cl-formButtonPrimary .cl-alternativeMethodsBlockButtonText {
+  color: #ffffff !important;
+}
+
 .cl-formButtonPrimary:hover {
   background-color: #1e40af !important;
   border-color: #1e40af !important;
