@@ -659,7 +659,13 @@ export default function AdminPortal() {
     query: { enabled: !!isSignedIn, queryKey: getGetCurrentUserQueryKey() },
   });
   const isSuperAdmin = session?.user.role === "SUPER_ADMIN";
-  const { data, isLoading } = useGetAdminPortal({
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useGetAdminPortal({
     query: { enabled: !!isSignedIn && isSuperAdmin, queryKey: getGetAdminPortalQueryKey() },
   });
   const { data: deactivationData, isLoading: deactivationLoading, refetch: refetchDeactivation } =
@@ -814,6 +820,37 @@ export default function AdminPortal() {
   }
   if (!isSignedIn) return <Redirect to="/sign-in" />;
   if (!isSuperAdmin) return <Redirect to="/businesses" />;
+
+  if (isError) {
+    return (
+      <AppLayout title="Master Admin">
+        <div className="mx-auto flex min-h-[60vh] max-w-xl items-center justify-center p-4 md:p-8">
+          <div
+            className="w-full rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center"
+            role="alert"
+            data-testid="status-admin-overview-error"
+          >
+            <TriangleAlert className="mx-auto h-8 w-8 text-destructive" aria-hidden="true" />
+            <h2 className="mt-4 text-lg font-semibold text-foreground">Admin dashboard could not be loaded</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              We couldn&apos;t load the platform overview. Please try again.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-5 gap-2"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              data-testid="button-retry-admin-overview"
+            >
+              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+              {isFetching ? "Retrying…" : "Try again"}
+            </Button>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Master Admin">
