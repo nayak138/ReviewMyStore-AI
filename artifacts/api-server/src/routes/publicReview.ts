@@ -139,10 +139,11 @@ router.post(
         return;
       }
       if (err instanceof AIGenerationError) {
-        res.status(err.status).json({
+        res.status(503).json({
           success: false,
           code: "AI_GENERATION_FAILED",
-          message: err.message,
+          message: "Review generation failed. Please try again.",
+          retryable: true,
         });
         return;
       }

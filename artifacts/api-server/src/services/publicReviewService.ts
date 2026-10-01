@@ -9,7 +9,7 @@ import {
   reviewGenerationReservationsTable,
   reviewSessionsTable,
 } from "@workspace/db";
-import { generateReviewText } from "./aiService";
+import { AIGenerationError, generateReviewText } from "./aiService";
 import {
   safePublicHttpUrl,
   safePublicSocialUrl,
@@ -18,7 +18,7 @@ import { logger } from "../lib/logger";
 import { logScanEvent, type RequestMeta } from "./scanEventService";
 import { getPlaceDetails } from "./googleBusinessService";
 import {
-  completeBusinessUsageReservation,
+  completeBusinessUsageReservationInTransaction,
   releaseBusinessUsageReservation,
   reserveBusinessUsage,
 } from "./businessUsageService";
@@ -476,9 +476,17 @@ export async function generatePublicReview(
         throw new Error("Review generation reservation is no longer pending");
       }
 
+      const businessUsageSettled =
+        await completeBusinessUsageReservationInTransaction(
+          tx,
+          businessUsageReservation.id,
+        );
+      if (!businessUsageSettled) {
+        throw new Error("Business usage reservation is no longer pending");
+      }
+
       return updatedSession.generationCount;
     });
-    await completeBusinessUsageReservation(businessUsageReservation.id);
 
     try {
       await logScanEvent({
@@ -512,6 +520,18 @@ export async function generatePublicReview(
       language,
     };
   } catch (error) {
+    if (!(error instanceof AIGenerationError)) {
+      logger.error(
+        {
+          err: error,
+          reservationId,
+          businessUsageReservationId: businessUsageReservation.id,
+          businessId: business.id,
+          campaignId: campaign.id,
+        },
+        "Failed to finalize public review generation",
+      );
+    }
     try {
       await releaseGenerationReservation(reservationId);
     } catch (releaseError) {
@@ -528,7 +548,12 @@ export async function generatePublicReview(
         "Failed to release business AI usage reservation",
       );
     }
-    throw error;
+    if (error instanceof AIGenerationError) throw error;
+    throw new AIGenerationError(
+      "Review generation failed. Please try again.",
+      503,
+      error,
+    );
   }
 }
 

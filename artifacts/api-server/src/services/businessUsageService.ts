@@ -756,69 +756,88 @@ export async function reserveBusinessUsage(input: {
   });
 }
 
+async function settleReservationInTransaction(
+  tx: UsageTransaction,
+  reservationId: string,
+  finalStatus: "SUCCEEDED" | "FAILED",
+) {
+  const [reservation] = await tx
+    .select()
+    .from(businessUsageReservationsTable)
+    .where(
+      and(
+        eq(businessUsageReservationsTable.id, reservationId),
+        eq(businessUsageReservationsTable.status, "PENDING"),
+      ),
+    )
+    .for("update")
+    .limit(1);
+  if (!reservation) return false;
+
+  const [period] = await tx
+    .select()
+    .from(businessUsagePeriodsTable)
+    .where(
+      and(
+        eq(businessUsagePeriodsTable.businessId, reservation.businessId),
+        eq(businessUsagePeriodsTable.metric, reservation.metric),
+        eq(businessUsagePeriodsTable.periodStart, reservation.periodStart),
+      ),
+    )
+    .limit(1);
+  if (!period) throw new Error("Usage period for reservation no longer exists.");
+
+  const [updatedPeriod] = await tx
+    .update(businessUsagePeriodsTable)
+    .set({
+      used:
+        finalStatus === "SUCCEEDED"
+          ? sql`${businessUsagePeriodsTable.used} + ${reservation.amount}`
+          : undefined,
+      reserved: sql`${businessUsagePeriodsTable.reserved} - ${reservation.amount}`,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(businessUsagePeriodsTable.id, period.id),
+        gte(businessUsagePeriodsTable.reserved, reservation.amount),
+      ),
+    )
+    .returning({ id: businessUsagePeriodsTable.id });
+  if (!updatedPeriod) {
+    throw new Error("Usage reservation exceeds its period's reserved amount.");
+  }
+  const [settled] = await tx
+    .update(businessUsageReservationsTable)
+    .set({ status: finalStatus, updatedAt: new Date() })
+    .where(
+      and(
+        eq(businessUsageReservationsTable.id, reservationId),
+        eq(businessUsageReservationsTable.status, "PENDING"),
+      ),
+    )
+    .returning({ id: businessUsageReservationsTable.id });
+  return Boolean(settled);
+}
+
 async function settleReservation(
   reservationId: string,
   finalStatus: "SUCCEEDED" | "FAILED",
 ) {
-  return db.transaction(async (tx) => {
-    const [reservation] = await tx
-      .select()
-      .from(businessUsageReservationsTable)
-      .where(
-        and(
-          eq(businessUsageReservationsTable.id, reservationId),
-          eq(businessUsageReservationsTable.status, "PENDING"),
-        ),
-      )
-      .for("update")
-      .limit(1);
-    if (!reservation) return false;
+  return db.transaction((tx) =>
+    settleReservationInTransaction(tx, reservationId, finalStatus),
+  );
+}
 
-    const [period] = await tx
-      .select()
-      .from(businessUsagePeriodsTable)
-      .where(
-        and(
-          eq(businessUsagePeriodsTable.businessId, reservation.businessId),
-          eq(businessUsagePeriodsTable.metric, reservation.metric),
-          eq(businessUsagePeriodsTable.periodStart, reservation.periodStart),
-        ),
-      )
-      .limit(1);
-    if (!period) throw new Error("Usage period for reservation no longer exists.");
-
-    const [updatedPeriod] = await tx
-      .update(businessUsagePeriodsTable)
-      .set({
-        used:
-          finalStatus === "SUCCEEDED"
-            ? sql`${businessUsagePeriodsTable.used} + ${reservation.amount}`
-            : undefined,
-        reserved: sql`${businessUsagePeriodsTable.reserved} - ${reservation.amount}`,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(businessUsagePeriodsTable.id, period.id),
-          gte(businessUsagePeriodsTable.reserved, reservation.amount),
-        ),
-      )
-      .returning({ id: businessUsagePeriodsTable.id });
-    if (!updatedPeriod) {
-      throw new Error("Usage reservation exceeds its period's reserved amount.");
-    }
-    const [settled] = await tx
-      .update(businessUsageReservationsTable)
-      .set({ status: finalStatus, updatedAt: new Date() })
-      .where(
-        and(
-          eq(businessUsageReservationsTable.id, reservationId),
-          eq(businessUsageReservationsTable.status, "PENDING"),
-        ),
-      )
-      .returning({ id: businessUsageReservationsTable.id });
-    return Boolean(settled);
-  });
+/**
+ * Settle within a caller's transaction when usage accounting is one part of a
+ * larger durable outcome. The caller must roll back if this returns false.
+ */
+export function completeBusinessUsageReservationInTransaction(
+  tx: UsageTransaction,
+  reservationId: string,
+) {
+  return settleReservationInTransaction(tx, reservationId, "SUCCEEDED");
 }
 
 export function completeBusinessUsageReservation(reservationId: string) {

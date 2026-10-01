@@ -3,8 +3,8 @@ name: AI generation reservation accounting
 description: Durable concurrency rule for public AI generation quota and session caps.
 ---
 
-Public AI generation must reserve quota and session capacity with a unique durable request record before calling the provider. The record is finalized only after successful generation; failures transition only their own pending reservation to failed and compensate the counters with guarded SQL arithmetic.
+Public AI generation must reserve quota and session capacity with a unique durable request record before calling the provider. On success, save the review, mark the attempt successful, and settle business usage in one database transaction; on failure, roll back those writes and compensate only that request's pending reservations with guarded SQL arithmetic.
 
-**Why:** Provider calls happen outside the database transaction, so a plain decrement/increment pair can roll back a concurrent request or permanently consume a customer's attempt when the provider fails.
+**Why:** Provider calls happen outside the database transaction, while review state and two separate usage ledgers must still commit as one durable outcome. A separate business-usage settlement could fail after the review/session attempt was already committed.
 
-**How to apply:** Preserve the campaign binding and atomic `< max`/`> 0` guards, use request-specific state for compensation, and keep counter updates relative (`+ 1`, `- 1`, `GREATEST`) rather than writing stale read values.
+**How to apply:** Preserve the campaign binding and atomic `< max`/`> 0` guards, settle all success ledgers using the caller's transaction, use request-specific state for compensation, and keep counter updates relative (`+ 1`, `- 1`, `GREATEST`) rather than writing stale read values.

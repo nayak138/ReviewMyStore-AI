@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import express from "express";
+import type { Server } from "node:http";
 import { openrouter } from "@workspace/integrations-openrouter-ai";
 import {
   businessesTable,
@@ -12,6 +14,7 @@ import {
   reviewGenerationReservationsTable,
   reviewSessionsTable,
 } from "@workspace/db";
+import publicReviewRouter from "../routes/publicReview";
 import {
   generatePublicReview,
   getPublicReviewPage,
@@ -30,6 +33,42 @@ const defaultGenerateOptions = {
   rating: 5,
   tone: "ENTHUSIASTIC" as const,
 };
+
+async function postPublicGeneration(sessionId: string) {
+  const app = express();
+  app.use(express.json());
+  app.use(publicReviewRouter);
+
+  const server = await new Promise<Server>((resolve) => {
+    const instance = app.listen(0, () => resolve(instance));
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") {
+    server.close();
+    throw new Error("Could not start the public review test server");
+  }
+
+  try {
+    return await fetch(
+      `http://127.0.0.1:${address.port}/public/review/security-test-store-${runId}/active-${runId}/generate`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          keywords: ["helpful staff"],
+          rating: 5,
+          tone: "ENTHUSIASTIC",
+        }),
+      },
+    );
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+}
+
 let orgId: string;
 let businessId: string;
 let activeCampaignId: string;
@@ -264,7 +303,15 @@ test("a session token cannot be reused across campaigns", async () => {
   );
 });
 
-test("concurrent generation attempts reserve no more than three session slots", async () => {
+test("concurrent successful generations settle each allowance exactly once", async () => {
+  await db
+    .update(organizationsTable)
+    .set({ aiQuota: 20 })
+    .where(eq(organizationsTable.id, orgId));
+  const usageBefore = await getBusinessUsageSummary(orgId, businessId);
+  const publicGenerationsBefore = usageBefore.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
   const sessionId = `concurrent-session-${runId}`;
   const results = await Promise.allSettled(
     Array.from({ length: 5 }, () =>
@@ -301,6 +348,20 @@ test("concurrent generation attempts reserve no more than three session slots", 
       ),
     );
   assert.equal(session.generationCount, 3);
+  const [organization] = await db
+    .select({ aiQuota: organizationsTable.aiQuota })
+    .from(organizationsTable)
+    .where(eq(organizationsTable.id, orgId));
+  assert.equal(organization.aiQuota, 17);
+  const usageAfter = await getBusinessUsageSummary(orgId, businessId);
+  const publicGenerationsAfter = usageAfter.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+  assert.equal(
+    publicGenerationsAfter?.used,
+    (publicGenerationsBefore?.used ?? 0) + 3,
+  );
+  assert.equal(publicGenerationsAfter?.reserved, 0);
 });
 
 test("organization quota rejects generation when the atomic allowance is empty", async () => {
@@ -411,6 +472,277 @@ test("a transient provider failure can be retried with the same quota and sessio
     .where(eq(reviewSessionsTable.id, sessionId));
   assert.equal(organization.aiQuota, 0);
   assert.equal(session.generationCount, 1);
+});
+
+test("an empty AI response releases its reservations and can be retried", async () => {
+  await db
+    .update(organizationsTable)
+    .set({ aiQuota: 1 })
+    .where(eq(organizationsTable.id, orgId));
+  let shouldReturnEmpty = true;
+  openrouter.chat.completions.create = (async () => {
+    if (shouldReturnEmpty) {
+      shouldReturnEmpty = false;
+      return { choices: [{ message: { content: "   " } }] };
+    }
+    return { choices: [{ message: { content: "The retry succeeded." } }] };
+  }) as unknown as typeof openrouter.chat.completions.create;
+
+  const sessionId = `empty-generation-session-${runId}`;
+  const usageBefore = await getBusinessUsageSummary(orgId, businessId);
+  await assert.rejects(
+    generatePublicReview(
+      `security-test-store-${runId}`,
+      `active-${runId}`,
+      sessionId,
+      ["helpful staff"],
+      defaultGenerateOptions,
+    ),
+    (error: unknown) => error instanceof AIGenerationError,
+  );
+
+  const [organizationAfterFailure] = await db
+    .select({ aiQuota: organizationsTable.aiQuota })
+    .from(organizationsTable)
+    .where(eq(organizationsTable.id, orgId));
+  const [sessionAfterFailure] = await db
+    .select({
+      generationCount: reviewSessionsTable.generationCount,
+      lastReviewText: reviewSessionsTable.lastReviewText,
+    })
+    .from(reviewSessionsTable)
+    .where(eq(reviewSessionsTable.id, sessionId));
+  assert.equal(organizationAfterFailure.aiQuota, 1);
+  assert.equal(sessionAfterFailure.generationCount, 0);
+  assert.equal(sessionAfterFailure.lastReviewText, null);
+  const failedAttempts = await db
+    .select({ status: reviewGenerationReservationsTable.status })
+    .from(reviewGenerationReservationsTable)
+    .where(eq(reviewGenerationReservationsTable.sessionId, sessionId));
+  assert.deepEqual(
+    failedAttempts.map((attempt) => attempt.status),
+    ["FAILED"],
+  );
+  const usageAfterFailure = await getBusinessUsageSummary(orgId, businessId);
+  const before = usageBefore.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+  const afterFailure = usageAfterFailure.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+  assert.equal(afterFailure?.used, before?.used);
+  assert.equal(afterFailure?.reserved, before?.reserved);
+
+  const result = await generatePublicReview(
+    `security-test-store-${runId}`,
+    `active-${runId}`,
+    sessionId,
+    ["helpful staff"],
+    defaultGenerateOptions,
+  );
+  assert.equal(result.reviewText, "The retry succeeded.");
+});
+
+test("an AI timeout releases quota and the session attempt for retry", async () => {
+  await db
+    .update(organizationsTable)
+    .set({ aiQuota: 1 })
+    .where(eq(organizationsTable.id, orgId));
+  let shouldTimeout = true;
+  openrouter.chat.completions.create = (async () => {
+    if (shouldTimeout) {
+      shouldTimeout = false;
+      const error = new Error("upstream timeout detail");
+      error.name = "TimeoutError";
+      throw error;
+    }
+    return { choices: [{ message: { content: "Timeout retry succeeded." } }] };
+  }) as unknown as typeof openrouter.chat.completions.create;
+
+  const sessionId = `timeout-generation-session-${runId}`;
+  const usageBefore = await getBusinessUsageSummary(orgId, businessId);
+  await assert.rejects(
+    generatePublicReview(
+      `security-test-store-${runId}`,
+      `active-${runId}`,
+      sessionId,
+      ["friendly team"],
+      defaultGenerateOptions,
+    ),
+    (error: unknown) =>
+      error instanceof AIGenerationError && error.status === 504,
+  );
+  const [organization] = await db
+    .select({ aiQuota: organizationsTable.aiQuota })
+    .from(organizationsTable)
+    .where(eq(organizationsTable.id, orgId));
+  const [session] = await db
+    .select({ generationCount: reviewSessionsTable.generationCount })
+    .from(reviewSessionsTable)
+    .where(eq(reviewSessionsTable.id, sessionId));
+  assert.equal(organization.aiQuota, 1);
+  assert.equal(session.generationCount, 0);
+  const usageAfterFailure = await getBusinessUsageSummary(orgId, businessId);
+  const publicGenerationsBefore = usageBefore.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+  const publicGenerationsAfter = usageAfterFailure.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+  assert.equal(publicGenerationsAfter?.used, publicGenerationsBefore?.used);
+  assert.equal(publicGenerationsAfter?.reserved, publicGenerationsBefore?.reserved);
+  const failedAttempts = await db
+    .select({ status: reviewGenerationReservationsTable.status })
+    .from(reviewGenerationReservationsTable)
+    .where(eq(reviewGenerationReservationsTable.sessionId, sessionId));
+  assert.deepEqual(
+    failedAttempts.map((attempt) => attempt.status),
+    ["FAILED"],
+  );
+
+  const result = await generatePublicReview(
+    `security-test-store-${runId}`,
+    `active-${runId}`,
+    sessionId,
+    ["friendly team"],
+    defaultGenerateOptions,
+  );
+  assert.equal(result.reviewText, "Timeout retry succeeded.");
+});
+
+test("business settlement failure rolls back review and all usage, returns a safe error, and can retry", async () => {
+  await db
+    .update(organizationsTable)
+    .set({ aiQuota: 1 })
+    .where(eq(organizationsTable.id, orgId));
+
+  const sessionId = `settlement-failure-session-${runId}`;
+  const usageBefore = await getBusinessUsageSummary(orgId, businessId);
+  const publicGenerationsBefore = usageBefore.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+  const triggerSuffix = randomUUID().replaceAll("-", "");
+  const functionName = `fail_public_ai_usage_${triggerSuffix}`;
+  const triggerName = `fail_public_ai_usage_${triggerSuffix}`;
+
+  try {
+    await pool.query(`
+      CREATE FUNCTION ${functionName}() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'injected business usage settlement failure details';
+      END;
+      $$
+    `);
+    await pool.query(`
+      CREATE TRIGGER ${triggerName}
+      BEFORE UPDATE OF status ON business_usage_reservations
+      FOR EACH ROW
+      WHEN (
+        OLD.status = 'PENDING'
+        AND NEW.status = 'SUCCEEDED'
+        AND NEW.metric = 'PUBLIC_AI_GENERATIONS'
+        AND NEW.business_id = '${businessId}'
+      )
+      EXECUTE FUNCTION ${functionName}()
+    `);
+
+    const response = await postPublicGeneration(sessionId);
+    assert.equal(response.status, 503);
+    const responseBody = (await response.json()) as {
+      success: boolean;
+      code: string;
+      message: string;
+      retryable: boolean;
+    };
+    assert.deepEqual(responseBody, {
+      success: false,
+      code: "AI_GENERATION_FAILED",
+      message: "Review generation failed. Please try again.",
+      retryable: true,
+    });
+    assert.equal(
+      JSON.stringify(responseBody).includes("injected business usage"),
+      false,
+    );
+  } finally {
+    await pool.query(
+      `DROP TRIGGER IF EXISTS ${triggerName} ON business_usage_reservations`,
+    );
+    await pool.query(`DROP FUNCTION IF EXISTS ${functionName}()`);
+  }
+
+  const [organizationAfterFailure] = await db
+    .select({ aiQuota: organizationsTable.aiQuota })
+    .from(organizationsTable)
+    .where(eq(organizationsTable.id, orgId));
+  const [sessionAfterFailure] = await db
+    .select({
+      generationCount: reviewSessionsTable.generationCount,
+      lastReviewText: reviewSessionsTable.lastReviewText,
+    })
+    .from(reviewSessionsTable)
+    .where(eq(reviewSessionsTable.id, sessionId));
+  const attemptsAfterFailure = await db
+    .select({ status: reviewGenerationReservationsTable.status })
+    .from(reviewGenerationReservationsTable)
+    .where(eq(reviewGenerationReservationsTable.sessionId, sessionId));
+  const usageAfterFailure = await getBusinessUsageSummary(orgId, businessId);
+  const publicGenerationsAfterFailure = usageAfterFailure.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+
+  assert.equal(organizationAfterFailure.aiQuota, 1);
+  assert.equal(sessionAfterFailure.generationCount, 0);
+  assert.equal(sessionAfterFailure.lastReviewText, null);
+  assert.equal(
+    attemptsAfterFailure.some((attempt) => attempt.status === "SUCCEEDED"),
+    false,
+  );
+  assert.deepEqual(
+    attemptsAfterFailure.map((attempt) => attempt.status),
+    ["FAILED"],
+  );
+  assert.equal(
+    publicGenerationsAfterFailure?.used,
+    publicGenerationsBefore?.used,
+  );
+  assert.equal(
+    publicGenerationsAfterFailure?.reserved,
+    publicGenerationsBefore?.reserved,
+  );
+
+  const retry = await generatePublicReview(
+    `security-test-store-${runId}`,
+    `active-${runId}`,
+    sessionId,
+    ["helpful staff"],
+    defaultGenerateOptions,
+  );
+  assert.equal(retry.reviewText, "A generated review.");
+  const [organizationAfterRetry] = await db
+    .select({ aiQuota: organizationsTable.aiQuota })
+    .from(organizationsTable)
+    .where(eq(organizationsTable.id, orgId));
+  const [sessionAfterRetry] = await db
+    .select({
+      generationCount: reviewSessionsTable.generationCount,
+      lastReviewText: reviewSessionsTable.lastReviewText,
+    })
+    .from(reviewSessionsTable)
+    .where(eq(reviewSessionsTable.id, sessionId));
+  const usageAfterRetry = await getBusinessUsageSummary(orgId, businessId);
+  const publicGenerationsAfterRetry = usageAfterRetry.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+  assert.equal(organizationAfterRetry.aiQuota, 0);
+  assert.equal(sessionAfterRetry.generationCount, 1);
+  assert.equal(sessionAfterRetry.lastReviewText, "A generated review.");
+  assert.equal(
+    publicGenerationsAfterRetry?.used,
+    (publicGenerationsBefore?.used ?? 0) + 1,
+  );
+  assert.equal(publicGenerationsAfterRetry?.reserved, 0);
 });
 
 test("a failed request does not roll back a concurrent successful reservation", async () => {
