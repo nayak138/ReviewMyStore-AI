@@ -11,7 +11,14 @@ import { Input } from "@/components/ui/input";
 import { BusinessSearch } from "@/components/business-search";
 import { loadSelectedPlace, clearSelectedPlace, placePhotoUrl, type SelectedPlace } from "@/lib/selected-place";
 import { Store, Loader2, ArrowRight, MapPin, Star, Search } from "lucide-react";
-import { facebookUrlSchema, instagramUrlSchema, websiteUrlSchema } from "@/lib/urlValidation";
+import {
+  facebookUrlSchema,
+  instagramUrlSchema,
+  normalizeBusinessContactFields,
+  phoneNumberSchema,
+  websiteUrlSchema,
+  whatsappNumberSchema,
+} from "@/lib/urlValidation";
 
 const onboardingSchema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -19,11 +26,11 @@ const onboardingSchema = z.object({
   googlePlaceId: z.string().nullable().optional(),
   slug: z.string().min(2, "Slug is required").regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers, and hyphens only"),
   address: z.string().nullable().optional(),
-  phone: z.string().nullable().optional(),
+  phone: phoneNumberSchema,
   website: websiteUrlSchema,
   instagramUrl: instagramUrlSchema,
   facebookUrl: facebookUrlSchema,
-  whatsappNumber: z.string().nullable().optional(),
+  whatsappNumber: whatsappNumberSchema,
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
   googleRating: z.number().nullable().optional(),
@@ -174,7 +181,9 @@ export default function Onboarding() {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      await createBusiness.mutateAsync({ data });
+      await createBusiness.mutateAsync({
+        data: normalizeBusinessContactFields(data),
+      });
       setLocation("/businesses");
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Something went wrong. Please try again.");

@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "cleanup:business-images": "tsx src/scripts/cleanupBusinessImages.ts",
     "check:bundle-social-import-history": "tsx src/scripts/checkBundleSocialImportHistory.ts",
+    "cleanup:invalid-business-links": "tsx src/scripts/cleanupInvalidBusinessLinks.ts",
     "test": "pnpm --filter @workspace/scripts run ensure-api-test-schema && tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {

@@ -4175,14 +4175,26 @@ components:
           type: ["string", "null"]
         phone:
           type: ["string", "null"]
+          minLength: 7
+          maxLength: 32
+          pattern: '^\+?[0-9 ().-]+$'
         website:
           type: ["string", "null"]
+          format: uri
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]://\S+$'
         instagramUrl:
           type: ["string", "null"]
+          format: uri
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]://(?:instagram\.com|www\.instagram\.com|m\.instagram\.com)(?:[/?#].*)?$'
         facebookUrl:
           type: ["string", "null"]
+          format: uri
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]://(?:facebook\.com|www\.facebook\.com|m\.facebook\.com|fb\.com|www\.fb\.com)(?:[/?#].*)?$'
         whatsappNumber:
           type: ["string", "null"]
+          minLength: 7
+          maxLength: 32
+          pattern: '^\+?[0-9 ().-]+$'
         latitude:
           type: ["number", "null"]
         longitude:
@@ -4219,14 +4231,26 @@ components:
           type: ["string", "null"]
         phone:
           type: ["string", "null"]
+          minLength: 7
+          maxLength: 32
+          pattern: '^\+?[0-9](?:[0-9 ().-]*[0-9])?$'
         website:
           type: ["string", "null"]
+          format: uri
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]://\S+$'
         instagramUrl:
           type: ["string", "null"]
+          format: uri
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]://(?:instagram\.com|www\.instagram\.com|m\.instagram\.com)(?:[/?#].*)?$'
         facebookUrl:
           type: ["string", "null"]
+          format: uri
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]://(?:facebook\.com|www\.facebook\.com|m\.facebook\.com|fb\.com|www\.fb\.com)(?:[/?#].*)?$'
         whatsappNumber:
           type: ["string", "null"]
+          minLength: 7
+          maxLength: 32
+          pattern: '^\+?[0-9](?:[0-9 ().-]*[0-9])?$'
         latitude:
           type: ["number", "null"]
         longitude:

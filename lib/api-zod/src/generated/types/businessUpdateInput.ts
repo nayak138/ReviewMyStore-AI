@@ -24,15 +24,34 @@ export interface BusinessUpdateInput {
   slug?: string;
   /** @nullable */
   address?: string | null;
-  /** @nullable */
+  /**
+     * @minLength 7
+     * @maxLength 32
+     * @nullable
+     * @pattern ^\+?[0-9](?:[0-9 ().-]*[0-9])?$
+     */
   phone?: string | null;
-  /** @nullable */
+  /**
+     * @nullable
+     * @pattern ^[Hh][Tt][Tt][Pp][Ss]://\S+$
+     */
   website?: string | null;
-  /** @nullable */
+  /**
+     * @nullable
+     * @pattern ^[Hh][Tt][Tt][Pp][Ss]://(?:instagram\.com|www\.instagram\.com|m\.instagram\.com)(?:[/?#].*)?$
+     */
   instagramUrl?: string | null;
-  /** @nullable */
+  /**
+     * @nullable
+     * @pattern ^[Hh][Tt][Tt][Pp][Ss]://(?:facebook\.com|www\.facebook\.com|m\.facebook\.com|fb\.com|www\.fb\.com)(?:[/?#].*)?$
+     */
   facebookUrl?: string | null;
-  /** @nullable */
+  /**
+     * @minLength 7
+     * @maxLength 32
+     * @nullable
+     * @pattern ^\+?[0-9](?:[0-9 ().-]*[0-9])?$
+     */
   whatsappNumber?: string | null;
   /** @nullable */
   latitude?: number | null;

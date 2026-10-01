@@ -1591,6 +1591,19 @@ export const ListBusinessesResponse = zod.object({
 
 
 export const createBusinessBodySlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+export const createBusinessBodyPhoneMin = 7;
+export const createBusinessBodyPhoneMax = 32;
+
+
+export const createBusinessBodyPhoneRegExp = new RegExp('^\\+?[0-9 ().-]+$');
+export const createBusinessBodyWebsiteRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://\\S+$');
+export const createBusinessBodyInstagramUrlRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://(?:instagram\\.com|www\\.instagram\\.com|m\\.instagram\\.com)(?:[/?#].*)?$');
+export const createBusinessBodyFacebookUrlRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://(?:facebook\\.com|www\\.facebook\\.com|m\\.facebook\\.com|fb\\.com|www\\.fb\\.com)(?:[/?#].*)?$');
+export const createBusinessBodyWhatsappNumberMin = 7;
+export const createBusinessBodyWhatsappNumberMax = 32;
+
+
+export const createBusinessBodyWhatsappNumberRegExp = new RegExp('^\\+?[0-9 ().-]+$');
 
 
 export const CreateBusinessBody = zod.object({
@@ -1599,11 +1612,11 @@ export const CreateBusinessBody = zod.object({
   "googlePlaceId": zod.string().nullish(),
   "slug": zod.string().min(1).regex(createBusinessBodySlugRegExp),
   "address": zod.string().nullish(),
-  "phone": zod.string().nullish(),
-  "website": zod.string().nullish(),
-  "instagramUrl": zod.string().nullish(),
-  "facebookUrl": zod.string().nullish(),
-  "whatsappNumber": zod.string().nullish(),
+  "phone": zod.string().min(createBusinessBodyPhoneMin).max(createBusinessBodyPhoneMax).regex(createBusinessBodyPhoneRegExp).nullish(),
+  "website": zod.url().regex(createBusinessBodyWebsiteRegExp).nullish(),
+  "instagramUrl": zod.url().regex(createBusinessBodyInstagramUrlRegExp).nullish(),
+  "facebookUrl": zod.url().regex(createBusinessBodyFacebookUrlRegExp).nullish(),
+  "whatsappNumber": zod.string().min(createBusinessBodyWhatsappNumberMin).max(createBusinessBodyWhatsappNumberMax).regex(createBusinessBodyWhatsappNumberRegExp).nullish(),
   "latitude": zod.number().nullish(),
   "longitude": zod.number().nullish(),
   "googleRating": zod.number().nullish(),
@@ -1727,6 +1740,19 @@ export const UpdateBusinessParams = zod.object({
 
 
 export const updateBusinessBodySlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+export const updateBusinessBodyPhoneMin = 7;
+export const updateBusinessBodyPhoneMax = 32;
+
+
+export const updateBusinessBodyPhoneRegExp = new RegExp('^\\+?[0-9](?:[0-9 ().-]*[0-9])?$');
+export const updateBusinessBodyWebsiteRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://\\S+$');
+export const updateBusinessBodyInstagramUrlRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://(?:instagram\\.com|www\\.instagram\\.com|m\\.instagram\\.com)(?:[/?#].*)?$');
+export const updateBusinessBodyFacebookUrlRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://(?:facebook\\.com|www\\.facebook\\.com|m\\.facebook\\.com|fb\\.com|www\\.fb\\.com)(?:[/?#].*)?$');
+export const updateBusinessBodyWhatsappNumberMin = 7;
+export const updateBusinessBodyWhatsappNumberMax = 32;
+
+
+export const updateBusinessBodyWhatsappNumberRegExp = new RegExp('^\\+?[0-9](?:[0-9 ().-]*[0-9])?$');
 export const updateBusinessBodySubscriptionPriceCentsMin = 0;
 export const updateBusinessBodySubscriptionPriceCentsMax = 2147483647;
 
@@ -1746,11 +1772,11 @@ export const UpdateBusinessBody = zod.object({
   "googlePlaceId": zod.string().nullish(),
   "slug": zod.string().min(1).regex(updateBusinessBodySlugRegExp).optional(),
   "address": zod.string().nullish(),
-  "phone": zod.string().nullish(),
-  "website": zod.string().nullish(),
-  "instagramUrl": zod.string().nullish(),
-  "facebookUrl": zod.string().nullish(),
-  "whatsappNumber": zod.string().nullish(),
+  "phone": zod.string().min(updateBusinessBodyPhoneMin).max(updateBusinessBodyPhoneMax).regex(updateBusinessBodyPhoneRegExp).nullish(),
+  "website": zod.url().regex(updateBusinessBodyWebsiteRegExp).nullish(),
+  "instagramUrl": zod.url().regex(updateBusinessBodyInstagramUrlRegExp).nullish(),
+  "facebookUrl": zod.url().regex(updateBusinessBodyFacebookUrlRegExp).nullish(),
+  "whatsappNumber": zod.string().min(updateBusinessBodyWhatsappNumberMin).max(updateBusinessBodyWhatsappNumberMax).regex(updateBusinessBodyWhatsappNumberRegExp).nullish(),
   "latitude": zod.number().nullish(),
   "longitude": zod.number().nullish(),
   "googleRating": zod.number().nullish(),

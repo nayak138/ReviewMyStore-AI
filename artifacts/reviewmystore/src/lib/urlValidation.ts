@@ -5,12 +5,24 @@ const SOCIAL_HOSTS = {
   facebook: new Set(["facebook.com", "fb.com", "m.facebook.com"]),
 } as const;
 
-function parsedHttpUrl(value: unknown): URL | null {
+const PHONE_PATTERN = /^\+?[0-9 ().-]+$/;
+const MIN_PHONE_DIGITS = 7;
+const MAX_PHONE_DIGITS = 15;
+
+function parsedHttpsUrl(value: unknown): URL | null {
   if (typeof value !== "string" || !value.trim()) return null;
 
   try {
     const url = new URL(value.trim());
-    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname ||
+      url.username ||
+      url.password
+    ) {
+      return null;
+    }
+    return url;
   } catch {
     return null;
   }
@@ -20,8 +32,8 @@ function normalizedHostname(url: URL): string {
   return url.hostname.toLowerCase().replace(/^www\./, "");
 }
 
-export function safeHttpUrl(value: unknown): string | null {
-  const url = parsedHttpUrl(value);
+export function safeHttpsUrl(value: unknown): string | null {
+  const url = parsedHttpsUrl(value);
   return url ? url.toString() : null;
 }
 
@@ -29,25 +41,113 @@ export function safeSocialUrl(
   value: unknown,
   network: keyof typeof SOCIAL_HOSTS,
 ): string | null {
-  const url = parsedHttpUrl(value);
-  if (!url || !SOCIAL_HOSTS[network].has(normalizedHostname(url))) return null;
+  const url = parsedHttpsUrl(value);
+  if (
+    !url ||
+    url.port ||
+    !SOCIAL_HOSTS[network].has(normalizedHostname(url))
+  ) {
+    return null;
+  }
   return url.toString();
 }
 
-const httpUrlSchema = z
+export function safePhoneNumber(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const digits = trimmed.replace(/\D/g, "");
+  if (
+    !PHONE_PATTERN.test(trimmed) ||
+    digits.length < MIN_PHONE_DIGITS ||
+    digits.length > MAX_PHONE_DIGITS
+  ) {
+    return null;
+  }
+  return `${trimmed.startsWith("+") ? "+" : ""}${digits}`;
+}
+
+export function safeWhatsappNumber(value: unknown): string | null {
+  const normalized = safePhoneNumber(value);
+  return normalized?.replace(/^\+/, "") ?? null;
+}
+
+export function safePhoneHref(value: unknown): string | null {
+  const number = safePhoneNumber(value);
+  return number ? `tel:${number}` : null;
+}
+
+export function safeWhatsappHref(value: unknown): string | null {
+  const number = safeWhatsappNumber(value);
+  return number ? `https://wa.me/${number}` : null;
+}
+
+const optionalHttpsUrlSchema = z
   .string()
   .nullable()
   .optional()
-  .refine((value) => value == null || value.trim() === "" || parsedHttpUrl(value) !== null, "Use an http:// or https:// URL");
+  .refine(
+    (value) =>
+      value == null ||
+      value.trim() === "" ||
+      parsedHttpsUrl(value) !== null,
+    "Use a valid https:// URL",
+  );
 
-export const websiteUrlSchema = httpUrlSchema;
+const optionalPhoneNumberSchema = z
+  .string()
+  .nullable()
+  .optional()
+  .refine(
+    (value) =>
+      value == null ||
+      value.trim() === "" ||
+      safePhoneNumber(value) !== null,
+    "Use a phone number with 7 to 15 digits",
+  );
 
-export const instagramUrlSchema = httpUrlSchema.refine(
-    (value) => value == null || value.trim() === "" || safeSocialUrl(value, "instagram") !== null,
-    "Use an Instagram URL",
+export const websiteUrlSchema = optionalHttpsUrlSchema;
+
+export const instagramUrlSchema = optionalHttpsUrlSchema.refine(
+  (value) =>
+    value == null ||
+    value.trim() === "" ||
+    safeSocialUrl(value, "instagram") !== null,
+  "Use an HTTPS Instagram URL",
 );
 
-export const facebookUrlSchema = httpUrlSchema.refine(
-  (value) => value == null || value.trim() === "" || safeSocialUrl(value, "facebook") !== null,
-  "Use a Facebook URL",
+export const facebookUrlSchema = optionalHttpsUrlSchema.refine(
+  (value) =>
+    value == null ||
+    value.trim() === "" ||
+    safeSocialUrl(value, "facebook") !== null,
+  "Use an HTTPS Facebook URL",
 );
+
+export const phoneNumberSchema = optionalPhoneNumberSchema;
+export const whatsappNumberSchema = optionalPhoneNumberSchema;
+
+export interface BusinessContactFormInput {
+  phone?: string | null;
+  website?: string | null;
+  instagramUrl?: string | null;
+  facebookUrl?: string | null;
+  whatsappNumber?: string | null;
+}
+
+/** Blank optional form values become null, and phone values use safe storage formats. */
+export function normalizeBusinessContactFields<
+  T extends BusinessContactFormInput,
+>(values: T): T {
+  const blankToNull = (value: string | null | undefined) =>
+    value?.trim() || null;
+  return {
+    ...values,
+    phone: safePhoneNumber(values.phone),
+    website: blankToNull(values.website),
+    instagramUrl: blankToNull(values.instagramUrl),
+    facebookUrl: blankToNull(values.facebookUrl),
+    whatsappNumber: safeWhatsappNumber(values.whatsappNumber),
+  } as T;
+}

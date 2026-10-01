@@ -3,17 +3,21 @@ const SOCIAL_HOSTS = {
   facebook: new Set(["facebook.com", "fb.com", "m.facebook.com"]),
 } as const;
 
-export class InvalidBusinessUrlError extends Error {
+const PHONE_PATTERN = /^\+?[0-9 ().-]+$/;
+const MIN_PHONE_DIGITS = 7;
+const MAX_PHONE_DIGITS = 15;
+
+export class InvalidBusinessContactError extends Error {
   readonly status = 400;
-  readonly code = "INVALID_BUSINESS_URL";
+  readonly code = "INVALID_BUSINESS_CONTACT";
 
   constructor(message: string) {
     super(message);
-    this.name = "InvalidBusinessUrlError";
+    this.name = "InvalidBusinessContactError";
   }
 }
 
-function normalizeHttpUrl(
+function normalizeHttpsUrl(
   value: string | null | undefined,
   label: string,
 ): string | null | undefined {
@@ -25,22 +29,41 @@ function normalizeHttpUrl(
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new InvalidBusinessUrlError(
-      `${label} must be a valid http:// or https:// URL.`,
-    );
+    throw new InvalidBusinessContactError(`${label} must be a valid HTTPS URL.`);
   }
 
   if (
-    !["http:", "https:"].includes(parsed.protocol) ||
+    parsed.protocol !== "https:" ||
     !parsed.hostname ||
     parsed.username ||
     parsed.password
   ) {
-    throw new InvalidBusinessUrlError(
-      `${label} must be a valid http:// or https:// URL.`,
-    );
+    throw new InvalidBusinessContactError(`${label} must be a valid HTTPS URL.`);
   }
   return parsed.toString();
+}
+
+function normalizePhoneNumber(
+  value: string | null | undefined,
+  label: string,
+  keepPlus: boolean,
+): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const digits = trimmed.replace(/\D/g, "");
+  if (
+    !PHONE_PATTERN.test(trimmed) ||
+    digits.length < MIN_PHONE_DIGITS ||
+    digits.length > MAX_PHONE_DIGITS
+  ) {
+    throw new InvalidBusinessContactError(
+      `${label} must contain 7 to 15 digits and only standard phone punctuation.`,
+    );
+  }
+
+  return `${keepPlus && trimmed.startsWith("+") ? "+" : ""}${digits}`;
 }
 
 function normalizeSocialUrl(
@@ -48,13 +71,13 @@ function normalizeSocialUrl(
   network: keyof typeof SOCIAL_HOSTS,
   label: string,
 ): string | null | undefined {
-  const normalized = normalizeHttpUrl(value, label);
+  const normalized = normalizeHttpsUrl(value, label);
   if (!normalized) return normalized;
 
   const parsed = new URL(normalized);
   const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
-  if (!SOCIAL_HOSTS[network].has(hostname)) {
-    throw new InvalidBusinessUrlError(
+  if (parsed.port || !SOCIAL_HOSTS[network].has(hostname)) {
+    throw new InvalidBusinessContactError(
       `${label} must use an official ${label.toLowerCase()} URL.`,
     );
   }
@@ -65,12 +88,14 @@ export interface BusinessUrlFields {
   website?: string | null;
   instagramUrl?: string | null;
   facebookUrl?: string | null;
+  phone?: string | null;
+  whatsappNumber?: string | null;
 }
 
 /**
- * Normalize links when they enter the API, then defensively filter them again
- * on public rendering. This prevents unsafe schemes from new writes while
- * preserving existing historical rows without destructive data cleanup.
+ * Normalize links and numbers when they enter the API, then defensively filter
+ * them again on public rendering. This prevents unsafe values from new writes
+ * while safely handling historical rows until the cleanup command is run.
  */
 export function normalizeBusinessUrls<T extends BusinessUrlFields>(
   input: T,
@@ -78,7 +103,7 @@ export function normalizeBusinessUrls<T extends BusinessUrlFields>(
   return {
     ...input,
     ...(input.website !== undefined
-      ? { website: normalizeHttpUrl(input.website, "Website") }
+      ? { website: normalizeHttpsUrl(input.website, "Website") }
       : {}),
     ...(input.instagramUrl !== undefined
       ? {
@@ -98,12 +123,24 @@ export function normalizeBusinessUrls<T extends BusinessUrlFields>(
           ),
         }
       : {}),
+    ...(input.phone !== undefined
+      ? { phone: normalizePhoneNumber(input.phone, "Phone", true) }
+      : {}),
+    ...(input.whatsappNumber !== undefined
+      ? {
+          whatsappNumber: normalizePhoneNumber(
+            input.whatsappNumber,
+            "WhatsApp number",
+            false,
+          ),
+        }
+      : {}),
   } as T;
 }
 
 export function safePublicHttpUrl(value: string | null): string | null {
   try {
-    return normalizeHttpUrl(value, "Website") ?? null;
+    return normalizeHttpsUrl(value, "Website") ?? null;
   } catch {
     return null;
   }
@@ -124,4 +161,53 @@ export function safePublicSocialUrl(
   } catch {
     return null;
   }
+}
+
+export function safePublicPhoneNumber(value: string | null): string | null {
+  try {
+    return normalizePhoneNumber(value, "Phone", true) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function safePublicWhatsappNumber(value: string | null): string | null {
+  try {
+    return normalizePhoneNumber(value, "WhatsApp number", false) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export type InvalidLegacyBusinessUrls = Partial<
+  Pick<BusinessUrlFields, "website" | "instagramUrl" | "facebookUrl">
+>;
+
+export interface LegacyBusinessUrlValues {
+  website: string | null;
+  instagramUrl: string | null;
+  facebookUrl: string | null;
+}
+
+/** Return only invalid persisted URL fields, leaving valid values untouched. */
+export function invalidLegacyBusinessUrls(
+  input: LegacyBusinessUrlValues,
+): InvalidLegacyBusinessUrls {
+  const invalid: InvalidLegacyBusinessUrls = {};
+  if (input.website !== null && safePublicHttpUrl(input.website) === null) {
+    invalid.website = null;
+  }
+  if (
+    input.instagramUrl !== null &&
+    safePublicSocialUrl(input.instagramUrl, "instagram") === null
+  ) {
+    invalid.instagramUrl = null;
+  }
+  if (
+    input.facebookUrl !== null &&
+    safePublicSocialUrl(input.facebookUrl, "facebook") === null
+  ) {
+    invalid.facebookUrl = null;
+  }
+  return invalid;
 }

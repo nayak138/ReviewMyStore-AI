@@ -12,7 +12,9 @@ import {
 import { AIGenerationError, generateReviewText } from "./aiService";
 import {
   safePublicHttpUrl,
+  safePublicPhoneNumber,
   safePublicSocialUrl,
+  safePublicWhatsappNumber,
 } from "./businessUrlValidation";
 import { logger } from "../lib/logger";
 import { logScanEvent, type RequestMeta } from "./scanEventService";
@@ -278,11 +280,11 @@ export async function getPublicReviewPage(
       name: business.name,
       category: business.category,
       address: business.address,
-      phone: business.phone,
+      phone: safePublicPhoneNumber(business.phone),
       website: safePublicHttpUrl(business.website),
       instagramUrl: safePublicSocialUrl(business.instagramUrl, "instagram"),
       facebookUrl: safePublicSocialUrl(business.facebookUrl, "facebook"),
-      whatsappNumber: business.whatsappNumber,
+      whatsappNumber: safePublicWhatsappNumber(business.whatsappNumber),
       googleRating: business.googleRating,
       googleReviewCount: business.googleReviewCount,
       // Prefer the cached Google Places photo, then use a live Places lookup

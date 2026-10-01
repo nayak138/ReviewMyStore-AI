@@ -31,7 +31,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { downloadVCard } from "@/lib/vcard";
-import { safeHttpUrl, safeSocialUrl } from "@/lib/urlValidation";
+import {
+  safeHttpsUrl,
+  safePhoneHref,
+  safePhoneNumber,
+  safeSocialUrl,
+  safeWhatsappHref,
+} from "@/lib/urlValidation";
 import { objectUrl } from "@/lib/imageUtils";
 import { isRtlLanguage } from "@/lib/languages";
 import { getReviewPageStrings } from "@/lib/reviewPageTranslations";
@@ -353,16 +359,15 @@ export default function CustomerReview() {
   const experienceKeywords = keywords.filter((keyword) => keyword.category === KeywordCategory.EXPERIENCE);
   const hasGenerated = reviewText !== null;
   const canGenerateMore = remaining === null || remaining > 0;
-  const whatsappHref = business.whatsappNumber ? `https://wa.me/${business.whatsappNumber.replace(/[^0-9]/g, "")}` : null;
+  const whatsappHref = safeWhatsappHref(business.whatsappNumber);
   const directionsHref = business.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.address)}`
     : null;
-  const websiteHref = safeHttpUrl(business.website);
+  const websiteHref = safeHttpsUrl(business.website);
   const instagramHref = safeSocialUrl(business.instagramUrl, "instagram");
   const facebookHref = safeSocialUrl(business.facebookUrl, "facebook");
-  const phoneHref = business.phone?.trim()
-    ? `tel:${business.phone.replace(/[^0-9+*#;,.()-]/g, "")}`
-    : null;
+  const phoneNumber = safePhoneNumber(business.phone);
+  const phoneHref = safePhoneHref(business.phone);
   const headerImage = objectUrl(business.headerImageUrl);
 
   type SocialLink =
@@ -583,7 +588,7 @@ export default function CustomerReview() {
               </Button>
             )}
             {(phoneHref || business.address || websiteHref) && (
-              <Button variant="outline" size="sm" className="h-11 w-full min-w-0 rounded-full border-[#cbd8f5] bg-[#e4ecff] px-3 text-xs font-semibold text-[#20345f] hover:bg-[#d8e4ff] dark:border-white/15 dark:bg-[#172548] dark:text-slate-100 dark:hover:bg-[#21345f] sm:w-auto sm:px-4 sm:text-sm" onClick={() => { trackCustomerAction("CONTACT_SAVED"); downloadVCard({ name: business.name, phone: business.phone, address: business.address, website: websiteHref }); }}>
+              <Button variant="outline" size="sm" className="h-11 w-full min-w-0 rounded-full border-[#cbd8f5] bg-[#e4ecff] px-3 text-xs font-semibold text-[#20345f] hover:bg-[#d8e4ff] dark:border-white/15 dark:bg-[#172548] dark:text-slate-100 dark:hover:bg-[#21345f] sm:w-auto sm:px-4 sm:text-sm" onClick={() => { trackCustomerAction("CONTACT_SAVED"); downloadVCard({ name: business.name, phone: phoneNumber, address: business.address, website: websiteHref }); }}>
                 <IdCard className="mr-1.5 h-4 w-4 text-[#5b83ff]" aria-hidden="true" />Save Contact
               </Button>
             )}

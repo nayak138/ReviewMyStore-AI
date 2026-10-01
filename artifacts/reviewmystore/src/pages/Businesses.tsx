@@ -61,7 +61,14 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { cn } from "@/lib/utils";
-import { facebookUrlSchema, instagramUrlSchema, websiteUrlSchema } from "@/lib/urlValidation";
+import {
+  facebookUrlSchema,
+  instagramUrlSchema,
+  normalizeBusinessContactFields,
+  phoneNumberSchema,
+  websiteUrlSchema,
+  whatsappNumberSchema,
+} from "@/lib/urlValidation";
 import { useTeamAccess } from "@/hooks/use-team-access";
 
 const businessSchema = z.object({
@@ -70,11 +77,11 @@ const businessSchema = z.object({
   googlePlaceId: z.string().nullable().optional(),
   slug: z.string().min(2, "Slug is required").regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers, and hyphens only"),
   address: z.string().nullable().optional(),
-  phone: z.string().nullable().optional(),
+  phone: phoneNumberSchema,
   website: websiteUrlSchema,
   instagramUrl: instagramUrlSchema,
   facebookUrl: facebookUrlSchema,
-  whatsappNumber: z.string().nullable().optional(),
+  whatsappNumber: whatsappNumberSchema,
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
   googleRating: z.number().nullable().optional(),
@@ -334,7 +341,10 @@ export default function Businesses() {
       });
       return;
     }
-    const payload = { ...values, defaultLanguage: values.defaultLanguage as SupportedLanguage | undefined };
+    const payload = {
+      ...normalizeBusinessContactFields(values),
+      defaultLanguage: values.defaultLanguage as SupportedLanguage | undefined,
+    };
     if (isEditModalOpen && editingBusiness) {
       updateBusiness.mutate({ id: editingBusiness.id, data: payload });
     } else {

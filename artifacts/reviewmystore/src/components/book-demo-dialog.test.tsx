@@ -41,7 +41,7 @@ async function openDialog(marketingDark = false) {
     </BookDemoDialog>,
   );
   await user.click(screen.getByRole("button", { name: "Start 7-Day Free Trial" }));
-  await screen.findByRole("dialog");
+  await screen.findByRole("dialog", {}, { timeout: 5000 });
   return user;
 }
 

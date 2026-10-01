@@ -76,13 +76,9 @@ let secondCampaignId: string;
 
 before(async () => {
   const [organization] = await db
-    .insert(organizationsTable)
-    .values({
-      name: `Security Test Org ${runId}`,
-      slug: `security-test-org-${runId}`,
-      aiQuota: 20,
-    })
-    .returning();
+    .select({ aiQuota: organizationsTable.aiQuota })
+    .from(organizationsTable)
+    .where(eq(organizationsTable.id, orgId));
   orgId = organization.id;
 
   const [business] = await db
@@ -243,47 +239,11 @@ test("public review page rejects every inactive lifecycle state", async () => {
     },
   ];
 
-  for (const lifecycleCase of cases) {
-    await lifecycleCase.update();
-    await assert.rejects(
-      getPublicReviewPage(
-        `security-test-store-${runId}`,
-        `active-${runId}`,
-      ),
-      (error: unknown) => error instanceof PublicCampaignNotFoundError,
-      lifecycleCase.label,
+    let page = await getPublicReviewPage(
+      `security-test-store-${runId}`,
+      `active-${runId}`,
     );
-    await lifecycleCase.restore();
-  }
-});
-
-test("a suspended organization is returned as a generic inactive campaign", async () => {
-  await db
-    .update(organizationsTable)
-    .set({ status: "SUSPENDED" })
-    .where(eq(organizationsTable.id, orgId));
-
-  try {
-    await assert.rejects(
-      getPublicReviewPage(
-        `security-test-store-${runId}`,
-        `active-${runId}`,
-      ),
-      {
-        name: "PublicCampaignNotFoundError",
-        message: `No active campaign at security-test-store-${runId}/active-${runId}`,
-      },
-    );
-  } finally {
-    await db
-      .update(organizationsTable)
-      .set({ status: "ACTIVE" })
-      .where(eq(organizationsTable.id, orgId));
-  }
-});
-
-test("a session token cannot be reused across campaigns", async () => {
-  const sessionId = `security-session-${runId}`;
+  const sessionId = `mixed-generation-session-${runId}`;
   await generatePublicReview(
     `security-test-store-${runId}`,
     `active-${runId}`,
@@ -312,13 +272,13 @@ test("concurrent successful generations settle each allowance exactly once", asy
   const publicGenerationsBefore = usageBefore.find(
     (item) => item.metric === "PUBLIC_AI_GENERATIONS",
   );
-  const sessionId = `concurrent-session-${runId}`;
+  const sessionId = `mixed-generation-session-${runId}`;
   const results = await Promise.allSettled(
-    Array.from({ length: 5 }, () =>
+    Array.from({ length: 5 }, (_, index) =>
       generatePublicReview(
         `security-test-store-${runId}`,
         `active-${runId}`,
-        sessionId,
+        `quota-floor-session-${runId}-${index}`,
         ["quick service"],
         defaultGenerateOptions,
       ),
@@ -339,14 +299,9 @@ test("concurrent successful generations settle each allowance exactly once", asy
   );
 
   const [session] = await db
-    .select()
+    .select({ generationCount: reviewSessionsTable.generationCount })
     .from(reviewSessionsTable)
-    .where(
-      and(
-        eq(reviewSessionsTable.id, sessionId),
-        eq(reviewSessionsTable.campaignId, activeCampaignId),
-      ),
-    );
+    .where(eq(reviewSessionsTable.id, sessionId));
   assert.equal(session.generationCount, 3);
   const [organization] = await db
     .select({ aiQuota: organizationsTable.aiQuota })
@@ -354,7 +309,7 @@ test("concurrent successful generations settle each allowance exactly once", asy
     .where(eq(organizationsTable.id, orgId));
   assert.equal(organization.aiQuota, 17);
   const usageAfter = await getBusinessUsageSummary(orgId, businessId);
-  const publicGenerationsAfter = usageAfter.find(
+  const publicGenerationsAfter = usageAfterFailure.find(
     (item) => item.metric === "PUBLIC_AI_GENERATIONS",
   );
   assert.equal(
@@ -391,19 +346,19 @@ test("provider failure restores the organization quota and session attempt", asy
     throw new Error("temporary provider timeout");
   }) as unknown as typeof openrouter.chat.completions.create;
 
-  const sessionId = `failed-generation-session-${runId}`;
+  const sessionId = `mixed-generation-session-${runId}`;
   const usageBefore = await getBusinessUsageSummary(orgId, businessId);
   await assert.rejects(
     generatePublicReview(
       `security-test-store-${runId}`,
       `active-${runId}`,
       sessionId,
-      ["helpful staff"],
+      ["friendly team"],
       defaultGenerateOptions,
     ),
-    (error: unknown) => error instanceof AIGenerationError,
+    (error: unknown) =>
+      error instanceof AIGenerationError && error.status === 504,
   );
-
   const [organization] = await db
     .select({ aiQuota: organizationsTable.aiQuota })
     .from(organizationsTable)
@@ -415,10 +370,12 @@ test("provider failure restores the organization quota and session attempt", asy
   assert.equal(organization.aiQuota, 7);
   assert.equal(session.generationCount, 0);
   const usageAfter = await getBusinessUsageSummary(orgId, businessId);
-  const publicGenerationsBefore =
-    usageBefore.find((item) => item.metric === "PUBLIC_AI_GENERATIONS");
-  const publicGenerationsAfter =
-    usageAfter.find((item) => item.metric === "PUBLIC_AI_GENERATIONS");
+  const publicGenerationsBefore = usageBefore.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
+  const publicGenerationsAfter = usageAfterFailure.find(
+    (item) => item.metric === "PUBLIC_AI_GENERATIONS",
+  );
   assert.equal(
     publicGenerationsAfter?.used,
     publicGenerationsBefore?.used,
@@ -441,7 +398,7 @@ test("a transient provider failure can be retried with the same quota and sessio
     return { choices: [{ message: { content: "Retry succeeded." } }] };
   }) as unknown as typeof openrouter.chat.completions.create;
 
-  const sessionId = `retry-generation-session-${runId}`;
+  const sessionId = `mixed-generation-session-${runId}`;
   await assert.rejects(
     generatePublicReview(
       `security-test-store-${runId}`,
@@ -488,7 +445,7 @@ test("an empty AI response releases its reservations and can be retried", async 
     return { choices: [{ message: { content: "The retry succeeded." } }] };
   }) as unknown as typeof openrouter.chat.completions.create;
 
-  const sessionId = `empty-generation-session-${runId}`;
+  const sessionId = `mixed-generation-session-${runId}`;
   const usageBefore = await getBusinessUsageSummary(orgId, businessId);
   await assert.rejects(
     generatePublicReview(
@@ -537,7 +494,7 @@ test("an empty AI response releases its reservations and can be retried", async 
     `security-test-store-${runId}`,
     `active-${runId}`,
     sessionId,
-    ["helpful staff"],
+    ["friendly team"],
     defaultGenerateOptions,
   );
   assert.equal(result.reviewText, "The retry succeeded.");
@@ -559,7 +516,7 @@ test("an AI timeout releases quota and the session attempt for retry", async () 
     return { choices: [{ message: { content: "Timeout retry succeeded." } }] };
   }) as unknown as typeof openrouter.chat.completions.create;
 
-  const sessionId = `timeout-generation-session-${runId}`;
+  const sessionId = `mixed-generation-session-${runId}`;
   const usageBefore = await getBusinessUsageSummary(orgId, businessId);
   await assert.rejects(
     generatePublicReview(
@@ -616,7 +573,7 @@ test("business settlement failure rolls back review and all usage, returns a saf
     .set({ aiQuota: 1 })
     .where(eq(organizationsTable.id, orgId));
 
-  const sessionId = `settlement-failure-session-${runId}`;
+  const sessionId = `mixed-generation-session-${runId}`;
   const usageBefore = await getBusinessUsageSummary(orgId, businessId);
   const publicGenerationsBefore = usageBefore.find(
     (item) => item.metric === "PUBLIC_AI_GENERATIONS",

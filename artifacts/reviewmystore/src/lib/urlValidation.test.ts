@@ -1,17 +1,76 @@
 import { describe, expect, it } from "vitest";
-import { safeHttpUrl, safeSocialUrl } from "./urlValidation";
+import {
+  facebookUrlSchema,
+  instagramUrlSchema,
+  normalizeBusinessContactFields,
+  phoneNumberSchema,
+  safeHttpsUrl,
+  safePhoneHref,
+  safePhoneNumber,
+  safeSocialUrl,
+  safeWhatsappHref,
+  safeWhatsappNumber,
+  websiteUrlSchema,
+  whatsappNumberSchema,
+} from "./urlValidation";
 
 describe("public URL validation", () => {
-  it("allows only http and https website URLs", () => {
-    expect(safeHttpUrl("https://example.com")).toBe("https://example.com/");
-    expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
-    expect(safeHttpUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
+  it("allows only HTTPS website URLs", () => {
+    expect(safeHttpsUrl("https://example.com")).toBe("https://example.com/");
+    expect(safeHttpsUrl("http://example.com")).toBeNull();
+    expect(safeHttpsUrl("//example.com")).toBeNull();
+    expect(safeHttpsUrl("javascript:alert(1)")).toBeNull();
+    expect(safeHttpsUrl("https://user:password@example.com")).toBeNull();
+    expect(websiteUrlSchema.safeParse("http://example.com").success).toBe(false);
   });
 
-  it("restricts social links to their expected hosts", () => {
-    expect(safeSocialUrl("https://www.instagram.com/example", "instagram")).toBe("https://www.instagram.com/example");
+  it("restricts social links to their expected HTTPS hosts", () => {
+    expect(safeSocialUrl("https://www.instagram.com/example", "instagram")).toBe(
+      "https://www.instagram.com/example",
+    );
+    expect(safeSocialUrl("http://instagram.com/example", "instagram")).toBeNull();
     expect(safeSocialUrl("https://evil.example/instagram", "instagram")).toBeNull();
-    expect(safeSocialUrl("https://www.facebook.com/example", "facebook")).toBe("https://www.facebook.com/example");
+    expect(safeSocialUrl("https://instagram.com:444/example", "instagram")).toBeNull();
+    expect(safeSocialUrl("https://www.facebook.com/example", "facebook")).toBe(
+      "https://www.facebook.com/example",
+    );
     expect(safeSocialUrl("https://instagram.com/example", "facebook")).toBeNull();
+    expect(instagramUrlSchema.safeParse("https://instagram.com.evil.test/x").success).toBe(false);
+    expect(facebookUrlSchema.safeParse("http://facebook.com/example").success).toBe(false);
+  });
+
+  it("normalizes only safe phone and WhatsApp link destinations", () => {
+    expect(safePhoneNumber(" +1 (415) 555-0123 ")).toBe("+14155550123");
+    expect(safePhoneHref("+1 (415) 555-0123")).toBe("tel:+14155550123");
+    expect(safeWhatsappNumber("+1 (415) 555-0123")).toBe("14155550123");
+    expect(safeWhatsappHref("+1 (415) 555-0123")).toBe(
+      "https://wa.me/14155550123",
+    );
+
+    for (const invalid of ["tel:5551234567", "123-ABC-4567", "123456", "1".repeat(16)]) {
+      expect(safePhoneNumber(invalid)).toBeNull();
+      expect(safePhoneHref(invalid)).toBeNull();
+      expect(safeWhatsappHref(invalid)).toBeNull();
+      expect(phoneNumberSchema.safeParse(invalid).success).toBe(false);
+      expect(whatsappNumberSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
+  it("converts blank form contact values to null and normalizes valid numbers", () => {
+    expect(
+      normalizeBusinessContactFields({
+        phone: " (415) 555-0123 ",
+        website: "",
+        instagramUrl: null,
+        facebookUrl: "",
+        whatsappNumber: "+1 (415) 555-0123",
+      }),
+    ).toEqual({
+      phone: "4155550123",
+      website: null,
+      instagramUrl: null,
+      facebookUrl: null,
+      whatsappNumber: "14155550123",
+    });
   });
 });

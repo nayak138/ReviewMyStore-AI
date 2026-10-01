@@ -1,47 +1,147 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { CreateBusinessBody, UpdateBusinessBody } from "@workspace/api-zod";
 import {
-  InvalidBusinessUrlError,
+  InvalidBusinessContactError,
+  invalidLegacyBusinessUrls,
   normalizeBusinessUrls,
   safePublicHttpUrl,
+  safePublicPhoneNumber,
   safePublicSocialUrl,
+  safePublicWhatsappNumber,
 } from "./businessUrlValidation";
 
-test("normalizes valid website and social profile URLs", () => {
+test("normalizes valid contact URLs and phone numbers", () => {
   assert.deepEqual(
     normalizeBusinessUrls({
       website: " https://example.com/contact ",
       instagramUrl: "https://www.instagram.com/example",
       facebookUrl: "https://fb.com/example",
+      phone: " +1 (415) 555-0123 ",
+      whatsappNumber: "+1 (415) 555-0123",
     }),
     {
       website: "https://example.com/contact",
       instagramUrl: "https://www.instagram.com/example",
       facebookUrl: "https://fb.com/example",
+      phone: "+14155550123",
+      whatsappNumber: "14155550123",
     },
   );
 });
 
-test("rejects unsafe schemes, credentialed URLs, and social lookalikes", () => {
+test("rejects unsafe URL schemes, protocol-relative URLs, credentials, and social lookalikes", () => {
+  for (const website of [
+    "http://example.com",
+    "javascript:alert(1)",
+    "//example.com/path",
+    "https://owner:secret@example.com",
+    "https://",
+    "https://exa mple.com",
+  ]) {
+    assert.throws(
+      () => normalizeBusinessUrls({ website }),
+      InvalidBusinessContactError,
+      website,
+    );
+  }
+
+  for (const instagramUrl of [
+    "http://instagram.com/example",
+    "https://instagram.com.evil.test/x",
+    "https://instagram.com:444/example",
+  ]) {
+    assert.throws(
+      () => normalizeBusinessUrls({ instagramUrl }),
+      InvalidBusinessContactError,
+      instagramUrl,
+    );
+  }
+
   assert.throws(
-    () => normalizeBusinessUrls({ website: "javascript:alert(1)" }),
-    InvalidBusinessUrlError,
-  );
-  assert.throws(
-    () =>
-      normalizeBusinessUrls({ website: "https://owner:secret@example.com" }),
-    InvalidBusinessUrlError,
-  );
-  assert.throws(
-    () =>
-      normalizeBusinessUrls({
-        instagramUrl: "https://instagram.com.evil.test/x",
-      }),
-    InvalidBusinessUrlError,
+    () => normalizeBusinessUrls({ facebookUrl: "https://notfacebook.com/x" }),
+    InvalidBusinessContactError,
   );
 });
 
-test("filters unsafe legacy links before public rendering", () => {
+test("normalizes phone and WhatsApp values only when safely dialable", () => {
+  assert.throws(
+    () => normalizeBusinessUrls({ phone: "javascript:alert(1)" }),
+    InvalidBusinessContactError,
+  );
+  assert.throws(
+    () => normalizeBusinessUrls({ phone: "123-ABC-4567" }),
+    InvalidBusinessContactError,
+  );
+  assert.throws(
+    () => normalizeBusinessUrls({ phone: "123456" }),
+    InvalidBusinessContactError,
+  );
+  assert.throws(
+    () => normalizeBusinessUrls({ whatsappNumber: "1".repeat(16) }),
+    InvalidBusinessContactError,
+  );
+  assert.equal(safePublicPhoneNumber(" +1 (415) 555-0123 "), "+14155550123");
+  assert.equal(safePublicPhoneNumber("tel:5551234567"), null);
+  assert.equal(
+    safePublicWhatsappNumber("+1 (415) 555-0123"),
+    "14155550123",
+  );
+  assert.equal(safePublicWhatsappNumber("abc 415 555 0123"), null);
+});
+
+test("generated create and update contracts reject unsafe links and numbers", () => {
+  const createBase = { name: "Store", category: "Retail", slug: "store" };
+  assert.equal(
+    CreateBusinessBody.safeParse({
+      ...createBase,
+      website: "https://example.com",
+      instagramUrl: "https://www.instagram.com/store",
+      facebookUrl: "https://fb.com/store",
+      phone: "+1 (415) 555-0123",
+      whatsappNumber: "+1 (415) 555-0123",
+    }).success,
+    true,
+  );
+  assert.equal(
+    CreateBusinessBody.safeParse({
+      ...createBase,
+      website: "http://example.com",
+    }).success,
+    false,
+  );
+  assert.equal(
+    CreateBusinessBody.safeParse({
+      ...createBase,
+      instagramUrl: "https://instagram.com.evil.test/store",
+    }).success,
+    false,
+  );
+  assert.equal(
+    CreateBusinessBody.safeParse({
+      ...createBase,
+      phone: "123-ABC-4567",
+    }).success,
+    false,
+  );
+
+  assert.equal(
+    UpdateBusinessBody.safeParse({ website: "//example.com" }).success,
+    false,
+  );
+  assert.equal(
+    UpdateBusinessBody.safeParse({ facebookUrl: "http://facebook.com/store" })
+      .success,
+    false,
+  );
+  assert.equal(
+    UpdateBusinessBody.safeParse({ whatsappNumber: "call-me" }).success,
+    false,
+  );
+});
+
+test("public rendering filters legacy contact values and keeps valid HTTPS URLs", () => {
+  assert.equal(safePublicHttpUrl("http://example.com"), null);
   assert.equal(safePublicHttpUrl("data:text/html,unsafe"), null);
   assert.equal(
     safePublicSocialUrl("https://facebook.com.evil.test/business", "facebook"),
@@ -51,4 +151,33 @@ test("filters unsafe legacy links before public rendering", () => {
     safePublicSocialUrl("https://m.instagram.com/business", "instagram"),
     "https://m.instagram.com/business",
   );
+});
+
+test("legacy URL cleanup only nulls invalid website and social fields", () => {
+  const valid = {
+    website: "https://example.com/keep?ref=profile",
+    instagramUrl: "https://www.instagram.com/example",
+    facebookUrl: "https://fb.com/example",
+  };
+  assert.deepEqual(invalidLegacyBusinessUrls(valid), {});
+  assert.deepEqual(
+    invalidLegacyBusinessUrls({
+      website: "http://unsafe.example",
+      instagramUrl: "//instagram.com/example",
+      facebookUrl: "https://facebook.com.evil.test/example",
+    }),
+    { website: null, instagramUrl: null, facebookUrl: null },
+  );
+  const cleaned = {
+    ...valid,
+    ...invalidLegacyBusinessUrls({
+      website: "http://unsafe.example",
+      instagramUrl: "javascript:alert(1)",
+      facebookUrl: "https://facebook.com.evil.test/example",
+    }),
+  };
+  assert.deepEqual(invalidLegacyBusinessUrls(cleaned), {});
+  assert.equal(cleaned.website, null);
+  assert.equal(cleaned.instagramUrl, null);
+  assert.equal(cleaned.facebookUrl, null);
 });

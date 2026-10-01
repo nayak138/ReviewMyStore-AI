@@ -31,6 +31,7 @@ import {
   updateBusiness,
   withDerivedBusinessSubscriptionStatus,
 } from "../services/businessService";
+import { InvalidBusinessContactError } from "../services/businessUrlValidation";
 import { businessForViewer } from "../services/businessResponse";
 import { getDashboardSummary } from "../services/dashboardService";
 import { getBusinessAnalytics } from "../services/businessAnalyticsService";
@@ -170,6 +171,14 @@ router.post("/businesses", requireAuth, async (req, res) => {
     });
     res.status(201).json(CreateBusinessResponse.parse(business));
   } catch (err) {
+    if (err instanceof InvalidBusinessContactError) {
+      res.status(400).json({
+        success: false,
+        code: err.code,
+        message: err.message,
+      });
+      return;
+    }
     if (err instanceof DuplicateBusinessPlaceError) {
       res.status(409).json({
         success: false,
@@ -235,6 +244,14 @@ router.patch("/businesses/:id", requireAuth, async (req, res) => {
     );
     res.json(UpdateBusinessResponse.parse(business));
   } catch (err) {
+    if (err instanceof InvalidBusinessContactError) {
+      res.status(400).json({
+        success: false,
+        code: err.code,
+        message: err.message,
+      });
+      return;
+    }
     if (err instanceof InvalidBusinessRenewalDateError) {
       res.status(400).json({
         success: false,
