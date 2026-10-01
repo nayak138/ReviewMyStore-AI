@@ -18,6 +18,7 @@ import {
   Loader2,
   Star,
   Settings2,
+  Filter,
 } from "lucide-react";
 import { 
   useListBusinesses,
@@ -34,6 +35,8 @@ import {
   type PlaceAutocompleteSuggestion,
   type SupportedLanguage,
   type BusinessSubscriptionStatus,
+  type BusinessSubscriptionPeriod,
+  type BusinessSubscriptionPlan,
 } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
@@ -44,6 +47,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BusinessSearch } from "@/components/business-search";
 import {
   BusinessSettingsDialog,
@@ -119,6 +123,15 @@ export default function Businesses() {
   const [subscriptionStatusFilter, setSubscriptionStatusFilter] = useState<
     "ALL" | BusinessSubscriptionStatus
   >("ALL");
+  const [subscriptionPlanFilter, setSubscriptionPlanFilter] = useState<
+    "ALL" | BusinessSubscriptionPlan
+  >("ALL");
+  const [subscriptionPeriodFilter, setSubscriptionPeriodFilter] = useState<
+    "ALL" | BusinessSubscriptionPeriod
+  >("ALL");
+  const [renewalDateFrom, setRenewalDateFrom] = useState("");
+  const [renewalDateTo, setRenewalDateTo] = useState("");
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   // Create-flow only: "search" = Google Places lookup, "form" = confirm/edit details
   const [createStep, setCreateStep] = useState<"search" | "form">("search");
@@ -370,6 +383,20 @@ export default function Businesses() {
   if (!isSignedIn) return <Redirect to="/sign-in" />;
 
   const businesses = data?.businesses || [];
+  const activeFilterCount =
+    Number(subscriptionPlanFilter !== "ALL") +
+    Number(subscriptionStatusFilter !== "ALL") +
+    Number(subscriptionPeriodFilter !== "ALL") +
+    Number(Boolean(renewalDateFrom || renewalDateTo));
+  const hasInvalidRenewalDateRange =
+    Boolean(renewalDateFrom && renewalDateTo && renewalDateFrom > renewalDateTo);
+  const clearFilters = () => {
+    setSubscriptionPlanFilter("ALL");
+    setSubscriptionStatusFilter("ALL");
+    setSubscriptionPeriodFilter("ALL");
+    setRenewalDateFrom("");
+    setRenewalDateTo("");
+  };
   const filteredBusinesses = businesses.filter((business) => {
     const matchesSearch =
       business.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -377,16 +404,28 @@ export default function Businesses() {
     const matchesSubscriptionStatus =
       subscriptionStatusFilter === "ALL" ||
       business.subscriptionStatus === subscriptionStatusFilter;
-    return matchesSearch && matchesSubscriptionStatus;
+    const matchesSubscriptionPlan =
+      subscriptionPlanFilter === "ALL" ||
+      business.subscriptionPlan === subscriptionPlanFilter;
+    const matchesSubscriptionPeriod =
+      subscriptionPeriodFilter === "ALL" ||
+      business.subscriptionPeriod === subscriptionPeriodFilter;
+    const matchesRenewalDate =
+      (!renewalDateFrom && !renewalDateTo) ||
+      (!!business.renewalDate &&
+        (!renewalDateFrom || business.renewalDate >= renewalDateFrom) &&
+        (!renewalDateTo || business.renewalDate <= renewalDateTo));
+    return (
+      matchesSearch &&
+      matchesSubscriptionStatus &&
+      matchesSubscriptionPlan &&
+      matchesSubscriptionPeriod &&
+      matchesRenewalDate &&
+      !hasInvalidRenewalDateRange
+    );
   });
 
   const activeCount = businesses.filter(b => !b.archivedAt && b.status === "ACTIVE").length;
-  const subscriptionStatusCounts: Record<"ALL" | BusinessSubscriptionStatus, number> = {
-    ALL: businesses.length,
-    ACTIVE: businesses.filter((business) => business.subscriptionStatus === "ACTIVE").length,
-    EXPIRING_SOON: businesses.filter((business) => business.subscriptionStatus === "EXPIRING_SOON").length,
-    EXPIRED: businesses.filter((business) => business.subscriptionStatus === "EXPIRED").length,
-  };
 
   return (
     <AppLayout title="Businesses">
@@ -406,14 +445,162 @@ export default function Businesses() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input 
-                placeholder="Search businesses..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 bg-card shadow-sm"
-              />
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search businesses..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 bg-card shadow-sm"
+                  data-testid="input-search-businesses"
+                />
+              </div>
+              <Popover open={isFilterOpen} onOpenChange={setIsFilterOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="shrink-0 gap-2"
+                    aria-label={activeFilterCount ? `Business filters, ${activeFilterCount} active` : "Business filters"}
+                    data-testid="button-business-filters"
+                  >
+                    <Filter className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">Filters</span>
+                    {activeFilterCount > 0 && (
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-80 max-w-[calc(100vw-2rem)] space-y-4"
+                  data-testid="popover-business-filters"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold">Filter businesses</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Narrow results by subscription details.
+                      </p>
+                    </div>
+                    {activeFilterCount > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={clearFilters}
+                        data-testid="button-clear-business-filters"
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-muted-foreground" htmlFor="business-plan-filter">
+                        Plan
+                      </label>
+                      <Select
+                        value={subscriptionPlanFilter}
+                        onValueChange={(value) => setSubscriptionPlanFilter(value as "ALL" | BusinessSubscriptionPlan)}
+                      >
+                        <SelectTrigger id="business-plan-filter" data-testid="select-business-plan">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">All plans</SelectItem>
+                          <SelectItem value="BASIC">Basic</SelectItem>
+                          <SelectItem value="PRO">Pro</SelectItem>
+                          <SelectItem value="ADVANCED">Advanced</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-muted-foreground" htmlFor="business-subscription-status-filter">
+                        Subscription status
+                      </label>
+                      <Select
+                        value={subscriptionStatusFilter}
+                        onValueChange={(value) => setSubscriptionStatusFilter(value as "ALL" | BusinessSubscriptionStatus)}
+                      >
+                        <SelectTrigger id="business-subscription-status-filter" data-testid="select-business-subscription-status">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">All statuses</SelectItem>
+                          <SelectItem value="ACTIVE">{subscriptionStatusLabels.ACTIVE}</SelectItem>
+                          <SelectItem value="EXPIRING_SOON">{subscriptionStatusLabels.EXPIRING_SOON}</SelectItem>
+                          <SelectItem value="EXPIRED">{subscriptionStatusLabels.EXPIRED}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-muted-foreground" htmlFor="business-billing-period-filter">
+                        Billing cycle
+                      </label>
+                      <Select
+                        value={subscriptionPeriodFilter}
+                        onValueChange={(value) => setSubscriptionPeriodFilter(value as "ALL" | BusinessSubscriptionPeriod)}
+                      >
+                        <SelectTrigger id="business-billing-period-filter" data-testid="select-business-billing-period">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">Monthly and yearly</SelectItem>
+                          <SelectItem value="MONTHLY">Monthly</SelectItem>
+                          <SelectItem value="YEARLY">Yearly</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <fieldset className="space-y-1.5">
+                      <legend className="text-xs font-medium text-muted-foreground">
+                        Renewal date range
+                      </legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <label className="text-xs text-muted-foreground" htmlFor="business-renewal-date-from">
+                            From
+                          </label>
+                          <Input
+                            id="business-renewal-date-from"
+                            type="date"
+                            value={renewalDateFrom}
+                            onChange={(event) => setRenewalDateFrom(event.target.value)}
+                            aria-label="Renewal date from"
+                            data-testid="input-renewal-date-from"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs text-muted-foreground" htmlFor="business-renewal-date-to">
+                            To
+                          </label>
+                          <Input
+                            id="business-renewal-date-to"
+                            type="date"
+                            value={renewalDateTo}
+                            min={renewalDateFrom || undefined}
+                            onChange={(event) => setRenewalDateTo(event.target.value)}
+                            aria-label="Renewal date to"
+                            data-testid="input-renewal-date-to"
+                          />
+                        </div>
+                      </div>
+                      {hasInvalidRenewalDateRange && (
+                        <p className="text-xs text-destructive" role="alert">
+                          The end date must be on or after the start date.
+                        </p>
+                      )}
+                    </fieldset>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
             {isOwner && (
               <Button onClick={handleOpenCreate} className="shrink-0 shadow-sm">
@@ -422,34 +609,6 @@ export default function Businesses() {
               </Button>
             )}
           </div>
-        </div>
-
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label="Filter businesses by subscription status"
-          data-testid="subscription-status-filters"
-        >
-          <span className="mr-1 text-sm font-medium text-muted-foreground">Subscriptions</span>
-          {(["ALL", "ACTIVE", "EXPIRING_SOON", "EXPIRED"] as const).map((filter) => {
-            const label = filter === "ALL" ? "All" : subscriptionStatusLabels[filter];
-            return (
-              <Button
-                key={filter}
-                type="button"
-                size="sm"
-                variant={subscriptionStatusFilter === filter ? "default" : "outline"}
-                aria-pressed={subscriptionStatusFilter === filter}
-                onClick={() => setSubscriptionStatusFilter(filter)}
-                data-testid={`filter-subscription-${filter.toLowerCase()}`}
-              >
-                {label}
-                <span className="ml-1.5 tabular-nums opacity-75">
-                  {subscriptionStatusCounts[filter]}
-                </span>
-              </Button>
-            );
-          })}
         </div>
 
         {/* Business List */}
@@ -486,13 +645,13 @@ export default function Businesses() {
               </div>
               <h3 className="text-xl font-semibold text-foreground">No businesses found</h3>
               <p className="text-muted-foreground mt-2 max-w-md">
-                {searchQuery || subscriptionStatusFilter !== "ALL"
-                  ? "Try adjusting your search or subscription filter."
+                {searchQuery || activeFilterCount > 0
+                  ? "Try adjusting your search or filters."
                   : isTeamMember
                     ? "Your business access may have been removed. Contact the business owner for help."
                     : "You haven't added any businesses yet. Add your first business to start collecting reviews."}
               </p>
-              {!searchQuery && isOwner && (
+              {!searchQuery && activeFilterCount === 0 && isOwner && (
                 <Button onClick={handleOpenCreate} className="mt-6">
                   <Plus className="w-4 h-4 mr-2" />
                   Add Business
