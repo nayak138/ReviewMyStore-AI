@@ -142,6 +142,14 @@ const signInAppearance = {
   elements: {
     ...clerkAppearance.elements,
     footerAction: "!hidden",
+    formButtonPrimary: clerkAppearance.elements.formButtonPrimary.replace(
+      "!w-full",
+      "!ml-[2px] !w-[calc(100%-2px)]",
+    ),
+    formFieldInput: clerkAppearance.elements.formFieldInput.replace(
+      "!w-full",
+      "!ml-[2px] !w-[calc(100%-2px)]",
+    ),
   },
 };
 

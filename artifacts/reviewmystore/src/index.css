@@ -32,6 +32,18 @@
 }
 
 .clerk-auth-controls,
+.clerk-auth-controls > div,
+.cl-rootBox,
+.cl-cardBox,
+.cl-card,
+.cl-main,
+.cl-form,
+.cl-formFieldRow,
+.cl-formField {
+  overflow: visible !important;
+}
+
+.clerk-auth-controls,
 .clerk-auth-controls > div {
   max-width: none !important;
   width: 100% !important;
