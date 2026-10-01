@@ -76,9 +76,13 @@ let secondCampaignId: string;
 
 before(async () => {
   const [organization] = await db
-    .select({ aiQuota: organizationsTable.aiQuota })
-    .from(organizationsTable)
-    .where(eq(organizationsTable.id, orgId));
+    .insert(organizationsTable)
+    .values({
+      name: `Public Review Security ${runId}`,
+      slug: `public-review-security-${runId}`,
+      aiQuota: 20,
+    })
+    .returning({ id: organizationsTable.id });
   orgId = organization.id;
 
   const [business] = await db
@@ -309,7 +313,7 @@ test("concurrent successful generations settle each allowance exactly once", asy
     .where(eq(organizationsTable.id, orgId));
   assert.equal(organization.aiQuota, 17);
   const usageAfter = await getBusinessUsageSummary(orgId, businessId);
-  const publicGenerationsAfter = usageAfterFailure.find(
+  const publicGenerationsAfter = usageAfter.find(
     (item) => item.metric === "PUBLIC_AI_GENERATIONS",
   );
   assert.equal(
@@ -373,7 +377,7 @@ test("provider failure restores the organization quota and session attempt", asy
   const publicGenerationsBefore = usageBefore.find(
     (item) => item.metric === "PUBLIC_AI_GENERATIONS",
   );
-  const publicGenerationsAfter = usageAfterFailure.find(
+  const publicGenerationsAfter = usageAfter.find(
     (item) => item.metric === "PUBLIC_AI_GENERATIONS",
   );
   assert.equal(

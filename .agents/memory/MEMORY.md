@@ -41,6 +41,7 @@
 - [Social comment identifiers](social-comment-identifiers.md) — replies must use bundle.social's stored fetched-comment ID, not the platform's external comment ID.
 - [Meta target selection](meta-target-selection.md) — reject stale, duplicate, and incomplete provider targets without clearing the current channel first.
 - [Business usage accounting](business-usage-accounting.md) — reserve and settle app allowances by internal business, independent of reconnectable provider identities.
+- [Google Places photo refresh and details cache](google-places-photo-refresh.md) — stale-photo recovery must bypass cached details before retrying the photo.
 - [Owner authorization compatibility](owner-authorization-compatibility.md) — owner-scoped access checks must not query additive team-membership tables, so legacy databases keep existing owner flows working during rollout.
 - [Replit feedback widget](replit-feedback-widget.md) — the published-app feedback panel and badge are platform-injected, not application source.
 - [Clerk branding replacement](clerk-branding-replacement.md) — replace the logo directly; the Remove flow can report missing organization permission even when dashboard access is authorized.

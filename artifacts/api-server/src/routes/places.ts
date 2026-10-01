@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import {
   AutocompletePlacesResponse,
   GetPlaceDetailsResponse,
@@ -8,8 +8,10 @@ import {
   autocompletePlaces,
   fetchPlacePhoto,
   getPlaceDetails,
+  isValidGooglePlaceId,
 } from "../services/googleBusinessService";
 import { rateLimit } from "../middlewares/rateLimit";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -21,56 +23,89 @@ const router: IRouter = Router();
  * Places API, they're rate-limited per IP to block scripted/bot abuse while
  * staying invisible to normal typing (the client already debounces input
  * and requires 3+ characters before calling autocomplete). */
-const placesRateLimit = rateLimit({ windowMs: 60 * 1000, max: 40 });
+const placesAutocompleteRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+});
+const placesDetailsRateLimit = rateLimit({ windowMs: 60 * 1000, max: 20 });
+const placesPhotoRateLimit = rateLimit({ windowMs: 60 * 1000, max: 30 });
 
-router.get("/places/autocomplete", placesRateLimit, async (req, res) => {
-  const input = typeof req.query.input === "string" ? req.query.input : "";
-  if (!input.trim()) {
-    res.status(400).json({
-      success: false,
-      code: "INVALID_QUERY",
-      message: "The 'input' query parameter is required.",
-    });
-    return;
-  }
+function sendUnavailable(res: Response, operation: string, error: unknown) {
+  logger.error(
+    {
+      operation,
+      errorName:
+        error && typeof error === "object" && "name" in error
+          ? String((error as { name: unknown }).name)
+          : "UnknownError",
+    },
+    "Google Places route failed",
+  );
+  res.status(503).json({
+    success: false,
+    code: "GOOGLE_PLACES_UNAVAILABLE",
+    message: "Google Places is temporarily unavailable. Please try again.",
+  });
+}
 
-  try {
-    const suggestions = await autocompletePlaces(input);
-    res.json(AutocompletePlacesResponse.parse({ suggestions }));
-  } catch (err) {
-    if (err instanceof GoogleBusinessLookupError) {
-      res.status(err.status).json({
-        success: false,
-        code: "GOOGLE_PLACES_ERROR",
-        message: err.message,
-      });
+function sendInvalidQuery(res: Response, message: string) {
+  res.status(400).json({
+    success: false,
+    code: "INVALID_QUERY",
+    message,
+  });
+}
+
+router.get(
+  "/places/autocomplete",
+  placesAutocompleteRateLimit,
+  async (req, res) => {
+    const rawInput =
+      typeof req.query.input === "string" ? req.query.input : "";
+    const input = rawInput.trim();
+    if (input.length < 3 || input.length > 120) {
+      sendInvalidQuery(res, "Input must contain 3 to 120 characters.");
       return;
     }
-    throw err;
-  }
-});
 
-router.get("/places/details/:placeId", placesRateLimit, async (req, res) => {
-  const raw = req.params.placeId;
-  const placeId = Array.isArray(raw) ? raw[0] : raw;
+    try {
+      const suggestions = await autocompletePlaces(input);
+      res.json(AutocompletePlacesResponse.parse({ suggestions }));
+    } catch (err) {
+      if (err instanceof GoogleBusinessLookupError && err.status === 400) {
+        sendInvalidQuery(res, "Invalid autocomplete input.");
+        return;
+      }
+      sendUnavailable(res, "autocomplete", err);
+    }
+  },
+);
 
-  try {
-    const details = await getPlaceDetails(placeId);
-    res.json(GetPlaceDetailsResponse.parse(details));
-  } catch (err) {
-    if (err instanceof GoogleBusinessLookupError) {
-      res.status(err.status).json({
-        success: false,
-        code: "GOOGLE_PLACES_ERROR",
-        message: err.message,
-      });
+router.get(
+  "/places/details/:placeId",
+  placesDetailsRateLimit,
+  async (req, res) => {
+    const raw = req.params.placeId;
+    const placeId = Array.isArray(raw) ? raw[0] : raw;
+    if (!isValidGooglePlaceId(placeId)) {
+      sendInvalidQuery(res, "Invalid place ID.");
       return;
     }
-    throw err;
-  }
-});
 
-router.get("/places/photo", placesRateLimit, async (req, res) => {
+    try {
+      const details = await getPlaceDetails(placeId);
+      res.json(GetPlaceDetailsResponse.parse(details));
+    } catch (err) {
+      if (err instanceof GoogleBusinessLookupError && err.status === 400) {
+        sendInvalidQuery(res, "Invalid place ID.");
+        return;
+      }
+      sendUnavailable(res, "details", err);
+    }
+  },
+);
+
+router.get("/places/photo", placesPhotoRateLimit, async (req, res) => {
   const name = typeof req.query.name === "string" ? req.query.name : "";
   const rawWidth =
     typeof req.query.maxWidthPx === "string"
@@ -80,21 +115,21 @@ router.get("/places/photo", placesRateLimit, async (req, res) => {
     ? Math.min(1600, Math.max(96, Math.round(rawWidth)))
     : 800;
 
+  if (!name) {
+    sendInvalidQuery(res, "Invalid photo reference.");
+    return;
+  }
   try {
     const { contentType, data } = await fetchPlacePhoto(name, maxWidthPx);
     res.setHeader("Cache-Control", "public, max-age=86400");
     res.setHeader("Content-Type", contentType);
     res.send(data);
   } catch (err) {
-    if (err instanceof GoogleBusinessLookupError) {
-      res.status(err.status).json({
-        success: false,
-        code: "GOOGLE_PLACES_ERROR",
-        message: err.message,
-      });
+    if (err instanceof GoogleBusinessLookupError && err.status === 400) {
+      sendInvalidQuery(res, "Invalid photo reference.");
       return;
     }
-    throw err;
+    sendUnavailable(res, "photo", err);
   }
 });
 

@@ -23,6 +23,13 @@ Multi-tenant SaaS that helps local businesses collect more Google Reviews using 
 - Optional env: `CORS_ALLOWED_ORIGINS` — comma-separated exact frontend origins allowed to make credentialed cross-origin requests; same-origin requests remain supported, and unknown browser origins are rejected for preflight/state-changing requests
 - Required for object storage: `PRIVATE_OBJECT_DIR` and `PUBLIC_OBJECT_SEARCH_PATHS` — authenticated uploads are finalized with an ACL; public-asset delivery continues to require an explicit public ACL
 
+## Public Google Places proxy
+
+- The unauthenticated autocomplete, details, and photo routes are limited per client IP to 30, 20, and 30 requests per 60 seconds, respectively. Limits are in-memory and apply per API-server process; they do not coordinate across replicas or restarts.
+- Production should also enforce limits at the edge/WAF or use a shared Redis-backed limiter when requests can reach multiple server processes.
+- Provider calls have a 10-second timeout. Successful autocomplete results are cached for 30 seconds, place details for 10 minutes, and photo bytes for up to 1 hour in bounded process-local caches. Photo responses retain a one-day browser cache header.
+- `GOOGLE_MAPS_API_KEY` is used only by the API server and must never be added to frontend configuration or client-visible URLs.
+
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
