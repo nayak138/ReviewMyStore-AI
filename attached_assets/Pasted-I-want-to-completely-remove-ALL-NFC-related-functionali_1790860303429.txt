@@ -1,0 +1,211 @@
+I want to completely remove ALL NFC-related functionality from this application.
+
+IMPORTANT:
+Do not make changes blindly. First audit the entire codebase and database schema for anything related to NFC, then remove it cleanly without breaking the remaining QR/review functionality.
+
+PROJECT GOAL:
+5-Star.ai should be a QR-based Google Review platform. NFC is no longer part of the product.
+
+STEP 1 — AUDIT FIRST
+Search the entire codebase for all NFC-related functionality, including but not limited to:
+
+- NFC
+- nfc
+- NFCDevice
+- NFC Devices
+- NFC UID
+- UID
+- NFC redirect
+- NFC tap
+- NFC card
+- NFC standee
+- NFC campaign
+- device assignment
+- device management
+- NFC-specific API endpoints
+- NFC-specific database tables
+- NFC-specific database columns
+- NFC-specific services
+- NFC-specific routes
+- NFC-specific controllers
+- NFC-specific validation
+- NFC-specific frontend components
+- NFC-specific dashboard pages
+- NFC-specific navigation/sidebar items
+- NFC-specific hooks
+- NFC-specific types/interfaces
+- NFC-specific migrations
+- NFC-specific seed data
+- NFC-specific environment variables
+- NFC-specific dependencies/packages
+
+Also inspect relationships between NFC functionality and the Campaign, Business, QR Code, Redirect, Review and User systems.
+
+Before modifying anything, provide a concise audit showing:
+1. Files containing NFC functionality
+2. Database tables/columns related to NFC
+3. API routes/endpoints related to NFC
+4. Frontend pages/components related to NFC
+5. Dependencies/environment variables related to NFC
+6. Any shared code that must NOT be deleted because QR/review functionality depends on it
+
+DO NOT stop after the audit. Once the audit is complete, proceed with the cleanup.
+
+STEP 2 — REMOVE NFC BACKEND FUNCTIONALITY
+
+Remove all NFC-only backend functionality, including:
+
+- NFC database models/tables
+- NFC fields/columns that are no longer required
+- NFC CRUD operations
+- NFC device management
+- NFC device assignment
+- NFC UID handling
+- NFC-specific services
+- NFC-specific controllers
+- NFC-specific API routes
+- NFC-specific validation/schema definitions
+- NFC-specific database migrations
+- NFC seed/demo data
+- NFC-specific environment variables
+- NFC-specific backend dependencies
+
+If an NFC database table is exclusively used for NFC, remove it.
+
+If a database column exists only for NFC, remove it.
+
+If a shared database structure contains an NFC field that is no longer needed, remove the field and update all affected queries/types/validation.
+
+Do NOT remove anything required by:
+- QR codes
+- Campaigns
+- Businesses
+- Google Review links
+- Dynamic QR redirects
+- AI review generation
+- User authentication
+- Billing/subscriptions
+- Analytics that are still relevant to QR campaigns
+
+STEP 3 — REMOVE FRONTEND REFERENCES
+
+Remove all NFC-related UI and functionality as well:
+
+- NFC navigation items
+- NFC dashboard pages
+- NFC device management screens
+- NFC setup screens
+- NFC buttons
+- NFC forms
+- NFC modals
+- NFC cards/widgets
+- NFC status indicators
+- NFC terminology
+- NFC-specific API calls
+- NFC-specific hooks
+- NFC-specific frontend types
+
+The product should no longer mention NFC anywhere in the user interface.
+
+STEP 4 — PRESERVE QR FUNCTIONALITY
+
+This is extremely important.
+
+The existing QR functionality must continue working.
+
+Campaigns should continue to support:
+
+Business
+→ Campaign
+→ QR Code
+→ Dynamic Redirect
+→ Google Review page
+
+Do not accidentally remove or modify QR redirect functionality while removing NFC.
+
+If NFC and QR previously shared a redirect service, refactor the service so that only the QR flow remains.
+
+STEP 5 — DATABASE SAFETY
+
+Before applying destructive database changes:
+
+- Inspect the current schema.
+- Identify foreign-key relationships.
+- Identify whether any existing production/development data depends on NFC tables.
+- Do not delete unrelated data.
+- Create the appropriate migration rather than manually modifying the database.
+- Make the migration safe and reversible where practical.
+
+If a destructive migration is necessary, clearly explain what will be deleted before applying it.
+
+STEP 6 — CLEAN UP CODE
+
+After removal:
+
+- Remove unused imports.
+- Remove unused functions.
+- Remove unused types/interfaces.
+- Remove unused API clients.
+- Remove unused dependencies.
+- Remove unused environment variables.
+- Remove dead code.
+- Remove NFC comments/documentation.
+- Remove NFC test files.
+- Update TypeScript types.
+- Update API schemas.
+- Update database queries.
+- Run the formatter/linter if available.
+
+STEP 7 — VERIFY
+
+After the cleanup, run the project's available:
+
+- TypeScript checks
+- Build
+- Lint
+- Tests
+
+Then specifically verify:
+
+1. User authentication still works.
+2. Business creation/editing still works.
+3. Campaign creation still works.
+4. QR code generation still works.
+5. QR code download still works.
+6. QR dynamic redirect still works.
+7. Google Review destination still works.
+8. AI review generation still works.
+9. Dashboard still loads.
+10. No frontend or backend code references NFC.
+
+Finally, perform one final repository-wide search for:
+
+"NFC"
+"nfc"
+"NFCDevice"
+"UID"
+"NFC Device"
+"NFC card"
+"NFC standee"
+
+Report any remaining matches and explain why each one remains.
+
+IMPORTANT:
+Do not replace NFC with another feature.
+Do not redesign unrelated functionality.
+Do not change the existing branding.
+Do not change the QR/review architecture unless necessary to remove NFC dependencies.
+
+The desired final architecture is:
+
+Business
+    ↓
+Campaign
+    ↓
+QR Code
+    ↓
+Dynamic QR Redirect
+    ↓
+Google Review
+
+There should be NO NFC layer in the final architecture.
