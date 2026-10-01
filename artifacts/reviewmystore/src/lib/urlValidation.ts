@@ -69,8 +69,25 @@ export function safePhoneNumber(value: unknown): string | null {
 }
 
 export function safeWhatsappNumber(value: unknown): string | null {
-  const normalized = safePhoneNumber(value);
+  const normalized = safeWhatsappInputNumber(value);
   return normalized?.replace(/^\+/, "") ?? null;
+}
+
+function safeWhatsappInputNumber(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || !trimmed.startsWith("+")) return null;
+
+  const digits = trimmed.replace(/\D/g, "");
+  if (
+    !PHONE_PATTERN.test(trimmed) ||
+    digits.length < MIN_PHONE_DIGITS ||
+    digits.length > MAX_PHONE_DIGITS ||
+    digits.startsWith("0")
+  ) {
+    return null;
+  }
+  return `+${digits}`;
 }
 
 export function safePhoneHref(value: unknown): string | null {
@@ -107,6 +124,18 @@ const optionalPhoneNumberSchema = z
     "Use a phone number with 7 to 15 digits",
   );
 
+const optionalWhatsappNumberSchema = z
+  .string()
+  .nullable()
+  .optional()
+  .refine(
+    (value) =>
+      value == null ||
+      value.trim() === "" ||
+      safeWhatsappInputNumber(value) !== null,
+    "Use an international WhatsApp number starting with + and including its country code, such as +1 555 123 4567",
+  );
+
 export const websiteUrlSchema = optionalHttpsUrlSchema;
 
 export const instagramUrlSchema = optionalHttpsUrlSchema.refine(
@@ -126,7 +155,7 @@ export const facebookUrlSchema = optionalHttpsUrlSchema.refine(
 );
 
 export const phoneNumberSchema = optionalPhoneNumberSchema;
-export const whatsappNumberSchema = optionalPhoneNumberSchema;
+export const whatsappNumberSchema = optionalWhatsappNumberSchema;
 
 export interface BusinessContactFormInput {
   phone?: string | null;
@@ -148,6 +177,6 @@ export function normalizeBusinessContactFields<
     website: blankToNull(values.website),
     instagramUrl: blankToNull(values.instagramUrl),
     facebookUrl: blankToNull(values.facebookUrl),
-    whatsappNumber: safeWhatsappNumber(values.whatsappNumber),
+    whatsappNumber: safeWhatsappInputNumber(values.whatsappNumber),
   } as T;
 }

@@ -440,7 +440,7 @@ export default function Onboarding() {
                             <FormControl>
                               <Input placeholder="+1 555 123 4567" {...field} value={field.value || ""} />
                             </FormControl>
-                            <FormDescription>Customers tap the WhatsApp icon to message you directly.</FormDescription>
+                            <FormDescription>Enter an international number with its country code, starting with + (for example, +1 555 123 4567).</FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}

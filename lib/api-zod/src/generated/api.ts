@@ -1603,7 +1603,7 @@ export const createBusinessBodyWhatsappNumberMin = 7;
 export const createBusinessBodyWhatsappNumberMax = 32;
 
 
-export const createBusinessBodyWhatsappNumberRegExp = new RegExp('^\\+?[0-9 ().-]+$');
+export const createBusinessBodyWhatsappNumberRegExp = new RegExp('^\\+[1-9](?:[0-9 ().-]*[0-9])?$');
 
 
 export const CreateBusinessBody = zod.object({
@@ -1752,7 +1752,7 @@ export const updateBusinessBodyWhatsappNumberMin = 7;
 export const updateBusinessBodyWhatsappNumberMax = 32;
 
 
-export const updateBusinessBodyWhatsappNumberRegExp = new RegExp('^\\+?[0-9](?:[0-9 ().-]*[0-9])?$');
+export const updateBusinessBodyWhatsappNumberRegExp = new RegExp('^\\+[1-9](?:[0-9 ().-]*[0-9])?$');
 export const updateBusinessBodySubscriptionPriceCentsMin = 0;
 export const updateBusinessBodySubscriptionPriceCentsMax = 2147483647;
 

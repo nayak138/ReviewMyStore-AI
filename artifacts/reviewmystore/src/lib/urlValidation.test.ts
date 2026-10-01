@@ -47,13 +47,29 @@ describe("public URL validation", () => {
       "https://wa.me/14155550123",
     );
 
-    for (const invalid of ["tel:5551234567", "123-ABC-4567", "123456", "1".repeat(16)]) {
+    for (const invalid of [
+      "tel:5551234567",
+      "123-ABC-4567",
+      "123456",
+      "1".repeat(16),
+    ]) {
       expect(safePhoneNumber(invalid)).toBeNull();
       expect(safePhoneHref(invalid)).toBeNull();
       expect(safeWhatsappHref(invalid)).toBeNull();
       expect(phoneNumberSchema.safeParse(invalid).success).toBe(false);
       expect(whatsappNumberSchema.safeParse(invalid).success).toBe(false);
     }
+
+    expect(safePhoneNumber("(415) 555-0123")).toBe("4155550123");
+    expect(safePhoneHref("(415) 555-0123")).toBe("tel:4155550123");
+    expect(safeWhatsappNumber("(415) 555-0123")).toBeNull();
+    expect(safeWhatsappHref("(415) 555-0123")).toBeNull();
+    expect(safeWhatsappNumber("+04155550123")).toBeNull();
+    expect(whatsappNumberSchema.safeParse("+04155550123").success).toBe(false);
+    expect(phoneNumberSchema.safeParse("(415) 555-0123").success).toBe(true);
+    expect(whatsappNumberSchema.safeParse("4155550123").error?.issues[0]?.message).toContain(
+      "international WhatsApp number",
+    );
   });
 
   it("converts blank form contact values to null and normalizes valid numbers", () => {
@@ -70,7 +86,7 @@ describe("public URL validation", () => {
       website: null,
       instagramUrl: null,
       facebookUrl: null,
-      whatsappNumber: "14155550123",
+      whatsappNumber: "+14155550123",
     });
   });
 });

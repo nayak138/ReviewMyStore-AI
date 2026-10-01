@@ -69,4 +69,20 @@ describe("public customer review page", () => {
       "/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=1200",
     );
   });
+
+  it("shows WhatsApp only for an international number with an explicit country code", () => {
+    mocks.business.whatsappNumber = "+1 (415) 555-0123";
+    const { unmount } = render(<CustomerReview />);
+
+    expect(screen.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
+      "href",
+      "https://wa.me/14155550123",
+    );
+
+    unmount();
+    mocks.business.whatsappNumber = "4155550123";
+    render(<CustomerReview />);
+
+    expect(screen.queryByRole("link", { name: "WhatsApp" })).not.toBeInTheDocument();
+  });
 });

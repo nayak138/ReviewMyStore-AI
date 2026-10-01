@@ -50,7 +50,7 @@ export interface BusinessUpdateInput {
      * @minLength 7
      * @maxLength 32
      * @nullable
-     * @pattern ^\+?[0-9](?:[0-9 ().-]*[0-9])?$
+     * @pattern ^\+[1-9](?:[0-9 ().-]*[0-9])?$
      */
   whatsappNumber?: string | null;
   /** @nullable */

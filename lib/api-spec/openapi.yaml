@@ -4194,7 +4194,7 @@ components:
           type: ["string", "null"]
           minLength: 7
           maxLength: 32
-          pattern: '^\+?[0-9 ().-]+$'
+          pattern: '^\+[1-9](?:[0-9 ().-]*[0-9])?$'
         latitude:
           type: ["number", "null"]
         longitude:
@@ -4250,7 +4250,7 @@ components:
           type: ["string", "null"]
           minLength: 7
           maxLength: 32
-          pattern: '^\+?[0-9](?:[0-9 ().-]*[0-9])?$'
+          pattern: '^\+[1-9](?:[0-9 ().-]*[0-9])?$'
         latitude:
           type: ["number", "null"]
         longitude:

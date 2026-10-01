@@ -25,7 +25,7 @@ test("normalizes valid contact URLs and phone numbers", () => {
       instagramUrl: "https://www.instagram.com/example",
       facebookUrl: "https://fb.com/example",
       phone: "+14155550123",
-      whatsappNumber: "14155550123",
+      whatsappNumber: "+14155550123",
     },
   );
 });
@@ -81,12 +81,23 @@ test("normalizes phone and WhatsApp values only when safely dialable", () => {
     () => normalizeBusinessUrls({ whatsappNumber: "1".repeat(16) }),
     InvalidBusinessContactError,
   );
+  assert.throws(
+    () => normalizeBusinessUrls({ whatsappNumber: "4155550123" }),
+    /international number with a country calling code, starting with \+/,
+  );
+  assert.throws(
+    () => normalizeBusinessUrls({ whatsappNumber: "+04155550123" }),
+    /international number with a country calling code, starting with \+/,
+  );
   assert.equal(safePublicPhoneNumber(" +1 (415) 555-0123 "), "+14155550123");
+  assert.equal(safePublicPhoneNumber("(415) 555-0123"), "4155550123");
   assert.equal(safePublicPhoneNumber("tel:5551234567"), null);
   assert.equal(
     safePublicWhatsappNumber("+1 (415) 555-0123"),
-    "14155550123",
+    "+14155550123",
   );
+  assert.equal(safePublicWhatsappNumber("4155550123"), null);
+  assert.equal(safePublicWhatsappNumber("+04155550123"), null);
   assert.equal(safePublicWhatsappNumber("abc 415 555 0123"), null);
 });
 
@@ -102,6 +113,13 @@ test("generated create and update contracts reject unsafe links and numbers", ()
       whatsappNumber: "+1 (415) 555-0123",
     }).success,
     true,
+  );
+  assert.equal(
+    CreateBusinessBody.safeParse({
+      ...createBase,
+      whatsappNumber: "4155550123",
+    }).success,
+    false,
   );
   assert.equal(
     CreateBusinessBody.safeParse({
@@ -136,6 +154,10 @@ test("generated create and update contracts reject unsafe links and numbers", ()
   );
   assert.equal(
     UpdateBusinessBody.safeParse({ whatsappNumber: "call-me" }).success,
+    false,
+  );
+  assert.equal(
+    UpdateBusinessBody.safeParse({ whatsappNumber: "4155550123" }).success,
     false,
   );
 });

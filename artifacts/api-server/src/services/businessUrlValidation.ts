@@ -47,6 +47,7 @@ function normalizePhoneNumber(
   value: string | null | undefined,
   label: string,
   keepPlus: boolean,
+  requireInternational = false,
 ): string | null | undefined {
   if (value === undefined || value === null) return value;
   const trimmed = value.trim();
@@ -56,14 +57,18 @@ function normalizePhoneNumber(
   if (
     !PHONE_PATTERN.test(trimmed) ||
     digits.length < MIN_PHONE_DIGITS ||
-    digits.length > MAX_PHONE_DIGITS
+    digits.length > MAX_PHONE_DIGITS ||
+    (requireInternational &&
+      (!trimmed.startsWith("+") || digits.startsWith("0")))
   ) {
     throw new InvalidBusinessContactError(
-      `${label} must contain 7 to 15 digits and only standard phone punctuation.`,
+      requireInternational
+        ? `${label} must be an international number with a country calling code, starting with +, and contain 7 to 15 digits.`
+        : `${label} must contain 7 to 15 digits and only standard phone punctuation.`,
     );
   }
 
-  return `${keepPlus && trimmed.startsWith("+") ? "+" : ""}${digits}`;
+  return `${(keepPlus || requireInternational) && trimmed.startsWith("+") ? "+" : ""}${digits}`;
 }
 
 function normalizeSocialUrl(
@@ -131,7 +136,8 @@ export function normalizeBusinessUrls<T extends BusinessUrlFields>(
           whatsappNumber: normalizePhoneNumber(
             input.whatsappNumber,
             "WhatsApp number",
-            false,
+            true,
+            true,
           ),
         }
       : {}),
@@ -173,7 +179,7 @@ export function safePublicPhoneNumber(value: string | null): string | null {
 
 export function safePublicWhatsappNumber(value: string | null): string | null {
   try {
-    return normalizePhoneNumber(value, "WhatsApp number", false) ?? null;
+    return normalizePhoneNumber(value, "WhatsApp number", true, true) ?? null;
   } catch {
     return null;
   }
