@@ -15,7 +15,7 @@ export function Scene3() {
       <div className="absolute left-[7vw] top-[18vh]">
         <motion.p className="eyebrow mb-[2.2vh] text-[#34a853]" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease }}>03 / Make the ask easy</motion.p>
         <motion.h2 className="display text-[5.5vw] text-[#202124]" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .12, duration: .72, ease }}>
-          One tap
+          One scan
           <br />
           <span className="text-[#2f6fed]">closer.</span>
         </motion.h2>

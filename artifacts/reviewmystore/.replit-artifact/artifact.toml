@@ -1,7 +1,7 @@
 kind = "web"
 previewPath = "/"
 title = "ReviewMyStore.ai"
-description = "A multi-tenant SaaS that helps local businesses (cafes, salons, clinics, gyms, hotels, retail) collect more Google Reviews. Customers scan a QR code or tap an NFC tag, pick a few keywords about their experience, and get an AI-drafted, editable review before being redirected to the business's Google review page. Business owners manage their organizations, locations, campaigns, and review-generation performance from a dashboard; a super admin oversees the whole platform."
+description = "A multi-tenant platform for local businesses to collect Google Reviews through campaign-linked QR codes. Customers scan a code, choose keywords about their visit, and create an editable review draft before continuing to the business's Google review page. Owners manage organizations, locations, campaigns, and review performance from a dashboard; a super admin oversees the platform."
 version = "1.0.0"
 id = "artifacts/reviewmystore"
 router = "path"

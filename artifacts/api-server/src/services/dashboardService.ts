@@ -192,8 +192,6 @@ export async function getDashboardSummary(organizationId: string) {
           ? `AI review draft generated for ${campaign}`
           : eventType === "CALL_CLICK"
             ? `Customer called from ${campaign}`
-            : eventType === "NFC_TAP"
-              ? `NFC tag tapped on ${campaign}`
             : `Customer saved a contact from ${campaign}`;
     return {
       id: event.id,

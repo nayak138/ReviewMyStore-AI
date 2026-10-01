@@ -1,9 +1,9 @@
 ---
 name: Drizzle push and legacy schema drift
-description: Why full automatic schema pushes are unsafe until the development QR/NFC drift is reconciled.
+description: Why full automatic schema pushes are unsafe until legacy schema drift is reconciled.
 ---
 
-Drizzle Kit `push --force` still prompts for possible table and column renames, then fails in this project on legacy QR/NFC constraint drift. A table filter combined with the full schema can also misclassify filtered dependencies and enums as missing.
+Drizzle Kit `push --force` still prompts for possible table and column renames, then can fail in this project on legacy constraint drift. A table filter combined with the full schema can also misclassify filtered dependencies and enums as missing.
 
 **Why:** Automatic reconciliation attempted unrelated changes and failed on a foreign-key name that does not exist. Treating rename guesses as authoritative could destroy or misassign legacy data.
 

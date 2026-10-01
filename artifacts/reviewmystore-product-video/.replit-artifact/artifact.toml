@@ -1,7 +1,7 @@
 kind = "video"
 previewPath = "/reviewmystore-product-video/"
 title = "ReviewMyStore.ai — Product Video"
-description = "A looping 16:9 animated product story showing ReviewMyStore.ai from business search to QR and NFC review collection, AI-assisted workflows, and reputation growth."
+description = "A looping 16:9 animated product story showing ReviewMyStore.ai from business search to QR-based review collection, AI-assisted workflows, and reputation growth."
 version = "1.0.0"
 id = "artifacts/reviewmystore-product-video"
 router = "path"
