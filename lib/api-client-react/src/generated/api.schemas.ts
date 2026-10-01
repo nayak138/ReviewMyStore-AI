@@ -755,6 +755,12 @@ export interface Business {
      */
   subscriptionCurrency: string;
   /**
+     * Private notes for the agency owner; omitted from team-member responses.
+     * @maxLength 2000
+     * @nullable
+     */
+  agencyNotes?: string | null;
+  /**
      * Calendar date in UTC, formatted as YYYY-MM-DD.
      * @nullable
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
@@ -859,6 +865,12 @@ export interface BusinessUpdateInput {
      * @pattern ^[A-Z]{3}$
      */
   subscriptionCurrency?: string;
+  /**
+     * Agency-only notes for this business. Send null to clear.
+     * @maxLength 2000
+     * @nullable
+     */
+  agencyNotes?: string | null;
   /**
      * Calendar date in UTC, formatted as YYYY-MM-DD. Null clears the renewal date.
      * @nullable

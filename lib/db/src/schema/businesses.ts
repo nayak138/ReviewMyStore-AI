@@ -102,6 +102,7 @@ export const businessesTable = pgTable(
     renewalReminderDays: integer("renewal_reminder_days")
       .notNull()
       .default(30),
+    agencyNotes: text("agency_notes"),
     status: businessStatusEnum("status").notNull().default("ACTIVE"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

@@ -316,7 +316,7 @@ describe("authenticated business workspace", () => {
     const dialog = await screen.findByRole("dialog", { name: "Settings for Northstar Coffee" });
     expect(within(dialog).getByTestId("business-created-date"))
       .toHaveAttribute("datetime", "2026-01-15T10:00:00.000Z");
-    expect(within(dialog).getByRole("heading", { name: "Team Access" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Business teams" })).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "Renewal reminder" }))
       .toHaveTextContent("30 days before (default)");
 
@@ -329,6 +329,10 @@ describe("authenticated business workspace", () => {
     await user.type(within(dialog).getByLabelText("Custom subscription price"), "89.99");
     await user.clear(within(dialog).getByLabelText("Subscription price currency"));
     await user.type(within(dialog).getByLabelText("Subscription price currency"), "inr");
+    await user.type(
+      within(dialog).getByLabelText("Agency notes for this business"),
+      "Quarterly check-in next month",
+    );
     await user.click(within(dialog).getByRole("button", { name: "Save settings" }));
 
     await waitFor(() => {
@@ -341,12 +345,13 @@ describe("authenticated business workspace", () => {
           subscriptionPriceCents: 8_999,
           subscriptionCurrency: "INR",
           renewalReminderDays: 14,
+          agencyNotes: "Quarterly check-in next month",
         },
       });
     });
   });
 
-  it("filters businesses by subscription label", async () => {
+  it("filters businesses from the filter popover", async () => {
     const user = userEvent.setup();
     mocks.businesses.push({
       ...mocks.businesses[0],
@@ -358,7 +363,9 @@ describe("authenticated business workspace", () => {
     });
     renderWithQueryClient(<Businesses />);
 
-    await user.click(screen.getByRole("button", { name: /Expired/ }));
+    await user.click(screen.getByRole("button", { name: "Business filters" }));
+    await user.click(screen.getByRole("combobox", { name: "Subscription status" }));
+    await user.click(screen.getByRole("option", { name: "Expired" }));
 
     expect(screen.getByRole("link", { name: "Open Harbor Books workspace" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open Northstar Coffee workspace" })).not.toBeInTheDocument();

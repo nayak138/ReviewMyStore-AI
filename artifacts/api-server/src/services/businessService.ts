@@ -168,6 +168,7 @@ export type UpdateBusinessInput = Partial<CreateBusinessInput> &
       | "subscriptionCurrency"
       | "renewalDate"
       | "renewalReminderDays"
+      | "agencyNotes"
     >
   >;
 

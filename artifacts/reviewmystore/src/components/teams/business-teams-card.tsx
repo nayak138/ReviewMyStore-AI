@@ -328,7 +328,7 @@ export function BusinessTeamsCard({
               <div>
                 <CardTitle>Business teams</CardTitle>
                 <CardDescription className="mt-1">
-                  Invite teammates to {businessName} with the minimum access they need.
+                  Manage team access for {businessName}.
                 </CardDescription>
               </div>
             </div>
@@ -392,7 +392,7 @@ export function BusinessTeamsCard({
                 <div className="space-y-5">
                   <div>
                     <h4 className="text-sm font-semibold">Active members</h4>
-                    <p className="mt-1 text-xs text-muted-foreground">Permissions take effect on the next request.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Changes apply on the next request.</p>
                   </div>
                   {teamQuery.isLoading ? (
                     <p className="text-sm text-muted-foreground">Loading team members…</p>
@@ -445,7 +445,7 @@ export function BusinessTeamsCard({
                   <div className="border-t border-border/80 pt-5">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
                       <h4 className="text-sm font-semibold">Pending invitations</h4>
-                      <p className="text-xs text-muted-foreground">They reserve a seat until they expire or are revoked.</p>
+                      <p className="text-xs text-muted-foreground">Pending invitations reserve one seat.</p>
                     </div>
                     <div className="mt-3 space-y-3">
                       {team?.invitations.length ? team.invitations.map((invite) => (

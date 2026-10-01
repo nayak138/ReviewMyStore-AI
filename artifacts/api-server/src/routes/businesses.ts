@@ -30,6 +30,7 @@ import {
   updateBusiness,
   withDerivedBusinessSubscriptionStatus,
 } from "../services/businessService";
+import { businessForViewer } from "../services/businessResponse";
 import { getDashboardSummary } from "../services/dashboardService";
 import { getBusinessAnalytics } from "../services/businessAnalyticsService";
 import {
@@ -87,7 +88,9 @@ router.get("/businesses", requireAuth, async (req, res) => {
   const includeArchived = req.query.includeArchived !== "false";
   const businesses = (
     await listAccessibleBusinesses(req.appUser!, includeArchived)
-  ).map(withDerivedBusinessSubscriptionStatus);
+  )
+    .map(withDerivedBusinessSubscriptionStatus)
+    .map((business) => businessForViewer(business, req.appUser!.role));
   res.json(ListBusinessesResponse.parse({ businesses }));
 });
 
@@ -185,7 +188,11 @@ router.get("/businesses/:id", requireAuth, async (req, res) => {
   try {
     await requireBusinessAccess(req.appUser!, idParam(req));
     const business = await getBusiness(organizationId, idParam(req));
-    res.json(GetBusinessResponse.parse(business));
+    res.json(
+      GetBusinessResponse.parse(
+        businessForViewer(business, req.appUser!.role),
+      ),
+    );
   } catch (err) {
     if (err instanceof BusinessNotFoundError) return notFound(res, err);
     if (err instanceof BusinessAccessDeniedError) {

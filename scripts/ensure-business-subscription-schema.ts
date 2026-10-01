@@ -13,7 +13,8 @@ try {
       ADD COLUMN IF NOT EXISTS "subscription_price_cents" integer,
       ADD COLUMN IF NOT EXISTS "subscription_currency" text NOT NULL DEFAULT 'USD',
       ADD COLUMN IF NOT EXISTS "renewal_date" date,
-      ADD COLUMN IF NOT EXISTS "renewal_reminder_days" integer NOT NULL DEFAULT 30;
+      ADD COLUMN IF NOT EXISTS "renewal_reminder_days" integer NOT NULL DEFAULT 30,
+      ADD COLUMN IF NOT EXISTS "agency_notes" text;
   `);
   await pool.query(`
     DO $$
@@ -26,7 +27,7 @@ try {
     END $$;
   `);
   console.log(
-    "Business subscription settings schema is applied to the development database.",
+    "Business subscription settings and agency notes schema are applied to the development database.",
   );
 } finally {
   await pool.end();

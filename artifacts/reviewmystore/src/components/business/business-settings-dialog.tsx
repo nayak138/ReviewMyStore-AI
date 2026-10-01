@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { BusinessTeamsCard } from "@/components/teams/business-teams-card";
 import { useToast } from "@/hooks/use-toast";
 
@@ -78,6 +79,7 @@ export function BusinessSettingsDialog({
     useState<BusinessRenewalReminderDays>(defaultRenewalReminderDays);
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState("USD");
+  const [agencyNotes, setAgencyNotes] = useState("");
 
   useEffect(() => {
     if (!business || !open) return;
@@ -89,6 +91,7 @@ export function BusinessSettingsDialog({
     );
     setPrice(moneyInputValue(business.subscriptionPriceCents));
     setCurrency(business.subscriptionCurrency);
+    setAgencyNotes(business.agencyNotes ?? "");
   }, [
     business,
     open,
@@ -137,30 +140,32 @@ export function BusinessSettingsDialog({
         subscriptionCurrency: normalizedCurrency,
         renewalDate: renewalDate || null,
         renewalReminderDays,
+        agencyNotes: agencyNotes.trim() || null,
       },
     });
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto p-3 sm:p-6">
+      <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-2rem)] max-w-6xl flex-col gap-4 overflow-hidden p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Settings2 className="h-5 w-5 text-primary" aria-hidden="true" />
             Settings{business ? ` for ${business.name}` : ""}
           </DialogTitle>
           <DialogDescription>
-            Manage this business’s team access and subscription renewal details.
+            Manage subscription settings, agency notes, and team access.
           </DialogDescription>
         </DialogHeader>
 
-        {business && (
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden pr-1">
+          {business && (
+          <div className="space-y-5">
             <Card className="border-border shadow-sm">
               <CardHeader className="pb-4">
                 <CardTitle className="text-base">Business subscription</CardTitle>
                 <CardDescription>
-                  These details are stored for this business and do not collect payments automatically.
+                  Manage plan, renewal date, and reference price.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
@@ -233,7 +238,7 @@ export function BusinessSettingsDialog({
                       data-testid="input-business-renewal-date"
                     />
                     <span className="block text-xs text-muted-foreground">
-                      Past dates are Expired. Today through 30 days ahead is Expiring Soon. Without a date, the status is Active.
+                      Used to calculate subscription status.
                     </span>
                   </label>
 
@@ -262,7 +267,7 @@ export function BusinessSettingsDialog({
                       </SelectContent>
                     </Select>
                     <span className="block text-xs text-muted-foreground">
-                      We’ll email active business owners once when the renewal is within this window. The default is 30 days.
+                      One reminder email is sent in this window.
                     </span>
                   </label>
                 </div>
@@ -285,7 +290,7 @@ export function BusinessSettingsDialog({
                     <span className="block text-xs text-muted-foreground">
                       {priceInvalid
                         ? "Enter a non-negative price within the supported range."
-                        : "Manual price only; no payment is collected."}
+                        : "Optional reference only; no payment is collected."}
                     </span>
                   </label>
                   <label className="space-y-1.5 text-sm">
@@ -295,35 +300,44 @@ export function BusinessSettingsDialog({
                       maxLength={3}
                       onChange={(event) => setCurrency(event.target.value.toUpperCase())}
                       aria-label="Subscription price currency"
+                      placeholder="USD"
                       aria-invalid={currencyInvalid}
                     />
-                    <span className="block text-xs text-muted-foreground">
-                      {currencyInvalid ? "Use a three-letter code." : "For example, USD or INR."}
-                    </span>
+                    {currencyInvalid && (
+                      <span className="block text-xs text-destructive">
+                        Use a three-letter code.
+                      </span>
+                    )}
                   </label>
                 </div>
+                <label className="block space-y-1.5 text-sm">
+                  <span className="font-medium">Agency notes</span>
+                  <Textarea
+                    value={agencyNotes}
+                    onChange={(event) => setAgencyNotes(event.target.value)}
+                    maxLength={2000}
+                    rows={3}
+                    placeholder="Add a special note for this business..."
+                    aria-label="Agency notes for this business"
+                    data-testid="textarea-business-agency-notes"
+                  />
+                  <span className="block text-xs text-muted-foreground">
+                    Only agency owners can see these notes.
+                  </span>
+                </label>
               </CardContent>
             </Card>
 
-            <section className="min-w-0 space-y-3" aria-labelledby="business-team-access-heading">
-              <div>
-                <h3 id="business-team-access-heading" className="text-base font-semibold">
-                  Team Access
-                </h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Invite teammates and control what they can access for this business.
-                </p>
-              </div>
-              <BusinessTeamsCard
-                key={business.id}
-                businessId={business.id}
-                businessName={business.name}
-              />
-            </section>
+            <BusinessTeamsCard
+              key={business.id}
+              businessId={business.id}
+              businessName={business.name}
+            />
           </div>
-        )}
+          )}
+        </div>
 
-        <DialogFooter className="border-t border-border pt-4">
+        <DialogFooter className="shrink-0 border-t border-border pt-4">
           <Button
             type="button"
             variant="outline"

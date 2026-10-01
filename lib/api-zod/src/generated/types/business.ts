@@ -60,6 +60,12 @@ export interface Business {
      */
   subscriptionCurrency: string;
   /**
+     * Private notes for the agency owner; omitted from team-member responses.
+     * @maxLength 2000
+     * @nullable
+     */
+  agencyNotes?: string | null;
+  /**
      * Calendar date in UTC, formatted as YYYY-MM-DD.
      * @nullable
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
