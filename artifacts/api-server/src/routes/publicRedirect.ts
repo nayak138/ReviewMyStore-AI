@@ -20,7 +20,11 @@ function param(req: Request, name: string): string {
 /** Per-IP rate limit for QR scan resolve requests.
  * A real user scans a QR code once per visit, so even a generous 20 req/min
  * per IP is far above normal while still blocking bot-driven inflation. */
-const scanRateLimit = rateLimit({ windowMs: 60 * 1000, max: 20 });
+const scanRateLimit = rateLimit({
+  category: "public-redirect:resolve",
+  windowMs: 60 * 1000,
+  max: 20,
+});
 
 /** Unauthenticated: backs the public /r/{code} short links printed on QR
  * codes. Every hit is logged as a scan event. */

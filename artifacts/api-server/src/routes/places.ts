@@ -24,11 +24,20 @@ const router: IRouter = Router();
  * staying invisible to normal typing (the client already debounces input
  * and requires 3+ characters before calling autocomplete). */
 const placesAutocompleteRateLimit = rateLimit({
+  category: "places:autocomplete",
   windowMs: 60 * 1000,
   max: 30,
 });
-const placesDetailsRateLimit = rateLimit({ windowMs: 60 * 1000, max: 20 });
-const placesPhotoRateLimit = rateLimit({ windowMs: 60 * 1000, max: 30 });
+const placesDetailsRateLimit = rateLimit({
+  category: "places:details",
+  windowMs: 60 * 1000,
+  max: 20,
+});
+const placesPhotoRateLimit = rateLimit({
+  category: "places:photos",
+  windowMs: 60 * 1000,
+  max: 30,
+});
 
 function sendUnavailable(res: Response, operation: string, error: unknown) {
   logger.error(

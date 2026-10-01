@@ -32,10 +32,31 @@ const router: IRouter = Router();
  * All endpoints are unauthenticated and track real user activity;
  * a generous-but-bounded limit stops bots from inflating analytics or
  * abusing the AI generation call without affecting genuine visitors. */
-const reviewPageRateLimit = rateLimit({ windowMs: 60 * 1000, max: 30 });
-const generateRateLimit = rateLimit({ windowMs: 60 * 1000, max: 10 });
-const tapRateLimit = rateLimit({ windowMs: 60 * 1000, max: 20 });
-const feedbackRateLimit = rateLimit({ windowMs: 60 * 1000, max: 5 });
+const reviewPageRateLimit = rateLimit({
+  category: "public-review:page",
+  windowMs: 60 * 1000,
+  max: 30,
+});
+const generateRateLimit = rateLimit({
+  category: "public-review:generate",
+  windowMs: 60 * 1000,
+  max: 10,
+});
+const googleRedirectRateLimit = rateLimit({
+  category: "public-review:google-redirect",
+  windowMs: 60 * 1000,
+  max: 20,
+});
+const customerActionRateLimit = rateLimit({
+  category: "public-review:customer-action",
+  windowMs: 60 * 1000,
+  max: 20,
+});
+const feedbackRateLimit = rateLimit({
+  category: "public-review:private-feedback",
+  windowMs: 60 * 1000,
+  max: 5,
+});
 
 function slugParam(req: Request, name: string): string {
   const raw = req.params[name];
@@ -199,7 +220,7 @@ router.post(
 
 router.post(
   "/public/review/:businessSlug/:campaignSlug/track-redirect",
-  tapRateLimit,
+  googleRedirectRateLimit,
   async (req, res) => {
     try {
       await trackGoogleRedirect(
@@ -224,7 +245,7 @@ router.post(
 
 router.post(
   "/public/review/:businessSlug/:campaignSlug/track-action",
-  tapRateLimit,
+  customerActionRateLimit,
   async (req, res) => {
     const parsed = TrackCustomerActionBody.safeParse(req.body);
     if (!parsed.success) {

@@ -1,7 +1,10 @@
 import { pool } from "@workspace/db";
 import app from "./app";
 import { logger } from "./lib/logger";
-import { disposeAllRateLimiters } from "./middlewares/rateLimit";
+import {
+  disposeAllRateLimiters,
+  validateRateLimitConfiguration,
+} from "./middlewares/rateLimit";
 import { getConfiguredOrigins } from "./middlewares/originProtection";
 import { validatePublicAppOriginConfiguration } from "./lib/publicAppOrigin";
 import {
@@ -28,6 +31,7 @@ if (Number.isNaN(port) || port <= 0) {
 
 function validateProductionConfiguration(): void {
   validatePublicAppOriginConfiguration();
+  validateRateLimitConfiguration();
   if (process.env.NODE_ENV !== "production") return;
 
   const missing = ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"].filter(

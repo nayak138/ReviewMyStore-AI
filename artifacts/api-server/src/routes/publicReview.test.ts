@@ -78,6 +78,17 @@ function postTrackRedirect(xff: string) {
   });
 }
 
+function postTrackAction(xff: string) {
+  return fetch(`${base}/public/review/some-biz/some-campaign/track-action`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Forwarded-For": xff,
+    },
+    body: JSON.stringify({}),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Rate-limit tests — review page (30 req/min)
 // ---------------------------------------------------------------------------
@@ -148,6 +159,27 @@ test("21st POST /public/review/:biz/:campaign/track-redirect from the same IP re
     blocked.headers.get("retry-after"),
     "Retry-After header should be set on 429",
   );
+});
+
+test("Google redirect and customer-action tracking have independent 20/min budgets", async () => {
+  const ip = "10.3.0.30";
+
+  for (let i = 0; i < 20; i++) {
+    await postTrackRedirect(ip);
+  }
+  assert.equal((await postTrackRedirect(ip)).status, 429);
+
+  for (let i = 0; i < 20; i++) {
+    const response = await postTrackAction(ip);
+    assert.notEqual(response.status, 429);
+  }
+  const actionBlocked = await postTrackAction(ip);
+  assert.equal(actionBlocked.status, 429);
+  assert.equal(
+    ((await actionBlocked.json()) as { code: string }).code,
+    "RATE_LIMITED",
+  );
+  assert.ok(actionBlocked.headers.get("retry-after"));
 });
 
 // ---------------------------------------------------------------------------

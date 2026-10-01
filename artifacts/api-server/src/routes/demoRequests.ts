@@ -26,7 +26,11 @@ const router: IRouter = Router();
 // Abuse protection: per-IP rate limit + honeypot field.
 router.post(
   "/public/demo-requests",
-  rateLimit({ windowMs: 10 * 60 * 1000, max: 5 }),
+  rateLimit({
+    category: "public:demo-request",
+    windowMs: 10 * 60 * 1000,
+    max: 5,
+  }),
   async (req, res) => {
     const parsed = CreateDemoRequestBody.safeParse(req.body);
     if (!parsed.success) {

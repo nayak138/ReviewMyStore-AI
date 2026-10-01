@@ -21,12 +21,26 @@ import {
 
 const router: IRouter = Router();
 const accountDataExportRateLimit = rateLimit({
+  category: "account:data-export",
   windowMs: 60 * 60 * 1000,
   max: 3,
+  identity: (req) => {
+    const user = req.appUser;
+    if (!user) throw new Error("Authenticated user is required for data export.");
+    return `user:${user.id}:organization:${user.organizationId ?? "platform"}`;
+  },
 });
 const accountDeactivationRateLimit = rateLimit({
+  category: "account:deactivation-request",
   windowMs: 24 * 60 * 60 * 1000,
   max: 3,
+  identity: (req) => {
+    const user = req.appUser;
+    if (!user) {
+      throw new Error("Authenticated user is required for deactivation.");
+    }
+    return `user:${user.id}:organization:${user.organizationId ?? "platform"}`;
+  },
 });
 
 router.get("/auth/me", requireAuth, async (req, res) => {
@@ -59,8 +73,8 @@ router.get("/auth/me", requireAuth, async (req, res) => {
 
 router.post(
   "/auth/data-export",
-  accountDataExportRateLimit,
   requireAuth,
+  accountDataExportRateLimit,
   async (req, res) => {
     const data = RequestAccountDataExportResponse.parse(
       await createAccountDataExport(req.appUser!),
@@ -75,8 +89,8 @@ router.post(
 
 router.post(
   "/auth/deactivation-request",
-  accountDeactivationRateLimit,
   requireAuth,
+  accountDeactivationRateLimit,
   async (req, res) => {
     const parsed = RequestAccountDeactivationBody.safeParse(req.body);
     if (!parsed.success) {

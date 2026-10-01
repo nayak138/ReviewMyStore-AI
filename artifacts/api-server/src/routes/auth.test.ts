@@ -6,6 +6,10 @@ import type { NextFunction, Request, Response } from "express";
 import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { db, organizationsTable, pool, usersTable } from "@workspace/db";
+import {
+  setRateLimitStoreForTesting,
+  type RateLimitCounterStore,
+} from "../middlewares/rateLimit.ts";
 
 const runId = randomUUID().slice(0, 8);
 const clerkUserId = `auth-route-test-${runId}`;
@@ -13,8 +17,31 @@ let userId: string;
 let organizationId: string;
 let server: Server;
 let base = "";
+let rateLimitTestStore: {
+  reset: () => void;
+  increment: RateLimitCounterStore["increment"];
+};
+let restoreRateLimitStore: (() => void) | undefined;
 
 before(async () => {
+  const counters = new Map<string, { count: number; expiresAt: number }>();
+  rateLimitTestStore = {
+    reset() {
+      counters.clear();
+    },
+    async increment(key, ttlMs) {
+      const now = Date.now();
+      const current = counters.get(key);
+      if (current && current.expiresAt > now) {
+        current.count += 1;
+        return { count: current.count, ttlMs: current.expiresAt - now };
+      }
+      counters.set(key, { count: 1, expiresAt: now + ttlMs });
+      return { count: 1, ttlMs };
+    },
+  };
+  restoreRateLimitStore = setRateLimitStoreForTesting(rateLimitTestStore);
+
   const [organization] = await db
     .insert(organizationsTable)
     .values({
@@ -81,6 +108,7 @@ before(async () => {
 
 after(async () => {
   server?.close();
+  restoreRateLimitStore?.();
   await db.delete(usersTable).where(eq(usersTable.id, userId));
   await db
     .delete(organizationsTable)
@@ -171,6 +199,28 @@ test("deactivation request is pending and does not change account data", async (
   assert.equal(user.status, "ACTIVE");
 });
 
+test("deactivation requests allow three attempts per authenticated account per day", async () => {
+  rateLimitTestStore.reset();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await request("/auth/deactivation-request", {
+      user: clerkUserId,
+      ip: `198.51.100.${30 + attempt}`,
+      body: { confirmation: "not-confirmed" },
+    });
+    assert.equal(response.status, 400);
+  }
+  const blocked = await request("/auth/deactivation-request", {
+    user: clerkUserId,
+    ip: "198.51.100.33",
+    body: { confirmation: "not-confirmed" },
+  });
+  assert.equal(blocked.status, 429);
+  assert.equal(
+    ((await blocked.json()) as { code: string }).code,
+    "RATE_LIMITED",
+  );
+});
+
 test("a suspended account cannot access protected routes", async () => {
   await db
     .update(usersTable)
@@ -242,18 +292,18 @@ test("active users in suspended organizations can still access account routes", 
   }
 });
 
-test("account export is rate limited per client IP", async () => {
-  const ip = "198.51.100.14";
+test("account export is limited per authenticated account rather than per IP", async () => {
+  rateLimitTestStore.reset();
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const response = await request("/auth/data-export", {
       user: clerkUserId,
-      ip,
+      ip: `198.51.100.${20 + attempt}`,
     });
     assert.equal(response.status, 200);
   }
   const blocked = await request("/auth/data-export", {
     user: clerkUserId,
-    ip,
+    ip: "198.51.100.23",
   });
   assert.equal(blocked.status, 429);
   const data = (await blocked.json()) as { code: string };

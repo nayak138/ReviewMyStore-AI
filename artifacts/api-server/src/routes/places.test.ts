@@ -6,6 +6,10 @@ import express, {
   type Response as ExpressResponse,
 } from "express";
 import type { Server } from "node:http";
+import {
+  setRateLimitStoreForTesting,
+  type RateLimitCounterStore,
+} from "../middlewares/rateLimit.ts";
 
 type UpstreamHandler = (
   url: string,
@@ -20,11 +24,37 @@ let originalFetch: typeof fetch;
 let originalApiKey: string | undefined;
 let requestTimeoutMs: number;
 let cacheTtlMs: { autocomplete: number; details: number; photo: number };
+let sharedCounterStore: {
+  calls: string[];
+  reset: () => void;
+  increment: RateLimitCounterStore["increment"];
+};
+let restoreRateLimitStore: (() => void) | undefined;
 
 before(async () => {
   originalFetch = globalThis.fetch;
   originalApiKey = process.env.GOOGLE_MAPS_API_KEY;
   process.env.GOOGLE_MAPS_API_KEY = "test-only-google-key";
+  const counts = new Map<string, { count: number; expiresAt: number }>();
+  sharedCounterStore = {
+    calls: [],
+    reset() {
+      this.calls.length = 0;
+    },
+    async increment(key, ttlMs) {
+      this.calls.push(key);
+      const now = Date.now();
+      const current = counts.get(key);
+      if (current && current.expiresAt > now) {
+        current.count += 1;
+        return { count: current.count, ttlMs: current.expiresAt - now };
+      }
+      const next = { count: 1, expiresAt: now + ttlMs };
+      counts.set(key, next);
+      return { count: 1, ttlMs };
+    },
+  };
+  restoreRateLimitStore = setRateLimitStoreForTesting(sharedCounterStore);
   upstreamCalls = [];
   upstream = async () => new Response(JSON.stringify({ suggestions: [] }));
   globalThis.fetch = (async (
@@ -73,6 +103,7 @@ after(async () => {
     server.close((error) => (error ? reject(error) : resolve()));
   });
   globalThis.fetch = originalFetch;
+  restoreRateLimitStore?.();
   if (originalApiKey === undefined) delete process.env.GOOGLE_MAPS_API_KEY;
   else process.env.GOOGLE_MAPS_API_KEY = originalApiKey;
 });
@@ -540,6 +571,7 @@ test("autocomplete, details, and photo have independent per-IP limits", async ()
   });
 
   const ip = "10.50.0.99";
+  sharedCounterStore.reset();
   for (let i = 0; i < 30; i++) {
     const allowed = await getAutocomplete("rate limit test", ip);
     assert.notEqual(allowed.status, 429);
@@ -565,4 +597,17 @@ test("autocomplete, details, and photo have independent per-IP limits", async ()
   }
   const photoBlocked = await getPhoto(photoName, ip);
   assert.equal(photoBlocked.status, 429);
+
+  assert.equal(sharedCounterStore.calls.length, 31 + 21 + 31);
+  for (const [category, expected] of [
+    ["places:autocomplete:", 31],
+    ["places:details:", 21],
+    ["places:photos:", 31],
+  ] as const) {
+    assert.equal(
+      sharedCounterStore.calls.filter((key) => key.includes(category)).length,
+      expected,
+      `${category} should increment exactly once for each request`,
+    );
+  }
 });

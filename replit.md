@@ -25,10 +25,15 @@ Multi-tenant SaaS that helps local businesses collect more Google Reviews using 
 
 ## Public Google Places proxy
 
-- The unauthenticated autocomplete, details, and photo routes are limited per client IP to 30, 20, and 30 requests per 60 seconds, respectively. Limits are in-memory and apply per API-server process; they do not coordinate across replicas or restarts.
-- Production should also enforce limits at the edge/WAF or use a shared Redis-backed limiter when requests can reach multiple server processes.
+- The unauthenticated autocomplete, details, and photo routes are limited per resolved client IP to 30, 20, and 30 requests per 60 seconds, respectively. All API rate limits use the shared Upstash Redis counter described in [`docs/rate-limiting.md`](docs/rate-limiting.md).
 - Provider calls have a 10-second timeout. Successful autocomplete results are cached for 30 seconds, place details for 10 minutes, and photo bytes for up to 1 hour in bounded process-local caches. Photo responses retain a one-day browser cache header.
 - `GOOGLE_MAPS_API_KEY` is used only by the API server and must never be added to frontend configuration or client-visible URLs.
+
+## API rate limiting
+
+- Production requires Upstash Redis REST configuration (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`). The server validates both at startup and fails closed with a safe `503` if rate-limit storage becomes unavailable.
+- Local development can omit both variables and uses a capped, expiring in-memory store; it is for single-process development only and does not coordinate across instances.
+- Endpoint budgets and outage behavior are documented in [`docs/rate-limiting.md`](docs/rate-limiting.md).
 
 ## Stack
 

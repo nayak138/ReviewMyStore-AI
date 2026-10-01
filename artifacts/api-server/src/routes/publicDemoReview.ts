@@ -14,7 +14,11 @@ const router: IRouter = Router();
  */
 router.post(
   "/public/demo-review/generate",
-  rateLimit({ windowMs: 60 * 1000, max: 10 }),
+  rateLimit({
+    category: "public-demo-review:generate",
+    windowMs: 60 * 1000,
+    max: 10,
+  }),
   async (req, res) => {
     const parsed = GeneratePublicReviewBody.safeParse(req.body);
     if (!parsed.success) {
