@@ -52,11 +52,11 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.5",
-    "@vitest/browser-playwright": "^4.1.11",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser-playwright": "^4.1.11",
     "@workspace/api-client-react": "workspace:*",
     "@workspace/object-storage-web": "workspace:*",
     "class-variance-authority": "catalog:",
@@ -88,11 +88,14 @@
     "zod": "catalog:"
   },
   "dependencies": {
-    "@clerk/react": "^6.12.10",
+    "@clerk/react": "6.17.3",
     "@clerk/themes": "^2.4.57",
+    "@clerk/ui": "1.37.0",
+    "@solana/web3.js": "^1.99.0",
     "@uppy/aws-s3": "^5.1.0",
     "@uppy/core": "^5.2.0",
     "@uppy/dashboard": "^5.1.1",
-    "@uppy/react": "^5.2.0"
+    "@uppy/react": "^5.2.0",
+    "bs58": "^6.0.0"
   }
 }

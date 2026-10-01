@@ -161,15 +161,59 @@
     box-shadow 160ms ease !important;
 }
 
-.cl-formButtonPrimary .cl-alternativeMethodsBlockButtonText {
-  color: #ffffff !important;
-}
-
 .cl-formButtonPrimary:hover {
   background-color: #1e40af !important;
   border-color: #1e40af !important;
   box-shadow: 0 8px 18px rgb(15 23 42 / 0.16) !important;
   transform: translateY(-1px);
+}
+
+/*
+ * Clerk's password-recovery screen offers an email-code action alongside the
+ * password-reset action. Keep both actions visually consistent and move the
+ * email-code group (including its divider) above the reset action without
+ * changing primary buttons elsewhere in the auth flow.
+ */
+.cl-form:has(.cl-alternativeMethodsBlockButton) {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.cl-form:has(.cl-alternativeMethodsBlockButton)
+  > *:has(.cl-alternativeMethodsBlockButton) {
+  order: 1;
+}
+
+.cl-form:has(.cl-alternativeMethodsBlockButton)
+  > *:has(.cl-formButtonPrimary) {
+  order: 2;
+}
+
+.cl-form:has(.cl-alternativeMethodsBlockButton) .cl-formButtonPrimary {
+  background-color: #ffffff !important;
+  border-color: #1e3a8a !important;
+  box-shadow: none !important;
+  color: #000000 !important;
+  transform: none !important;
+}
+
+.cl-form:has(.cl-alternativeMethodsBlockButton) .cl-formButtonPrimary:hover {
+  background-color: #f8fafc !important;
+  border-color: #1e3a8a !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.cl-form:has(.cl-alternativeMethodsBlockButton)
+  :is(.cl-formButtonPrimary, .cl-alternativeMethodsBlockButton)
+  :is(.cl-buttonArrowIcon, .cl-alternativeMethodsBlockButtonArrow) {
+  transition: transform 180ms ease !important;
+}
+
+.cl-form:has(.cl-alternativeMethodsBlockButton)
+  :is(.cl-formButtonPrimary, .cl-alternativeMethodsBlockButton):hover
+  :is(.cl-buttonArrowIcon, .cl-alternativeMethodsBlockButtonArrow) {
+  transform: translateX(3px);
 }
 
 .cl-socialButtonsBlockButton {

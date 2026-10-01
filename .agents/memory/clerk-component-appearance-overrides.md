@@ -9,8 +9,14 @@ Treat a component-level Clerk `appearance` prop as the full appearance for that 
 
 **How to apply:** Build component overrides from the shared theme object. Prefer supported appearance elements and semantic selectors over generic button selectors or undocumented internal Clerk classes.
 
-On Clerk's forgot-password alternative-method screen, the blue reset action can contain a label using `cl-alternativeMethodsBlockButtonText`. A global black text override then wins over the button's inherited white color.
+On Clerk's password-recovery screen, keep the reset and email-code actions visually matched; the reset action should use the same outlined treatment as the email-code alternative.
 
-**Why:** A primary button's own white color does not override a nested label with its own explicit text color.
+**Why:** The recovery screen presents both actions as peer choices, so leaving the reset action in the app's normal filled-primary style makes the pair inconsistent.
 
-**How to apply:** When the reset label must be white but the email-code alternative black, scope the override to `.cl-formButtonPrimary .cl-alternativeMethodsBlockButtonText` rather than changing all alternative-method labels.
+**How to apply:** Scope recovery-only styling and ordering to the form containing `.cl-alternativeMethodsBlockButton`; do not change primary buttons on other auth screens. Keep the email-code divider with its action group.
+
+When Clerk appearance CSS must depend on DOM relationships, pin the matching `@clerk/react` and `@clerk/ui` versions and pass Clerk's exported `ui` object to the provider.
+
+**Why:** Clerk components otherwise update independently from the React SDK, and the structural-CSS detector warns that unpinned DOM relationships can break when the hosted UI changes.
+
+**How to apply:** Keep the package versions exact and aligned to the same `@clerk/shared` generation; verify the provider's `ui` prop type before changing either package.
