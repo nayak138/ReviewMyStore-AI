@@ -165,6 +165,10 @@ export interface BusinessContactFormInput {
   whatsappNumber?: string | null;
 }
 
+export type MissingBusinessLinkField =
+  | "Website"
+  | "Instagram"
+  | "Facebook";
 /** Blank optional form values become null, and phone values use safe storage formats. */
 export function normalizeBusinessContactFields<
   T extends BusinessContactFormInput,
@@ -179,4 +183,21 @@ export function normalizeBusinessContactFields<
     facebookUrl: blankToNull(values.facebookUrl),
     whatsappNumber: safeWhatsappInputNumber(values.whatsappNumber),
   } as T;
+}
+
+export function getMissingBusinessLinks(
+  business: Pick<
+    BusinessContactFormInput,
+    "website" | "instagramUrl" | "facebookUrl"
+  >,
+): MissingBusinessLinkField[] {
+  const missing: MissingBusinessLinkField[] = [];
+  if (!safeHttpsUrl(business.website)) missing.push("Website");
+  if (!safeSocialUrl(business.instagramUrl, "instagram")) {
+    missing.push("Instagram");
+  }
+  if (!safeSocialUrl(business.facebookUrl, "facebook")) {
+    missing.push("Facebook");
+  }
+  return missing;
 }

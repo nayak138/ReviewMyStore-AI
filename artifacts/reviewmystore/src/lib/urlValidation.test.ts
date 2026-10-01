@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   facebookUrlSchema,
+  getMissingBusinessLinks,
   instagramUrlSchema,
   normalizeBusinessContactFields,
   phoneNumberSchema,
@@ -37,6 +38,23 @@ describe("public URL validation", () => {
     expect(safeSocialUrl("https://instagram.com/example", "facebook")).toBeNull();
     expect(instagramUrlSchema.safeParse("https://instagram.com.evil.test/x").success).toBe(false);
     expect(facebookUrlSchema.safeParse("http://facebook.com/example").success).toBe(false);
+  });
+
+  it("reports only safe contact link names that need owner attention", () => {
+    expect(
+      getMissingBusinessLinks({
+        website: "javascript:alert('legacy value')",
+        instagramUrl: "https://instagram.com.evil.test/store",
+        facebookUrl: null,
+      }),
+    ).toEqual(["Website", "Instagram", "Facebook"]);
+    expect(
+      getMissingBusinessLinks({
+        website: "https://northstar.example",
+        instagramUrl: "https://instagram.com/northstar",
+        facebookUrl: "https://facebook.com/northstar",
+      }),
+    ).toEqual([]);
   });
 
   it("normalizes only safe phone and WhatsApp link destinations", () => {

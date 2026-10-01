@@ -2,11 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { businessesTable, db, pool } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { invalidLegacyBusinessUrls } from "../services/businessUrlValidation";
+import { buildBusinessLinkCleanupReportEntry } from "./businessLinkCleanupReport";
 
 async function cleanupInvalidBusinessLinks(): Promise<void> {
   const businesses = await db
     .select({
       id: businessesTable.id,
+      name: businessesTable.name,
       website: businessesTable.website,
       instagramUrl: businessesTable.instagramUrl,
       facebookUrl: businessesTable.facebookUrl,
@@ -42,6 +44,13 @@ async function cleanupInvalidBusinessLinks(): Promise<void> {
     if (updated.length > 0) {
       clearedRows += 1;
       clearedFields += fieldNames.length;
+      logger.info(
+        buildBusinessLinkCleanupReportEntry(
+          business,
+          fieldNames as Array<"website" | "instagramUrl" | "facebookUrl">,
+        ),
+        "Cleared invalid business contact fields; URL values omitted",
+      );
     }
   }
 

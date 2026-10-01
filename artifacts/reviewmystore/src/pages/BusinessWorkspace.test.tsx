@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => {
       name: "Northstar Coffee",
       category: "Cafe",
       slug: "northstar-coffee",
+      website: null as string | null,
+      instagramUrl: null as string | null,
+      facebookUrl: null as string | null,
       status: "ACTIVE",
       archivedAt: null,
       createdAt: "2026-01-15T10:00:00.000Z",
@@ -307,6 +310,9 @@ afterEach(() => {
   mocks.businessUpdateMutation.mutate.mockReset();
   mocks.businessCreateMutation.mutate.mockReset();
   mocks.businessCreateMutation.mutateAsync.mockClear();
+  mocks.businesses[0].website = null;
+  mocks.businesses[0].instagramUrl = null;
+  mocks.businesses[0].facebookUrl = null;
   mocks.pendingPlaceDetails = null;
   mocks.keywordMutation.mutate.mockReset();
   mocks.keywordMutation.mutateAsync.mockClear();
@@ -379,6 +385,43 @@ describe("authenticated business workspace", () => {
 
     expect(screen.getByRole("dialog", { name: "Edit Business" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("Northstar Coffee")).toBeInTheDocument();
+  });
+
+  it("lets owners replace missing links without reusing unsafe legacy values", async () => {
+    const user = userEvent.setup();
+    const unsafeWebsite = "javascript:alert('legacy')";
+    const unsafeInstagram = "https://instagram.com.evil.test/store";
+    mocks.businesses[0].website = unsafeWebsite;
+    mocks.businesses[0].instagramUrl = unsafeInstagram;
+    renderWithQueryClient(<Businesses />);
+
+    expect(screen.getByText("Missing: Website, Instagram, Facebook")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Review links for Northstar Coffee" }),
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Edit Business" });
+    const websiteInput = within(dialog).getByRole("textbox", { name: "Website" });
+    const instagramInput = within(dialog).getByRole("textbox", { name: "Instagram" });
+    const facebookInput = within(dialog).getByRole("textbox", { name: "Facebook" });
+    expect(websiteInput).toHaveValue("");
+    expect(instagramInput).toHaveValue("");
+    expect(facebookInput).toHaveValue("");
+    expect(document.body.textContent).not.toContain(unsafeWebsite);
+    expect(document.body.textContent).not.toContain(unsafeInstagram);
+
+    await user.type(websiteInput, "https://northstar.example");
+    await user.type(instagramInput, "https://instagram.com/northstar");
+    await user.type(facebookInput, "https://facebook.com/northstar");
+    await user.click(within(dialog).getByRole("button", { name: "Save Location" }));
+
+    await waitFor(() => expect(mocks.businessUpdateMutation.mutate).toHaveBeenCalled());
+    const [{ data: payload }] = mocks.businessUpdateMutation.mutate.mock.calls[0];
+    expect(payload.website).toBe("https://northstar.example");
+    expect(payload.instagramUrl).toBe("https://instagram.com/northstar");
+    expect(payload.facebookUrl).toBe("https://facebook.com/northstar");
+    expect(JSON.stringify(payload)).not.toContain(unsafeWebsite);
+    expect(JSON.stringify(payload)).not.toContain(unsafeInstagram);
   });
 
   it("creates a business from Google Places without owner-uploaded image fields", async () => {

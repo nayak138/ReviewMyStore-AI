@@ -8,10 +8,10 @@ const mocks = vi.hoisted(() => ({
     category: "Cafe",
     address: "10 Market Street",
     phone: null,
-    website: null,
-    instagramUrl: null,
-    facebookUrl: null,
-    whatsappNumber: null,
+    website: null as string | null,
+    instagramUrl: null as string | null,
+    facebookUrl: null as string | null,
+    whatsappNumber: null as string | null,
     googleRating: 4.8,
     googleReviewCount: 120,
     headerImageUrl:
@@ -56,6 +56,10 @@ vi.mock("@workspace/api-client-react", () => ({
 
 afterEach(() => {
   cleanup();
+  mocks.business.website = null;
+  mocks.business.instagramUrl = null;
+  mocks.business.facebookUrl = null;
+  mocks.business.whatsappNumber = null;
 });
 
 describe("public customer review page", () => {
@@ -84,5 +88,17 @@ describe("public customer review page", () => {
     render(<CustomerReview />);
 
     expect(screen.queryByRole("link", { name: "WhatsApp" })).not.toBeInTheDocument();
+  });
+
+  it("does not render invalid legacy contact URLs as public destinations", () => {
+    mocks.business.website = "javascript:alert('legacy')";
+    mocks.business.instagramUrl = "https://instagram.com.evil.test/store";
+    mocks.business.facebookUrl = "//facebook.com/store";
+
+    render(<CustomerReview />);
+
+    expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
+    expect(document.querySelector('a[href*="evil.test"]')).toBeNull();
+    expect(document.querySelector('a[href^="//facebook.com"]')).toBeNull();
   });
 });

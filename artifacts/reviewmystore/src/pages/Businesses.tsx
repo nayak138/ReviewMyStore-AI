@@ -66,6 +66,9 @@ import {
   instagramUrlSchema,
   normalizeBusinessContactFields,
   phoneNumberSchema,
+  getMissingBusinessLinks,
+  safeHttpsUrl,
+  safeSocialUrl,
   websiteUrlSchema,
   whatsappNumberSchema,
 } from "@/lib/urlValidation";
@@ -257,9 +260,9 @@ export default function Businesses() {
       slug: business.slug,
       address: business.address,
       phone: business.phone,
-      website: business.website,
-      instagramUrl: business.instagramUrl,
-      facebookUrl: business.facebookUrl,
+      website: safeHttpsUrl(business.website),
+      instagramUrl: safeSocialUrl(business.instagramUrl, "instagram"),
+      facebookUrl: safeSocialUrl(business.facebookUrl, "facebook"),
       whatsappNumber: business.whatsappNumber,
       latitude: business.latitude,
       longitude: business.longitude,
@@ -436,6 +439,14 @@ export default function Businesses() {
   });
 
   const activeCount = businesses.filter(b => !b.archivedAt && b.status === "ACTIVE").length;
+  const businessesNeedingContactLinks = isOwner
+    ? businesses
+        .map((business) => ({
+          business,
+          missingLinks: getMissingBusinessLinks(business),
+        }))
+        .filter(({ missingLinks }) => missingLinks.length > 0)
+    : [];
 
   return (
     <AppLayout title="Businesses">
@@ -620,6 +631,62 @@ export default function Businesses() {
             )}
           </div>
         </div>
+
+        {businessesNeedingContactLinks.length > 0 && (
+          <section
+            aria-labelledby="missing-business-links-title"
+            className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 md:p-5"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle
+                className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1 space-y-3">
+                <div>
+                  <h2
+                    id="missing-business-links-title"
+                    className="text-sm font-semibold text-foreground"
+                  >
+                    Review missing business links
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Add current website or social links for these businesses.
+                    Older links removed for safety can’t be recovered here.
+                  </p>
+                </div>
+                <ul className="space-y-2">
+                  {businessesNeedingContactLinks.map(
+                    ({ business, missingLinks }) => (
+                      <li
+                        key={business.id}
+                        className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/70 p-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">
+                            {business.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Missing: {missingLinks.join(", ")}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="shrink-0"
+                          onClick={() => handleOpenEdit(business)}
+                        >
+                          Review links for {business.name}
+                        </Button>
+                      </li>
+                    ),
+                  )}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Business List */}
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
