@@ -121,6 +121,8 @@ const clerkAppearance = {
     logoImage: "!hidden",
     socialButtonsBlockButton:
       "!h-11 !rounded-lg !border-slate-300 !bg-white !text-slate-900 hover:!bg-slate-50 transition-colors",
+    alternativeMethodsBlockButton: "!border-2 !border-blue-900 !text-black",
+    alternativeMethodsBlockButtonText: "!text-black",
     formButtonPrimary:
       "!h-11 !w-full !rounded-lg !border-blue-700 !bg-blue-700 !text-white hover:!bg-blue-800 hover:!border-blue-800 focus-visible:!ring-2 focus-visible:!ring-blue-300 transition-all shadow-sm",
     formFieldInput:
@@ -459,6 +461,9 @@ function AuthenticatedAppContent() {
           start: {
             title: "Sign in to 5-Star.AI",
             subtitle: "Agency access only",
+          },
+          forgotPasswordAlternativeMethods: {
+            blockButton__resetPassword: "Reset your Password",
           },
         },
         signUp: {
