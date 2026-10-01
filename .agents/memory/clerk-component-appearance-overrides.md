@@ -9,14 +9,14 @@ Treat a component-level Clerk `appearance` prop as the full appearance for that 
 
 **How to apply:** Build component overrides from the shared theme object. Prefer supported appearance elements and semantic selectors over generic button selectors or undocumented internal Clerk classes.
 
-On Clerk's password-recovery screen, keep the reset and email-code actions visually matched; the reset action should use the same outlined treatment as the email-code alternative.
+On Clerk's password-recovery screen, keep the existing action order and style “Reset your Password” to match “Email Code to,” including its border, text color, and arrow hover animation.
 
-**Why:** The recovery screen presents both actions as peer choices, so leaving the reset action in the app's normal filled-primary style makes the pair inconsistent.
+**Why:** The requested change is visual only; the actions should stay in Clerk's current order, and the normal sign-in primary action should remain filled blue.
 
-**How to apply:** Scope recovery-only styling and ordering to the form containing `.cl-alternativeMethodsBlockButton`; do not change primary buttons on other auth screens. Keep the email-code divider with its action group.
+**How to apply:** Scope styling to the form containing `.cl-alternativeMethodsBlockButton`. Do not add layout or ordering rules; avoid changing primary buttons on other auth screens.
 
-When Clerk appearance CSS must depend on DOM relationships, pin the matching `@clerk/react` and `@clerk/ui` versions and pass Clerk's exported `ui` object to the provider.
+The Clerk UI bundle is not a low-cost prerequisite for this scoped style change.
 
-**Why:** Clerk components otherwise update independently from the React SDK, and the structural-CSS detector warns that unpinned DOM relationships can break when the hosted UI changes.
+**Why:** Pinning `@clerk/ui` required additional SDK and Web3 dependencies, adding an unused wallet chunk to the production output.
 
-**How to apply:** Keep the package versions exact and aligned to the same `@clerk/shared` generation; verify the provider's `ui` prop type before changing either package.
+**How to apply:** Prefer the narrow recovery-only selector over adding the full UI bundle solely to suppress Clerk's structural CSS warning.

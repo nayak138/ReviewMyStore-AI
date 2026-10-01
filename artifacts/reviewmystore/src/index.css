@@ -169,35 +169,20 @@
 }
 
 /*
- * Clerk's password-recovery screen offers an email-code action alongside the
- * password-reset action. Keep both actions visually consistent and move the
- * email-code group (including its divider) above the reset action without
- * changing primary buttons elsewhere in the auth flow.
+ * Match the password-reset action to Clerk's email-code alternative without
+ * changing the order or the primary action on normal sign-in screens.
  */
-.cl-form:has(.cl-alternativeMethodsBlockButton) {
-  display: flex !important;
-  flex-direction: column !important;
-}
-
 .cl-form:has(.cl-alternativeMethodsBlockButton)
-  > *:has(.cl-alternativeMethodsBlockButton) {
-  order: 1;
-}
-
-.cl-form:has(.cl-alternativeMethodsBlockButton)
-  > *:has(.cl-formButtonPrimary) {
-  order: 2;
-}
-
-.cl-form:has(.cl-alternativeMethodsBlockButton) .cl-formButtonPrimary {
+  :is(.cl-formButtonPrimary, .cl-alternativeMethodsBlockButton) {
   background-color: #ffffff !important;
-  border-color: #1e3a8a !important;
+  border: 2px solid #1e3a8a !important;
   box-shadow: none !important;
   color: #000000 !important;
   transform: none !important;
 }
 
-.cl-form:has(.cl-alternativeMethodsBlockButton) .cl-formButtonPrimary:hover {
+.cl-form:has(.cl-alternativeMethodsBlockButton)
+  :is(.cl-formButtonPrimary, .cl-alternativeMethodsBlockButton):hover {
   background-color: #f8fafc !important;
   border-color: #1e3a8a !important;
   box-shadow: none !important;
