@@ -8,7 +8,12 @@ import {
   redirectLinksTable,
   type RedirectLink,
 } from "@workspace/db";
-import { logScanEvent, type RequestMeta } from "./scanEventService";
+import {
+  issueGoogleRedirectTrackingToken,
+  logScanEvent,
+  type RequestMeta,
+} from "./scanEventService";
+import { logger } from "../lib/logger";
 
 export class RedirectNotFoundError extends Error {
   constructor(code: string) {
@@ -100,7 +105,7 @@ export function isLiveRedirect(input: {
 export async function resolveRedirect(
   code: string,
   meta: RequestMeta,
-): Promise<{ targetPath: string }> {
+): Promise<{ targetPath: string; trackingToken?: string }> {
   const [row] = await db
     .select({
       link: redirectLinksTable,
@@ -141,18 +146,47 @@ export async function resolveRedirect(
     businessArchivedAt: business.archivedAt,
   });
 
-  await logScanEvent({
-    eventType: "QR_SCAN",
-    organizationId: business.organizationId,
-    businessId: business.id,
-    businessName: business.name,
-    campaignId: campaign.id,
-    campaignName: campaign.name,
-    redirectLinkId: link.id,
-    redirectSuccess: success,
-    meta,
-  });
+  try {
+    await logScanEvent({
+      eventType: "QR_SCAN",
+      organizationId: business.organizationId,
+      businessId: business.id,
+      businessName: business.name,
+      campaignId: campaign.id,
+      campaignName: campaign.name,
+      redirectLinkId: link.id,
+      redirectSuccess: success,
+      meta,
+    });
+  } catch (error) {
+    // Analytics persistence is best-effort and must not interrupt navigation.
+    logger.warn(
+      { err: error, redirectLinkId: link.id },
+      "Could not record public QR scan analytics",
+    );
+  }
 
   if (!success) throw new RedirectNotFoundError(code);
-  return { targetPath: `/review/${business.slug}/${campaign.slug}` };
+
+  let trackingToken: string | undefined;
+  if (link.sourceType === "QR") {
+    try {
+      trackingToken = await issueGoogleRedirectTrackingToken({
+        redirectLinkId: link.id,
+        campaignId: campaign.id,
+      });
+    } catch (error) {
+      // The review page still loads; a missing token only disables this
+      // best-effort click-through measurement.
+      logger.warn(
+        { err: error, redirectLinkId: link.id },
+        "Could not issue public Google click-through token",
+      );
+    }
+  }
+
+  return {
+    targetPath: `/review/${business.slug}/${campaign.slug}`,
+    ...(trackingToken ? { trackingToken } : {}),
+  };
 }

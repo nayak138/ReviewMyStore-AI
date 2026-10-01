@@ -99,14 +99,18 @@ function downloadAnalyticsCsv(analytics: BusinessAnalytics) {
       "Reporting period",
       formatPeriod(analytics.periodStart, analytics.periodEnd),
     ],
-    ["QR scans", summary.qrScans],
-    ["Google actions", summary.googleRedirects],
+    ["Estimated QR scans", summary.qrScans],
+    ["Google click-throughs", summary.googleRedirects],
     ["AI reviews generated", summary.reviewsGenerated],
     ["New Google reviews", summary.newReviews],
     ["Review replies", summary.reviewReplies],
     ["Calls", summary.calls],
     ["Contacts saved", summary.contactsSaved],
-    ["Scan to Google rate", `${summary.scanToGoogleRate}%`],
+    ["Estimated scan-to-click-through rate", `${summary.scanToGoogleRate}%`],
+    [
+      "Analytics note",
+      "QR scans are estimates. A Google click-through is not proof of a Google visit or published review.",
+    ],
     ["Active campaigns", summary.activeCampaigns],
     ["Total campaigns", summary.totalCampaigns],
     ["Private feedback", summary.privateFeedback],
@@ -158,8 +162,8 @@ function downloadAnalyticsCsv(analytics: BusinessAnalytics) {
       "Daily activity",
       [
         "Date",
-        "QR scans",
-        "Google actions",
+        "Estimated QR scans",
+        "Google click-throughs",
         "AI reviews generated",
         "New Google reviews",
         "Review replies",
@@ -174,8 +178,8 @@ function downloadAnalyticsCsv(analytics: BusinessAnalytics) {
       [
         "Campaign",
         "Status",
-        "QR scans",
-        "Google actions",
+        "Estimated QR scans",
+        "Google click-throughs",
         "AI reviews generated",
         "Calls",
         "Contacts saved",
@@ -251,6 +255,10 @@ export default function BusinessAnalytics() {
               See how this business&apos;s review pages are discovered, which
               campaigns create action, and where feedback needs attention.
             </p>
+            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+              QR scan counts are estimates. Google click-throughs record a click
+              toward Google, not proof of a Google visit or published review.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="gap-1.5 px-3 py-1.5 text-xs">
@@ -286,18 +294,18 @@ export default function BusinessAnalytics() {
           <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard
-                label="QR scans"
+                label="Estimated QR scans"
                 value={summary?.qrScans}
-                helper="Customers opening QR links"
+                helper="Estimated QR link opens"
                 icon={QrCode}
                 color="text-blue-600 dark:text-blue-400"
                 background="bg-blue-500/10"
                 isLoading={isLoading}
               />
               <MetricCard
-                label="Google actions"
+                label="Google click-throughs"
                 value={summary?.googleRedirects}
-                helper={`${summary?.scanToGoogleRate ?? 0}% of QR scans`}
+                helper={`${summary?.scanToGoogleRate ?? 0}% of estimated QR scans`}
                 icon={ExternalLink}
                 color="text-emerald-600 dark:text-emerald-400"
                 background="bg-emerald-500/10"
@@ -448,7 +456,7 @@ export default function BusinessAnalytics() {
                           <Area
                             type="monotone"
                             dataKey="qrScans"
-                            name="QR scans"
+                            name="Estimated QR scans"
                             stroke={CHART_COLORS.blue}
                             fill="url(#qrFill)"
                             strokeWidth={2}
@@ -456,7 +464,7 @@ export default function BusinessAnalytics() {
                           <Area
                             type="monotone"
                             dataKey="googleRedirects"
-                            name="Google actions"
+                            name="Google click-throughs"
                             stroke={CHART_COLORS.green}
                             fill="url(#googleFill)"
                             strokeWidth={2}

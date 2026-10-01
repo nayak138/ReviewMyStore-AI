@@ -104,6 +104,7 @@ export * from './getPlacePhotoParams';
 export * from './getReviewDashboardParams';
 export * from './getReviewProviderLocationsParams';
 export * from './getSocialMediaDashboardParams';
+export * from './googleRedirectTrackingInput';
 export * from './healthStatus';
 export * from './keyword';
 export * from './keywordCategory';

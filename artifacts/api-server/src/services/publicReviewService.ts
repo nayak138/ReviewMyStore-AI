@@ -17,7 +17,11 @@ import {
   safePublicWhatsappNumber,
 } from "./businessUrlValidation";
 import { logger } from "../lib/logger";
-import { logScanEvent, type RequestMeta } from "./scanEventService";
+import {
+  consumeGoogleRedirectTrackingToken,
+  logScanEvent,
+  type RequestMeta,
+} from "./scanEventService";
 import { getPlaceDetails } from "./googleBusinessService";
 import {
   completeBusinessUsageReservationInTransaction,
@@ -614,6 +618,7 @@ async function releaseGenerationReservation(
 export async function trackGoogleRedirect(
   businessSlug: string,
   campaignSlug: string,
+  trackingToken: string | null,
   meta: RequestMeta,
 ): Promise<void> {
   const { business, campaign } = await findActivePublicCampaign(
@@ -621,14 +626,13 @@ export async function trackGoogleRedirect(
     campaignSlug,
   );
 
-  await logScanEvent({
-    eventType: "GOOGLE_REDIRECT",
+  await consumeGoogleRedirectTrackingToken({
+    token: trackingToken,
+    campaignId: campaign.id,
     organizationId: business.organizationId,
     businessId: business.id,
     businessName: business.name,
-    campaignId: campaign.id,
     campaignName: campaign.name,
-    redirectSuccess: true,
     meta,
   });
 }

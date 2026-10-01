@@ -1411,6 +1411,17 @@ export interface RedirectResolveRequest {
 export interface RedirectResolveResult {
   /** Relative path of the public review page to redirect to. */
   targetPath: string;
+  /** Optional opaque, 30-minute, single-use Google click-through token. It is omitted if best-effort tracking-token persistence is unavailable. */
+  trackingToken?: string;
+}
+
+export interface GoogleRedirectTrackingInput {
+  /**
+     * Opaque token from resolving this review campaign's QR link.
+     * @minLength 40
+     * @maxLength 128
+     */
+  trackingToken: string;
 }
 
 export type SocialMediaPlatform = typeof SocialMediaPlatform[keyof typeof SocialMediaPlatform];

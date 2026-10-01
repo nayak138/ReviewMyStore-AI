@@ -2869,16 +2869,27 @@ export const ResolveRedirectBody = zod.object({
 })
 
 export const ResolveRedirectResponse = zod.object({
-  "targetPath": zod.string().describe('Relative path of the public review page to redirect to.')
+  "targetPath": zod.string().describe('Relative path of the public review page to redirect to.'),
+  "trackingToken": zod.string().optional().describe('Optional opaque, 30-minute, single-use Google click-through token. It is omitted if best-effort tracking-token persistence is unavailable.\n')
 })
 
 
 /**
- * @summary Log that a customer clicked through to post their review on Google
+ * Best-effort analytics. Requires the single-use token returned when a live QR short link is resolved. Invalid or reused tokens receive the same empty response and do not create an event.
+ * @summary Record an estimated Google click-through from a QR visit
  */
 export const TrackGoogleRedirectParams = zod.object({
   "businessSlug": zod.coerce.string(),
   "campaignSlug": zod.coerce.string()
+})
+
+export const trackGoogleRedirectBodyTrackingTokenMin = 40;
+export const trackGoogleRedirectBodyTrackingTokenMax = 128;
+
+
+
+export const TrackGoogleRedirectBody = zod.object({
+  "trackingToken": zod.string().min(trackGoogleRedirectBodyTrackingTokenMin).max(trackGoogleRedirectBodyTrackingTokenMax).describe('Opaque token from resolving this review campaign\'s QR link.')
 })
 
 export const TrackGoogleRedirectResponse = zod.void()

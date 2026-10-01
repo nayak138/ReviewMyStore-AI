@@ -70,6 +70,7 @@ import type {
   GetReviewDashboardParams,
   GetReviewProviderLocationsParams,
   GetSocialMediaDashboardParams,
+  GoogleRedirectTrackingInput,
   HealthStatus,
   Keyword,
   KeywordCreateInput,
@@ -6844,17 +6845,19 @@ export const getTrackGoogleRedirectUrl = (businessSlug: string,
 }
 
 /**
- * @summary Log that a customer clicked through to post their review on Google
+ * Best-effort analytics. Requires the single-use token returned when a live QR short link is resolved. Invalid or reused tokens receive the same empty response and do not create an event.
+ * @summary Record an estimated Google click-through from a QR visit
  */
 export const trackGoogleRedirect = async (businessSlug: string,
-    campaignSlug: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+    campaignSlug: string,
+    googleRedirectTrackingInput: GoogleRedirectTrackingInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getTrackGoogleRedirectUrl(businessSlug,campaignSlug),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(googleRedirectTrackingInput)
   }
 );}
 
@@ -6862,9 +6865,9 @@ export const trackGoogleRedirect = async (businessSlug: string,
 
 
 
-export const getTrackGoogleRedirectMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackGoogleRedirect>>, TError,{businessSlug: string;campaignSlug: string}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof trackGoogleRedirect>>, TError,{businessSlug: string;campaignSlug: string}, TContext> => {
+export const getTrackGoogleRedirectMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackGoogleRedirect>>, TError,{businessSlug: string;campaignSlug: string;data: BodyType<GoogleRedirectTrackingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof trackGoogleRedirect>>, TError,{businessSlug: string;campaignSlug: string;data: BodyType<GoogleRedirectTrackingInput>}, TContext> => {
 
 const mutationKey = ['trackGoogleRedirect'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -6876,10 +6879,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof trackGoogleRedirect>>, {businessSlug: string;campaignSlug: string}> = (props) => {
-          const {businessSlug,campaignSlug} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof trackGoogleRedirect>>, {businessSlug: string;campaignSlug: string;data: BodyType<GoogleRedirectTrackingInput>}> = (props) => {
+          const {businessSlug,campaignSlug,data} = props ?? {};
 
-          return  trackGoogleRedirect(businessSlug,campaignSlug,requestOptions)
+          return  trackGoogleRedirect(businessSlug,campaignSlug,data,requestOptions)
         }
 
 
@@ -6890,18 +6893,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type TrackGoogleRedirectMutationResult = NonNullable<Awaited<ReturnType<typeof trackGoogleRedirect>>>
-
-    export type TrackGoogleRedirectMutationError = ErrorType<ErrorResponse>
+    export type TrackGoogleRedirectMutationBody = BodyType<GoogleRedirectTrackingInput>
+    export type TrackGoogleRedirectMutationError = ErrorType<unknown>
 
     /**
- * @summary Log that a customer clicked through to post their review on Google
+ * @summary Record an estimated Google click-through from a QR visit
  */
-export const useTrackGoogleRedirect = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackGoogleRedirect>>, TError,{businessSlug: string;campaignSlug: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useTrackGoogleRedirect = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackGoogleRedirect>>, TError,{businessSlug: string;campaignSlug: string;data: BodyType<GoogleRedirectTrackingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof trackGoogleRedirect>>,
         TError,
-        {businessSlug: string;campaignSlug: string},
+        {businessSlug: string;campaignSlug: string;data: BodyType<GoogleRedirectTrackingInput>},
         TContext
       > => {
       return useMutation(getTrackGoogleRedirectMutationOptions(options));

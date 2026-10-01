@@ -5,6 +5,7 @@ import {
   GetPublicReviewPageResponse,
   SubmitPrivateFeedbackBody,
   SubmitPrivateFeedbackResponse,
+  TrackGoogleRedirectBody,
   TrackCustomerActionBody,
 } from "@workspace/api-zod";
 import {
@@ -25,6 +26,7 @@ import { requestMeta } from "../services/scanEventService";
 import { AIGenerationError } from "../services/aiService";
 import { rateLimit } from "../middlewares/rateLimit";
 import { BusinessUsageLimitError } from "../services/businessUsageService";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -222,24 +224,22 @@ router.post(
   "/public/review/:businessSlug/:campaignSlug/track-redirect",
   googleRedirectRateLimit,
   async (req, res) => {
+    const parsed = TrackGoogleRedirectBody.safeParse(req.body);
     try {
       await trackGoogleRedirect(
         slugParam(req, "businessSlug"),
         slugParam(req, "campaignSlug"),
+        parsed.success ? parsed.data.trackingToken : null,
         requestMeta(req),
       );
-      res.status(204).end();
     } catch (err) {
-      if (err instanceof PublicCampaignNotFoundError) {
-        res.status(404).json({
-          success: false,
-          code: "NOT_FOUND",
-          message: err.message,
-        });
-        return;
+      // Tracking is deliberately opaque and best-effort. Do not distinguish
+      // missing, expired, replayed, mismatched, or persistence-failure cases.
+      if (!(err instanceof PublicCampaignNotFoundError)) {
+        logger.warn({ err }, "Public Google click-through tracking failed");
       }
-      throw err;
     }
+    res.status(204).end();
   },
 );
 

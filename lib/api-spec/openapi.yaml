@@ -2882,7 +2882,11 @@ paths:
     post:
       operationId: trackGoogleRedirect
       tags: [public-review]
-      summary: Log that a customer clicked through to post their review on Google
+      summary: Record an estimated Google click-through from a QR visit
+      description: >
+        Best-effort analytics. Requires the single-use token returned when a
+        live QR short link is resolved. Invalid or reused tokens receive the
+        same empty response and do not create an event.
       parameters:
         - name: businessSlug
           in: path
@@ -2894,15 +2898,15 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleRedirectTrackingInput"
       responses:
         "204":
-          description: Event logged
-        "404":
-          description: Campaign not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+          description: Tracking accepted or ignored without disclosing token validation
 
   /v1/public/review/{businessSlug}/{campaignSlug}/track-action:
     post:
@@ -5209,8 +5213,24 @@ components:
         targetPath:
           type: string
           description: Relative path of the public review page to redirect to.
+        trackingToken:
+          type: string
+          description: >
+            Optional opaque, 30-minute, single-use Google click-through token.
+            It is omitted if best-effort tracking-token persistence is unavailable.
       required:
         - targetPath
+
+    GoogleRedirectTrackingInput:
+      type: object
+      properties:
+        trackingToken:
+          type: string
+          minLength: 40
+          maxLength: 128
+          description: Opaque token from resolving this review campaign's QR link.
+      required:
+        - trackingToken
 
     SocialMediaPlatform:
       type: string

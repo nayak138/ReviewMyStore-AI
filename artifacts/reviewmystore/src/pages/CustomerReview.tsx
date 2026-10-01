@@ -44,6 +44,7 @@ import { getReviewPageStrings } from "@/lib/reviewPageTranslations";
 import { LanguageSelector } from "@/components/customer-review/LanguageSelector";
 import { PrivateFeedbackModal } from "@/components/customer-review/PrivateFeedbackModal";
 import { BrandLogo } from "@/components/brand-logo";
+import { takeReviewTrackingToken } from "@/lib/public-review-tracking";
 
 const socialAssetBase = `${import.meta.env.BASE_URL}social`;
 const WHATSAPP_ICON = `${socialAssetBase}/whatsapp.png`;
@@ -437,12 +438,28 @@ export default function CustomerReview() {
     if (!reviewText) return;
     if (clickedThroughToGoogle) {
       const trackUrl = `${import.meta.env.BASE_URL}api/v1/public/review/${businessSlug}/${campaignSlug}/track-redirect`;
-      try {
-        if (!navigator.sendBeacon?.(trackUrl)) {
-          void fetch(trackUrl, { method: "POST", keepalive: true }).catch(() => {});
+      const trackingToken = takeReviewTrackingToken(businessSlug, campaignSlug);
+      if (trackingToken) {
+        const body = JSON.stringify({ trackingToken });
+        try {
+          const beaconBody = new Blob([body], { type: "application/json" });
+          if (!navigator.sendBeacon?.(trackUrl, beaconBody)) {
+            void fetch(trackUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body,
+              keepalive: true,
+            }).catch(() => {});
+          }
+        } catch {
+          // Tracking must never prevent copying or opening Google.
+          void fetch(trackUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body,
+            keepalive: true,
+          }).catch(() => {});
         }
-      } catch {
-        // Tracking must never prevent a customer from posting.
       }
     }
     try {

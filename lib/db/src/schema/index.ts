@@ -6,6 +6,7 @@ export * from "./keywords";
 export * from "./reviewSessions";
 export * from "./redirectLinks";
 export * from "./scanEvents";
+export * from "./publicTracking";
 export * from "./demoRequests";
 export * from "./providerConnections";
 export * from "./reviewLocations";

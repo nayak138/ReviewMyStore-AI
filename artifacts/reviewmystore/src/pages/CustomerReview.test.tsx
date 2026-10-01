@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CustomerReview from "./CustomerReview";
+import { storeReviewTrackingTokenFromRedirect } from "@/lib/public-review-tracking";
 
 const mocks = vi.hoisted(() => ({
   business: {
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     googleVerified: true,
     defaultLanguage: "en",
   },
+  googleReviewUrl: null as string | null,
 }));
 
 vi.mock("wouter", () => ({
@@ -42,13 +44,25 @@ vi.mock("@workspace/api-client-react", () => ({
       business: mocks.business,
       campaign: { id: "campaign-1", name: "Main" },
       keywords: [],
-      googleReviewUrl: null,
+      googleReviewUrl: mocks.googleReviewUrl,
     },
     isLoading: false,
     isError: false,
   }),
-  useGeneratePublicReview: () => ({
-    mutate: vi.fn(),
+  useGeneratePublicReview: ({ mutation }: {
+    mutation: {
+      onSuccess: (result: {
+        reviewText: string;
+        remainingGenerations: number;
+        maxGenerations: number;
+      }) => void;
+    };
+  }) => ({
+    mutate: vi.fn(() => mutation.onSuccess({
+      reviewText: "A thoughtful, excellent visit.",
+      remainingGenerations: 2,
+      maxGenerations: 3,
+    })),
     isPending: false,
     isError: false,
   }),
@@ -60,6 +74,10 @@ afterEach(() => {
   mocks.business.instagramUrl = null;
   mocks.business.facebookUrl = null;
   mocks.business.whatsappNumber = null;
+  mocks.googleReviewUrl = null;
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("public customer review page", () => {
@@ -100,5 +118,72 @@ describe("public customer review page", () => {
     expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
     expect(document.querySelector('a[href*="evil.test"]')).toBeNull();
     expect(document.querySelector('a[href^="//facebook.com"]')).toBeNull();
+  });
+
+  it("opens Google and copies the review when click-through tracking fails", async () => {
+    const googleUrl = "https://search.google.com/local/writereview?placeid=place-1";
+    mocks.googleReviewUrl = googleUrl;
+    storeReviewTrackingTokenFromRedirect(
+      "/review/northstar-coffee/main",
+      "opaque-qr-token",
+    );
+
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const sendBeacon = vi.fn().mockReturnValue(false);
+    Object.defineProperty(navigator, "sendBeacon", {
+      configurable: true,
+      value: sendBeacon,
+    });
+    const clipboardWrite = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: clipboardWrite },
+    });
+    const fetchMock = vi.fn().mockRejectedValue(new Error("tracking offline"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Generate Instant Google Review" }),
+    );
+    await screen.findByLabelText("Your generated review");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy and Review on Google" }),
+    );
+
+    await waitFor(() => {
+      expect(clipboardWrite).toHaveBeenCalledWith(
+        "A thoughtful, excellent visit.",
+      );
+    });
+    expect(open).toHaveBeenCalledWith(googleUrl, "_blank", "noopener,noreferrer");
+    expect(sendBeacon).toHaveBeenCalledWith(
+      expect.stringContaining("/track-redirect"),
+      expect.any(Blob),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/track-redirect"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ trackingToken: "opaque-qr-token" }),
+      }),
+    );
+    expect(sessionStorage.getItem(
+      "rms_google_tracking_token_northstar-coffee_main",
+    )).toBeNull();
+  });
+
+  it("does not attach a tracking token to a direct review-page URL", () => {
+    storeReviewTrackingTokenFromRedirect(
+      "/review/northstar-coffee/main",
+      undefined,
+    );
+    expect(
+      sessionStorage.getItem(
+        "rms_google_tracking_token_northstar-coffee_main",
+      ),
+    ).toBeNull();
   });
 });

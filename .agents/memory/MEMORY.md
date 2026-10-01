@@ -49,4 +49,5 @@
 - [Landing marketing claims](landing-marketing-claims.md) — “No Sign Up” means no account to request the guided trial; demonstration businesses are not endorsement evidence.
 - [Dialog focus after animation](dialog-focus-after-animation.md) — browser checks should wait for a Radix dialog’s close autofocus transition before asserting restored focus.
 - [Workspace Chromium for browser checks](playwright-system-chromium.md) — use system Chromium and wait for Clerk to hydrate before screenshot-based auth checks.
+- [Vitest resource contention](vitest-resource-contention.md) — rerun timeout-sensitive UI tests alone before changing code when workspace builds are running concurrently.
 - [Post-merge setup runtime](post-merge-setup-runtime.md) — dependency sync and schema checks take about two minutes; retain a 300-second timeout unless the pipeline is shortened and remeasured.
