@@ -1,7 +1,8 @@
 import { type FC, type ReactNode } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { Link } from "wouter";
-import { BrandIcon, BrandLogo } from "./brand";
+import { BRAND_LOGO_DARK } from "@/components/brand-logo";
+import { BrandIcon } from "./brand";
 import type { PolicyContent } from "./types";
 
 export type { PolicyContent } from "./types";
@@ -123,7 +124,7 @@ export const Footer: FC<{
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-8 pb-12 border-b border-[#162035]">
         <div className="lg:col-span-2 space-y-4">
-          <BrandLogo variant="light" size="sm" />
+          <img src={BRAND_LOGO_DARK} alt="5-Star.AI" className="h-8 w-auto shrink-0 object-contain" data-testid="img-marketing-brand-footer" />
           <p className="text-xs sm:text-sm text-slate-400 max-w-sm leading-relaxed">
             5-Star.AI is the reputation-management system for local businesses
             and regional teams. Customers keep full control over every word,

@@ -1,7 +1,8 @@
 import { useEffect, useState, type FC } from "react";
 import { ArrowDown, ArrowRight, CheckCircle2, Menu, ShieldCheck, Sparkles, Star, MessageSquare, X } from "lucide-react";
 import type { TrialDialogPlacement } from "@/components/book-demo-dialog";
-import { BrandIcon, BrandLogo, GoogleLogoSvg } from "./brand";
+import { BRAND_LOGO_DARK } from "@/components/brand-logo";
+import { BrandIcon, GoogleLogoSvg } from "./brand";
 
 type ActionProps = {
   onRequestTrial: (placement: TrialDialogPlacement) => void;
@@ -28,7 +29,7 @@ export const Header: FC<ActionProps> = ({ onRequestTrial, onOpenResources }) => 
   return (
     <header className={`sticky top-0 z-40 border-b transition-all duration-200 ${scrolled ? "bg-[#070A13]/90 backdrop-blur-md border-[#1E293B]/70 shadow-lg shadow-black/20" : "bg-[#070A13]/60 backdrop-blur-sm border-[#162035]/40"}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"><div className="flex items-center justify-between h-[72px]">
-        <a href="#top" aria-label="5-Star.AI Home" data-testid="link-brand-home"><BrandLogo variant="light" size="sm" /></a>
+        <a href="#top" aria-label="5-Star.AI Home" data-testid="link-brand-home"><img src={BRAND_LOGO_DARK} alt="5-Star.AI" className="h-8 w-auto shrink-0 object-contain" data-testid="img-marketing-brand-header" /></a>
         <nav aria-label="Main Navigation" className="hidden md:flex items-center gap-7 text-sm font-medium text-[#C8D1E0]">
           {nav.map(([label, href]) => <a key={label} href={href} onClick={() => go(href)} data-testid={`link-nav-${label.toLowerCase().replaceAll(" ", "-")}`} className="hover:text-white transition-colors py-1 text-[14px] tracking-tight">{label}</a>)}
         </nav>
@@ -52,7 +53,7 @@ export const Hero: FC<{ onRequestTrial: (placement: TrialDialogPlacement) => voi
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10"><div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
       <div className="lg:col-span-7 space-y-6 sm:space-y-7 flex flex-col items-center lg:items-start text-center lg:text-left">
         <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-blue-400"><span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />Reputation Management For Local Business & Agencies</div>
-        <h1 className="w-full tracking-tight leading-[1.18] text-[#F8FAFC]"><span className="flex flex-wrap items-center justify-center lg:justify-start gap-x-2.5 sm:gap-x-3.5 gap-y-2 mb-2"><BrandLogo variant="light" size="responsive" /><span className="font-medium text-slate-300 text-lg sm:text-2xl lg:text-3xl">powered</span><GoogleLogoSvg className="h-6 sm:h-8 lg:h-10 w-auto" /></span><span className="block repo-serif text-3xl sm:text-5xl lg:text-7xl font-normal">Reviews and Replies<span className="text-[#E5C365]">.</span></span></h1>
+        <h1 className="w-full tracking-tight leading-[1.18] text-[#F8FAFC]"><span className="flex flex-wrap items-center justify-center lg:justify-start gap-x-2.5 sm:gap-x-3.5 gap-y-2 mb-2"><img src={BRAND_LOGO_DARK} alt="5-Star.AI" className="h-7 w-auto shrink-0 object-contain sm:h-9 lg:h-11" data-testid="img-marketing-brand-hero" /><span className="font-medium text-slate-300 text-lg sm:text-2xl lg:text-3xl">powered</span><GoogleLogoSvg className="h-6 sm:h-8 lg:h-10 w-auto" /></span><span className="block repo-serif text-3xl sm:text-5xl lg:text-7xl font-normal">Reviews and Replies<span className="text-[#E5C365]">.</span></span></h1>
         <p className="text-base sm:text-lg lg:text-xl text-[#CBD5E1] max-w-2xl leading-relaxed">Invite genuine Google reviews at the natural moment of delight, collect private feedback when things fall short, and draft thoughtful replies in seconds. Customers keep <span className="text-white font-medium">100% control</span> over their wording and always decide what gets shared.</p>
         <div className="w-full sm:w-auto pt-2 flex flex-col sm:flex-row items-center gap-3 sm:gap-4"><button onClick={() => onRequestTrial("hero")} data-testid="button-hero-request-trial" className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-white bg-[#1A73E8] hover:bg-[#1557B0] rounded-xl shadow-lg shadow-blue-900/35"><span>Request a guided 7-day trial</span><ArrowRight className="w-4 h-4" /></button><button onClick={onScrollToDemo} data-testid="button-hero-see-demo" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-semibold text-[#CBD5E1] hover:text-white bg-[#11182A] hover:bg-[#1B243B] border border-[#263352] rounded-xl"><span>See how it works</span><ArrowDown className="w-4 h-4 text-blue-400" /></button></div>
         <div className="pt-1 flex flex-col items-center lg:items-start gap-2 text-xs text-slate-400">
