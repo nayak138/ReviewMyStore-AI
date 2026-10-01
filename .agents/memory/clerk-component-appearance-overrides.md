@@ -9,11 +9,11 @@ Treat a component-level Clerk `appearance` prop as the full appearance for that 
 
 **How to apply:** Build component overrides from the shared theme object. Prefer supported appearance elements and semantic selectors over generic button selectors or undocumented internal Clerk classes.
 
-On Clerk's password-recovery screen, keep the existing action order and style “Reset your Password” to match “Email Code to,” including its border, text color, and arrow hover animation.
+On Clerk's password-recovery screen, keep “Reset your Password” blue with white text; keep the email-code alternative outlined and dark-text, without changing their order or arrow hover animation.
 
-**Why:** The requested change is visual only; the actions should stay in Clerk's current order, and the normal sign-in primary action should remain filled blue.
+**Why:** The user chose the blue-filled reset action with a white label, while retaining the outlined alternative shown in the reference.
 
-**How to apply:** Scope styling to the form containing `.cl-alternativeMethodsBlockButton`. Do not add layout or ordering rules; avoid changing primary buttons on other auth screens.
+**How to apply:** Keep the primary action's shared blue/white styling and scope the outlined treatment to `.cl-alternativeMethodsBlockButton` inside the recovery form. Do not add layout/order rules or alter primary buttons on other auth screens.
 
 The Clerk UI bundle is not a low-cost prerequisite for this scoped style change.
 

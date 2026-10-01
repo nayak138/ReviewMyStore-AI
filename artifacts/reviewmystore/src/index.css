@@ -169,11 +169,11 @@
 }
 
 /*
- * Match the password-reset action to Clerk's email-code alternative without
- * changing the order or the primary action on normal sign-in screens.
+ * Keep the password-reset action blue with white text; only the email-code
+ * alternative uses the outlined recovery-action style.
  */
 .cl-form:has(.cl-alternativeMethodsBlockButton)
-  :is(.cl-formButtonPrimary, .cl-alternativeMethodsBlockButton) {
+  .cl-alternativeMethodsBlockButton {
   background-color: #ffffff !important;
   border: 2px solid #1e3a8a !important;
   box-shadow: none !important;
@@ -182,7 +182,7 @@
 }
 
 .cl-form:has(.cl-alternativeMethodsBlockButton)
-  :is(.cl-formButtonPrimary, .cl-alternativeMethodsBlockButton):hover {
+  .cl-alternativeMethodsBlockButton:hover {
   background-color: #f8fafc !important;
   border-color: #1e3a8a !important;
   box-shadow: none !important;
