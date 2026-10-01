@@ -3,6 +3,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { disposeAllRateLimiters } from "./middlewares/rateLimit";
 import { getConfiguredOrigins } from "./middlewares/originProtection";
+import { validatePublicAppOriginConfiguration } from "./lib/publicAppOrigin";
 import {
   cleanupCompletedGenerationReservations,
   countStaleCompletedGenerationReservations,
@@ -26,6 +27,7 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 function validateProductionConfiguration(): void {
+  validatePublicAppOriginConfiguration();
   if (process.env.NODE_ENV !== "production") return;
 
   const missing = ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"].filter(

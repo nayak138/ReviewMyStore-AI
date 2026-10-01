@@ -11,6 +11,7 @@ import {
   redirectPathForCode,
 } from "../services/redirectService";
 import { generateQrAsset, type QrFormat } from "../services/qrService";
+import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
 import { db, businessesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import {
@@ -46,19 +47,6 @@ function slugifyFilename(input: string): string {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "qr-code"
   );
-}
-
-/** The public origin the QR should encode. Downloads come from the web app
- * through the same proxy, so the forwarded host/proto reflect the user-facing
- * domain in both dev and production — never hardcode a domain here. */
-function publicOrigin(req: Request): string {
-  const proto =
-    (req.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0] ??
-    req.protocol;
-  const host =
-    (req.headers["x-forwarded-host"] as string | undefined)?.split(",")[0] ??
-    req.headers.host;
-  return `${proto}://${host}`;
 }
 
 async function loadQrContext(organizationId: string, campaignId: string) {
@@ -133,7 +121,17 @@ router.get(
         organizationId,
         param(req, "id"),
       );
-      const url = `${publicOrigin(req)}${redirectPathForCode(link.code)}`;
+      const publicOrigin = getConfiguredPublicAppOrigin();
+      if (!publicOrigin) {
+        res.status(503).json({
+          success: false,
+          code: "PUBLIC_APP_ORIGIN_NOT_CONFIGURED",
+          message:
+            "QR downloads are unavailable until PUBLIC_APP_ORIGIN is configured.",
+        });
+        return;
+      }
+      const url = `${publicOrigin}${redirectPathForCode(link.code)}`;
       const asset = await generateQrAsset(format as QrFormat, {
         url,
         businessName: business?.name ?? "",

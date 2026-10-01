@@ -16,6 +16,7 @@ Multi-tenant SaaS that helps local businesses collect more Google Reviews using 
 - `pnpm --filter @workspace/scripts run verify-team-schema` — fail-fast readiness check for the development database
 - Required env: `DATABASE_URL` — Postgres connection string
 - Required secrets: `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_PUBLISHABLE_KEY` (Replit-managed Clerk)
+- Required in production: `PUBLIC_APP_ORIGIN=https://5-star.ai` — canonical HTTPS origin used in downloaded campaign QR codes; local development may omit it
 - Optional env: `SUPER_ADMIN_EMAILS` — comma-separated emails that get provisioned as platform SUPER_ADMIN on first sign-in instead of getting their own Organization
 - Optional env: `DEMO_ALERT_EMAILS` — comma-separated recipients for demo-request alerts
 - Clerk handles authentication and application email delivery through its configured sender (`notifications@5-star.ai`)
