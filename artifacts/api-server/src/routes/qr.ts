@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { GetCampaignQrResponse } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+// QR metadata and downloads belong to a tenant campaign.
+import { requireTenantAuth as requireAuth } from "../middlewares/requireAuth";
 import {
   CampaignNotFoundError,
   getCampaign,

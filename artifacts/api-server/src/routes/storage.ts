@@ -6,7 +6,8 @@ import {
 } from '@workspace/api-zod';
 import { Router, type IRouter, type Request, type Response } from 'express';
 
-import { requireAuth } from '../middlewares/requireAuth';
+// Upload and private-object operations are restricted to active tenants.
+import { requireTenantAuth as requireAuth } from '../middlewares/requireAuth';
 import {
   ObjectNotFoundError,
   ObjectStorageService,

@@ -4,6 +4,7 @@ import {
   db,
   businessesTable,
   campaignsTable,
+  organizationsTable,
   redirectLinksTable,
   type RedirectLink,
 } from "@workspace/db";
@@ -75,6 +76,7 @@ export function isLiveRedirect(input: {
   linkActive: boolean;
   campaignStatus: string;
   businessStatus: string;
+  organizationStatus: string;
   campaignDeletedAt?: Date | null;
   campaignArchivedAt?: Date | null;
   businessDeletedAt?: Date | null;
@@ -84,6 +86,7 @@ export function isLiveRedirect(input: {
     input.linkActive &&
     input.campaignStatus === "ACTIVE" &&
     input.businessStatus === "ACTIVE" &&
+    input.organizationStatus === "ACTIVE" &&
     !input.campaignDeletedAt &&
     !input.campaignArchivedAt &&
     !input.businessDeletedAt &&
@@ -103,6 +106,7 @@ export async function resolveRedirect(
       link: redirectLinksTable,
       campaign: campaignsTable,
       business: businessesTable,
+      organization: organizationsTable,
     })
     .from(redirectLinksTable)
     .innerJoin(
@@ -113,6 +117,10 @@ export async function resolveRedirect(
       businessesTable,
       eq(campaignsTable.businessId, businessesTable.id),
     )
+    .innerJoin(
+      organizationsTable,
+      eq(businessesTable.organizationId, organizationsTable.id),
+    )
     .where(
       and(eq(redirectLinksTable.code, code)),
     )
@@ -120,12 +128,13 @@ export async function resolveRedirect(
 
   if (!row) throw new RedirectNotFoundError(code);
 
-  const { link, campaign, business } = row;
+  const { link, campaign, business, organization } = row;
 
   const success = isLiveRedirect({
     linkActive: link.active,
     campaignStatus: campaign.status,
     businessStatus: business.status,
+    organizationStatus: organization.status,
     campaignDeletedAt: campaign.deletedAt,
     campaignArchivedAt: campaign.archivedAt,
     businessDeletedAt: business.deletedAt,

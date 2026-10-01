@@ -11,7 +11,12 @@ import {
   UpdatePendingTeamInvitationParams,
   UpdateTeamMemberParams,
 } from "@workspace/api-zod";
-import { requireAuth, requireRole } from "../middlewares/requireAuth";
+// Authenticated team operations belong to the user's organization; the public
+// invitation lookup below intentionally remains unauthenticated.
+import {
+  requireTenantAuth as requireAuth,
+  requireRole,
+} from "../middlewares/requireAuth";
 import { publicOrigin } from "../lib/publicOrigin";
 import {
   acceptTeamInvitation,

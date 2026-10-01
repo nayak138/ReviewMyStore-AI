@@ -23,7 +23,8 @@ import {
   StartSocialMediaConnectionBody,
   StartSocialMediaConnectionResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+// Social accounts and publishing operations are tenant-scoped.
+import { requireTenantAuth as requireAuth } from "../middlewares/requireAuth";
 import {
   attachSocialMediaAccount,
   createSocialMediaPost,

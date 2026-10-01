@@ -21,7 +21,8 @@ import {
   SyncReviewProviderResponse,
   SyncReviewProviderQueryParams,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+// All review management operations are tenant-scoped.
+import { requireTenantAuth as requireAuth } from "../middlewares/requireAuth";
 import {
   deleteManagedReviewReply,
   disconnectReviewProvider,

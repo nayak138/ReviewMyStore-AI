@@ -1,0 +1,44 @@
+# Remove Logo and Cover Image Features Completely
+
+Remove the **logo upload** and **cover image upload** features from the entire ReviewMyStore webapp. Businesses should no longer upload, store, edit, display, or expose logo/cover images.
+
+## Remove from UI
+- Remove logo and cover image upload controls from onboarding, create-business, edit-business, and all related forms.
+- Remove previews, upload progress, delete/replace controls, helper text, and validation messages.
+- Remove logo and cover image display from:
+  - public customer review page;
+  - dashboard/business cards;
+  - business detail/edit screens;
+  - any marketing/demo/mock data.
+- Public review page should use the existing color/initial-based fallback design only—no broken image placeholders.
+
+## Remove from API and Database
+- Remove `logoUrl` and `coverImageUrl` from:
+  - OpenAPI specification/source contract;
+  - generated Zod schemas;
+  - generated API client types/hooks;
+  - business create/update/read DTOs;
+  - backend routes/services;
+  - database schema and migration.
+- Existing database values should be safely removed or set to `NULL` before columns are dropped.
+- Regenerate all generated API/Zod/client code using the repository’s existing generation process. Do not manually leave stale generated types.
+
+## Remove Storage Dependencies
+- Identify all storage code used only by logo/cover uploads and remove it:
+  - upload UI/helpers;
+  - branding-asset public routes and ACL compatibility logic;
+  - business logo/cover object-path handling.
+- If no other current feature needs generic uploads, remove the upload/finalize endpoints and related database table/schema too.
+- If storage is retained for another current feature, keep it secure and remove only branding-specific behavior.
+- Do not leave inaccessible orphaned objects without a cleanup plan. Add a one-time admin/scripted cleanup for existing logo/cover objects if feasible.
+
+## Preserve
+- Keep business name, category, brand color, welcome message, address, phone, website, social links, QR, NFC, campaigns, reviews, and all existing lifecycle actions working.
+- Do not change business suspend/archive/delete behavior.
+- Do not change public QR/NFC redirect behavior.
+
+## Quality Checks
+- Search the entire repository for `logoUrl`, `coverImageUrl`, logo upload, cover upload, and branding asset references; remove or intentionally replace every product-facing usage.
+- Add/update tests to prove business creation and editing work without image fields, and public review pages render without image URLs.
+- Run typecheck, tests, and build.
+- Report every removed file/endpoint/schema field and any required database migration or manual cleanup step.

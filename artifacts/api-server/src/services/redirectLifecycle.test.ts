@@ -7,9 +7,10 @@ const live = {
   sourceType: "QR" as const,
   campaignStatus: "ACTIVE",
   businessStatus: "ACTIVE",
+  organizationStatus: "ACTIVE",
 };
 
-test("redirect resolution requires every campaign and business lifecycle check", () => {
+test("redirect resolution requires active campaign, business, and organization", () => {
   assert.equal(isLiveRedirect(live), true);
   for (const [field, value] of [
     ["campaignStatus", "DRAFT"],
@@ -17,6 +18,7 @@ test("redirect resolution requires every campaign and business lifecycle check",
     ["campaignStatus", "DISABLED"],
     ["businessStatus", "SUSPENDED"],
     ["businessStatus", "DISABLED"],
+    ["organizationStatus", "SUSPENDED"],
   ] as const) {
     assert.equal(isLiveRedirect({ ...live, [field]: value }), false, field);
   }

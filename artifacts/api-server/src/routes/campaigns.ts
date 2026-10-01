@@ -16,7 +16,11 @@ import {
   UpdateKeywordResponse,
   ListKeywordsResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+// Campaign CRUD is organization-scoped; shared templates are account-only.
+import {
+  requireAuth as requireUserAuth,
+  requireTenantAuth as requireAuth,
+} from "../middlewares/requireAuth";
 import { BusinessNotFoundError } from "../services/businessService";
 import {
   CampaignNotFoundError,
@@ -83,7 +87,7 @@ function resourceNotFound(res: Response, err: BusinessResourceNotFoundError) {
   res.status(404).json({ success: false, code: "NOT_FOUND", message: err.message });
 }
 
-router.get("/campaign-templates", requireAuth, async (_req, res) => {
+router.get("/campaign-templates", requireUserAuth, async (_req, res) => {
   res.json(ListCampaignTemplatesResponse.parse({ templates: CAMPAIGN_TEMPLATES }));
 });
 

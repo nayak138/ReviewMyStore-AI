@@ -24,13 +24,13 @@ declare global {
 /**
  * Verifies the Clerk session and attaches the local `appUser` record to the
  * request, JIT-provisioning an Organization + Owner (or Super Admin) record
- * on the user's first authenticated call. Responds 401 when unauthenticated.
+ * on the user's first authenticated call. Suspended users are denied here;
+ * organization status is enforced separately on tenant-scoped routes.
  */
-export async function requireAuth(
+async function resolveAuthenticatedUser(
   req: Request,
   res: Response,
-  next: NextFunction,
-) {
+): Promise<User | null> {
   const auth = getAuth(req);
   if (!auth?.userId) {
     res.status(401).json({
@@ -38,7 +38,7 @@ export async function requireAuth(
       code: "UNAUTHENTICATED",
       message: "You must be signed in to access this resource.",
     });
-    return;
+    return null;
   }
 
   try {
@@ -50,27 +50,14 @@ export async function requireAuth(
     if (appUser.status !== "ACTIVE") {
       res.status(403).json({
         success: false,
-        code: "ACCOUNT_SUSPENDED",
-        message: "This account is suspended. Contact the platform administrator.",
+        code: "USER_SUSPENDED",
+        message: "Your account has been suspended.",
       });
-      return;
-    }
-
-    if (appUser.organizationId) {
-      const organization = await getOrganizationById(appUser.organizationId);
-      if (!organization || organization.status !== "ACTIVE") {
-        res.status(403).json({
-          success: false,
-          code: "ORGANIZATION_SUSPENDED",
-          message:
-            "This organization is unavailable. Contact the platform administrator.",
-        });
-        return;
-      }
+      return null;
     }
 
     req.appUser = appUser;
-    next();
+    return appUser;
   } catch (err) {
     req.log?.error({ err }, "Failed to resolve authenticated user");
     if (
@@ -84,7 +71,7 @@ export async function requireAuth(
           code: TEAM_SCHEMA_NOT_READY_CODE,
           message: err.message,
         });
-        return;
+        return null;
       }
       res.status(403).json({
         success: false,
@@ -97,14 +84,63 @@ export async function requireAuth(
             ? "A verified primary email address is required before this account can access the platform."
             : "An active agency invitation is required before this account can access the platform.",
       });
-      return;
+      return null;
     }
     res.status(500).json({
       success: false,
       code: "AUTH_PROVISIONING_FAILED",
       message: "Could not load your account. Please try again.",
     });
+    return null;
   }
+}
+
+export async function requireAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const appUser = await resolveAuthenticatedUser(req, res);
+  if (!appUser) return;
+  next();
+}
+
+/**
+ * Authenticates a user and restricts tenant-scoped routes to an active
+ * organization. Routes that require an organization still perform their
+ * normal no-organization/role checks after this middleware.
+ */
+export async function requireTenantAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const appUser = await resolveAuthenticatedUser(req, res);
+  if (!appUser) return;
+
+  if (appUser.organizationId) {
+    try {
+      const organization = await getOrganizationById(appUser.organizationId);
+      if (!organization || organization.status !== "ACTIVE") {
+        res.status(403).json({
+          success: false,
+          code: "ORGANIZATION_SUSPENDED",
+          message: "This organization has been suspended.",
+        });
+        return;
+      }
+    } catch (err) {
+      req.log?.error({ err }, "Failed to verify authenticated organization");
+      res.status(500).json({
+        success: false,
+        code: "AUTH_PROVISIONING_FAILED",
+        message: "Could not load your account. Please try again.",
+      });
+      return;
+    }
+  }
+
+  next();
 }
 
 /**

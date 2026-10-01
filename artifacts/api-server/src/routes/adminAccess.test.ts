@@ -18,6 +18,7 @@ const adminClerkId = `user_admin_guard_admin_${runId}`;
 let ownerId: string;
 let adminId: string;
 let businessId: string;
+let organizationId: string;
 let server: Server;
 let baseUrl: string;
 
@@ -29,6 +30,7 @@ before(async () => {
       slug: `admin-guard-agency-${runId}`,
     })
     .returning();
+  organizationId = organization.id;
   const [owner] = await db
     .insert(usersTable)
     .values({
@@ -141,13 +143,49 @@ test("regular agency owners cannot view or check shared provider reservations", 
   assert.equal(checkResponse.status, 403);
 });
 
-test("Super Admins can view shared provider reservations", async () => {
-  const response = await fetch(`${baseUrl}/admin/shared-review-imports`, {
-    headers: { "x-test-clerk-user": adminClerkId },
-  });
-  assert.equal(response.status, 200);
-  const body = (await response.json()) as { attempts: unknown[] };
-  assert.ok(Array.isArray(body.attempts));
+test("active Super Admins retain platform access when a tenant is suspended", async () => {
+  await db
+    .update(organizationsTable)
+    .set({ status: "SUSPENDED" })
+    .where(eq(organizationsTable.id, organizationId));
+
+  try {
+    const response = await fetch(`${baseUrl}/admin/shared-review-imports`, {
+      headers: { "x-test-clerk-user": adminClerkId },
+    });
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as { attempts: unknown[] };
+    assert.ok(Array.isArray(body.attempts));
+  } finally {
+    await db
+      .update(organizationsTable)
+      .set({ status: "ACTIVE" })
+      .where(eq(organizationsTable.id, organizationId));
+  }
+});
+
+test("suspended Super Admins cannot access the platform API", async () => {
+  await db
+    .update(usersTable)
+    .set({ status: "SUSPENDED" })
+    .where(eq(usersTable.id, adminId));
+
+  try {
+    const response = await fetch(`${baseUrl}/admin/shared-review-imports`, {
+      headers: { "x-test-clerk-user": adminClerkId },
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: "USER_SUSPENDED",
+      message: "Your account has been suspended.",
+    });
+  } finally {
+    await db
+      .update(usersTable)
+      .set({ status: "ACTIVE" })
+      .where(eq(usersTable.id, adminId));
+  }
 });
 
 test("only super admins can set a business quote and view its billing tiers", async () => {

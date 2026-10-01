@@ -38,7 +38,8 @@ before(async () => {
     .returning();
   userId = user.id;
 
-  const { default: authRouter } = await import("./auth.ts");
+  const [{ default: authRouter }, { default: businessesRouter }] =
+    await Promise.all([import("./auth.ts"), import("./businesses.ts")]);
   const app = express();
   app.set("trust proxy", true);
   app.use((req, _res, next) => {
@@ -59,6 +60,7 @@ before(async () => {
   });
   app.use(express.json());
   app.use("/", authRouter);
+  app.use("/", businessesRouter);
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
       res.status(500).json({ success: false, code: "INTERNAL_ERROR", err });
@@ -88,10 +90,15 @@ after(async () => {
 
 function request(
   path: string,
-  options: { user?: string; body?: unknown; ip?: string } = {},
+  options: {
+    user?: string;
+    body?: unknown;
+    ip?: string;
+    method?: string;
+  } = {},
 ) {
   return fetch(`${base}${path}`, {
-    method: "POST",
+    method: options.method ?? "POST",
     headers: {
       "Content-Type": "application/json",
       ...(options.user ? { "x-test-clerk-user": options.user } : {}),
@@ -176,8 +183,11 @@ test("a suspended account cannot access protected routes", async () => {
       ip: "198.51.100.15",
     });
     assert.equal(response.status, 403);
-    const data = (await response.json()) as { code: string };
-    assert.equal(data.code, "ACCOUNT_SUSPENDED");
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: "USER_SUSPENDED",
+      message: "Your account has been suspended.",
+    });
   } finally {
     await db
       .update(usersTable)
@@ -186,7 +196,33 @@ test("a suspended account cannot access protected routes", async () => {
   }
 });
 
-test("a suspended organization cannot access protected routes", async () => {
+test("a suspended organization cannot access tenant-scoped routes", async () => {
+  await db
+    .update(organizationsTable)
+    .set({ status: "SUSPENDED" })
+    .where(eq(organizationsTable.id, organizationId));
+
+  try {
+    const response = await request("/businesses", {
+      user: clerkUserId,
+      ip: "198.51.100.16",
+      method: "GET",
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: "ORGANIZATION_SUSPENDED",
+      message: "This organization has been suspended.",
+    });
+  } finally {
+    await db
+      .update(organizationsTable)
+      .set({ status: "ACTIVE" })
+      .where(eq(organizationsTable.id, organizationId));
+  }
+});
+
+test("active users in suspended organizations can still access account routes", async () => {
   await db
     .update(organizationsTable)
     .set({ status: "SUSPENDED" })
@@ -195,11 +231,9 @@ test("a suspended organization cannot access protected routes", async () => {
   try {
     const response = await request("/auth/data-export", {
       user: clerkUserId,
-      ip: "198.51.100.16",
+      ip: "198.51.100.17",
     });
-    assert.equal(response.status, 403);
-    const data = (await response.json()) as { code: string };
-    assert.equal(data.code, "ORGANIZATION_SUSPENDED");
+    assert.equal(response.status, 200);
   } finally {
     await db
       .update(organizationsTable)

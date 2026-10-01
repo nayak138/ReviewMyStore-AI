@@ -7,7 +7,11 @@ import {
   UpdatePrivateFeedbackStatusBody,
   UpdatePrivateFeedbackStatusResponse,
 } from "@workspace/api-zod";
-import { requireAuth, requireRole } from "../middlewares/requireAuth";
+// Feedback operations are tenant-scoped.
+import {
+  requireTenantAuth as requireAuth,
+  requireRole,
+} from "../middlewares/requireAuth";
 import {
   FeedbackNotFoundError,
   listPrivateFeedbackForUser,

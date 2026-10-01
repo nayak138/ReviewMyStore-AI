@@ -24,7 +24,7 @@ describe("isSessionExpiredError", () => {
 
   it("is false for a 403 (permission/suspended-account errors)", () => {
     expect(
-      isSessionExpiredError(makeApiError(403, { code: "ACCOUNT_SUSPENDED" })),
+      isSessionExpiredError(makeApiError(403, { code: "USER_SUSPENDED" })),
     ).toBe(false);
   });
 

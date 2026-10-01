@@ -14,7 +14,8 @@ import {
   ListBusinessesResponse,
   GetDashboardSummaryResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+// Every authenticated route in this router is organization-scoped.
+import { requireTenantAuth as requireAuth } from "../middlewares/requireAuth";
 import {
   BusinessNotFoundError,
   DuplicateBusinessPlaceError,

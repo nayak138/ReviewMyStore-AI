@@ -1,0 +1,44 @@
+# Fix P1: Validate Public Business Links
+
+Business website and social URLs are saved as unrestricted strings, then rendered as clickable public links. This can allow unsafe schemes such as `javascript:` or `data:`.
+
+## Required behavior
+Only allow safe, expected URL types:
+
+- `website`: HTTPS only
+- `instagramUrl`: HTTPS only, preferably `instagram.com` / `www.instagram.com`
+- `facebookUrl`: HTTPS only, preferably `facebook.com` / `www.facebook.com`
+- `whatsappNumber`: digits plus an optional leading `+`; generate the WhatsApp URL server/client-side from the sanitized number
+- `phone`: sanitize and allow only a valid phone-safe value before constructing `tel:`
+- Google Maps directions and Google review links must remain generated from trusted application/Google data, not arbitrary user URL fields
+
+Reject:
+- `javascript:`
+- `data:`
+- `vbscript:`
+- `file:`
+- protocol-relative URLs such as `//evil.example`
+- malformed URLs
+- non-HTTPS external URLs
+
+## Implementation
+1. Update the OpenAPI source contract for create/update business fields with strict URL validation.
+2. Regenerate Zod schemas and API client code through the existing generator.
+3. Add backend defense-in-depth validation in the business service/route before writing to the database.
+4. In `CustomerReview.tsx`, validate/filter links again before rendering `<a href>`.
+5. Render only validated URLs; hide an invalid link rather than displaying a broken or unsafe button.
+6. Keep `target="_blank"` links protected with `rel="noopener noreferrer"`.
+
+## Migration / existing data
+- Audit existing business URL values.
+- Set unsafe or invalid existing website/social values to `NULL` before enforcing the new validation.
+- Do not alter valid HTTPS links.
+
+## Tests
+Add tests for create and update:
+- Valid HTTPS website, Instagram, and Facebook URLs are accepted.
+- `javascript:alert(1)`, `data:text/html,...`, `file:`, `//evil.example`, malformed URLs, and `http://` URLs are rejected.
+- Invalid persisted data is not rendered as a clickable public link.
+- Phone/WhatsApp sanitization produces safe `tel:` and WhatsApp links.
+
+Run typecheck, tests, and build, then report the changed files and migration steps.

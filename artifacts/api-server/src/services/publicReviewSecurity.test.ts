@@ -218,6 +218,31 @@ test("public review page rejects every inactive lifecycle state", async () => {
   }
 });
 
+test("a suspended organization is returned as a generic inactive campaign", async () => {
+  await db
+    .update(organizationsTable)
+    .set({ status: "SUSPENDED" })
+    .where(eq(organizationsTable.id, orgId));
+
+  try {
+    await assert.rejects(
+      getPublicReviewPage(
+        `security-test-store-${runId}`,
+        `active-${runId}`,
+      ),
+      {
+        name: "PublicCampaignNotFoundError",
+        message: `No active campaign at security-test-store-${runId}/active-${runId}`,
+      },
+    );
+  } finally {
+    await db
+      .update(organizationsTable)
+      .set({ status: "ACTIVE" })
+      .where(eq(organizationsTable.id, orgId));
+  }
+});
+
 test("a session token cannot be reused across campaigns", async () => {
   const sessionId = `security-session-${runId}`;
   await generatePublicReview(

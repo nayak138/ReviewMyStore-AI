@@ -187,9 +187,9 @@ export async function recoverStalePendingGenerationReservations(
   return recoveredCount;
 }
 
-/** Only ACTIVE, non-archived, non-deleted campaigns under a non-deleted
- * business are reachable — this is what keeps a DRAFT or paused campaign's
- * URL from working just because someone guesses the slugs. */
+/** Only ACTIVE campaigns under an ACTIVE organization and ACTIVE,
+ * non-archived, non-deleted businesses are reachable; inactive resources
+ * share the same public not-found response. */
 export async function findActivePublicCampaign(
   businessSlug: string,
   campaignSlug: string,
@@ -201,8 +201,13 @@ export async function findActivePublicCampaign(
       businessesTable,
       eq(campaignsTable.businessId, businessesTable.id),
     )
+    .innerJoin(
+      organizationsTable,
+      eq(businessesTable.organizationId, organizationsTable.id),
+    )
     .where(
       and(
+        eq(organizationsTable.status, "ACTIVE"),
         eq(businessesTable.slug, businessSlug),
         eq(campaignsTable.slug, campaignSlug),
         eq(campaignsTable.status, "ACTIVE"),

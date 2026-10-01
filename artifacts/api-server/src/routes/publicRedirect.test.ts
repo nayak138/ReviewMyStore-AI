@@ -1,7 +1,17 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import express, { type NextFunction, type Request, type Response } from "express";
 import type { Server } from "node:http";
+import {
+  businessesTable,
+  campaignsTable,
+  db,
+  organizationsTable,
+  pool,
+  redirectLinksTable,
+} from "@workspace/db";
 
 /**
  * Endpoint-level tests for the public QR scan route:
@@ -41,8 +51,9 @@ before(async () => {
   if (typeof addr === "object" && addr) base = `http://127.0.0.1:${addr.port}`;
 });
 
-after(() => {
+after(async () => {
   server?.close();
+  await pool.end();
 });
 
 // ---------------------------------------------------------------------------
@@ -145,5 +156,76 @@ test("rate-limited scan IP is unblocked after the window expires", async () => {
   } finally {
     // Always restore the real Date.now even if an assertion throws.
     Date.now = realDateNow;
+  }
+});
+
+test("a suspended organization's QR redirect returns the generic unavailable response", async () => {
+  const runId = randomUUID().replaceAll("-", "").slice(0, 10);
+  const code = runId;
+  let organizationId: string | undefined;
+
+  try {
+    const [organization] = await db
+      .insert(organizationsTable)
+      .values({
+        name: `Suspended Redirect Test ${runId}`,
+        slug: `suspended-redirect-${runId}`,
+        status: "ACTIVE",
+      })
+      .returning();
+    organizationId = organization.id;
+
+    const businessSlug = `redirect-store-${runId}`;
+    const campaignSlug = `redirect-campaign-${runId}`;
+    const [business] = await db
+      .insert(businessesTable)
+      .values({
+        organizationId,
+        name: "Suspended Redirect Test Store",
+        category: "Retail",
+        slug: businessSlug,
+        status: "ACTIVE",
+      })
+      .returning();
+    const [campaign] = await db
+      .insert(campaignsTable)
+      .values({
+        businessId: business.id,
+        name: "Suspended Redirect Test Campaign",
+        slug: campaignSlug,
+        status: "ACTIVE",
+      })
+      .returning();
+    await db.insert(redirectLinksTable).values({
+      code,
+      sourceType: "QR",
+      campaignId: campaign.id,
+      active: true,
+    });
+
+    const liveResponse = await postResolve(code, "198.51.100.21");
+    assert.equal(liveResponse.status, 200);
+    assert.deepEqual(await liveResponse.json(), {
+      targetPath: `/review/${businessSlug}/${campaignSlug}`,
+    });
+
+    await db
+      .update(organizationsTable)
+      .set({ status: "SUSPENDED" })
+      .where(eq(organizationsTable.id, organizationId));
+
+    const suspendedResponse = await postResolve(code, "198.51.100.22");
+    assert.equal(suspendedResponse.status, 404);
+    assert.deepEqual(await suspendedResponse.json(), {
+      success: false,
+      code: "NOT_FOUND",
+      message: "This link is no longer active.",
+    });
+  } finally {
+    if (organizationId) {
+      await db
+        .delete(organizationsTable)
+        .where(eq(organizationsTable.id, organizationId));
+    }
   }
 });
