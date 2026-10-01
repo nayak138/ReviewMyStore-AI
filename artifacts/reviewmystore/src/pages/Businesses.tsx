@@ -12,14 +12,12 @@ import {
   Trash2, 
   MapPin,
   Search,
-  ExternalLink,
   Ban,
   CheckCircle2,
   AlertCircle,
   Loader2,
   Star,
   Settings2,
-  CalendarDays,
 } from "lucide-react";
 import { 
   useListBusinesses,
@@ -61,7 +59,6 @@ import * as z from "zod";
 import { cn } from "@/lib/utils";
 import { facebookUrlSchema, instagramUrlSchema, websiteUrlSchema } from "@/lib/urlValidation";
 import { useTeamAccess } from "@/hooks/use-team-access";
-import { formatBusinessRenewalDate } from "@/lib/business-renewal-date";
 
 const businessSchema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -504,7 +501,6 @@ export default function Businesses() {
             </div>
           ) : (
             filteredBusinesses.map((business) => {
-              const renewalDateLabel = formatBusinessRenewalDate(business.renewalDate);
               return (
                 <div
                   key={business.id}
@@ -531,19 +527,13 @@ export default function Businesses() {
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <h3 className="min-w-0 truncate text-sm font-semibold leading-tight" title={business.name}>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <h3 className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight" title={business.name}>
                         {business.name}
                       </h3>
-                      {business.archivedAt ? (
-                        <Badge variant="secondary" className="shrink-0">Archived</Badge>
-                      ) : business.status === "ACTIVE" ? (
-                        <Badge variant="outline" className="shrink-0 border-emerald-500/20 bg-emerald-500/10 text-emerald-600">Active</Badge>
-                      ) : business.status === "SUSPENDED" ? (
-                        <Badge variant="outline" className="shrink-0 border-amber-500/20 bg-amber-500/10 text-amber-600">Suspended</Badge>
-                      ) : (
-                        <Badge variant="secondary" className="shrink-0">{business.status}</Badge>
-                      )}
+                      <Badge variant="secondary" className="shrink-0">
+                        {business.subscriptionPlan}
+                      </Badge>
                       <Badge
                         variant="outline"
                         className={cn("shrink-0", subscriptionStatusClass(business.subscriptionStatus))}
@@ -552,35 +542,6 @@ export default function Businesses() {
                       >
                         {subscriptionStatusLabels[business.subscriptionStatus]}
                       </Badge>
-                      <Badge variant="secondary" className="shrink-0">
-                        {business.subscriptionPlan}
-                      </Badge>
-                    </div>
-
-                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                      <span className="flex min-w-0 items-center text-muted-foreground">
-                        <MapPin className="mr-1 h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{business.category}</span>
-                      </span>
-                      {renewalDateLabel && business.renewalDate && (
-                        <time
-                          className="flex shrink-0 items-center text-muted-foreground"
-                          dateTime={business.renewalDate}
-                          aria-label={`Renewal date ${renewalDateLabel}`}
-                          data-testid={`business-renewal-date-${business.id}`}
-                        >
-                          <CalendarDays className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          Renews {renewalDateLabel}
-                        </time>
-                      )}
-                      <span
-                        className="hidden min-w-0 items-center text-muted-foreground sm:flex"
-                        title={`/${business.slug}`}
-                      >
-                        <ExternalLink className="mr-1 h-3 w-3 shrink-0" />
-                        <span className="truncate">/{business.slug}</span>
-                      </span>
-                      <span className="ml-auto shrink-0 font-medium text-primary">Open workspace →</span>
                     </div>
                   </div>
 
