@@ -8,6 +8,7 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "cleanup:business-images": "tsx src/scripts/cleanupBusinessImages.ts",
     "check:bundle-social-import-history": "tsx src/scripts/checkBundleSocialImportHistory.ts",
     "test": "pnpm --filter @workspace/scripts run ensure-api-test-schema && tsx --test \"src/**/*.test.ts\""
   },

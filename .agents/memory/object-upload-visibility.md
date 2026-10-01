@@ -1,10 +1,10 @@
 ---
 name: Object upload visibility boundary
-description: Durable rules for object ACL defaults and public branding compatibility.
+description: Durable rules for private uploads and explicit public asset access.
 ---
 
-Generic object uploads must be finalized by the authenticated uploader and receive a private owner ACL by default. Branding images are an explicit exception because public review pages need them; they are served through a dedicated route that requires a public ACL, with a narrow legacy fallback only when the path is currently referenced by an active business logo or cover.
+Generic object uploads must be finalized by the authenticated uploader and receive a private owner ACL by default. Public-asset delivery requires an explicit public ACL. User-uploaded business logo and cover fields are retired; do not add an ACL fallback keyed to those values. Public Google Places photos use their separate same-origin photo proxy.
 
-**Why:** Protecting the private object route must not either expose arbitrary known paths or break existing customer-facing branding images.
+**Why:** Business logo/cover values no longer exist in application contracts or storage references, while social uploads and Google-provided photos have distinct active access paths.
 
-**How to apply:** Keep public branding paths separate from authenticated private reads, never treat an object path as ownership proof, and do not broaden the legacy fallback to arbitrary objects.
+**How to apply:** Keep private reads authenticated, keep public assets behind explicit ACL checks, and preserve the Google Places photo proxy independently of generic object storage.

@@ -5,6 +5,7 @@ Multi-tenant SaaS that helps local businesses collect more Google Reviews using 
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server
+- `pnpm --filter @workspace/api-server run cleanup:business-images` — dry-run the legacy business-image cleanup; see `docs/business-image-cleanup.md` before using `--apply`
 - `pnpm --filter @workspace/reviewmystore run dev` — run the web app
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
@@ -19,7 +20,7 @@ Multi-tenant SaaS that helps local businesses collect more Google Reviews using 
 - Optional env: `DEMO_ALERT_EMAILS` — comma-separated recipients for demo-request alerts
 - Clerk handles authentication and application email delivery through its configured sender (`notifications@5-star.ai`)
 - Optional env: `CORS_ALLOWED_ORIGINS` — comma-separated exact frontend origins allowed to make credentialed cross-origin requests; same-origin requests remain supported, and unknown browser origins are rejected for preflight/state-changing requests
-- Required for object storage: `PRIVATE_OBJECT_DIR` and `PUBLIC_OBJECT_SEARCH_PATHS` — private uploads are finalized by the authenticated uploader, while branding uploads use an explicit public ACL and are served through the ACL-gated public-asset route
+- Required for object storage: `PRIVATE_OBJECT_DIR` and `PUBLIC_OBJECT_SEARCH_PATHS` — authenticated uploads are finalized with an ACL; public-asset delivery continues to require an explicit public ACL
 
 ## Stack
 

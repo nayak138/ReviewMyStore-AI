@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Businesses from "./Businesses";
+import Onboarding from "./Onboarding";
 import Campaigns from "./Campaigns";
 import Feedback from "./Feedback";
 import Reviews from "./Reviews";
@@ -96,7 +97,12 @@ const mocks = vi.hoisted(() => {
     isError: false,
   };
   const businessUpdateMutation = {
-    mutate: vi.fn(),
+    mutate: vi.fn((_input: unknown) => undefined),
+    isPending: false,
+  };
+  const businessCreateMutation = {
+    mutate: vi.fn((_input: unknown) => undefined),
+    mutateAsync: vi.fn((_input: unknown) => Promise.resolve()),
     isPending: false,
   };
 
@@ -108,6 +114,20 @@ const mocks = vi.hoisted(() => {
     accountDataExportMutation,
     accountDeactivationMutation,
     businessUpdateMutation,
+    businessCreateMutation,
+    pendingPlaceDetails: null as {
+      placeId: string;
+      name: string;
+      category: string | null;
+      formattedAddress: string | null;
+      phone: string | null;
+      website: string | null;
+      latitude: number | null;
+      longitude: number | null;
+      rating: number | null;
+      userRatingCount: number | null;
+      photoName: string | null;
+    } | null,
     teamBusinessQueries: [] as string[],
     navigate: vi.fn(),
     mutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -146,7 +166,39 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/businesses", mocks.navigate],
 }));
 
+vi.mock("@/components/business-search", () => ({
+  BusinessSearch: ({
+    onSelect,
+  }: {
+    onSelect: (suggestion: {
+      placeId: string;
+      mainText: string;
+      secondaryText: string | null;
+      description: string;
+    }) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onSelect({
+          placeId: "google-place-1",
+          mainText: "Northstar Coffee",
+          secondaryText: "Market Street",
+          description: "Northstar Coffee, Market Street",
+        })
+      }
+    >
+      Select Northstar Coffee from Google
+    </button>
+  ),
+}));
+
 vi.mock("@workspace/api-client-react", () => ({
+  getGetDashboardSummaryQueryKey: () => ["dashboard-summary"],
+  useGetDashboardSummary: () => ({
+    data: { needsOnboarding: true },
+    isLoading: false,
+  }),
   getGetCurrentUserQueryKey: () => ["current-user"],
   useGetCurrentUser: () => ({
     data: {
@@ -203,7 +255,7 @@ vi.mock("@workspace/api-client-react", () => ({
     refetch: mocks.qrRefetch,
   }),
    useListKeywords: () => ({ data: { keywords: mocks.keywords }, isLoading: false }),
-  useGetPlaceDetails: () => ({ data: undefined, isLoading: false }),
+  useGetPlaceDetails: () => ({ data: mocks.pendingPlaceDetails, isLoading: false }),
   useGetReviewDashboard: () => ({ data: mocks.reviewDashboard, isLoading: false }),
   useStartReviewProviderConnection: mocks.mutation,
   useDisconnectReviewProvider: mocks.mutation,
@@ -216,7 +268,7 @@ vi.mock("@workspace/api-client-react", () => ({
   useDeleteManagedReviewReply: mocks.mutation,
   useListPrivateFeedback: () => ({ data: { feedback: [] }, isLoading: false }),
   useUpdatePrivateFeedbackStatus: mocks.mutation,
-  useCreateBusiness: mocks.mutation,
+  useCreateBusiness: () => mocks.businessCreateMutation,
   useUpdateBusiness: () => mocks.businessUpdateMutation,
   useDeleteBusiness: mocks.mutation,
   useArchiveBusiness: mocks.mutation,
@@ -253,6 +305,9 @@ afterEach(() => {
   mocks.qrError = null;
   mocks.qrRefetch.mockReset();
   mocks.businessUpdateMutation.mutate.mockReset();
+  mocks.businessCreateMutation.mutate.mockReset();
+  mocks.businessCreateMutation.mutateAsync.mockClear();
+  mocks.pendingPlaceDetails = null;
   mocks.keywordMutation.mutate.mockReset();
   mocks.keywordMutation.mutateAsync.mockClear();
   vi.unstubAllGlobals();
@@ -268,6 +323,43 @@ function renderWithQueryClient(ui: React.ReactNode) {
 }
 
 describe("authenticated business workspace", () => {
+  it("creates an onboarding business from Google details without owner-uploaded images", async () => {
+    const user = userEvent.setup();
+    mocks.pendingPlaceDetails = {
+      placeId: "google-place-1",
+      name: "Northstar Coffee",
+      category: "Cafe",
+      formattedAddress: "10 Market Street",
+      phone: "+1 555 0100",
+      website: "https://northstar.example",
+      latitude: 37.7,
+      longitude: -122.4,
+      rating: 4.8,
+      userRatingCount: 120,
+      photoName: "places/google-place-1/photos/photo-1",
+    };
+    renderWithQueryClient(<Onboarding />);
+
+    await user.click(screen.getByRole("button", { name: "Select Northstar Coffee from Google" }));
+    expect(await screen.findByRole("heading", { name: "Business Details" })).toBeInTheDocument();
+    expect(
+      document.querySelector(
+        'img[src="/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=96"]',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/logo|cover image/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/upload (a )?(logo|cover)/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Create Business" }));
+    await waitFor(() => expect(mocks.businessCreateMutation.mutateAsync).toHaveBeenCalled());
+    const [{ data: payload }] = mocks.businessCreateMutation.mutateAsync.mock.calls[0];
+    expect(payload).not.toHaveProperty("logoUrl");
+    expect(payload).not.toHaveProperty("coverImageUrl");
+    expect(payload.placeImageUrl).toBe(
+      "/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=800",
+    );
+  });
+
   it("opens the selected business workspace from its business card", async () => {
     const user = userEvent.setup();
     renderWithQueryClient(<Businesses />);
@@ -287,6 +379,57 @@ describe("authenticated business workspace", () => {
 
     expect(screen.getByRole("dialog", { name: "Edit Business" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("Northstar Coffee")).toBeInTheDocument();
+  });
+
+  it("creates a business from Google Places without owner-uploaded image fields", async () => {
+    const user = userEvent.setup();
+    mocks.pendingPlaceDetails = {
+      placeId: "google-place-1",
+      name: "Northstar Coffee",
+      category: "Cafe",
+      formattedAddress: "10 Market Street",
+      phone: "+1 555 0100",
+      website: "https://northstar.example",
+      latitude: 37.7,
+      longitude: -122.4,
+      rating: 4.8,
+      userRatingCount: 120,
+      photoName: "places/google-place-1/photos/photo-1",
+    };
+    renderWithQueryClient(<Businesses />);
+
+    await user.click(screen.getByRole("button", { name: "Add Business" }));
+    await user.click(screen.getByRole("button", { name: "Select Northstar Coffee from Google" }));
+    const dialog = await screen.findByRole("dialog", { name: "Confirm Business Details" });
+    expect(within(dialog).queryByLabelText(/logo|cover image/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/upload (a )?(logo|cover)/i)).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Save Location" }));
+    await waitFor(() => expect(mocks.businessCreateMutation.mutate).toHaveBeenCalled());
+    const [{ data: payload }] = mocks.businessCreateMutation.mutate.mock.calls[0];
+    expect(payload).not.toHaveProperty("logoUrl");
+    expect(payload).not.toHaveProperty("coverImageUrl");
+    expect(payload.placeImageUrl).toBe(
+      "/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=800",
+    );
+  });
+
+  it("saves business edits without logo or cover fields", async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(<Businesses />);
+
+    const businessCard = screen.getByRole("link", { name: "Open Northstar Coffee workspace" });
+    await user.click(within(businessCard).getByRole("button", { name: "Actions for Northstar Coffee" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Edit Details/i }));
+    const dialog = screen.getByRole("dialog", { name: "Edit Business" });
+    expect(within(dialog).queryByLabelText(/logo|cover image/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/upload (a )?(logo|cover)/i)).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Save Location" }));
+    await waitFor(() => expect(mocks.businessUpdateMutation.mutate).toHaveBeenCalled());
+    const [{ data: payload }] = mocks.businessUpdateMutation.mutate.mock.calls[0];
+    expect(payload).not.toHaveProperty("logoUrl");
+    expect(payload).not.toHaveProperty("coverImageUrl");
   });
 
   it("opens team invitations and permissions from the selected business settings", async () => {
