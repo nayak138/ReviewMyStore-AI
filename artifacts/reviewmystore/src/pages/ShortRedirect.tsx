@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "wouter";
 import { useResolveRedirect } from "@workspace/api-client-react";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { navigateToReviewTarget } from "@/lib/review-redirect-navigation";
 
 /**
  * Landing route for QR short links (/r/:code). Resolves the code via the
@@ -17,8 +18,7 @@ export default function ShortRedirect() {
   const resolve = useResolveRedirect({
     mutation: {
       onSuccess: (result) => {
-        const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-        window.location.replace(`${base}${result.targetPath}`);
+        navigateToReviewTarget(result.targetPath);
       },
       onError: () => setFailed(true),
     },
