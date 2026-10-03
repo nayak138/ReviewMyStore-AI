@@ -156,7 +156,6 @@ const sections = [
         </p>
         <p>
           The features included in each business plan are listed in the Pricing section.
-          Application usage allowances are technical limits, not a promise that the same volume is available across an
           Application usage allowances are technical limits, not a promise that
           the same volume is available across an agency account. Failed provider
           requests release their reserved allowance; accepted scheduled or

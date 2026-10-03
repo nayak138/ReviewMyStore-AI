@@ -27,6 +27,17 @@ describe("marketing prerender contract", () => {
     expect(document.body.textContent).toContain("Illustrative");
     expect(document.body.textContent).toContain("No Sign Up");
     expect(document.body.textContent).toContain("written quote");
+    expect(document.body.textContent).toContain("Prices include applicable taxes.");
+    expect(document.body.textContent).toContain("first 50 annual customers");
+    expect(document.body.textContent).toContain("₹500");
+    expect(document.body.textContent).toContain("₹3,000/year");
+    expect(document.body.textContent).toContain("₹1,000");
+    expect(document.body.textContent).toContain("₹6,000/year");
+    expect(document.body.textContent).toContain("₹15,000");
+    expect(document.body.textContent).toContain("up to 100 businesses");
+    expect(
+      document.querySelector('[data-testid="button-pricing-currency-INR"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
     expect(document.body.textContent).toContain(
       "Platform features are free for seven days after access activation.",
     );
@@ -66,6 +77,10 @@ describe("marketing prerender contract", () => {
     expect(text).not.toContain("5-Star.AI");
     expect(html).toContain('aria-label="5-STAR.AI home"');
     expect(marketingRouteMeta()["/terms"].title).toBe("Terms of Service — 5-STAR.AI");
+    expect(text).toContain("₹500 or $6 per business per month");
+    expect(text).toContain("₹3,000 or $36 for Reviews + Feedback");
+    expect(text).toContain("first 50 annual business customers");
+    expect(text).toContain("All displayed prices include applicable taxes");
     expect(text).toContain("Refunds");
     expect(text).toContain("16–30 days");
     expect(text).toContain("process an approved refund");
@@ -107,6 +122,9 @@ describe("marketing prerender contract", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "No 5-Star.AI account or credit card is needed to request it",
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Paid service starts only if you choose a paid plan or accept a written quote.",
     );
   });
 

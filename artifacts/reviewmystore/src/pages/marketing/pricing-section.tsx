@@ -2,50 +2,11 @@ import { useState } from "react";
 import { ArrowUpRight, Check } from "lucide-react";
 import { Link } from "wouter";
 import { TrialCta, USAGE_GUIDE_URL } from "./hero";
-
-type Currency = "INR" | "USD";
-
-const PRICES = {
-  INR: {
-    reviews: { monthly: "₹500", annualStandard: "₹6,000", annualOffer: "₹3,000" },
-    allFeatures: { monthly: "₹1,000", annualStandard: "₹12,000", annualOffer: "₹6,000" },
-    agencyMonthly: "₹15,000",
-  },
-  USD: {
-    reviews: { monthly: "$6", annualStandard: "$72", annualOffer: "$36" },
-    allFeatures: { monthly: "$12", annualStandard: "$144", annualOffer: "$72" },
-    agencyMonthly: "$180",
-  },
-} as const;
-
-const BUSINESS_PLANS = [
-  {
-    id: "reviews",
-    name: "Reviews + Feedback",
-    description: "For a business that wants to collect genuine Google reviews and catch concerns privately.",
-    features: [
-      "AI-assisted Google review drafts",
-      "Negative Feedback inbox",
-    ],
-    trialTestId: "button-pricing-trial",
-  },
-  {
-    id: "allFeatures",
-    name: "All Features",
-    description: "The complete toolkit for managing reviews and social content in one place.",
-    features: [
-      "Everything in Reviews + Feedback",
-      "AI replies to Google reviews",
-      "Social media scheduling",
-      "All other 5-STAR.AI features",
-    ],
-    trialTestId: "button-pricing-trial-all-features",
-  },
-] as const;
+import { AGENCY_FEATURES, BUSINESS_PLANS, PRICE_TABLE, type PricingCurrency } from "./pricing-data";
 
 export function PricingSection() {
-  const [currency, setCurrency] = useState<Currency>("INR");
-  const prices = PRICES[currency];
+  const [currency, setCurrency] = useState<PricingCurrency>("INR");
+  const prices = PRICE_TABLE[currency];
 
   return (
     <section
@@ -190,11 +151,7 @@ export function PricingSection() {
               </div>
 
               <ul className="mt-6 space-y-3 text-sm">
-                {[
-                  "AI Google review tools",
-                  "Negative Feedback Shield",
-                  "AI replies to Google reviews",
-                ].map((feature) => (
+                {AGENCY_FEATURES.map((feature) => (
                   <li key={feature} className="flex items-start gap-2.5">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
                     <span>{feature}</span>

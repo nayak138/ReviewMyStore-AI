@@ -338,7 +338,7 @@ function BookDemoDialogContentInner({
                   </p>
                 )}
                 <p className="text-center text-xs leading-relaxed text-muted-foreground">
-                  This requests a free guided trial, not instant access. The trial does not automatically renew or charge. Paid service starts only if you accept a written custom quote.
+                  This requests a free guided trial, not instant access. The trial does not automatically renew or charge. Paid service starts only if you choose a paid plan or accept a written quote.
                 </p>
               </form>
             </Form>

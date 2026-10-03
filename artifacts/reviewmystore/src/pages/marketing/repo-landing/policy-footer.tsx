@@ -147,7 +147,7 @@ export const Footer: FC<{
           title="Solutions"
           links={[
             ["For Teams & Agencies", "#for-agencies"],
-            ["Pricing & Custom Quotes", "#pricing"],
+            ["Plans & Pricing", "#pricing"],
             ["FAQ", "#faq"],
           ]}
           action={{
