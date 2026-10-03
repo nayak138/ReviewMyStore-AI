@@ -9,7 +9,8 @@ import {
   DashboardShowcase,
   CtaBand,
 } from "./marketing/features";
-import { TrialJourney, PricingSection, TestimonialsSection, FaqSection } from "./marketing/pricing-faq";
+import { PricingSection } from "./marketing/pricing-section";
+import { TrialJourney, TestimonialsSection, FaqSection } from "./marketing/pricing-faq";
 import { ExperienceProvider, ExperienceSection, HashNavigator, Walkthrough } from "./marketing/experience";
 
 /** The approved 15-section order. Tests assert against this list. */

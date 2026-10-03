@@ -1,7 +1,7 @@
-import { ArrowRight, ArrowUpRight, FileText } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link } from "wouter";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { TrialCta, USAGE_GUIDE_URL } from "./hero";
+import { USAGE_GUIDE_URL } from "./hero";
 
 const TRIAL_DAYS = [
   { day: "Day 1", title: "Set up and start inviting customers", body: "Add your business and Google review destination, then launch a QR code, link or campaign so customers can start leaving genuine reviews right away." },
@@ -27,39 +27,6 @@ export function TrialJourney() {
           ))}
         </ol>
         <p className="mt-10 max-w-2xl text-sm text-muted-foreground">Use 5-Star.AI platform features free for seven days, with review invitations available from Day 1. Our team can help with setup. Review volume depends on customer participation.</p>
-      </div>
-    </section>
-  );
-}
-
-/** Section 12. */
-export function PricingSection() {
-  return (
-    <section id="pricing" aria-labelledby="pricing-heading" className="border-y border-border/70 bg-secondary/25 py-20 sm:py-24" data-testid="section-pricing">
-      <div className="mx-auto grid max-w-[80rem] gap-10 px-5 sm:px-8 lg:grid-cols-[1fr_1fr] lg:px-10">
-        <div>
-          <p className="mk-eyebrow">Pricing</p>
-          <h2 id="pricing-heading" className="mt-3 font-display text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">Pricing shaped around your business.</h2>
-          <p className="mt-5 leading-relaxed text-muted-foreground">Start with a free guided trial. If you continue, you receive a written custom quote before any paid service begins.</p>
-          <div className="mt-8"><TrialCta testId="button-pricing-trial" placement="pricing" /></div>
-        </div>
-        <div className="mk-card p-6 sm:p-8">
-          <h3 className="flex items-center gap-2 text-base font-semibold"><FileText className="h-4 w-4 text-primary" aria-hidden /> Your written quote covers</h3>
-          <ul className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-            {["Businesses and locations", "Included usage", "Billing unit", "Billing frequency"].map((x) => (
-              <li key={x} className="rounded-xl border border-border bg-background/50 px-4 py-3">{x}</li>
-            ))}
-          </ul>
-          <ul className="mt-6 space-y-2 text-sm text-muted-foreground">
-            <li>The seven-day guided trial is free and never converts, renews or charges automatically.</li>
-            <li>Paid service begins only after you accept a written quote.</li>
-            <li>Included usage follows the quote and published application/provider limits.</li>
-          </ul>
-          <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
-            <Link href="/terms" className="text-primary hover:underline" data-testid="link-pricing-terms">Terms</Link>
-            <a href={USAGE_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline" data-testid="link-pricing-usage">Usage guide <ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a>
-          </div>
-        </div>
       </div>
     </section>
   );
@@ -99,9 +66,9 @@ export const FAQS = [
   { q: "Do I need a credit card or an account?", a: "Neither is required to request the guided trial. The form collects contact details so the team can follow up. Google may separately require sign-in when a customer publishes a review." },
   { q: "Can customers edit or discard the AI draft?", a: "Yes. The draft is a suggestion based on their experience; customers control the final words and whether to continue to Google. Nothing posts automatically." },
   { q: "Do customers need an app? Can they use QR or a direct link?", a: "QR codes and shareable links open in their normal browser. No app installation is required." },
-  { q: "Can agencies manage multiple businesses and locations?", a: "Yes, through the existing business organisation and reporting tools. Setup and included usage are agreed for the account." },
+  { q: "Can agencies manage multiple businesses and locations?", a: "Yes. The agency base plan covers up to 100 businesses and includes AI Google review tools, the Negative Feedback Shield, and AI replies. Contact sales for social media scheduling or a larger scope." },
   { q: "Will AI replies publish without approval?", a: "No. Your team reviews and edits the draft, then deliberately publishes it through the supported connected review workflow." },
-  { q: "How much does it cost after the trial?", a: "There is no fixed public price. A written quote defines price, billing unit and frequency, covered businesses and included usage before paid service starts. See the Terms and the usage guide." },
+  { q: "How much does it cost after the trial?", a: "The Pricing section lists monthly and annual prices in INR and USD, including taxes. The first 50 annual customers receive 50% off their first annual term; the standard annual price applies at renewal. The agency base price covers up to 100 businesses. See the Terms and usage guide for details." },
   { q: "How do I stop the trial? What happens on Day 7?", a: "Review activity and decide whether to continue. There is no automatic paid conversion or charge. Use the contact route to stop; any paid-service notice or refund terms are in the accepted quote." },
 ];
 

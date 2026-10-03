@@ -136,12 +136,30 @@ describe("Marketing homepage", () => {
     expect(screen.getByTestId("button-sample-publish")).toBeDisabled();
   });
 
-  it("contains no unsupported endorsements or public prices", () => {
+  it("shows approved public pricing and switches between INR and USD", () => {
     const { container } = render(<Marketing />);
-    const text = container.textContent ?? "";
-    expect(text).not.toMatch(/Google Verified|\bVerified\b|\$\d|per month|\/mo\b/i);
+    const pricing = screen.getByTestId("section-pricing");
+
+    expect(container.textContent).not.toMatch(/Google Verified|\bVerified\b/);
+    expect(pricing).toHaveTextContent("Prices include applicable taxes.");
+    expect(pricing).toHaveTextContent("first 50 annual customers");
+    expect(screen.getByTestId("price-reviews-monthly")).toHaveTextContent("₹500");
+    expect(screen.getByTestId("price-reviews-annual-offer")).toHaveTextContent("₹3,000/year");
+    expect(screen.getByTestId("price-allFeatures-monthly")).toHaveTextContent("₹1,000");
+    expect(screen.getByTestId("price-allFeatures-annual-offer")).toHaveTextContent("₹6,000/year");
+    expect(screen.getByTestId("price-agency-monthly")).toHaveTextContent("₹15,000");
+    expect(pricing).toHaveTextContent("up to 100 businesses");
+
+    fireEvent.click(screen.getByTestId("button-pricing-currency-USD"));
+    expect(screen.getByTestId("price-reviews-monthly")).toHaveTextContent("$6");
+    expect(screen.getByTestId("price-reviews-annual-offer")).toHaveTextContent("$36/year");
+    expect(screen.getByTestId("price-allFeatures-monthly")).toHaveTextContent("$12");
+    expect(screen.getByTestId("price-allFeatures-annual-offer")).toHaveTextContent("$72/year");
+    expect(screen.getByTestId("price-agency-monthly")).toHaveTextContent("$180");
+
     expect(screen.getByTestId("link-pricing-usage")).toHaveAttribute("href", "https://docs.5-star.ai/usage-and-social");
     expect(screen.getByTestId("link-pricing-terms")).toHaveAttribute("href", "/terms");
+    expect(screen.getByTestId("link-pricing-contact-sales")).toHaveAttribute("href", "/contactus");
     ["button-hero-trial", "button-pricing-trial", "button-final-trial"].forEach((id) =>
       expect(screen.getByTestId(id)).toHaveTextContent("Start 7-Day Free Trial"),
     );

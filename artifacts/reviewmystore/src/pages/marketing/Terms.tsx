@@ -100,22 +100,32 @@ const sections = [
   {
     title: "Fees and billing",
     body: (
-      <p>
-        5-STAR.AI is an agency-led service with custom pricing and no fixed public plan price. Before
-        paid service begins, we will provide a written quote that states whether fees are per agency
-        account or per business or location, which businesses or locations are covered, included
-        usage, billing frequency, and applicable taxes. The 7-day trial is free, does not
-        automatically convert to a paid plan, and does not trigger a charge. Paid service begins
-        only after you accept the quote. Accepting a quote or initiating a paid transaction forms a
-        binding agreement for the services covered by it, and you agree to pay the applicable
-        charges. Cancellation and refund terms are described in your accepted quote and the Refunds
-        section below. You may cancel by emailing{" "}
-        <a href="mailto:hello@5-star.ai" className="text-primary hover:underline">
-          hello@5-star.ai
-        </a>
-        ; any notice period, effective date, or refund terms will be stated in your accepted quote.
-        We may change pricing with reasonable advance notice.
-      </p>
+      <>
+        <p>
+          Business plans are offered monthly or annually at the prices shown in the Pricing
+          section. The Reviews + Feedback plan is ₹500 or $6 per business per month, or ₹6,000
+          or $72 per business per year. The All Features plan is ₹1,000 or $12 per business per
+          month, or ₹12,000 or $144 per business per year. All displayed prices include
+          applicable taxes.
+        </p>
+        <p>
+          The first 50 annual business customers receive 50% off the first annual term: ₹3,000
+          or $36 for Reviews + Feedback, or ₹6,000 or $72 for All Features. The standard
+          annual price applies at renewal. The agency base plan is ₹15,000 or $180 per month
+          for up to 100 businesses. Contact us for social media scheduling or services beyond
+          the listed agency base.
+        </p>
+        <p>
+          The 7-day trial is free, does not automatically convert to a paid plan, and does not
+          trigger a charge. Paid service begins only after you choose a plan or accept a
+          written offer. Cancellation and refund terms are described in your accepted plan or
+          offer and the Refunds section below. You may cancel by emailing{" "}
+          <a href="mailto:hello@5-star.ai" className="text-primary hover:underline">
+            hello@5-star.ai
+          </a>
+          . We may change pricing with reasonable advance notice.
+        </p>
+      </>
     ),
   },
   {
@@ -145,7 +155,8 @@ const sections = [
           confirmed.
         </p>
         <p>
-          Included usage is custom and will be stated in your written quote.
+          The features included in each business plan are listed in the Pricing section.
+          Application usage allowances are technical limits, not a promise that the same volume is available across an
           Application usage allowances are technical limits, not a promise that
           the same volume is available across an agency account. Failed provider
           requests release their reserved allowance; accepted scheduled or
