@@ -6,9 +6,9 @@ const sections = [
     title: "Agreement to these terms",
     body: (
       <p>
-        These Terms of Service ("Terms") govern your access to and use of the 5-Star.AI
+        These Terms of Service ("Terms") govern your access to and use of the 5-STAR.AI
         platform, website, and related services (the "Service"), operated by ODICHAT AI LAB
-        PRIVATE LIMITED under the 5-Star.AI brand ("5-Star.AI", "we", "us", or "our"). These
+        PVT LTD under the 5-STAR.AI brand ("5-STAR.AI", "we", "us", or "our"). These
         Terms, together with our Privacy Policy and any service-specific terms, form the agreement
         between us and you. By creating an account, using the Service, or starting a paid
         transaction, you confirm that you have read and accepted these Terms and the Privacy
@@ -21,7 +21,7 @@ const sections = [
     title: "The service",
     body: (
       <p>
-        5-Star.AI helps businesses invite their customers to leave Google reviews using QR
+        5-STAR.AI helps businesses invite their customers to leave Google reviews using QR
         codes, shareable links, and AI-assisted review drafting. AI-generated drafts are suggestions that
         customers can edit or discard; posting is always the customer's decision. We do not
         guarantee any particular number of reviews, star rating, or search-ranking outcome.
@@ -101,7 +101,7 @@ const sections = [
     title: "Fees and billing",
     body: (
       <p>
-        5-Star.AI is an agency-led service with custom pricing and no fixed public plan price. Before
+        5-STAR.AI is an agency-led service with custom pricing and no fixed public plan price. Before
         paid service begins, we will provide a written quote that states whether fees are per agency
         account or per business or location, which businesses or locations are covered, included
         usage, billing frequency, and applicable taxes. The 7-day trial is free, does not
@@ -126,7 +126,7 @@ const sections = [
         to the timeframe specified for that service or in the applicable policy. You must submit
         your claim within that timeframe; a claim made after the stated deadline makes you
         ineligible for a refund. Any service-specific refund terms in your accepted quote or
-        applicable policy also apply. ODICHAT AI LAB PRIVATE LIMITED will take 16–30 days to
+        applicable policy also apply. ODICHAT AI LAB PVT LTD will take 16–30 days to
         process an approved refund.
       </p>
     ),
@@ -155,7 +155,7 @@ const sections = [
         <p>
           Provider capacity is separate from our application allowances and is
           shared across businesses connected through our bundle.social account.
-          The 5-Star.AI business allowance is 200 Google review imports per
+          The 5-STAR.AI business allowance is 200 Google review imports per
           business per UTC calendar month; the separate
           bundle.social provider cap is shared across all connected businesses
           and is not an additional per-business entitlement. Use by other
@@ -186,7 +186,7 @@ const sections = [
           to that category's base limit is 2×, and the second additional block
           is 3×. Owners and admins can view a manual invoice estimate for
           monthly overages. The estimate is not an automatic charge, and
-          5-Star.AI does not automatically collect payment.
+          5-STAR.AI does not automatically collect payment.
         </p>
       </>
     ),
@@ -197,7 +197,7 @@ const sections = [
       <>
         <p>
           The website and Service, including their software, design, content, and branding, are
-          proprietary to ODICHAT AI LAB PRIVATE LIMITED and protected by intellectual-property
+          proprietary to ODICHAT AI LAB PVT LTD and protected by intellectual-property
           laws. You receive no ownership, title, or interest in that material. We grant you a
           limited, non-exclusive, non-transferable license to use the Service for your business
           purposes.
@@ -247,7 +247,7 @@ const sections = [
     title: "Limitation of liability",
     body: (
       <p>
-          To the maximum extent permitted by law, 5-Star.AI will not be liable for any indirect,
+          To the maximum extent permitted by law, 5-STAR.AI will not be liable for any indirect,
         incidental, special, consequential, or punitive damages, or any loss of profits, revenue,
         data, or goodwill, arising out of or related to your use of the Service. Our total liability
         for any claim will not exceed the amount you paid us in the twelve months preceding the
@@ -309,7 +309,7 @@ export default function Terms() {
     <LegalPage
       badge="Legal"
       title="Terms of Service"
-      intro="The rules for using 5-Star.AI — plainly stated."
+      intro="The rules for using 5-STAR.AI — plainly stated."
       lastUpdated="October 3, 2026"
       sections={sections}
       showLegalDisclaimer

@@ -60,7 +60,10 @@ describe("marketing prerender contract", () => {
     const text = document.body.textContent ?? "";
 
     expect(document.querySelector("h1")?.textContent).toBe("Terms of Service");
-    expect(text).toContain("ODICHAT AI LAB PRIVATE LIMITED");
+    expect(text).toContain("ODICHAT AI LAB PVT LTD");
+    expect(text).toContain("5-STAR.AI");
+    expect(text).not.toMatch(/ReviewMyStore(?:\.ai)?/i);
+    expect(marketingRouteMeta()["/terms"].title).toBe("Terms of Service — 5-STAR.AI");
     expect(text).toContain("Refunds");
     expect(text).toContain("16–30 days");
     expect(text).toContain("process an approved refund");
@@ -69,6 +72,18 @@ describe("marketing prerender contract", () => {
     expect(text).toContain("Bhubaneswar, Odisha");
     expect(text).toContain("October 3, 2026");
     expect(text).toContain("does not constitute legal advice");
+  });
+
+  it("uses the approved company and SaaS names on the Privacy page", () => {
+    const html = renderMarketingRoute("/privacy");
+    const document = new DOMParser().parseFromString(html, "text/html");
+    const text = document.body.textContent ?? "";
+
+    expect(document.querySelector("h1")?.textContent).toBe("Privacy Policy");
+    expect(text).toContain("ODICHAT AI LAB PVT LTD");
+    expect(text).toContain("5-STAR.AI");
+    expect(text).not.toMatch(/ReviewMyStore(?:\.ai)?/i);
+    expect(marketingRouteMeta()["/privacy"].title).toBe("Privacy Policy — 5-STAR.AI");
   });
 
   it("keeps the original homepage available as a non-prerendered backup", () => {

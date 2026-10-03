@@ -38,15 +38,15 @@ export const RESOURCES_META: RouteMeta = {
 };
 
 export const PRIVACY_META: RouteMeta = {
-  title: "Privacy Policy — 5-Star.AI",
+  title: "Privacy Policy — 5-STAR.AI",
   description:
-    "Learn how 5-Star.AI collects, uses, and protects information for businesses and their customers.",
+    "Learn how 5-STAR.AI collects, uses, and protects information for businesses and their customers.",
 };
 
 export const TERMS_META: RouteMeta = {
-  title: "Terms of Service — 5-Star.AI",
+  title: "Terms of Service — 5-STAR.AI",
   description:
-    "Read the Terms of Service for 5-Star.AI, the AI-powered Google review platform for local businesses.",
+    "Read the Terms of Service for 5-STAR.AI, the AI-powered Google review platform for local businesses.",
 };
 
 export function blogPostMeta(post: {

@@ -47,6 +47,7 @@
 - [Clerk branding replacement](clerk-branding-replacement.md) — replace the logo directly; the Remove flow can report missing organization permission even when dashboard access is authorized.
 - [Notion public-page publishing](notion-public-page-publishing.md) — the API can create/edit pages but cannot toggle Notion’s “Publish to web” setting.
 - [Landing marketing claims](landing-marketing-claims.md) — “No Sign Up” means no account to request the guided trial; demonstration businesses are not endorsement evidence.
+- [Legal page naming](legal-page-naming.md) — legal entity is ODICHAT AI LAB PVT LTD; SaaS brand is 5-STAR.AI, with no ReviewMyStore name.
 - [Dialog focus after animation](dialog-focus-after-animation.md) — browser checks should wait for a Radix dialog’s close autofocus transition before asserting restored focus.
 - [Workspace Chromium for browser checks](playwright-system-chromium.md) — use system Chromium and wait for Clerk to hydrate before screenshot-based auth checks.
 - [Vitest resource contention](vitest-resource-contention.md) — rerun timeout-sensitive UI tests alone before changing code when workspace builds are running concurrently.

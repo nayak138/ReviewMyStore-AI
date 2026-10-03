@@ -7,14 +7,14 @@ const sections = [
     body: (
       <>
         <p>
-          5-Star.AI ("5-Star.AI", "we", "us") provides a platform that helps businesses
-          collect Google reviews from their customers via QR codes, short links, and AI-assisted review
-          drafting. This Privacy Policy explains what information we collect, how we use it, and the
-          choices you have.
+          ODICHAT AI LAB PVT LTD ("Company", "we", "us", or "our") operates the 5-STAR.AI
+          platform ("5-STAR.AI"), which helps businesses collect Google reviews from their
+          customers via QR codes, short links, and AI-assisted review drafting. This Privacy Policy
+          explains what information we collect, how we use it, and the choices you have.
         </p>
         <p>
           This policy covers both business users who create an account with us and customers of
-          those businesses who use a review link or QR code powered by 5-Star.AI.
+          those businesses who use a review link or QR code powered by 5-STAR.AI.
         </p>
       </>
     ),
@@ -53,7 +53,7 @@ const sections = [
       <>
         <p>We use the information we collect to:</p>
         <ul className="list-disc pl-6 space-y-2">
-          <li>Provide, operate, and improve the 5-Star.AI platform;</li>
+          <li>Provide, operate, and improve the 5-STAR.AI platform;</li>
           <li>Generate AI-assisted review drafts at the customer's request;</li>
           <li>Show businesses analytics about their review campaigns;</li>
           <li>Send service-related communications, such as account and security notices;</li>
@@ -142,7 +142,7 @@ const sections = [
     title: "Children",
     body: (
       <p>
-        5-Star.AI is intended for business use and is not directed at children under 16. We do
+        5-STAR.AI is intended for business use and is not directed at children under 16. We do
         not knowingly collect personal information from children.
       </p>
     ),
@@ -176,7 +176,7 @@ export default function Privacy() {
     <LegalPage
       badge="Legal"
       title="Privacy Policy"
-      intro="How 5-Star.AI collects, uses, and protects your information."
+      intro="How 5-STAR.AI collects, uses, and protects your information."
       lastUpdated="August 6, 2026"
       sections={sections}
       metaTitle={PRIVACY_META.title}
