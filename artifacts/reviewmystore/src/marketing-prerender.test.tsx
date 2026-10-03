@@ -62,6 +62,8 @@ describe("marketing prerender contract", () => {
     expect(document.querySelector("h1")?.textContent).toBe("Terms of Service");
     expect(text).toContain("ODICHAT AI LAB PRIVATE LIMITED");
     expect(text).toContain("Refunds");
+    expect(text).toContain("16–30 days");
+    expect(text).toContain("process an approved refund");
     expect(text).toContain("Force majeure");
     expect(text).toContain("laws of India");
     expect(text).toContain("Bhubaneswar, Odisha");

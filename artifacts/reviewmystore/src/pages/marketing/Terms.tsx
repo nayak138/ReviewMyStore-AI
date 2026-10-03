@@ -126,7 +126,8 @@ const sections = [
         to the timeframe specified for that service or in the applicable policy. You must submit
         your claim within that timeframe; a claim made after the stated deadline makes you
         ineligible for a refund. Any service-specific refund terms in your accepted quote or
-        applicable policy also apply.
+        applicable policy also apply. ODICHAT AI LAB PRIVATE LIMITED will take 16–30 days to
+        process an approved refund.
       </p>
     ),
   },
