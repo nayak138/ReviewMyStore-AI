@@ -112,7 +112,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
     <div className={`min-h-[100dvh] font-sans antialiased ${dark ? "dark marketing-dark" : "bg-slate-50 text-zinc-900 dark:bg-slate-950 dark:text-zinc-100"}`} data-testid="marketing-root">
       <header data-marketing-header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${isScrolled ? "border-b border-border/80 bg-background/90 backdrop-blur-xl" : "bg-background/70 backdrop-blur-sm"}`}>
         <div className="mx-auto flex h-[4.75rem] max-w-[80rem] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
-          <Link href="/" data-testid="link-home" aria-label="5-Star.AI home" className="flex shrink-0 items-center">
+          <Link href="/" data-testid="link-home" aria-label="5-STAR.AI home" className="flex shrink-0 items-center">
             <BrandLogo className="h-9 w-auto max-w-[11.5rem] object-contain sm:h-10" />
           </Link>
 
@@ -181,7 +181,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
             <FooterColumn title="Resources" links={[
               { label: "Resource library", href: "/resources" },
               { label: "Blog", href: "/blog" },
-              { label: "About 5-Star.AI", href: "/about" },
+              { label: "About 5-STAR.AI", href: "/about" },
               { label: "Docs", href: "https://docs.5-star.ai/" },
             ]} goToSection={goToSection} />
             <FooterColumn title="Legal" links={[
@@ -191,7 +191,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
             ]} goToSection={goToSection} />
           </div>
           <div className="mt-16 flex flex-col gap-3 border-t border-border pt-6 text-xs font-medium text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} 5-Star.AI. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} 5-STAR.AI. All rights reserved.</p>
             <p>Good work deserves to be found.</p>
           </div>
         </div>

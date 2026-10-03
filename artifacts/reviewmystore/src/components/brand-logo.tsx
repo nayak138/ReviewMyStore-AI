@@ -9,8 +9,8 @@ export const BRAND_ICON = `${BASE}brand/favicon.png`;
 export const BRAND_LOGO_LIGHT = `${BASE}brand/dark-logo.png`;
 export const BRAND_LOGO_DARK = `${BASE}brand/light-logo.png`;
 
-/** Primary 5-Star.AI horizontal lockup. */
-export function BrandLogo({ className, alt = "5-Star.AI" }: { className?: string; alt?: string }) {
+/** Primary 5-STAR.AI horizontal lockup. */
+export function BrandLogo({ className, alt = "5-STAR.AI" }: { className?: string; alt?: string }) {
   return (
     <>
       <img src={BRAND_LOGO_LIGHT} alt={alt} className={cn("object-contain dark:hidden", className)} />
@@ -20,6 +20,6 @@ export function BrandLogo({ className, alt = "5-Star.AI" }: { className?: string
 }
 
 /** Compact storefront-and-star mark for app and auth surfaces. */
-export function BrandIcon({ className, alt = "5-Star.AI" }: { className?: string; alt?: string }) {
+export function BrandIcon({ className, alt = "5-STAR.AI" }: { className?: string; alt?: string }) {
   return <img src={BRAND_ICON} alt={alt} className={className} />;
 }

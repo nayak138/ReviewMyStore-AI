@@ -63,6 +63,8 @@ describe("marketing prerender contract", () => {
     expect(text).toContain("ODICHAT AI LAB PVT LTD");
     expect(text).toContain("5-STAR.AI");
     expect(text).not.toMatch(/ReviewMyStore(?:\.ai)?/i);
+    expect(text).not.toContain("5-Star.AI");
+    expect(html).toContain('aria-label="5-STAR.AI home"');
     expect(marketingRouteMeta()["/terms"].title).toBe("Terms of Service — 5-STAR.AI");
     expect(text).toContain("Refunds");
     expect(text).toContain("16–30 days");
@@ -83,6 +85,8 @@ describe("marketing prerender contract", () => {
     expect(text).toContain("ODICHAT AI LAB PVT LTD");
     expect(text).toContain("5-STAR.AI");
     expect(text).not.toMatch(/ReviewMyStore(?:\.ai)?/i);
+    expect(text).not.toContain("5-Star.AI");
+    expect(html).toContain('aria-label="5-STAR.AI home"');
     expect(marketingRouteMeta()["/privacy"].title).toBe("Privacy Policy — 5-STAR.AI");
   });
 
