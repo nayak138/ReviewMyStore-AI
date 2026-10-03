@@ -187,7 +187,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
             <FooterColumn title="Legal" links={[
               { label: "Privacy", href: "/privacy" },
               { label: "Terms", href: "/terms" },
-               { label: "Contact", href: "mailto:hello@5-star.ai" },
+              { label: "Contact", href: "/contactus" },
             ]} goToSection={goToSection} />
           </div>
           <div className="mt-16 flex flex-col gap-3 border-t border-border pt-6 text-xs font-medium text-muted-foreground sm:flex-row sm:items-center sm:justify-between">

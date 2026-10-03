@@ -17,6 +17,7 @@ import { BrandIcon } from "@/components/brand-logo";
 import type { TrialDialogPlacement } from "@/components/book-demo-dialog";
 import { usePageMeta } from "./pages/marketing/use-page-meta";
 import About from "./pages/marketing/About";
+import ContactUs from "./pages/marketing/ContactUs";
 import Blog from "./pages/marketing/Blog";
 import BlogPost from "./pages/marketing/BlogPost";
 import Resources from "./pages/marketing/Resources";
@@ -160,6 +161,7 @@ function PublicAppRouter() {
         <Route path="/" component={LandingHome} />
         <Route path="/home-legacy" component={LegacyMarketingHome} />
         <Route path="/about" component={About} />
+        <Route path="/contactus" component={ContactUs} />
         <Route path="/blog" component={Blog} />
         <Route path="/blog/:slug" component={BlogPost} />
         <Route path="/resources" component={Resources} />
@@ -181,6 +183,7 @@ function isPublicRoute(pathname: string): boolean {
     path === "/" ||
     path === "/home-legacy" ||
     path === "/about" ||
+    path === "/contactus" ||
     path === "/blog" ||
     path.startsWith("/blog/") ||
     path === "/resources" ||

@@ -34,6 +34,10 @@ describe("MarketingLayout footer", () => {
     ["Blog", "Privacy", "Terms", "Contact", "About 5-Star.AI"].forEach((name) =>
       expect(screen.getByRole("link", { name })).toBeInTheDocument(),
     );
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute(
+      "href",
+      "/contactus",
+    );
   });
 
   it("is not dark unless the homepage opts in", () => {

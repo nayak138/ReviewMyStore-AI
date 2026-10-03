@@ -19,6 +19,12 @@ export const ABOUT_META: RouteMeta = {
     "5-Star.AI helps local businesses turn happy customers into 5-star Google reviews — without the awkward asking. Learn about our mission and values.",
 };
 
+export const CONTACT_META: RouteMeta = {
+  title: "Contact Us — 5-Star.AI",
+  description:
+    "Contact ODICHAT AI LAB PRIVATE LIMITED, the company behind 5-Star.AI. Email, call, or find our registered and operational office in Bhubaneswar, India.",
+};
+
 export const BLOG_META: RouteMeta = {
   title: "Blog — 5-Star.AI",
   description:
@@ -61,6 +67,7 @@ export function marketingRouteMeta(): Record<string, RouteMeta> {
   const meta: Record<string, RouteMeta> = {
     "/": DEFAULT_META,
     "/about": ABOUT_META,
+    "/contactus": CONTACT_META,
     "/blog": BLOG_META,
     "/resources": RESOURCES_META,
     "/privacy": PRIVACY_META,

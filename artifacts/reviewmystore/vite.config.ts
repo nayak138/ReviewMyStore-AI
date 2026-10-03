@@ -22,6 +22,7 @@ function marketingRoutes(): string[] {
   return [
     "/",
     "/about",
+    "/contactus",
     "/blog",
     ...blogPosts.map((p) => `/blog/${p.slug}`),
     "/resources",
@@ -85,7 +86,10 @@ function buildLlmsTxt(siteUrl: string): string {
     {
       heading: "Policies",
       routes: routes.filter(
-        (route) => route === "/privacy" || route === "/terms",
+        (route) =>
+          route === "/privacy" ||
+          route === "/terms" ||
+          route === "/contactus",
       ),
     },
   ];

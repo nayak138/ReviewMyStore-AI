@@ -33,6 +33,27 @@ describe("marketing prerender contract", () => {
     expect(DEFAULT_META.title).toBe("5-Star.AI — Google Review & Reputation Management");
   });
 
+  it("prerenders the public contact details and direct contact links", () => {
+    const html = renderMarketingRoute("/contactus");
+    const document = new DOMParser().parseFromString(html, "text/html");
+
+    expect(document.querySelector("h1")?.textContent).toBe("We’re here to help.");
+    expect(
+      document.querySelector('a[href="mailto:nayak138@gmail.com"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('a[href="tel:+918260958168"]'),
+    ).not.toBeNull();
+    expect(document.body.textContent).toContain(
+      "ODICHAT AI LAB PRIVATE LIMITED",
+    );
+    expect(document.body.textContent).toContain("Registered address");
+    expect(document.body.textContent).toContain("Operational address");
+    expect(document.body.textContent).toContain(
+      "PLOT NO.- 129/1984, AT-MILLENIUM CITY",
+    );
+  });
+
   it("keeps the original homepage available as a non-prerendered backup", () => {
     expect(marketingRouteMeta()).not.toHaveProperty("/home-legacy");
     const html = renderToString(<App ssrPath="/home-legacy" />);
