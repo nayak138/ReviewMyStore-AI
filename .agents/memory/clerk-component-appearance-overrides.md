@@ -13,7 +13,9 @@ On Clerk's password-recovery screen, keep “Reset your Password” blue with wh
 
 **Why:** The user chose the blue-filled reset action with a white label, while retaining the outlined alternative shown in the reference.
 
-**How to apply:** Keep the primary action's shared blue/white styling and scope the outlined treatment to `.cl-alternativeMethodsBlockButton` inside the recovery form. Do not add layout/order rules or alter primary buttons on other auth screens.
+**How to apply:** Do not infer the visible label color from the button background or from a different auth step. Inspect the text-bearing element in the exact recovery-choice state and apply white to that element; scope dark text only to the email-code option. If Clerk's stable classes cannot distinguish the actions, use app-owned choice markup rather than guessing at internal classes. Verify the exact state's rendered/computed text color before claiming completion.
+
+**Why:** The reset label stayed dark through repeated attempts because the preview showed another auth step and the overrides targeted the button/container rather than proving the effective label style.
 
 The Clerk UI bundle is not a low-cost prerequisite for this scoped style change.
 
