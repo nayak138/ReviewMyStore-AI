@@ -54,6 +54,21 @@ describe("marketing prerender contract", () => {
     );
   });
 
+  it("keeps the existing Terms route and includes the supplied legal terms", () => {
+    const html = renderMarketingRoute("/terms");
+    const document = new DOMParser().parseFromString(html, "text/html");
+    const text = document.body.textContent ?? "";
+
+    expect(document.querySelector("h1")?.textContent).toBe("Terms of Service");
+    expect(text).toContain("ODICHAT AI LAB PRIVATE LIMITED");
+    expect(text).toContain("Refunds");
+    expect(text).toContain("Force majeure");
+    expect(text).toContain("laws of India");
+    expect(text).toContain("Bhubaneswar, Odisha");
+    expect(text).toContain("October 3, 2026");
+    expect(text).toContain("does not constitute legal advice");
+  });
+
   it("keeps the original homepage available as a non-prerendered backup", () => {
     expect(marketingRouteMeta()).not.toHaveProperty("/home-legacy");
     const html = renderToString(<App ssrPath="/home-legacy" />);

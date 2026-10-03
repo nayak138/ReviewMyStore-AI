@@ -7,10 +7,13 @@ const sections = [
     body: (
       <p>
         These Terms of Service ("Terms") govern your access to and use of the 5-Star.AI
-        platform, website, and related services (the "Service") provided by 5-Star.AI
-        ("5-Star.AI", "we", "us"). By creating an account or using the Service, you agree to be
-        bound by these Terms. If you are using the Service on behalf of a business, you represent
-        that you have authority to bind that business.
+        platform, website, and related services (the "Service"), operated by ODICHAT AI LAB
+        PRIVATE LIMITED under the 5-Star.AI brand ("5-Star.AI", "we", "us", or "our"). These
+        Terms, together with our Privacy Policy and any service-specific terms, form the agreement
+        between us and you. By creating an account, using the Service, or starting a paid
+        transaction, you confirm that you have read and accepted these Terms and the Privacy
+        Policy. If you are using the Service on behalf of a business, you represent that you have
+        authority to bind that business.
       </p>
     ),
   },
@@ -36,7 +39,8 @@ const sections = [
         </p>
         <p>
           You agree to provide accurate information about yourself and your business and to keep it
-          up to date.
+          true, accurate, and complete during and after registration. You are responsible for all
+          activity carried out through your registered account.
         </p>
       </>
     ),
@@ -57,11 +61,15 @@ const sections = [
           </li>
           <li>Harass, deceive, or discriminate against customers based on expected review sentiment;</li>
           <li>Interfere with, disrupt, or attempt to gain unauthorized access to the Service;</li>
-          <li>Violate any applicable law or regulation, including consumer-protection laws.</li>
+          <li>
+            Use the website or Service for an unlawful purpose or violate any applicable law or
+            regulation, including consumer-protection laws.
+          </li>
         </ul>
         <p>
           We may suspend or terminate accounts that violate these rules. You are solely responsible
-          for how you use review content collected through the Service.
+          for how you use review content collected through the Service. Unauthorized use of the
+          website or Service may also result in action under these Terms or applicable law.
         </p>
       </>
     ),
@@ -73,7 +81,8 @@ const sections = [
         The Service interacts with third-party platforms such as Google. Those platforms have their
         own terms and policies, and your use of them is governed by those terms. We are not
         responsible for the actions of third-party platforms, including the removal or moderation of
-        reviews.
+        reviews. Links to third-party websites are provided for convenience; when you follow them,
+        the third party's terms, privacy policy, and other policies apply.
       </p>
     ),
   },
@@ -97,12 +106,27 @@ const sections = [
         account or per business or location, which businesses or locations are covered, included
         usage, billing frequency, and applicable taxes. The 7-day trial is free, does not
         automatically convert to a paid plan, and does not trigger a charge. Paid service begins
-        only after you accept the quote. You may cancel by emailing{" "}
+        only after you accept the quote. Accepting a quote or initiating a paid transaction forms a
+        binding agreement for the services covered by it, and you agree to pay the applicable
+        charges. Cancellation and refund terms are described in your accepted quote and the Refunds
+        section below. You may cancel by emailing{" "}
         <a href="mailto:hello@5-star.ai" className="text-primary hover:underline">
           hello@5-star.ai
         </a>
         ; any notice period, effective date, or refund terms will be stated in your accepted quote.
         We may change pricing with reasonable advance notice.
+      </p>
+    ),
+  },
+  {
+    title: "Refunds",
+    body: (
+      <p>
+        If we cannot provide a service for which you have paid, you may claim a refund according
+        to the timeframe specified for that service or in the applicable policy. You must submit
+        your claim within that timeframe; a claim made after the stated deadline makes you
+        ineligible for a refund. Any service-specific refund terms in your accepted quote or
+        applicable policy also apply.
       </p>
     ),
   },
@@ -171,9 +195,11 @@ const sections = [
     body: (
       <>
         <p>
-          The Service, including its software, design, and branding, is owned by 5-Star.AI and
-          protected by intellectual-property laws. We grant you a limited, non-exclusive,
-          non-transferable license to use the Service for your business purposes.
+          The website and Service, including their software, design, content, and branding, are
+          proprietary to ODICHAT AI LAB PRIVATE LIMITED and protected by intellectual-property
+          laws. You receive no ownership, title, or interest in that material. We grant you a
+          limited, non-exclusive, non-transferable license to use the Service for your business
+          purposes.
         </p>
         <p>
           You retain ownership of the content you submit to the Service. You grant us a license to
@@ -197,13 +223,23 @@ const sections = [
   {
     title: "Disclaimers",
     body: (
-      <p>
-        The Service is provided "as is" and "as available" without warranties of any kind, whether
-        express or implied, including warranties of merchantability, fitness for a particular
-        purpose, and non-infringement. We do not warrant that the Service will be uninterrupted,
-        error-free, or that reviews collected through the Service will remain published on any
-        third-party platform.
-      </p>
+      <>
+        <p>
+          The Service and information or materials on the website are provided "as is" and "as
+          available." Neither we nor third parties make any warranty or guarantee about their
+          accuracy, timeliness, performance, completeness, or suitability for a particular purpose.
+          Information and materials may contain inaccuracies or errors, and we exclude liability
+          for them to the fullest extent permitted by law.
+        </p>
+        <p>
+          You use the website and Service at your own risk and discretion and are responsible for
+          independently assessing whether they meet your needs. We do not warrant that the Service
+          will be uninterrupted or error-free, or that reviews collected through it will remain
+          published on a third-party platform. To the fullest extent permitted by law, we disclaim
+          express and implied warranties, including merchantability, fitness for a particular
+          purpose, and non-infringement.
+        </p>
+      </>
     ),
   },
   {
@@ -222,10 +258,33 @@ const sections = [
     title: "Changes to these terms",
     body: (
       <p>
-        We may update these Terms from time to time. When we do, we will revise the "Last updated"
-        date above and, for material changes, provide notice by email or through the Service. Your
-        continued use of the Service after changes take effect constitutes acceptance of the revised
-        Terms.
+        We may modify these Terms at any time without stating a reason, including when needed to
+        reflect changes to the Service or applicable requirements. We will revise the "Last
+        updated" date above and provide notice of material changes by email or through the Service
+        where appropriate. It is your responsibility to review these Terms periodically. Your
+        continued use of the Service after an update takes effect constitutes acceptance of the
+        revised Terms.
+      </p>
+    ),
+  },
+  {
+    title: "Force majeure",
+    body: (
+      <p>
+        Neither party is liable for a failure or delay in performing an obligation under these
+        Terms to the extent that performance is prevented or delayed by an event beyond that
+        party's reasonable control. The affected party will resume performance when the event
+        ends.
+      </p>
+    ),
+  },
+  {
+    title: "Governing law and jurisdiction",
+    body: (
+      <p>
+        These Terms and any dispute or claim relating to them or their enforceability are governed
+        by the laws of India. The courts in Bhubaneswar, Odisha have exclusive jurisdiction over
+        disputes arising out of or in connection with these Terms.
       </p>
     ),
   },
@@ -233,7 +292,8 @@ const sections = [
     title: "Contact us",
     body: (
       <p>
-        Questions about these Terms? Email{" "}
+        Questions or concerns about these Terms? Contact us using the information provided on this
+        website, or email{" "}
         <a href="mailto:hello@5-star.ai" className="text-primary hover:underline">
           hello@5-star.ai
         </a>
@@ -249,8 +309,9 @@ export default function Terms() {
       badge="Legal"
       title="Terms of Service"
       intro="The rules for using 5-Star.AI — plainly stated."
-      lastUpdated="September 25, 2026"
+      lastUpdated="October 3, 2026"
       sections={sections}
+      showLegalDisclaimer
       metaTitle={TERMS_META.title}
       metaDescription={TERMS_META.description}
       path="/terms"

@@ -51,3 +51,4 @@
 - [Workspace Chromium for browser checks](playwright-system-chromium.md) — use system Chromium and wait for Clerk to hydrate before screenshot-based auth checks.
 - [Vitest resource contention](vitest-resource-contention.md) — rerun timeout-sensitive UI tests alone before changing code when workspace builds are running concurrently.
 - [Post-merge setup runtime](post-merge-setup-runtime.md) — dependency sync and schema checks take about two minutes; retain a 300-second timeout unless the pipeline is shortened and remeasured.
+- [Temporary Python tooling](temporary-python-tooling.md) — one-off Python installs can initialize a root uv project and add native dependencies to `.replit`.
