@@ -64,3 +64,23 @@
 .repo-landing .repo-enter {
   animation: repo-float-in 700ms ease-out both;
 }
+
+.repo-landing .pricing-offer-glow {
+  animation: pricing-offer-glow 4.4s ease-in-out infinite;
+}
+
+@keyframes pricing-offer-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgb(56 189 248 / 0.18), 0 12px 32px rgb(8 47 73 / 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgb(56 189 248 / 0.38), 0 18px 38px rgb(8 47 73 / 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repo-landing .pricing-offer-glow {
+    animation: none;
+  }
+}

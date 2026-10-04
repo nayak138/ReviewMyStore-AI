@@ -43,3 +43,62 @@ export const AGENCY_FEATURES = [
   "Negative Feedback Shield",
   "AI replies to Google reviews",
 ] as const;
+
+export type PricingFeatureTier = "reviews" | "allFeatures" | "agency";
+
+export const PRICING_FEATURES = [
+  {
+    id: "qr-campaigns",
+    name: "Location-specific QR campaign links",
+    detail: "Give each business or location its own review campaign link.",
+    included: { reviews: true, allFeatures: true, agency: true },
+  },
+  {
+    id: "review-drafts",
+    name: "AI-assisted Google review drafts",
+    detail: "Generate review text from the customer's own experience.",
+    included: { reviews: true, allFeatures: true, agency: true },
+  },
+  {
+    id: "customer-control",
+    name: "Customer edits and controls what they share",
+    detail: "Review, edit, and choose whether to continue to Google.",
+    included: { reviews: true, allFeatures: true, agency: true },
+  },
+  {
+    id: "feedback-shield",
+    name: "Negative Feedback Shield",
+    detail: "Offer a private path for customers who want to share a concern.",
+    included: { reviews: true, allFeatures: true, agency: true },
+  },
+  {
+    id: "feedback-inbox",
+    name: "Private feedback inbox",
+    detail: "Keep constructive feedback available to the business owner.",
+    included: { reviews: true, allFeatures: true, agency: true },
+  },
+  {
+    id: "review-replies",
+    name: "AI reply drafts for Google reviews",
+    detail: "Prepare thoughtful replies for an owner to review before posting.",
+    included: { reviews: false, allFeatures: true, agency: true },
+  },
+  {
+    id: "operational-insights",
+    name: "Operational insights and review trends",
+    detail: "See patterns in review activity and business performance.",
+    included: { reviews: true, allFeatures: true, agency: false },
+  },
+  {
+    id: "team-analytics",
+    name: "Team access and aggregate analytics",
+    detail: "Manage team access and review activity across locations.",
+    included: { reviews: true, allFeatures: true, agency: false },
+  },
+  {
+    id: "social-scheduling",
+    name: "Social media scheduling",
+    detail: "Plan and schedule social content from one place.",
+    included: { reviews: false, allFeatures: true, agency: false },
+  },
+] as const;
