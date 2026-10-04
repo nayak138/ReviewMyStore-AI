@@ -53,11 +53,12 @@ export function blogPostMeta(post: {
   slug: string;
   title: string;
   excerpt: string;
+  socialImage?: string;
 }): RouteMeta {
   return {
     title: `${post.title} — 5-Star.AI Blog`,
     description: post.excerpt,
-    socialImage: `/social/blog/${post.slug}.png`,
+    socialImage: post.socialImage ?? "/social/social-card.png",
     socialImageAlt: `${post.title} — 5-Star.AI`,
   };
 }
