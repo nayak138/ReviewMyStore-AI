@@ -3161,6 +3161,7 @@ components:
       required:
         - name
         - leadType
+        - email
 
     DemoRequestStatus:
       type: string

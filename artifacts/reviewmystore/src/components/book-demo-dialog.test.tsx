@@ -48,6 +48,7 @@ async function openDialog(marketingDark = false) {
 async function fillValid(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("radio", { name: /Agency/i }));
   await user.type(screen.getByRole("textbox", { name: "Name *" }), "Jane Smith");
+  await user.type(screen.getByRole("textbox", { name: "Email *" }), "jane@example.com");
   await user.type(screen.getByRole("textbox", { name: "Business or shop name *" }), "The Green Room");
   await user.type(screen.getByRole("textbox", { name: "Phone number *" }), "+91 98765 43210");
 }
@@ -126,6 +127,7 @@ describe("guided trial request dialog", () => {
     fireEvent.keyUp(shop, { key: "ArrowRight" });
     expect(agency).toHaveAttribute("data-state", "unchecked");
     await user.type(screen.getByRole("textbox", { name: "Name *" }), "Jane Smith");
+    await user.type(screen.getByRole("textbox", { name: "Email *" }), "jane@example.com");
     await user.type(screen.getByRole("textbox", { name: "Business or shop name *" }), "The Green Room");
     await user.type(screen.getByRole("textbox", { name: "Phone number *" }), "1234567890");
     await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
@@ -134,11 +136,36 @@ describe("guided trial request dialog", () => {
         name: "Jane Smith",
         company: "The Green Room",
         leadType: "SINGLE_SHOP",
+        email: "jane@example.com",
         phone: "1234567890",
         website: undefined,
       },
     }));
     expect(document.getElementById("demo-website-field")).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("requires a valid email and includes it in the lead submission", async () => {
+    const user = await openDialog();
+    await user.click(screen.getByRole("radio", { name: /Agency/i }));
+    await user.type(screen.getByRole("textbox", { name: "Name *" }), "Jane Smith");
+    await user.type(screen.getByRole("textbox", { name: "Business or shop name *" }), "The Green Room");
+    await user.type(screen.getByRole("textbox", { name: "Phone number *" }), "+91 98765 43210");
+
+    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    expect(await screen.findByText("Please enter a valid email address")).toBeInTheDocument();
+    expect(mocks.mutate).not.toHaveBeenCalled();
+
+    const email = screen.getByRole("textbox", { name: "Email *" });
+    await user.type(email, "jane@example.com");
+    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await waitFor(() =>
+      expect(mocks.mutate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ email: "jane@example.com" }),
+        }),
+      ),
+    );
+    await act(async () => mocks.complete());
   });
 
   it("preserves honeypot value in the generated mutation mapping", async () => {

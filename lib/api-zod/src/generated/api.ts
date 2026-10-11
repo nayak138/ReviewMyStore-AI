@@ -2732,7 +2732,7 @@ export const createDemoRequestBodyWebsiteMax = 200;
 export const CreateDemoRequestBody = zod.object({
   "name": zod.string().min(1).max(createDemoRequestBodyNameMax),
   "leadType": zod.enum(['AGENCY', 'SINGLE_SHOP']).describe('Whether the prospect represents an agency or a single shop.'),
-  "email": zod.email().max(createDemoRequestBodyEmailMax).optional(),
+  "email": zod.email().max(createDemoRequestBodyEmailMax),
   "company": zod.string().max(createDemoRequestBodyCompanyMax).optional(),
   "phone": zod.string().max(createDemoRequestBodyPhoneMax).optional(),
   "locations": zod.string().max(createDemoRequestBodyLocationsMax).optional(),

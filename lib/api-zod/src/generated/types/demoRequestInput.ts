@@ -16,7 +16,7 @@ export interface DemoRequestInput {
   /** Whether the prospect represents an agency or a single shop. */
   leadType: DemoRequestInputLeadType;
   /** @maxLength 320 */
-  email?: string;
+  email: string;
   /** @maxLength 200 */
   company?: string;
   /** @maxLength 50 */

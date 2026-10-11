@@ -51,6 +51,11 @@ const demoFormSchema = z.object({
   leadType: z.enum(["AGENCY", "SINGLE_SHOP"], {
     message: "Please choose an option",
   }),
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .max(320, "Email address is too long"),
   shopName: z.string().trim().min(1, "Please enter your shop name").max(200),
   phone: z.string().trim().min(7, "Please enter a valid phone number").max(50),
   // Honeypot: hidden from real users, only bots fill it in.
@@ -99,6 +104,7 @@ function BookDemoDialogContentInner({
     defaultValues: {
       name: "",
       leadType: undefined,
+      email: "",
       shopName: "",
       phone: "",
       website: "",
@@ -118,6 +124,7 @@ function BookDemoDialogContentInner({
         name: values.name,
         company: values.shopName,
         leadType: values.leadType,
+        email: values.email,
         phone: values.phone,
         website: values.website || undefined,
       },
@@ -286,6 +293,27 @@ function BookDemoDialogContentInner({
                         <FormLabel>Name *</FormLabel>
                         <FormControl>
                           <Input data-testid="input-trial-name" className="text-base" placeholder="Jane Smith" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            autoComplete="email"
+                            maxLength={320}
+                            data-testid="input-trial-email"
+                            className="text-base"
+                            placeholder="jane@example.com"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
