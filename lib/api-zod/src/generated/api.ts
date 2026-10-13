@@ -2645,8 +2645,6 @@ export const ListPrivateFeedbackResponse = zod.object({
   "status": zod.enum(['NEW', 'VIEWED', 'RESOLVED']),
   "spamFlag": zod.boolean(),
   "spamReason": zod.string().nullable(),
-  "alertDeliveryStatus": zod.union([zod.literal('PENDING'),zod.literal('SENT'),zod.literal('PARTIAL'),zod.literal('FAILED'),zod.literal('SKIPPED'),zod.literal(null)]).nullable(),
-  "alertDeliveryError": zod.string().nullable(),
   "createdAt": zod.coerce.date()
 }))
 })
@@ -2676,35 +2674,6 @@ export const UpdatePrivateFeedbackStatusResponse = zod.object({
   "status": zod.enum(['NEW', 'VIEWED', 'RESOLVED']),
   "spamFlag": zod.boolean(),
   "spamReason": zod.string().nullable(),
-  "alertDeliveryStatus": zod.union([zod.literal('PENDING'),zod.literal('SENT'),zod.literal('PARTIAL'),zod.literal('FAILED'),zod.literal('SKIPPED'),zod.literal(null)]).nullable(),
-  "alertDeliveryError": zod.string().nullable(),
-  "createdAt": zod.coerce.date()
-})
-
-
-/**
- * Only agency owners can resend alerts, and only after a failed or partial delivery.
- * @summary Resend a failed private-feedback owner alert
- */
-export const ResendPrivateFeedbackAlertParams = zod.object({
-  "id": zod.coerce.string()
-})
-
-export const ResendPrivateFeedbackAlertResponse = zod.object({
-  "id": zod.uuid(),
-  "businessId": zod.uuid(),
-  "businessName": zod.string(),
-  "campaignId": zod.uuid(),
-  "campaignName": zod.string(),
-  "rating": zod.int(),
-  "message": zod.string(),
-  "contact": zod.string().nullable(),
-  "language": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
-  "status": zod.enum(['NEW', 'VIEWED', 'RESOLVED']),
-  "spamFlag": zod.boolean(),
-  "spamReason": zod.string().nullable(),
-  "alertDeliveryStatus": zod.union([zod.literal('PENDING'),zod.literal('SENT'),zod.literal('PARTIAL'),zod.literal('FAILED'),zod.literal('SKIPPED'),zod.literal(null)]).nullable(),
-  "alertDeliveryError": zod.string().nullable(),
   "createdAt": zod.coerce.date()
 })
 

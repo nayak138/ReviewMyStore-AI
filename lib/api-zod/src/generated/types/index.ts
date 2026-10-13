@@ -132,7 +132,6 @@ export * from './placeAutocompleteSuggestion';
 export * from './placeDetails';
 export * from './privateFeedbackInput';
 export * from './privateFeedbackItem';
-export * from './privateFeedbackItemAlertDeliveryStatus';
 export * from './privateFeedbackResult';
 export * from './privateFeedbackStatus';
 export * from './publicAgencyInvitation';

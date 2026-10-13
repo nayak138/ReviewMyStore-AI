@@ -4,7 +4,6 @@ import { clerkClient } from "@clerk/express";
 import {
   sendAgencyOwnerInvitationEmail,
   sendDemoRequestAlert,
-  sendPrivateFeedbackAlert,
   sendTeamInvitationEmail,
 } from "./notificationService.ts";
 
@@ -95,7 +94,7 @@ test("agency and teammate invitations submit through Clerk with the local join U
   ]);
 });
 
-test("demo-request and private-feedback alerts submit one Clerk email per recipient", async () => {
+test("demo-request alerts submit one Clerk email per configured recipient", async () => {
   const previousRecipients = process.env.DEMO_ALERT_EMAILS;
   process.env.DEMO_ALERT_EMAILS = "first@example.com, second@example.com";
 
@@ -107,35 +106,22 @@ test("demo-request and private-feedback alerts submit one Clerk email per recipi
       company: "Jamie Co",
       email: "jamie@example.com",
     });
-    const feedbackResult = await sendPrivateFeedbackAlert({
-      recipients: ["owner-a@example.com", "owner-b@example.com"],
-      businessName: "Northstar Coffee",
-      rating: 2,
-      message: "The service was slow.",
-      contact: null,
-      createdAt: "2026-09-23T12:00:00.000Z",
-      isSpam: false,
-    });
     assert.equal(demoResult.status, "SENT");
-    assert.equal(feedbackResult.status, "SENT");
   } finally {
     if (previousRecipients === undefined) delete process.env.DEMO_ALERT_EMAILS;
     else process.env.DEMO_ALERT_EMAILS = previousRecipients;
   }
 
-  assert.equal(submittedEmails.length, 4);
+  assert.equal(submittedEmails.length, 2);
   assert.ok(submittedEmails.every((email) => email.from?.address === "notifications@5-star.ai"));
   assert.deepEqual(
     submittedEmails.map((email) => email.to.address),
     [
       "first@example.com",
       "second@example.com",
-      "owner-a@example.com",
-      "owner-b@example.com",
     ],
   );
   assert.match(submittedEmails[0]?.subject ?? "", /agency lead/);
-  assert.match(submittedEmails[2]?.subject ?? "", /private feedback/);
 });
 
 test("alert delivery reports a partial result when one recipient is rejected", async () => {
@@ -186,24 +172,14 @@ test("invitation failures return a visible delivery failure instead of throwing"
   });
 });
 
-test("alert failures are contained so demo and feedback submissions can complete", async () => {
+test("demo-request alert failures are contained", async () => {
   createEmailError = new Error("Clerk unavailable");
   const previousRecipients = process.env.DEMO_ALERT_EMAILS;
   process.env.DEMO_ALERT_EMAILS = "alerts@example.com";
 
   try {
     const demoResult = await sendDemoRequestAlert({ id: "demo-456", name: "Taylor Customer" });
-    const feedbackResult = await sendPrivateFeedbackAlert({
-      recipients: ["owner@example.com"],
-      businessName: "Northstar Coffee",
-      rating: 1,
-      message: "Needs attention.",
-      contact: null,
-      createdAt: "2026-09-23T12:00:00.000Z",
-      isSpam: false,
-    });
     assert.equal(demoResult.status, "FAILED");
-    assert.equal(feedbackResult.status, "FAILED");
   } finally {
     if (previousRecipients === undefined) delete process.env.DEMO_ALERT_EMAILS;
     else process.env.DEMO_ALERT_EMAILS = previousRecipients;

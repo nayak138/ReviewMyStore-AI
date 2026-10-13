@@ -55,3 +55,4 @@
 - [Vitest resource contention](vitest-resource-contention.md) — rerun timeout-sensitive UI tests alone before changing code when workspace builds are running concurrently.
 - [Post-merge setup runtime](post-merge-setup-runtime.md) — dependency sync and schema checks take about two minutes; retain a 300-second timeout unless the pipeline is shortened and remeasured.
 - [Temporary Python tooling](temporary-python-tooling.md) — one-off Python installs can initialize a root uv project and add native dependencies to `.replit`.
+- [Private feedback inbox-only](private-feedback-inbox-only.md) — private customer feedback belongs in the inbox; do not email owners for each submission or add resend alerts.

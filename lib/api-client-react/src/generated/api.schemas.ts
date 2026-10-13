@@ -1187,20 +1187,6 @@ export interface PrivateFeedbackResult {
   success: boolean;
 }
 
-/**
- * @nullable
- */
-export type PrivateFeedbackItemAlertDeliveryStatus = typeof PrivateFeedbackItemAlertDeliveryStatus[keyof typeof PrivateFeedbackItemAlertDeliveryStatus] | null;
-
-
-export const PrivateFeedbackItemAlertDeliveryStatus = {
-  PENDING: 'PENDING',
-  SENT: 'SENT',
-  PARTIAL: 'PARTIAL',
-  FAILED: 'FAILED',
-  SKIPPED: 'SKIPPED',
-} as const;
-
 export interface PrivateFeedbackItem {
   id: string;
   businessId: string;
@@ -1216,10 +1202,6 @@ export interface PrivateFeedbackItem {
   spamFlag: boolean;
   /** @nullable */
   spamReason: string | null;
-  /** @nullable */
-  alertDeliveryStatus: PrivateFeedbackItemAlertDeliveryStatus;
-  /** @nullable */
-  alertDeliveryError: string | null;
   createdAt: string;
 }
 

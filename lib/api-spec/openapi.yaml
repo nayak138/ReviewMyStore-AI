@@ -2580,46 +2580,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /v1/feedback/{id}/resend-alert:
-    post:
-      operationId: resendPrivateFeedbackAlert
-      tags: [feedback]
-      summary: Resend a failed private-feedback owner alert
-      description: Only agency owners can resend alerts, and only after a failed or partial delivery.
-      security:
-        - clerkAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Updated feedback item with the final resend delivery status
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PrivateFeedbackItem"
-        "403":
-          description: Not authorized to resend this alert
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Feedback not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: Alert delivery is not eligible for resend
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-
   /v1/public/demo-requests:
     post:
       operationId: createDemoRequest
@@ -4823,11 +4783,6 @@ components:
           type: boolean
         spamReason:
           type: ["string", "null"]
-        alertDeliveryStatus:
-          type: ["string", "null"]
-          enum: [PENDING, SENT, PARTIAL, FAILED, SKIPPED, null]
-        alertDeliveryError:
-          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -4844,8 +4799,6 @@ components:
         - status
         - spamFlag
         - spamReason
-        - alertDeliveryStatus
-        - alertDeliveryError
         - createdAt
 
     ListPrivateFeedbackResult:
