@@ -228,6 +228,7 @@ vi.mock("@workspace/api-client-react", () => {
   };
 });
 
+
 vi.mock("@/components/business-search", () => ({
   BusinessSearch: ({
     onSelect,
@@ -313,6 +314,71 @@ function renderOwnerReviewFixture() {
   return { ...view, location, queryClient };
 }
 
+function renderCustomerReviewFixture() {
+  const location = memoryLocation({
+    path: "/review/northstar-coffee/qr-welcome-campaign",
+    record: true,
+  });
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <Router hook={location.hook}>
+        <Route
+          path="/review/:businessSlug/:campaignSlug"
+          component={CustomerReview}
+        />
+      </Router>
+    </QueryClientProvider>,
+  );
+
+  return { ...view, queryClient };
+}
+
+function overrideClipboard(writeText?: (text: string) => Promise<void>) {
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(
+    navigator,
+    "clipboard",
+  );
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: writeText ? { writeText } : undefined,
+  });
+
+  return () => {
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(
+        navigator,
+        "clipboard",
+        originalClipboardDescriptor,
+      );
+    } else {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  };
+}
+
+async function generateAndSubmitCustomerReview() {
+  await screen.findByRole("heading", { name: "Northstar Coffee" });
+  fireEvent.click(screen.getByRole("radio", { name: /^5 / }));
+  fireEvent.click(screen.getByRole("button", { name: /Generate/i }));
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByRole("button", { name: /Generate/i }));
+  const reviewDraft = await screen.findByLabelText("Your generated review");
+  fireEvent.change(reviewDraft, {
+    target: { value: "The edited QR review draft." },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Copy and Review on Google" }),
+  );
+  return reviewDraft;
+}
+
 beforeEach(() => {
   mocks.business = null;
   mocks.campaign = null;
@@ -329,15 +395,8 @@ afterEach(() => {
 describe("QR review journey browser test", () => {
   it("sets up a business and campaign, retries review generation, and opens Google", async () => {
     const { location, queryClient } = renderOwnerReviewFixture();
-    const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(
-      navigator,
-      "clipboard",
-    );
     const clipboardWrite = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: clipboardWrite },
-    });
+    const restoreClipboard = overrideClipboard(clipboardWrite);
     const openGoogle = vi
       .spyOn(window, "open")
       .mockImplementation(() => null);
@@ -418,15 +477,109 @@ describe("QR review journey browser test", () => {
       );
     } finally {
       queryClient.clear();
-      if (originalClipboardDescriptor) {
-        Object.defineProperty(
-          navigator,
-          "clipboard",
-          originalClipboardDescriptor,
-        );
-      } else {
-        Reflect.deleteProperty(navigator, "clipboard");
-      }
+      restoreClipboard();
+    }
+  });
+
+  it("keeps manual-copy recovery usable when clipboard permission is denied and the reserved popup is blocked", async () => {
+    const clipboardWrite = vi
+      .fn()
+      .mockRejectedValue(new Error("clipboard permission denied"));
+    const restoreClipboard = overrideClipboard(clipboardWrite);
+    const googleTab = {
+      opener: null,
+      location: { href: GOOGLE_REVIEW_URL },
+    } as unknown as Window;
+    const openGoogle = vi
+      .spyOn(window, "open")
+      .mockReturnValueOnce(null)
+      .mockReturnValueOnce(googleTab);
+    const { queryClient } = renderCustomerReviewFixture();
+
+    try {
+      const reviewDraft = await generateAndSubmitCustomerReview();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The text is selected above—copy it manually, then continue in the Google tab.",
+      );
+      expect(reviewDraft.selectionStart).toBe(0);
+      expect(reviewDraft.selectionEnd).toBe(reviewDraft.value.length);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(clipboardWrite).toHaveBeenCalledWith(
+        "The edited QR review draft.",
+      );
+      expect(openGoogle).toHaveBeenNthCalledWith(1, "", "_blank");
+      expect(openGoogle).toHaveBeenNthCalledWith(
+        2,
+        GOOGLE_REVIEW_URL,
+        "_blank",
+        "noopener,noreferrer",
+      );
+      expect(googleTab.location.href).toBe(GOOGLE_REVIEW_URL);
+    } finally {
+      queryClient.clear();
+      restoreClipboard();
+    }
+  });
+
+  it("shows manual-copy instructions when clipboard access is unavailable", async () => {
+    const restoreClipboard = overrideClipboard();
+    const openGoogle = vi.spyOn(window, "open").mockReturnValue(null);
+    const { queryClient } = renderCustomerReviewFixture();
+
+    try {
+      const reviewDraft = await generateAndSubmitCustomerReview();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "We couldn’t copy the review automatically.",
+      );
+      expect(reviewDraft.selectionStart).toBe(0);
+      expect(reviewDraft.selectionEnd).toBe(reviewDraft.value.length);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(openGoogle).toHaveBeenCalledWith(
+        GOOGLE_REVIEW_URL,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    } finally {
+      queryClient.clear();
+      restoreClipboard();
+    }
+  });
+
+  it("announces a successful copy only after the reserved Google tab is navigated", async () => {
+    let resolveClipboardWrite!: () => void;
+    const clipboardWrite = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveClipboardWrite = resolve;
+        }),
+    );
+    const restoreClipboard = overrideClipboard(clipboardWrite);
+    const reservedTab = {
+      opener: window,
+      location: { href: "about:blank" },
+    } as unknown as Window;
+    const openGoogle = vi.spyOn(window, "open").mockReturnValue(reservedTab);
+    const { queryClient } = renderCustomerReviewFixture();
+
+    try {
+      await generateAndSubmitCustomerReview();
+
+      expect(clipboardWrite).toHaveBeenCalledWith(
+        "The edited QR review draft.",
+      );
+      expect(openGoogle).toHaveBeenCalledWith("", "_blank");
+      expect(reservedTab.location.href).toBe("about:blank");
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+      resolveClipboardWrite();
+
+      expect(await screen.findByRole("status")).toHaveTextContent("Copied!");
+      expect(reservedTab.location.href).toBe(GOOGLE_REVIEW_URL);
+    } finally {
+      queryClient.clear();
+      restoreClipboard();
     }
   });
 });

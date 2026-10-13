@@ -226,6 +226,7 @@ describe("public customer review page", () => {
     );
     expect(open).toHaveBeenCalledWith("", "_blank");
     expect(reservedTab.location.href).toBe("about:blank");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
     resolveClipboardWrite();
     expect(await screen.findByRole("status")).toHaveTextContent("Copied!");
