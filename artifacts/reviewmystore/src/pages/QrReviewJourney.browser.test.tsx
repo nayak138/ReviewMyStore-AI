@@ -329,6 +329,15 @@ afterEach(() => {
 describe("QR review journey browser test", () => {
   it("sets up a business and campaign, retries review generation, and opens Google", async () => {
     const { location, queryClient } = renderOwnerReviewFixture();
+    const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      "clipboard",
+    );
+    const clipboardWrite = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: clipboardWrite },
+    });
     const openGoogle = vi
       .spyOn(window, "open")
       .mockImplementation(() => null);
@@ -391,10 +400,15 @@ describe("QR review journey browser test", () => {
       expect(mocks.generateRequests[0].data.sessionId).toBe(
         mocks.generateRequests[1].data.sessionId,
       );
+      fireEvent.change(reviewDraft, {
+        target: { value: "The edited QR review draft." },
+      });
 
       fireEvent.click(
         screen.getByRole("button", { name: "Copy and Review on Google" }),
       );
+      expect(await screen.findByRole("status")).toHaveTextContent("Copied!");
+      expect(clipboardWrite).toHaveBeenCalledWith("The edited QR review draft.");
       await waitFor(() =>
         expect(openGoogle).toHaveBeenCalledWith(
           GOOGLE_REVIEW_URL,
@@ -404,6 +418,15 @@ describe("QR review journey browser test", () => {
       );
     } finally {
       queryClient.clear();
+      if (originalClipboardDescriptor) {
+        Object.defineProperty(
+          navigator,
+          "clipboard",
+          originalClipboardDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
     }
   });
 });

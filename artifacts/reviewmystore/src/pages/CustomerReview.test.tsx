@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   googleReviewUrl: null as string | null,
 }));
 
+const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+
 vi.mock("wouter", () => ({
   useParams: () => ({ businessSlug: "northstar-coffee", campaignSlug: "main" }),
 }));
@@ -78,6 +80,11 @@ afterEach(() => {
   sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  if (originalClipboardDescriptor) {
+    Object.defineProperty(navigator, "clipboard", originalClipboardDescriptor);
+  } else {
+    Reflect.deleteProperty(navigator, "clipboard");
+  }
 });
 
 describe("public customer review page", () => {
@@ -120,7 +127,7 @@ describe("public customer review page", () => {
     expect(document.querySelector('a[href^="//facebook.com"]')).toBeNull();
   });
 
-  it("opens Google and copies the review when click-through tracking fails", async () => {
+  it("copies the edited review before handing off to Google when tracking fails", async () => {
     const googleUrl = "https://search.google.com/local/writereview?placeid=place-1";
     mocks.googleReviewUrl = googleUrl;
     storeReviewTrackingTokenFromRedirect(
@@ -147,7 +154,10 @@ describe("public customer review page", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Generate Instant Google Review" }),
     );
-    await screen.findByLabelText("Your generated review");
+    const reviewDraft = await screen.findByLabelText("Your generated review");
+    fireEvent.change(reviewDraft, {
+      target: { value: "The edited review I want to share." },
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Copy and Review on Google" }),
@@ -155,10 +165,14 @@ describe("public customer review page", () => {
 
     await waitFor(() => {
       expect(clipboardWrite).toHaveBeenCalledWith(
-        "A thoughtful, excellent visit.",
+        "The edited review I want to share.",
       );
+      expect(screen.getByRole("status")).toHaveTextContent("Copied!");
     });
     expect(open).toHaveBeenCalledWith(googleUrl, "_blank", "noopener,noreferrer");
+    expect(clipboardWrite.mock.invocationCallOrder[0]).toBeLessThan(
+      open.mock.invocationCallOrder[0],
+    );
     expect(sendBeacon).toHaveBeenCalledWith(
       expect.stringContaining("/track-redirect"),
       expect.any(Blob),
@@ -173,6 +187,113 @@ describe("public customer review page", () => {
     expect(sessionStorage.getItem(
       "rms_google_tracking_token_northstar-coffee_main",
     )).toBeNull();
+  });
+
+  it("navigates a reserved Google tab after the clipboard write settles", async () => {
+    const googleUrl =
+      "https://search.google.com/local/writereview?placeid=place-1";
+    mocks.googleReviewUrl = googleUrl;
+    let resolveClipboardWrite!: () => void;
+    const clipboardWrite = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveClipboardWrite = resolve;
+        }),
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: clipboardWrite },
+    });
+    const reservedTab = {
+      opener: window,
+      location: { href: "about:blank" },
+    } as unknown as Window;
+    const open = vi.spyOn(window, "open").mockReturnValue(reservedTab);
+
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Generate Instant Google Review" }),
+    );
+    await screen.findByLabelText("Your generated review");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy and Review on Google" }),
+    );
+
+    expect(clipboardWrite).toHaveBeenCalledWith(
+      "A thoughtful, excellent visit.",
+    );
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    expect(reservedTab.location.href).toBe("about:blank");
+
+    resolveClipboardWrite();
+    expect(await screen.findByRole("status")).toHaveTextContent("Copied!");
+    expect(reservedTab.location.href).toBe(googleUrl);
+  });
+
+  it("shows a manual-copy recovery path when clipboard access is denied", async () => {
+    mocks.googleReviewUrl =
+      "https://search.google.com/local/writereview?placeid=place-1";
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const clipboardWrite = vi.fn().mockRejectedValue(new Error("permission denied"));
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: clipboardWrite },
+    });
+
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Generate Instant Google Review" }),
+    );
+    const reviewDraft = await screen.findByLabelText("Your generated review");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy and Review on Google" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The text is selected above—copy it manually, then continue in the Google tab.",
+    );
+    expect(reviewDraft.selectionStart).toBe(0);
+    expect(reviewDraft.selectionEnd).toBe(reviewDraft.value.length);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(open).toHaveBeenCalledWith(
+      mocks.googleReviewUrl,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  });
+
+  it("shows the manual-copy recovery path when the clipboard API is unavailable", async () => {
+    mocks.googleReviewUrl =
+      "https://search.google.com/local/writereview?placeid=place-1";
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    });
+
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Generate Instant Google Review" }),
+    );
+    await screen.findByLabelText("Your generated review");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy and Review on Google" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn’t copy the review automatically.",
+    );
+    expect(open).toHaveBeenCalledWith(
+      mocks.googleReviewUrl,
+      "_blank",
+      "noopener,noreferrer",
+    );
   });
 
   it("does not attach a tracking token to a direct review-page URL", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useParams } from "wouter";
 import {
   AlertTriangle,
@@ -328,9 +328,11 @@ export default function CustomerReview() {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [maxGenerations, setMaxGenerations] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [isEditingKeywords, setIsEditingKeywords] = useState(false);
   const [headerImageFailed, setHeaderImageFailed] = useState(false);
+  const reviewTextRef = useRef<HTMLTextAreaElement>(null);
   const sessionId = useMemo(() => getOrCreateSessionId(businessSlug, campaignSlug), [businessSlug, campaignSlug]);
 
   useEffect(() => {
@@ -434,48 +436,87 @@ export default function CustomerReview() {
       // Tracking must never block a customer action.
     });
   };
-  const handleCopy = async (clickedThroughToGoogle = false) => {
-    if (!reviewText) return;
-    if (clickedThroughToGoogle) {
+  const trackGoogleRedirect = () => {
+    try {
       const trackUrl = `${import.meta.env.BASE_URL}api/v1/public/review/${businessSlug}/${campaignSlug}/track-redirect`;
       const trackingToken = takeReviewTrackingToken(businessSlug, campaignSlug);
-      if (trackingToken) {
-        const body = JSON.stringify({ trackingToken });
-        try {
-          const beaconBody = new Blob([body], { type: "application/json" });
-          if (!navigator.sendBeacon?.(trackUrl, beaconBody)) {
-            void fetch(trackUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body,
-              keepalive: true,
-            }).catch(() => {});
-          }
-        } catch {
-          // Tracking must never prevent copying or opening Google.
-          void fetch(trackUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body,
-            keepalive: true,
-          }).catch(() => {});
-        }
+      if (!trackingToken) return;
+
+      const body = JSON.stringify({ trackingToken });
+      try {
+        const beaconBody = new Blob([body], { type: "application/json" });
+        if (navigator.sendBeacon?.(trackUrl, beaconBody)) return;
+      } catch {
+        // Fall back to fetch if beacon tracking is unavailable.
       }
-    }
-    try {
-      await navigator.clipboard.writeText(reviewText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+
+      try {
+        void fetch(trackUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          keepalive: true,
+        }).catch(() => {});
+      } catch {
+        // Tracking must never block copying or opening Google.
+      }
     } catch {
-      setCopied(false);
+      // Tracking must never block copying or opening Google.
     }
   };
-  const handleCopyAndOpen = async () => {
+  const handleCopyAndOpen = () => {
     if (!reviewText) return;
-    if (googleReviewUrl) {
-      window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+
+    setCopied(false);
+    setCopyFailed(false);
+
+    // Start the clipboard write while this click still has user activation.
+    let copyPromise: Promise<void> | null = null;
+    try {
+      if (typeof navigator.clipboard?.writeText === "function") {
+        copyPromise = navigator.clipboard.writeText(reviewText);
+      }
+    } catch {
+      // Missing or synchronously failing clipboard APIs use the manual path below.
     }
-    await handleCopy(Boolean(googleReviewUrl));
+
+    // Reserve the tab during the click, then send it to Google after copying settles.
+    // If popups are blocked, open Google directly within the same user activation.
+    let googleWindow: Window | null = null;
+    if (googleReviewUrl) {
+      googleWindow = window.open("", "_blank");
+      if (googleWindow) {
+        try {
+          googleWindow.opener = null;
+        } catch {
+          // The window can still be navigated if opener cannot be cleared.
+        }
+      } else {
+        window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+      }
+      trackGoogleRedirect();
+    }
+
+    void (async () => {
+      try {
+        if (!copyPromise) throw new Error("Clipboard access is unavailable");
+        await copyPromise;
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      } catch {
+        setCopyFailed(true);
+        reviewTextRef.current?.focus();
+        reviewTextRef.current?.select();
+      } finally {
+        if (googleWindow && googleReviewUrl) {
+          try {
+            googleWindow.location.href = googleReviewUrl;
+          } catch {
+            // The click already opened a tab; a navigation error must not break the page.
+          }
+        }
+      }
+    })();
   };
   const handleShare = async () => {
     const shareData = {
@@ -770,6 +811,7 @@ export default function CustomerReview() {
               <label htmlFor="review-text" className="sr-only">Your generated review</label>
               <textarea
                 id="review-text"
+                ref={reviewTextRef}
                 value={reviewText}
                 onChange={(event) => setReviewText(event.target.value)}
                 dir={rtl ? "rtl" : "ltr"}
@@ -779,12 +821,18 @@ export default function CustomerReview() {
               <p id="review-edit-hint" className="mt-2 text-xs text-muted-foreground">Make it sound like you. A specific, honest detail is always best.</p>
 
               <div className="mt-6">
-                <Button className="h-12 w-full rounded-xl bg-[#1769ff] text-sm font-semibold shadow-[0_8px_20px_rgba(23,105,255,0.22)] hover:bg-[#0e59df]" onClick={() => void handleCopyAndOpen()}>
+                <Button className="h-12 w-full rounded-xl bg-[#1769ff] text-sm font-semibold shadow-[0_8px_20px_rgba(23,105,255,0.22)] hover:bg-[#0e59df]" onClick={handleCopyAndOpen}>
                   {copied ? <Check className="mr-2 h-4 w-4" aria-hidden="true" /> : <Copy className="mr-2 h-4 w-4" aria-hidden="true" />}
                   {copied ? strings.copiedLabel : "Copy and Review on Google"}
                 </Button>
               </div>
-              {!googleReviewUrl && <p className="mt-3 text-center text-xs text-muted-foreground">Your review is copied. Paste it into Google to share it.</p>}
+              {copied && <p role="status" aria-live="polite" className="mt-3 text-center text-sm text-primary">{strings.copiedLabel}</p>}
+              {copyFailed && (
+                <p role="alert" className="mt-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                  We couldn’t copy the review automatically. The text is selected above—copy it manually, then continue in the Google tab.
+                </p>
+              )}
+              {!googleReviewUrl && <p className="mt-3 text-center text-xs text-muted-foreground">After copying, paste your review into Google to share it.</p>}
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 <p className="text-xs text-muted-foreground">
