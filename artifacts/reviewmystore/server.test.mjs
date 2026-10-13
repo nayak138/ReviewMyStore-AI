@@ -60,6 +60,26 @@ test("review HTML escapes business data and uses the branded fallback image", ()
   assert.match(html, /property="og:image" content="https:\/\/5-star\.ai\/social\/social-card\.png"/);
 });
 
+test("review HTML replaces prerendered shell content without breaking nested divs or scripts", () => {
+  const prerenderedShell = shell.replace(
+    '<div id="root"></div>',
+    '<div id="root"><section><div>Old homepage content</div></section><script>const sample = "<div>script text</div>";</script></div><script>window.shellReady = true;</script>',
+  );
+  const html = buildReviewHtml(
+    prerenderedShell,
+    {
+      business: { name: "Fresh Business" },
+      campaign: { name: "Opening Week" },
+    },
+    "/review/fresh-business/opening-week",
+    "https://5-star.ai",
+  );
+
+  assert.match(html, /<div id="root" data-ssr-meta-only="true"><main><h1>Fresh Business<\/h1><h2>Opening Week<\/h2>/);
+  assert.doesNotMatch(html, /Old homepage content|script text/);
+  assert.match(html, /<script>window\.shellReady = true;<\/script>/);
+});
+
 test("invalid review links get a noindex 404 page without business sample content", () => {
   const html = buildNotFoundHtml();
   assert.match(html, /Review link not found/);

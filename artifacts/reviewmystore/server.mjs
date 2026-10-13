@@ -34,6 +34,28 @@ function replaceMeta(html, selector, value) {
   return html.replace(selector, (_match, before, after) => `${before}${escapeHtml(value)}${after}`);
 }
 
+function replaceRootContent(html, content) {
+  const rootTag = /<div\b(?=[^>]*\bid=["']root["'])[^>]*>/i.exec(html);
+  if (!rootTag) throw new Error("Marketing HTML shell is missing its root element.");
+
+  const tokens = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>|<\/?div\b[^>]*>/gi;
+  tokens.lastIndex = rootTag.index + rootTag[0].length;
+  let depth = 1;
+  let token;
+  while ((token = tokens.exec(html))) {
+    if (/^<\/div\b/i.test(token[0])) depth -= 1;
+    else if (/^<div\b/i.test(token[0])) depth += 1;
+    if (depth !== 0) continue;
+
+    const openTag = rootTag[0]
+      .replace(/\sdata-ssr-meta-only(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?/i, "")
+      .replace(/\s*>$/, ' data-ssr-meta-only="true">');
+    return `${html.slice(0, rootTag.index)}${openTag}${content}${html.slice(tokens.lastIndex)}`;
+  }
+
+  throw new Error("Marketing HTML shell has an unclosed root element.");
+}
+
 export function buildReviewHtml(shell, page, route, origin) {
   const { business, campaign } = page;
   const title = `${business.name} — ${campaign.name} | 5-Star.AI`;
@@ -69,7 +91,7 @@ export function buildReviewHtml(shell, page, route, origin) {
     .replace(/(<meta property="og:image:alt" content=")[^"]*(")/i, `$1${escapeHtml(business.name)}$2`)
     .replace(/(<meta name="twitter:image:alt" content=")[^"]*(")/i, `$1${escapeHtml(business.name)}$2`)
     .replace("</head>", `    <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />\n    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n    <meta name="robots" content="index, follow" />\n  </head>`);
-  return html.replace('<div id="root"></div>', `<div id="root" data-ssr-meta-only="true">${body}</div>`);
+  return replaceRootContent(html, body);
 }
 
 export function buildNotFoundHtml() {
