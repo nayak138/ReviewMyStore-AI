@@ -16,19 +16,21 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { BrandIcon } from "@/components/brand-logo";
 import type { TrialDialogPlacement } from "@/components/book-demo-dialog";
 import { usePageMeta } from "./pages/marketing/use-page-meta";
-import About from "./pages/marketing/About";
-import ContactUs from "./pages/marketing/ContactUs";
-import Blog from "./pages/marketing/Blog";
-import BlogPost from "./pages/marketing/BlogPost";
-import Resources from "./pages/marketing/Resources";
-import Privacy from "./pages/marketing/Privacy";
-import Terms from "./pages/marketing/Terms";
-import Marketing from "./pages/Marketing";
-import RepoLandingPage from "./pages/marketing/repo-landing/RepoLandingPage";
 
-// Route-level code splitting: public visitors do not download the protected
-// dashboard or Clerk until they navigate to an authenticated route.
+// Keep public routes separate so a review visitor doesn't download marketing
+// content or the protected dashboard before the review page can render.
 const AuthenticatedApp = lazy(() => import("./auth/AuthenticatedApp"));
+const About = lazy(() => import("./pages/marketing/About"));
+const ContactUs = lazy(() => import("./pages/marketing/ContactUs"));
+const Blog = lazy(() => import("./pages/marketing/Blog"));
+const BlogPost = lazy(() => import("./pages/marketing/BlogPost"));
+const Resources = lazy(() => import("./pages/marketing/Resources"));
+const Privacy = lazy(() => import("./pages/marketing/Privacy"));
+const Terms = lazy(() => import("./pages/marketing/Terms"));
+const Marketing = lazy(() => import("./pages/Marketing"));
+const RepoLandingPage = lazy(
+  () => import("./pages/marketing/repo-landing/RepoLandingPage"),
+);
 const GuidedTrialDialog = lazy(async () => {
   const { BookDemoDialogContent } = await import(
     "@/components/book-demo-dialog"
