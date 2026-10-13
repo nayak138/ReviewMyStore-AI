@@ -42,7 +42,7 @@ describe("marketing prerender contract", () => {
       "Platform features are free for seven days after access activation.",
     );
     expect(DEFAULT_META.title).toBe("5-Star.AI — Reviews and Replies powered by Google");
-    expect(DEFAULT_META.description).toContain("Customers keep 100% control over their wording.");
+    expect(DEFAULT_META.description).toContain("Customers keep 100% control over their wording");
     expect(DEFAULT_META.socialImage).toBe("/social/landing-hero-card-2026.png");
     expect(DEFAULT_META.socialImageAlt).toContain("Reviews and Replies");
   });
