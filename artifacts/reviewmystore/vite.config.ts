@@ -247,6 +247,52 @@ function injectRouteBody(
   return html.replace(root, `<div id="root">${body}</div>${guard}`);
 }
 
+function injectReviewMeta(
+  html: string,
+  page: {
+    business: { name: string; category?: string | null; address?: string | null; headerImageUrl?: string | null };
+    campaign: { name: string };
+  },
+  route: string,
+  siteUrl: string,
+): string {
+  const { business, campaign } = page;
+  const title = `${business.name} — ${campaign.name} | 5-Star.AI`;
+  const description = [
+    `Share your experience at ${business.name}.`,
+    business.category ? `${business.category}.` : "",
+    business.address ? `Located at ${business.address}.` : "",
+  ].filter(Boolean).join(" ");
+  const canonicalRoute = route.replace(/\/+$/, "") || "/";
+  const url = `${siteUrl}${canonicalRoute}`;
+  let image = `${siteUrl}/social/social-card.png`;
+  if (business.headerImageUrl) {
+    try {
+      const candidate = new URL(business.headerImageUrl, `${siteUrl}/`);
+      if (candidate.protocol === "https:") image = candidate.href;
+    } catch {}
+  }
+  let out = html
+    .replace(/\s*<link rel="canonical"[^>]*>/gi, "")
+    .replace(/\s*<meta property="og:url"[^>]*>/gi, "")
+    .replace(/\s*<meta property="og:image:(?:width|height|type)"[^>]*>/gi, "")
+    .replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtml(title)}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(")/i, `$1${escapeHtml(description)}$2`)
+    .replace(/(<meta property="og:title" content=")[^"]*(")/i, `$1${escapeHtml(title)}$2`)
+    .replace(/(<meta property="og:description" content=")[^"]*(")/i, `$1${escapeHtml(description)}$2`)
+    .replace(/(<meta property="og:image" content=")[^"]*(")/i, `$1${escapeHtml(image)}$2`)
+    .replace(/(<meta name="twitter:title" content=")[^"]*(")/i, `$1${escapeHtml(title)}$2`)
+    .replace(/(<meta name="twitter:description" content=")[^"]*(")/i, `$1${escapeHtml(description)}$2`)
+    .replace(/(<meta name="twitter:image" content=")[^"]*(")/i, `$1${escapeHtml(image)}$2`);
+  const body = `<main><h1>${escapeHtml(business.name)}</h1><h2>${escapeHtml(campaign.name)}</h2><p>${escapeHtml(description)}</p><p>Choose what stood out and share your review with ${escapeHtml(business.name)}.</p></main>`;
+  out = out.replace("</head>", `    <meta property="og:url" content="${escapeHtml(url)}" />\n    <link rel="canonical" href="${escapeHtml(url)}" />\n  </head>`);
+  return out.replace('<div id="root"></div>', `<div id="root" data-ssr-meta-only="true">${body}</div>`);
+}
+
+function reviewRoute(pathname: string) {
+  return pathname.match(/^\/review\/([^/]+)\/([^/]+)\/?$/);
+}
+
 async function renderMarketingBodies(): Promise<Record<string, string>> {
   const root = path.resolve(import.meta.dirname);
   const server = await createServer({
@@ -315,7 +361,7 @@ function seoFilesPlugin(siteUrl: string): Plugin {
     },
     transformIndexHtml: {
       order: "post",
-      handler(html, ctx) {
+        async handler(html, ctx) {
         // Dev-server per-request injection so raw HTTP requests (crawlers,
         // social bots) see route-specific metadata before any JS runs.
         const rawPath = (ctx.originalUrl ?? ctx.path ?? "/").split("?")[0];
@@ -323,6 +369,27 @@ function seoFilesPlugin(siteUrl: string): Plugin {
           rawPath.length > 1 && rawPath.endsWith("/")
             ? rawPath.slice(0, -1)
             : rawPath;
+        const reviewMatch = reviewRoute(route);
+        if (reviewMatch) {
+          try {
+            const apiResponse = await fetch(
+              `http://127.0.0.1:${process.env.API_SERVER_PORT || "8080"}/api/v1/public/review/${encodeURIComponent(reviewMatch[1])}/${encodeURIComponent(reviewMatch[2])}`,
+            );
+            if (!apiResponse.ok) {
+              if (apiResponse.status === 404) {
+                return `<!doctype html><html><head><meta name="robots" content="noindex, nofollow"><title>Review link not found | 5-Star.AI</title></head><body><h1>Review link not found</h1><p>This business or campaign is unavailable.</p></body></html>`;
+              }
+              return html;
+            }
+            const payload = await apiResponse.json();
+            return injectReviewMeta(html, payload?.data ?? payload, route, siteUrl);
+          } catch {
+            return html;
+          }
+        }
+        if (route.startsWith("/review/")) {
+          return `<!doctype html><html><head><meta name="robots" content="noindex, nofollow"><title>Review link not found | 5-Star.AI</title></head><body><h1>Review link not found</h1><p>This business or campaign is unavailable.</p></body></html>`;
+        }
         const meta = marketingRouteMeta()[route || "/"];
         if (!meta) return html;
         return injectRouteMeta(html, route || "/", meta, siteUrl);
