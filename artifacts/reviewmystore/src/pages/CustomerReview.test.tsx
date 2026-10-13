@@ -72,6 +72,7 @@ vi.mock("@workspace/api-client-react", () => ({
 
 afterEach(() => {
   cleanup();
+  mocks.business.defaultLanguage = "en";
   mocks.business.website = null;
   mocks.business.instagramUrl = null;
   mocks.business.facebookUrl = null;
@@ -264,6 +265,56 @@ describe("public customer review page", () => {
       mocks.googleReviewUrl,
       "_blank",
       "noopener,noreferrer",
+    );
+  });
+
+  it("announces translated clipboard recovery instructions", async () => {
+    mocks.business.defaultLanguage = "hi";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error("permission denied")) },
+    });
+
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "तुरंत गूगल समीक्षा बनाएं" }),
+    );
+    await screen.findByLabelText("Your generated review");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy and Review on Google" }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("समीक्षा अपने-आप कॉपी नहीं हो सकी।");
+    expect(alert).toHaveTextContent(
+      "ऊपर का टेक्स्ट चुना हुआ है—इसे कॉपी करें, फिर Google टैब में आगे बढ़ें।",
+    );
+  });
+
+  it("uses English clipboard recovery instructions for an unsupported language", async () => {
+    mocks.business.defaultLanguage = "unsupported";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error("permission denied")) },
+    });
+
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Generate Instant Google Review" }),
+    );
+    await screen.findByLabelText("Your generated review");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy and Review on Google" }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "We couldn’t copy the review automatically.",
+    );
+    expect(alert).toHaveTextContent(
+      "The text is selected above—copy it manually, then continue in the Google tab.",
     );
   });
 

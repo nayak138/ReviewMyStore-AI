@@ -829,7 +829,7 @@ export default function CustomerReview() {
               {copied && <p role="status" aria-live="polite" className="mt-3 text-center text-sm text-primary">{strings.copiedLabel}</p>}
               {copyFailed && (
                 <p role="alert" className="mt-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                  We couldn’t copy the review automatically. The text is selected above—copy it manually, then continue in the Google tab.
+                  {strings.clipboardFailureMessage} {strings.clipboardRecoveryInstructions}
                 </p>
               )}
               {!googleReviewUrl && <p className="mt-3 text-center text-xs text-muted-foreground">After copying, paste your review into Google to share it.</p>}
