@@ -8,9 +8,12 @@ export interface RouteMeta {
 }
 
 export const DEFAULT_META: RouteMeta = {
-  title: "5-Star.AI — Google Review & Reputation Management",
+  title: "5-Star.AI — Reviews and Replies powered by Google",
   description:
-    "Help customers share genuine experiences with QR codes and AI-assisted drafts. Manage Google reviews, replies, and business activity. Request a guided 7-day free trial.",
+    "Invite genuine Google reviews at the natural moment of delight, collect private feedback when things fall short, and draft thoughtful replies. Customers keep 100% control over their wording and always decide what gets shared.",
+  socialImage: "/social/landing-hero-card-2026.png",
+  socialImageAlt:
+    "5-Star.AI homepage hero: Reviews and Replies powered by Google, with an illustrative editable customer review workflow.",
 };
 
 export const ABOUT_META: RouteMeta = {

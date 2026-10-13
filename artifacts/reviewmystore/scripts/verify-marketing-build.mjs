@@ -105,8 +105,14 @@ for (const file of files) {
     assert.equal(schemas.filter((schema) => schema["@type"] === "BlogPosting").length, 1);
   }
   if (route === "/") {
-    assert.equal(document.title, "5-Star.AI — Google Review & Reputation Management");
-    assert(content.querySelector("h1").textContent.includes("Reviews and Replies."), "New homepage headline");
+    assert.equal(document.title, "5-Star.AI — Reviews and Replies powered by Google");
+    assert(content.querySelector("h1").textContent.includes("Reviews and Replies."), "Homepage hero headline");
+    const shareImage = new URL(document.querySelector('meta[property="og:image"]').content);
+    assert.equal(shareImage.pathname, "/social/landing-hero-card-2026.png");
+    const shareImageBytes = await readFile(path.join(root, shareImage.pathname));
+    assert.equal(shareImageBytes.toString("ascii", 1, 4), "PNG");
+    assert.equal(shareImageBytes.readUInt32BE(16), 1200, "Homepage share image width");
+    assert.equal(shareImageBytes.readUInt32BE(20), 630, "Homepage share image height");
     let previous = -1;
     for (const id of sections) {
       const position = html.indexOf(`id="${id}"`);
