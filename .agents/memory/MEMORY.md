@@ -56,3 +56,4 @@
 - [Post-merge setup runtime](post-merge-setup-runtime.md) — dependency sync and schema checks take about two minutes; retain a 300-second timeout unless the pipeline is shortened and remeasured.
 - [Temporary Python tooling](temporary-python-tooling.md) — one-off Python installs can initialize a root uv project and add native dependencies to `.replit`.
 - [Private feedback inbox-only](private-feedback-inbox-only.md) — private customer feedback belongs in the inbox; do not email owners for each submission or add resend alerts.
+- [Docs security overrides](docs-security-overrides.md) — prefer patched, parent-scoped Vite over prerelease VitePress; verify the docs production build.
