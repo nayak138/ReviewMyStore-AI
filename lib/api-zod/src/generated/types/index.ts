@@ -137,6 +137,7 @@ export * from './privateFeedbackStatus';
 export * from './publicAgencyInvitation';
 export * from './publicBusinessSummary';
 export * from './publicCampaignSummary';
+export * from './publicDemoGenerateReviewInput';
 export * from './publicGenerateReviewInput';
 export * from './publicGenerateReviewResult';
 export * from './publicKeywordSummary';

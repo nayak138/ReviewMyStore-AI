@@ -165,7 +165,7 @@ app.use(
     },
   }),
 );
-app.use(express.json({ limit: "256kb" }));
+app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: false, limit: "64kb" }));
 
 // Resolve the publishable key from the incoming request host so the same

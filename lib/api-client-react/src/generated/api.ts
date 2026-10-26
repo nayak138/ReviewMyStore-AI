@@ -95,6 +95,7 @@ import type {
   PrivateFeedbackItem,
   PrivateFeedbackResult,
   PublicAgencyInvitation,
+  PublicDemoGenerateReviewInput,
   PublicGenerateReviewInput,
   PublicGenerateReviewResult,
   PublicReviewPageResult,
@@ -5944,17 +5945,17 @@ export const getGenerateDemoReviewUrl = () => {
 }
 
 /**
- * Public (unauthenticated). Uses the same review-writing AI as a live campaign, but does not consume organization quota or create business analytics. Requests are rate limited by IP.
+ * Public (unauthenticated). Uses the same review-writing AI as a live campaign, but does not consume organization quota or create business analytics. Requests are rate limited by IP and a shared global budget.
  * @summary Generate an AI review draft for the interactive landing-page demo
  */
-export const generateDemoReview = async (publicGenerateReviewInput: PublicGenerateReviewInput, options?: Parameters<typeof customFetch>[1]): Promise<PublicGenerateReviewResult> => {
+export const generateDemoReview = async (publicDemoGenerateReviewInput: PublicDemoGenerateReviewInput, options?: Parameters<typeof customFetch>[1]): Promise<PublicGenerateReviewResult> => {
 
   return customFetch<PublicGenerateReviewResult>(getGenerateDemoReviewUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(publicGenerateReviewInput)
+    body: JSON.stringify(publicDemoGenerateReviewInput)
   }
 );}
 
@@ -5963,8 +5964,8 @@ export const generateDemoReview = async (publicGenerateReviewInput: PublicGenera
 
 
 export const getGenerateDemoReviewMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateDemoReview>>, TError,{data: BodyType<PublicGenerateReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof generateDemoReview>>, TError,{data: BodyType<PublicGenerateReviewInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateDemoReview>>, TError,{data: BodyType<PublicDemoGenerateReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateDemoReview>>, TError,{data: BodyType<PublicDemoGenerateReviewInput>}, TContext> => {
 
 const mutationKey = ['generateDemoReview'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -5976,7 +5977,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateDemoReview>>, {data: BodyType<PublicGenerateReviewInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateDemoReview>>, {data: BodyType<PublicDemoGenerateReviewInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  generateDemoReview(data,requestOptions)
@@ -5990,18 +5991,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type GenerateDemoReviewMutationResult = NonNullable<Awaited<ReturnType<typeof generateDemoReview>>>
-    export type GenerateDemoReviewMutationBody = BodyType<PublicGenerateReviewInput>
+    export type GenerateDemoReviewMutationBody = BodyType<PublicDemoGenerateReviewInput>
     export type GenerateDemoReviewMutationError = ErrorType<ErrorResponse>
 
     /**
  * @summary Generate an AI review draft for the interactive landing-page demo
  */
 export const useGenerateDemoReview = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateDemoReview>>, TError,{data: BodyType<PublicGenerateReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateDemoReview>>, TError,{data: BodyType<PublicDemoGenerateReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof generateDemoReview>>,
         TError,
-        {data: BodyType<PublicGenerateReviewInput>},
+        {data: BodyType<PublicDemoGenerateReviewInput>},
         TContext
       > => {
       return useMutation(getGenerateDemoReviewMutationOptions(options));

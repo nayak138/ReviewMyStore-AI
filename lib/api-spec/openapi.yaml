@@ -2422,13 +2422,13 @@ paths:
       description: >
         Public (unauthenticated). Uses the same review-writing AI as a live
         campaign, but does not consume organization quota or create business
-        analytics. Requests are rate limited by IP.
+        analytics. Requests are rate limited by IP and a shared global budget.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PublicGenerateReviewInput"
+              $ref: "#/components/schemas/PublicDemoGenerateReviewInput"
       responses:
         "200":
           description: Generated demo review text
@@ -2438,6 +2438,18 @@ paths:
                 $ref: "#/components/schemas/PublicGenerateReviewResult"
         "400":
           description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Per-IP or global demo generation budget exhausted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Request protection is temporarily unavailable
           content:
             application/json:
               schema:
@@ -4689,6 +4701,43 @@ components:
         # A specific team member, dish, or item the customer wants named in
         # the review (the reference product's "Mention a specific team
         # member, dish, or item" field). Optional and freeform, but bounded.
+        mentionDetail:
+          type: ["string", "null"]
+          maxLength: 60
+        customerName:
+          type: ["string", "null"]
+          maxLength: 60
+        occasion:
+          type: ["string", "null"]
+          maxLength: 60
+      required:
+        - sessionId
+        - keywords
+        - rating
+        - tone
+
+    PublicDemoGenerateReviewInput:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        keywords:
+          type: array
+          minItems: 0
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 60
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        tone:
+          $ref: "#/components/schemas/ReviewTone"
+        language:
+          $ref: "#/components/schemas/SupportedLanguage"
         mentionDetail:
           type: ["string", "null"]
           maxLength: 60

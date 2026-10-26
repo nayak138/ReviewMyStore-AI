@@ -24,6 +24,7 @@
 - [Clerk dev-mode Google consent screen branding](clerk-google-consent-branding.md) — Development's shared Google OAuth app can't be renamed/rebranded in code; only Production's custom-credentials option (Auth pane) fixes the app name shown by Google.
 - [Object upload visibility boundary](object-upload-visibility.md) — generic uploads default private after server finalization; branding is public only through an ACL-gated proxy.
 - [AI generation reservation accounting](ai-generation-reservations.md) — quota/session increments are per-request pending reservations and must be finalized or compensated atomically.
+- [Unauthenticated AI cost boundaries](unauthenticated-ai-cost-boundaries.md) — per-IP limits alone do not bound provider spend; public AI routes need shared aggregate budgets and strict input/output caps.
 - [Video artifact promotion](video-artifact-lifecycle.md) — preserve the registered video package's canonical recording hook and manifest when transferring a composition.
 - [Generated API hook test mocks](generated-api-hook-test-mocks.md) — page-level Vitest mocks must include every generated hook the component calls.
 - [Business branding removal](business-branding-removal.md) — branding is gone from runtime contracts and usage; legacy nullable columns remain to avoid destructive data loss.

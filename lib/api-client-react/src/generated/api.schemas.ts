@@ -1155,6 +1155,42 @@ export interface PublicGenerateReviewInput {
   occasion?: string | null;
 }
 
+export interface PublicDemoGenerateReviewInput {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  sessionId: string;
+  /**
+     * @minItems 0
+     * @maxItems 8
+     * @items.maxLength 60
+     */
+  keywords: string[];
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  tone: ReviewTone;
+  language?: SupportedLanguage;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  mentionDetail?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  customerName?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  occasion?: string | null;
+}
+
 export interface PublicGenerateReviewResult {
   reviewText: string;
   remainingGenerations: number;

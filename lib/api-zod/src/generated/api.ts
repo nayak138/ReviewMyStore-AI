@@ -2551,11 +2551,15 @@ export const GeneratePublicReviewResponse = zod.object({
 
 
 /**
- * Public (unauthenticated). Uses the same review-writing AI as a live campaign, but does not consume organization quota or create business analytics. Requests are rate limited by IP.
+ * Public (unauthenticated). Uses the same review-writing AI as a live campaign, but does not consume organization quota or create business analytics. Requests are rate limited by IP and a shared global budget.
  * @summary Generate an AI review draft for the interactive landing-page demo
  */
+export const generateDemoReviewBodySessionIdMax = 128;
+
+export const generateDemoReviewBodyKeywordsItemMax = 60;
 
 export const generateDemoReviewBodyKeywordsMin = 0;
+export const generateDemoReviewBodyKeywordsMax = 8;
 
 export const generateDemoReviewBodyRatingMax = 5;
 
@@ -2568,8 +2572,8 @@ export const generateDemoReviewBodyOccasionMax = 60;
 
 
 export const GenerateDemoReviewBody = zod.object({
-  "sessionId": zod.string().min(1),
-  "keywords": zod.array(zod.string()).min(generateDemoReviewBodyKeywordsMin),
+  "sessionId": zod.string().min(1).max(generateDemoReviewBodySessionIdMax),
+  "keywords": zod.array(zod.string().max(generateDemoReviewBodyKeywordsItemMax)).min(generateDemoReviewBodyKeywordsMin).max(generateDemoReviewBodyKeywordsMax),
   "rating": zod.int().min(1).max(generateDemoReviewBodyRatingMax),
   "tone": zod.enum(['ENTHUSIASTIC', 'SHORT_DIRECT', 'DETAILED', 'WARM']),
   "language": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional(),
