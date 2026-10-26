@@ -206,7 +206,16 @@ async function touchLastLogin(user: User): Promise<User> {
     .set({
       ...(isAllowlistedSuperAdmin
         ? { role: "SUPER_ADMIN" as const, organizationId: null }
-        : {}),
+        : user.role === "SUPER_ADMIN"
+          ? {
+              // Super Admin promotion discards tenant membership, so there is
+              // no safe organization to restore when the allowlist grant is
+              // removed. Revoke the role and suspend the now-unscoped account
+              // rather than leaving an active OWNER with no tenant.
+              role: "OWNER" as const,
+              status: "SUSPENDED" as const,
+            }
+          : {}),
       lastLoginAt: new Date(),
       updatedAt: new Date(),
     })
