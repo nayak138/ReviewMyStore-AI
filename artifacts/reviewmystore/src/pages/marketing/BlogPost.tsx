@@ -146,10 +146,10 @@ export default function BlogPost() {
                 Ready to grow your Google reviews?
               </h3>
               <p className="text-sm text-muted-foreground mb-6">
-                Set up your first campaign in minutes. Free during early access.
+                Talk with our team about setting up your first campaign.
               </p>
               <BookDemoDialog placement="blog_post_cta">
-                <Button className="h-10 px-6">Start the 7-day trial</Button>
+                <Button className="h-10 px-6">Request a Call</Button>
               </BookDemoDialog>
             </div>
           </div>

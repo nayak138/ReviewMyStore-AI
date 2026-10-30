@@ -13,18 +13,18 @@ export const TrialRequestSection: FC<{
           <div className="space-y-4">
             <BrandIcon size={36} />
             <h3 className="repo-serif text-2xl text-white sm:text-3xl">
-              Request your guided 7-day trial
+              Request a Call
             </h3>
             <p className="text-sm leading-relaxed text-slate-300">
-              Take 5-Star.AI for a test run with your actual team. Our specialists
-              handle campaign setup, access activation, and a thoughtful walkthrough.
+              Tell us about your business and the results you want. Our team will call
+              to answer questions and discuss a setup that fits.
             </p>
             <div className="space-y-3 pt-3">
               {[
-                "No credit card required to request access.",
-                "Platform features are free for seven days after access activation.",
-                "Customers can be invited from Day 1.",
-                "No automatic charge and no review-volume promise.",
+                "Talk directly with our team.",
+                "Get a walkthrough tailored to your business.",
+                "Discuss setup for one or many locations.",
+                "No commitment when you request a call.",
               ].map((item, index) => (
                 <div key={item} className="flex items-start gap-2.5 text-xs text-slate-300">
                   <CheckCircle2
@@ -39,7 +39,7 @@ export const TrialRequestSection: FC<{
             </div>
           </div>
           <div className="border-t border-[#1E293B] pt-6 font-mono text-[11px] text-slate-500">
-            Your request opens the existing guided-trial process. Nothing is submitted on
+            Your request opens our callback form. Nothing is submitted on
             this page.
           </div>
         </div>
@@ -53,7 +53,7 @@ export const TrialRequestSection: FC<{
               Start with a real conversation.
             </h4>
             <p className="max-w-md text-sm leading-relaxed text-slate-300">
-              Tell us what you are trying to improve. The guided request dialog will
+              Tell us what you are trying to improve. The request form will
               collect the details our team needs and keep you in control from the first
               click.
             </p>
@@ -63,12 +63,12 @@ export const TrialRequestSection: FC<{
               data-testid="button-trial-section-request"
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1A73E8] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-900/30 transition-colors hover:bg-[#1557B0]"
             >
-              Open guided trial request <ArrowRight className="h-4 w-4" aria-hidden />
+              Request a Call <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
             <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-400 sm:justify-start">
-              <span className="font-semibold text-emerald-300">No Sign Up</span>
+              <span className="font-semibold text-emerald-300">No Commitment</span>
               <span aria-hidden="true">·</span>
-              <span>No account is needed merely to request access.</span>
+              <span>Share your details and our team will get in touch.</span>
             </div>
           </div>
         </div>

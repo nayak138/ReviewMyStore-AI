@@ -97,7 +97,7 @@ function buildLlmsTxt(siteUrl: string): string {
   const lines = [
     "# 5-Star.AI",
     "",
-    "> 5-Star.AI helps customers share genuine experiences with QR codes and editable AI-assisted drafts, and helps businesses manage Google reviews and reply drafts. Guided trial requests require contact details but no account or credit card.",
+    "> 5-Star.AI helps customers share genuine experiences with QR codes and editable AI-assisted drafts, and helps businesses manage Google reviews and reply drafts. Request a call to discuss your business needs.",
     "",
     "Use the canonical pages below for product information, setup guidance, and educational content about Google reviews, local SEO, and reputation management.",
   ];

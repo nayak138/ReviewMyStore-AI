@@ -131,7 +131,7 @@ export const Footer: FC<{
             while teams get role-based access and aggregate business analytics.
           </p>
           <div className="pt-2 text-xs text-slate-400">
-            Personalized setup · No credit card required
+            Personalized setup · Talk with our team
           </div>
         </div>
         <FooterLinks
@@ -151,7 +151,7 @@ export const Footer: FC<{
             ["FAQ", "#faq"],
           ]}
           action={{
-            label: "Request 7-Day Guided Trial",
+            label: "Request a Call",
             onClick: onRequestTrial,
           }}
         />

@@ -74,7 +74,7 @@ function LandingHome() {
               data-testid="status-trial-dialog-loading"
             >
               <div className="rounded-xl border border-slate-700 bg-slate-950 px-5 py-4 text-sm text-white shadow-xl">
-                Loading the guided trial request…
+                Opening the call request form…
               </div>
             </div>
           }

@@ -160,7 +160,7 @@ export function PricingSection() {
               </ul>
 
               <p className="mt-6 rounded-xl border border-border bg-background/60 p-4 text-sm leading-relaxed text-muted-foreground">
-                Need social media scheduling or a scope beyond 100 businesses? Contact sales
+                Need social media scheduling or a scope beyond 100 businesses? Request a call
                 for a written quote.
               </p>
             </div>
@@ -170,7 +170,7 @@ export function PricingSection() {
               className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-border px-5 text-sm font-semibold transition-colors hover:bg-background"
               data-testid="link-pricing-contact-sales"
             >
-              Contact sales <ArrowUpRight className="h-4 w-4" aria-hidden />
+              Request a Call <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
           </article>
         </div>
@@ -191,8 +191,7 @@ export function PricingSection() {
         </div>
 
         <p className="mt-5 max-w-4xl text-sm leading-relaxed text-muted-foreground">
-          The seven-day guided trial is free and never converts or charges automatically.
-          Paid service begins only after you choose a plan or accept a written offer.
+          Have questions about pricing? Request a call to discuss the right plan for your business.
         </p>
       </div>
     </section>

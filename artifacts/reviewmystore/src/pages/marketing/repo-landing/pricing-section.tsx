@@ -321,13 +321,14 @@ export const PricingSection: FC<{
                 </div>
 
                 {isAgency ? (
-                  <Link
-                    href="/contactus"
-                    className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#34445F] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#162035]"
-                    data-testid="link-pricing-contact-sales"
+                  <button
+                    type="button"
+                    onClick={() => onRequestTrial("pricing")}
+                    className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#34445F] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#162035]"
+                    data-testid="button-pricing-contact-sales"
                   >
-                    Contact sales <ArrowUpRight className="h-4 w-4" aria-hidden />
-                  </Link>
+                    Request a Call <ArrowUpRight className="h-4 w-4" aria-hidden />
+                  </button>
                 ) : (
                   <div className="mt-6">
                     <button
@@ -340,10 +341,10 @@ export const PricingSection: FC<{
                           : "border border-[#34445F] bg-[#162035] text-slate-100 hover:bg-[#1B2942]"
                       }`}
                     >
-                      Request 7-day trial <ArrowRight className="h-4 w-4" aria-hidden />
+                      Request a Call <ArrowRight className="h-4 w-4" aria-hidden />
                     </button>
                     <p className="mt-2 text-center text-[10px] text-slate-400">
-                      Guided setup · No card required
+                      Talk with our team about setup
                     </p>
                   </div>
                 )}
@@ -368,8 +369,7 @@ export const PricingSection: FC<{
         </div>
 
         <p className="mt-5 max-w-4xl text-sm leading-relaxed text-slate-400">
-          The seven-day guided trial is free and never converts or charges automatically.
-          Paid service begins only after you choose a plan or accept a written offer.
+          Want help choosing the right plan? Request a call and our team can walk you through the options.
         </p>
       </div>
     </section>

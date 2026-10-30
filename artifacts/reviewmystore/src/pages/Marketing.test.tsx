@@ -68,7 +68,7 @@ describe("Marketing homepage", () => {
     render(<Marketing />);
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Product", "How It Works", "For Agencies", "Pricing", "Resources"]);
-    expect(screen.getByTestId("button-header-trial")).toHaveTextContent("Start 7-Day Trial");
+    expect(screen.getByTestId("button-header-trial")).toHaveTextContent("Request a Call");
     expect(screen.getByTestId("marketing-root")).toHaveClass("dark", "marketing-dark");
     expect(document.documentElement).not.toHaveClass("dark");
     expect(dialogProps.every((p) => p.marketingDark === true)).toBe(true);
@@ -161,7 +161,7 @@ describe("Marketing homepage", () => {
     expect(screen.getByTestId("link-pricing-terms")).toHaveAttribute("href", "/terms");
     expect(screen.getByTestId("link-pricing-contact-sales")).toHaveAttribute("href", "/contactus");
     ["button-hero-trial", "button-pricing-trial", "button-final-trial"].forEach((id) =>
-      expect(screen.getByTestId(id)).toHaveTextContent("Start 7-Day Free Trial"),
+      expect(screen.getByTestId(id)).toHaveTextContent("Request a Call"),
     );
   });
 });

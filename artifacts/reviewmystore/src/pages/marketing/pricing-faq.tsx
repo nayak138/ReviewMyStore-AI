@@ -3,10 +3,10 @@ import { Link } from "wouter";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { USAGE_GUIDE_URL } from "./hero";
 
-const TRIAL_DAYS = [
-  { day: "Day 1", title: "Set up and start inviting customers", body: "Add your business and Google review destination, then launch a QR code, link or campaign so customers can start leaving genuine reviews right away." },
-  { day: "Day 3", title: "Keep your campaigns going", body: "Share your QR code, link or campaign at the counter, on invoices or by message. Use the platform features you need throughout your free trial." },
-  { day: "Day 7", title: "Review activity, choose next steps", body: "Review how the platform worked for your business and decide whether to continue. There is no automatic charge." },
+const CALL_STEPS = [
+  { day: "01", title: "Tell us about your business", body: "Share your business type, goals, and the review workflow you want to improve." },
+  { day: "02", title: "Talk with our team", body: "We’ll call to answer questions and learn what your team needs." },
+  { day: "03", title: "Explore your options", body: "Get a tailored walkthrough and discuss a setup that fits your business." },
 ];
 
 /** Section 11. */
@@ -14,11 +14,11 @@ export function TrialJourney() {
   return (
     <section id="trial" aria-labelledby="trial-heading" className="py-20 sm:py-24" data-testid="section-trial">
       <div className="mx-auto max-w-[80rem] px-5 sm:px-8 lg:px-10">
-        <p className="mk-eyebrow">Guided trial</p>
-        <h2 id="trial-heading" className="mt-3 max-w-2xl font-display text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">Seven free days to put 5-Star.AI to work.</h2>
+        <p className="mk-eyebrow">Start a conversation</p>
+        <h2 id="trial-heading" className="mt-3 max-w-2xl font-display text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">A simple path to the right setup.</h2>
         <ol className="relative mt-12 grid gap-4 md:grid-cols-3">
           <span className="mk-hairline absolute left-0 right-0 top-[1.1rem] hidden md:block" aria-hidden />
-          {TRIAL_DAYS.map((d) => (
+          {CALL_STEPS.map((d) => (
             <li key={d.day} className="relative">
               <span className="relative inline-flex h-9 items-center rounded-full border border-primary/40 bg-background px-4 text-xs font-bold uppercase tracking-[0.14em] text-primary">{d.day}</span>
               <h3 className="mt-5 text-lg font-semibold">{d.title}</h3>
@@ -26,7 +26,7 @@ export function TrialJourney() {
             </li>
           ))}
         </ol>
-        <p className="mt-10 max-w-2xl text-sm text-muted-foreground">Use 5-Star.AI platform features free for seven days, with review invitations available from Day 1. Our team can help with setup. Review volume depends on customer participation.</p>
+        <p className="mt-10 max-w-2xl text-sm text-muted-foreground">Request a call to discuss your goals, see a tailored walkthrough, and learn about pricing and setup.</p>
       </div>
     </section>
   );
@@ -62,14 +62,13 @@ export function TestimonialsSection() {
 
 export const FAQS = [
   { q: "What is 5-Star.AI?", a: "A review and reputation workflow for local businesses, agencies, and multiple locations: QR codes and links, customer-assisted drafts, a review inbox, reply drafts, and reporting." },
-  { q: "How does the seven-day trial work?", a: "Once your guided trial access is activated, use 5-Star.AI platform features free for seven days and start inviting customers to leave genuine reviews from Day 1. Our team can help set up your business and Google review destination. Review volume depends on customer participation." },
-  { q: "Do I need a credit card or an account?", a: "Neither is required to request the guided trial. The form collects contact details so the team can follow up. Google may separately require sign-in when a customer publishes a review." },
+  { q: "How can I get a walkthrough?", a: "Request a call and our team will learn about your business, answer questions, and arrange a walkthrough tailored to your needs." },
+  { q: "What happens after I request a call?", a: "Our team will use the contact details you provide to get in touch and discuss your goals and next steps." },
   { q: "Can customers edit or discard the AI draft?", a: "Yes. The draft is a suggestion based on their experience; customers control the final words and whether to continue to Google. Nothing posts automatically." },
   { q: "Do customers need an app? Can they use QR or a direct link?", a: "QR codes and shareable links open in their normal browser. No app installation is required." },
-  { q: "Can agencies manage multiple businesses and locations?", a: "Yes. The agency base plan covers up to 100 businesses and includes AI Google review tools, the Negative Feedback Shield, and AI replies. Contact sales for social media scheduling or a larger scope." },
+  { q: "Can agencies manage multiple businesses and locations?", a: "Yes. The agency base plan covers up to 100 businesses and includes AI Google review tools, the Negative Feedback Shield, and AI replies. Request a call to discuss social media scheduling or a larger scope." },
   { q: "Will AI replies publish without approval?", a: "No. Your team reviews and edits the draft, then deliberately publishes it through the supported connected review workflow." },
-  { q: "How much does it cost after the trial?", a: "The Pricing section lists monthly and annual prices in INR and USD, including taxes. The first 50 annual customers receive 50% off their first annual term; the standard annual price applies at renewal. The agency base price covers up to 100 businesses. See the Terms and usage guide for details." },
-  { q: "How do I stop the trial? What happens on Day 7?", a: "Review activity and decide whether to continue. There is no automatic paid conversion or charge. Use the contact route to stop; any paid-service notice or refund terms are in the accepted quote." },
+  { q: "How much does it cost?", a: "The Pricing section lists monthly and annual prices in INR and USD, including taxes. The first 50 annual customers receive 50% off their first annual term; the standard annual price applies at renewal. The agency base price covers up to 100 businesses. See the Terms and usage guide for details." },
 ];
 
 /** Section 14. */

@@ -37,10 +37,10 @@ async function openDialog(marketingDark = false) {
   const user = userEvent.setup();
   render(
     <BookDemoDialog marketingDark={marketingDark} placement="hero">
-      <button type="button">Start 7-Day Free Trial</button>
+      <button type="button">Request a Call</button>
     </BookDemoDialog>,
   );
-  await user.click(screen.getByRole("button", { name: "Start 7-Day Free Trial" }));
+  await user.click(screen.getByRole("button", { name: "Request a Call" }));
   await screen.findByRole("dialog", {}, { timeout: 5000 });
   return user;
 }
@@ -70,14 +70,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("guided trial request dialog", () => {
-  it("explains that submission requests a guided trial and scopes optional portal dark mode", async () => {
+describe("call request dialog", () => {
+  it("explains the callback request and scopes optional portal dark mode", async () => {
     await openDialog(true);
-    expect(window.umami?.track).toHaveBeenCalledWith("guided_trial_dialog_opened", { placement: "hero" });
+    expect(window.umami?.track).toHaveBeenCalledWith("call_request_dialog_opened", { placement: "hero" });
     expect(screen.getByRole("dialog")).toHaveClass("dark");
-    expect(screen.getByRole("dialog")).toHaveTextContent("No 5-Star.AI account or credit card is needed to request it");
-    expect(screen.getByRole("dialog")).toHaveTextContent("does not automatically renew or charge");
-    expect(screen.getByRole("button", { name: /Send guided trial request/i })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent("our team will call to learn about your business");
+    expect(screen.getByRole("dialog")).toHaveTextContent("By submitting, you agree that our team may contact you about 5-Star.AI.");
+    expect(screen.getByRole("button", { name: /Request a Call/i })).toBeInTheDocument();
   });
 
   it.each([
@@ -102,17 +102,17 @@ describe("guided trial request dialog", () => {
   ])("does not submit without valid %s", async (_field, fill, message) => {
     const user = await openDialog();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(mocks.reset).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Start 7-Day Free Trial" }));
+    await user.click(screen.getByRole("button", { name: "Request a Call" }));
     expect(screen.getByRole("button", { name: /Sending request/i })).toBeDisabled();
     await act(async () => mocks.fail());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(mocks.toast).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Send guided trial request/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Request a Call/i })).toBeEnabled();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     expect(mocks.mutate).toHaveBeenCalledTimes(2);
   });
 
@@ -130,7 +130,7 @@ describe("guided trial request dialog", () => {
     await user.type(screen.getByRole("textbox", { name: "Email *" }), "jane@example.com");
     await user.type(screen.getByRole("textbox", { name: "Business or shop name *" }), "The Green Room");
     await user.type(screen.getByRole("textbox", { name: "Phone number *" }), "1234567890");
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     await waitFor(() => expect(mocks.mutate).toHaveBeenCalledWith({
       data: {
         name: "Jane Smith",
@@ -151,13 +151,13 @@ describe("guided trial request dialog", () => {
     await user.type(screen.getByRole("textbox", { name: "Business or shop name *" }), "The Green Room");
     await user.type(screen.getByRole("textbox", { name: "Phone number *" }), "+91 98765 43210");
 
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     expect(await screen.findByText("Please enter a valid email address")).toBeInTheDocument();
     expect(mocks.mutate).not.toHaveBeenCalled();
 
     const email = screen.getByRole("textbox", { name: "Email *" });
     await user.type(email, "jane@example.com");
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     await waitFor(() =>
       expect(mocks.mutate).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -171,34 +171,34 @@ describe("guided trial request dialog", () => {
   it("preserves honeypot value in the generated mutation mapping", async () => {
     const user = await openDialog();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(mocks.reset).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Start 7-Day Free Trial" }));
+    await user.click(screen.getByRole("button", { name: "Request a Call" }));
     expect(screen.getByRole("button", { name: /Sending request/i })).toBeDisabled();
     await act(async () => mocks.fail());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(mocks.toast).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Send guided trial request/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Request a Call/i })).toBeEnabled();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     expect(mocks.mutate).toHaveBeenCalledTimes(2);
   });
 
   it("acknowledges a request without promising access and resets after close", async () => {
     const user = await openDialog();
     await fillValid(user);
-    const submit = screen.getByRole("button", { name: /Send guided trial request/i });
+    const submit = screen.getByRole("button", { name: /Request a Call/i });
     await user.click(submit);
     expect(mocks.mutate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: /Sending request/i })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: /Sending request/i }));
     expect(mocks.mutate).toHaveBeenCalledTimes(1);
     await act(async () => mocks.fail());
-    expect(window.umami?.track).not.toHaveBeenCalledWith("guided_trial_request_succeeded", expect.anything());
+    expect(window.umami?.track).not.toHaveBeenCalledWith("call_request_succeeded", expect.anything());
     expect(screen.getByRole("alert")).toHaveTextContent("Your details are still here");
     expect(screen.getByRole("textbox", { name: "Name *" })).toHaveValue("Jane Smith");
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     expect(mocks.mutate).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -206,50 +206,50 @@ describe("guided trial request dialog", () => {
   it("holds the pending guard through close/reopen and ignores the old success", async () => {
     const user = await openDialog();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(mocks.reset).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Start 7-Day Free Trial" }));
+    await user.click(screen.getByRole("button", { name: "Request a Call" }));
     expect(screen.getByRole("button", { name: /Sending request/i })).toBeDisabled();
     await act(async () => mocks.fail());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(mocks.toast).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Send guided trial request/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Request a Call/i })).toBeEnabled();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     expect(mocks.mutate).toHaveBeenCalledTimes(2);
   });
 
   it("acknowledges a request without promising access and resets after close", async () => {
     const user = await openDialog();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(mocks.reset).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Start 7-Day Free Trial" }));
+    await user.click(screen.getByRole("button", { name: "Request a Call" }));
     expect(screen.getByRole("button", { name: /Sending request/i })).toBeDisabled();
     await act(async () => mocks.fail());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(mocks.toast).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Send guided trial request/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Request a Call/i })).toBeEnabled();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     expect(mocks.mutate).toHaveBeenCalledTimes(2);
   });
 
   it("acknowledges a request without promising access and resets after close", async () => {
     const user = await openDialog();
     await fillValid(user);
-    await user.click(screen.getByRole("button", { name: /Send guided trial request/i }));
+    await user.click(screen.getByRole("button", { name: /Request a Call/i }));
     await act(async () => mocks.complete());
-    expect(window.umami?.track).toHaveBeenNthCalledWith(1, "guided_trial_dialog_opened", { placement: "hero" });
-    expect(window.umami?.track).toHaveBeenNthCalledWith(2, "guided_trial_request_succeeded", { placement: "hero" });
+    expect(window.umami?.track).toHaveBeenNthCalledWith(1, "call_request_dialog_opened", { placement: "hero" });
+    expect(window.umami?.track).toHaveBeenNthCalledWith(2, "call_request_succeeded", { placement: "hero" });
     expect(window.umami?.track).toHaveBeenCalledTimes(2);
     expect(window.umami?.track).not.toHaveBeenCalledWith("trial_started", expect.anything());
-    expect(screen.getByRole("status")).toHaveTextContent("Your trial has not started yet");
+    expect(screen.getByRole("status")).toHaveTextContent("Our team will call you using the phone number you provided.");
     await user.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(mocks.reset).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Start 7-Day Free Trial" }));
+    await user.click(screen.getByRole("button", { name: "Request a Call" }));
     expect(screen.getByRole("textbox", { name: "Name *" })).toHaveValue("");
     expect(screen.getByRole("radio", { name: /Agency/i })).toHaveAttribute("data-state", "unchecked");
   });

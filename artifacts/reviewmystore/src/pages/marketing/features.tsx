@@ -218,13 +218,13 @@ export function CtaBand() {
         <div className="mk-grid-bg pointer-events-none absolute inset-0 rounded-[2rem]" aria-hidden />
         <div className="mk-hairline absolute inset-x-8 top-0" aria-hidden />
         <div className="relative">
-          <h2 id="start-heading" className="mx-auto max-w-3xl font-display text-4xl font-semibold tracking-[-0.05em] text-balance sm:text-6xl">Start your 7-day free trial.</h2>
+          <h2 id="start-heading" className="mx-auto max-w-3xl font-display text-4xl font-semibold tracking-[-0.05em] text-balance sm:text-6xl">Talk with our team.</h2>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <TrialCta testId="button-final-trial" placement="final_cta" />
             <HowItWorksLink testId="link-final-how-it-works" />
           </div>
           <ReassuranceGroup className="mt-8 justify-center" />
-          <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">A guided trial request — no 5-Star.AI account is created. Our team follows up to arrange setup.</p>
+          <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Tell us about your business and we’ll call to discuss the right setup.</p>
         </div>
       </div>
     </section>

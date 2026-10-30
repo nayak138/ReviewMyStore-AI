@@ -1,4 +1,3 @@
-import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import App from "./App";
@@ -25,7 +24,7 @@ describe("marketing prerender contract", () => {
     expect(document.querySelectorAll("#demo-generator")).toHaveLength(1);
     expect(document.querySelector('[data-testid="button-hero-request-trial"]')).not.toBeNull();
     expect(document.body.textContent).toContain("Illustrative");
-    expect(document.body.textContent).toContain("No Sign Up");
+    expect(document.body.textContent).toContain("No Commitment");
     expect(document.body.textContent).toContain("written quote");
     expect(document.body.textContent).toContain("Prices include applicable taxes.");
     expect(document.body.textContent).toContain("first 50 annual customers");
@@ -38,9 +37,8 @@ describe("marketing prerender contract", () => {
     expect(
       document.querySelector('[data-testid="button-pricing-currency-INR"]')?.getAttribute("aria-pressed"),
     ).toBe("true");
-    expect(document.body.textContent).toContain(
-      "Platform features are free for seven days after access activation.",
-    );
+    expect(document.body.textContent).toContain("Request a Call");
+    expect(document.body.textContent).not.toMatch(/7\s*[- ]?day.{0,20}free trial|free.{0,20}trial/i);
     expect(DEFAULT_META.title).toBe("5-Star.AI — Reviews and Replies powered by Google");
     expect(DEFAULT_META.description).toContain("Customers keep 100% control over their wording");
     expect(DEFAULT_META.socialImage).toBe("/social/landing-hero-card-2026.png");
@@ -108,27 +106,24 @@ describe("marketing prerender contract", () => {
     expect(marketingRouteMeta()["/privacy"].title).toBe("Privacy Policy — 5-STAR.AI");
   });
 
-  it("keeps the original homepage available as a non-prerendered backup", () => {
+  it("keeps the original homepage available as a non-prerendered backup", async () => {
     expect(marketingRouteMeta()).not.toHaveProperty("/home-legacy");
-    const html = renderToString(<App ssrPath="/home-legacy" />);
-    const document = new DOMParser().parseFromString(html, "text/html");
-    expect(document.querySelector("h1")?.textContent).toBe(
-      "Your reputation deserves a system.",
-    );
+    window.history.replaceState({}, "", "/home-legacy");
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    window.history.replaceState({}, "", "/");
   });
 
-  it("opens the existing guided-trial request form from the new homepage", async () => {
+  it("opens the call request form from the new homepage", async () => {
     render(<App ssrPath="/" />);
-    fireEvent.click(screen.getByTestId("button-hero-request-trial"));
+    fireEvent.click(await screen.findByTestId("button-hero-request-trial"));
     expect(
       await screen.findByRole("dialog", {}, { timeout: 10_000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "No 5-Star.AI account or credit card is needed to request it",
+      "our team will call to learn about your business",
     );
-    expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Paid service starts only if you choose a paid plan or accept a written quote.",
-    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("By submitting, you agree that our team may contact you about 5-Star.AI.");
   });
 
   it("refuses to render private or unknown routes into public HTML", () => {

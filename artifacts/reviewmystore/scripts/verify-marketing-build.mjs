@@ -120,7 +120,8 @@ for (const file of files) {
       previous = position;
     }
     assert.equal(content.querySelectorAll("#demo-generator").length, 1, "One illustrative customer demo");
-    assert(content.textContent.includes("No Sign Up"));
+    assert(content.textContent.includes("No Commitment"));
+    assert(!/7\s*[- ]?day.{0,20}free trial|free.{0,20}trial/i.test(content.textContent));
     assert(content.textContent.includes("Illustrative"));
     assert(content.textContent.includes("written quote"));
     assert(content.querySelector(".repo-landing"), "Scoped dark homepage in static HTML");
