@@ -3,13 +3,15 @@ import { createHash } from "node:crypto";
 import { db, productOrdersTable, productPaymentEventsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { validSignature, razorpayRequest, type RazorpayPayment } from "../services/razorpayService";
+import { getRazorpayCredentials } from "../services/razorpayConfig";
 import { applyVerifiedPayment } from "../services/productOrderService";
 
 /** Mounted with express.raw BEFORE JSON/Clerk. Store no provider PII or raw payload. */
 export const razorpayWebhook: RequestHandler = async (req, res) => {
   const raw: unknown = req.body;
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET ?? "";
-  if (!Buffer.isBuffer(raw) || !validSignature(raw, req.get("x-razorpay-signature") ?? "", secret)) {
+  const credentials = getRazorpayCredentials();
+  if (!credentials) { res.status(503).json({ code: "PAYMENT_NOT_CONFIGURED" }); return; }
+  if (!Buffer.isBuffer(raw) || !validSignature(raw, req.get("x-razorpay-signature") ?? "", credentials.webhookSecret)) {
     res.status(400).json({ code: "INVALID_WEBHOOK_SIGNATURE" }); return;
   }
   const bodyHash = createHash("sha256").update(raw).digest("hex");

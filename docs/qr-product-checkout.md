@@ -43,8 +43,12 @@ reload. Tracker errors are swallowed and do not interrupt checkout.
 
 ## Secure configuration and launch boundary
 
-Use workspace Secrets for `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and
-`RAZORPAY_WEBHOOK_SECRET`. Never put credentials into source, screenshots or logs.
+Production reads `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and
+`RAZORPAY_WEBHOOK_SECRET`. Development reads the isolated
+`RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET` and
+`RAZORPAY_TEST_WEBHOOK_SECRET`, or legacy canonical variables only when their
+key ID is a Razorpay test key. Development ignores shared live credentials.
+Never put credentials into source, screenshots or logs.
 Test keys enable checkout only outside production. Live keys alone do not open
 checkout: `RAZORPAY_CHECKOUT_ENABLED=true` is a separate production launch action
 requiring approval. Keep it unset until the remaining launch checks are done.

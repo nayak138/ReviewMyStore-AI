@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { PlatformBusinessError } from "./platformBusinessAccess";
+import { getRazorpayCredentials } from "./razorpayConfig";
 
 export function validSignature(message: string | Buffer, signature: string, secret: string) {
   if (!/^[a-f0-9]{64}$/.test(signature) || !secret) return false;
@@ -32,14 +33,13 @@ export interface RazorpayPayment {
 }
 
 export async function razorpayRequest<T>(path: string, body?: unknown): Promise<T> {
-  const id = process.env.RAZORPAY_KEY_ID;
-  const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!id || !secret) throw new PlatformBusinessError(503, "PAYMENT_NOT_CONFIGURED", "Payments are not configured.");
+  const credentials = getRazorpayCredentials();
+  if (!credentials) throw new PlatformBusinessError(503, "PAYMENT_NOT_CONFIGURED", "Payments are not configured for this environment.");
   let response: Response;
   try {
     response = await fetch(`https://api.razorpay.com/v1/${path}`, {
       method: body === undefined ? "GET" : "POST",
-      headers: { Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Basic ${Buffer.from(`${credentials.keyId}:${credentials.keySecret}`).toString("base64")}`, "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(12000),
     });

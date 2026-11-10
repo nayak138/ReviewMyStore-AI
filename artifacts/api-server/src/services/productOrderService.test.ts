@@ -205,12 +205,22 @@ after(async () => {
 });
 
 test("catalog exact totals and no unapproved live/test production checkout", () => {
-  assert.deepEqual(productOffer().products.map(p => p.total), [99900, 189900]);
-  assert.equal(productOffer().shippingArea, "India only");
-  process.env.NODE_ENV = "production"; assert.equal(productOffer().checkoutEnabled, false);
-  process.env.NODE_ENV = "test"; process.env.RAZORPAY_KEY_ID = "rzp_live_fixture";
-  assert.equal(productOffer().checkoutEnabled, false);
-  process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
+  const testEnv = { ...process.env, NODE_ENV: "test", RAZORPAY_KEY_ID: "rzp_test_fixture" };
+  assert.deepEqual(productOffer(testEnv).products.map(p => p.total), [99900, 189900]);
+  assert.equal(productOffer(testEnv).shippingArea, "India only");
+  const productionEnv = { ...testEnv, NODE_ENV: "production", RAZORPAY_KEY_ID: "rzp_live_fixture" };
+  assert.equal(productOffer(productionEnv).checkoutEnabled, false);
+  const developmentLiveEnv = {
+    ...productionEnv, NODE_ENV: "development",
+    RAZORPAY_TEST_KEY_ID: undefined, RAZORPAY_TEST_KEY_SECRET: undefined, RAZORPAY_TEST_WEBHOOK_SECRET: undefined,
+  };
+  assert.equal(productOffer(developmentLiveEnv).mode, "UNAVAILABLE", "development must ignore shared live credentials");
+  const isolatedTestEnv = {
+    ...developmentLiveEnv, RAZORPAY_TEST_KEY_ID: "rzp_test_isolated",
+    RAZORPAY_TEST_KEY_SECRET: "isolated-api-secret", RAZORPAY_TEST_WEBHOOK_SECRET: "isolated-webhook-secret",
+  };
+  assert.equal(productOffer(isolatedTestEnv).mode, "TEST");
+  assert.equal(productOffer(isolatedTestEnv).checkoutEnabled, true);
 });
 test("business details and consent are server enforced; Razorpay collects checkout email", async () => {
   const valid = input("NFC_STANDEE");

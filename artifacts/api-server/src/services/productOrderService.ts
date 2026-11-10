@@ -9,6 +9,7 @@ import { normalizeBusinessUrls } from "./businessUrlValidation";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { PRODUCTS, paymentMode, requireCheckout } from "./productCatalog";
+import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
 import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
@@ -158,7 +159,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
     order = inserted[0];
   }
   order = await ensureRazorpayOrder(order);
-  return { order: await productOrderStatus(order), keyId: process.env.RAZORPAY_KEY_ID!, razorpayOrderId: order.razorpayOrderId! };
+  return { order: await productOrderStatus(order), keyId: getRazorpayCredentials()!.keyId, razorpayOrderId: order.razorpayOrderId! };
 }
 
 async function ensureRazorpayOrder(order: ProductOrder) {
@@ -316,7 +317,7 @@ export async function provisionProductOrder(id: string, allowSeparateBusiness = 
 export async function verifyProductPayment(id: string, input: ProductPaymentInput) {
   const order = await authorizeGuestOrder(id, input.accessToken);
   if (input.razorpayOrderId !== order.razorpayOrderId ||
-      !validSignature(`${order.razorpayOrderId}|${input.razorpayPaymentId}`, input.razorpaySignature, process.env.RAZORPAY_KEY_SECRET ?? "")) {
+      !validSignature(`${order.razorpayOrderId}|${input.razorpayPaymentId}`, input.razorpaySignature, getRazorpayCredentials()?.keySecret ?? "")) {
     throw new PlatformBusinessError(400, "INVALID_PAYMENT_SIGNATURE", "The payment signature could not be verified. Check the payment status rather than paying again.");
   }
   return productOrderStatus(await applyVerifiedPayment(id, input.razorpayPaymentId));
