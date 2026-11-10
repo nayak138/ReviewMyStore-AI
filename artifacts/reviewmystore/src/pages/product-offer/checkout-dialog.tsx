@@ -239,15 +239,11 @@ export function CheckoutDialog({
                   <Field id={f("phone")} label="Business phone" error={errors.phone}>{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
                 </div>
                 <Field id={f("address")} label="Business address" optional>{input("address", draft.business.address, (v) => setBiz("address", v), { autoComplete: "street-address" })}</Field>
-                <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" data-testid="text-razorpay-checkout-details">
-                  Razorpay will collect your checkout email and, for a standee, delivery address and charges.
-                </p>
               </section>
 
               <section className="space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Links for your digital card</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Google does not share email or social profiles. Add any you want customers to see.</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field id={f("website")} label="Website" optional error={errors.website}>{input("website", draft.business.website, (v) => setBiz("website", v), { inputMode: "url", placeholder: "https://" })}</Field>
@@ -261,16 +257,10 @@ export function CheckoutDialog({
                 <dl className="space-y-2 text-sm">
                   <div className="flex justify-between"><dt className="text-muted-foreground">{product.name}</dt><dd className="tabular-nums" data-testid="text-summary-price">{formatInr(product.price)}</dd></div>
                 </dl>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Razorpay will show any delivery charge and confirm the PIN code before you pay. No tax is added by this offer.
-                </p>
-                <p className="mt-3 rounded-lg bg-muted/60 px-3 py-2 text-xs text-foreground" data-testid="text-refund-policy">
-                  One-time payment. Once your order is confirmed it is not refundable, subject to your rights under applicable law.
-                </p>
                 <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
                   <Checkbox checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" aria-invalid={!!errors.acceptedTerms} data-testid="checkbox-accept-terms" />
                   <span>
-                    I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">Terms of Service</a> and the no-refund policy above.
+                    I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">Terms of Service</a> and understand confirmed orders are non-refundable, subject to applicable law.
                   </span>
                 </label>
                 {errors.acceptedTerms && <p className="mt-1 text-xs font-medium text-destructive" data-testid="error-acceptedTerms">{errors.acceptedTerms}</p>}
