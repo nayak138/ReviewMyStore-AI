@@ -34,10 +34,12 @@ const sections = [
           Delivery details may be shared with the delivery provider for fulfilment.
           For an unpaid checkout, we remove buyer contact, business contact, guest
           access, and shipping details after 30 days once we have checked the payment
-          provider's current order and payment status. Captured or authorized payments,
-          provider records that need review, and completed orders are not treated as
-          abandoned. A payment captured after details have been removed is retained for
-          financial review and does not automatically create a business account.
+          provider's current order and payment status. Active authorizations and provider
+          records that need review retain their details. An authorization is eligible for
+          cleanup only after Razorpay confirms it was fully refunded without being captured.
+          Captured payments, including captured payments later refunded, remain in the
+          financial record. A payment captured after details have been removed is retained
+          for financial review and does not automatically create a business account.
         </p>
         <p>
           <strong className="text-foreground">Account information.</strong> When a business signs
@@ -126,10 +128,11 @@ const sections = [
         We keep account information for as long as your account is active and as needed to comply
         with legal obligations. Campaign analytics are retained so businesses can track performance
         over time. For unpaid QR product checkouts, personal contact and shipping snapshots are
-        removed after 30 days following a payment-provider status check. Captured orders retain
-        payment and audit records as needed for accounting, fulfilment, support, and legal obligations;
-        businesses and entitlements created from paid orders are not removed by abandoned-checkout
-        cleanup. You can request deletion of your account and associated data at any time by
+        removed after 30 days following a payment-provider status check. Active authorizations keep
+        their details until Razorpay confirms a full refund before capture; captured payments and
+        refunds of captured payments retain their financial and audit records. Businesses and
+        entitlements created from paid orders are not removed by abandoned-checkout cleanup. You can
+        request deletion of your account and associated data at any time by
         contacting us.
       </p>
     ),

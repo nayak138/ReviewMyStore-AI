@@ -233,6 +233,7 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
       paymentId: captured || reversed || disputed ? payment.id : current.paymentId,
       paymentEmail: current.personalDataScrubbedAt ? null
         : typeof payment.email === "string" ? payment.email.slice(0, 254) : current.paymentEmail,
+      providerAuthorizationExpiredAt: payment.captured === true ? null : current.providerAuthorizationExpiredAt,
       shipping: providerOrder ? providerShipping : current.shipping,
       issue: reversed || disputed ? "PAYMENT_REVERSAL_REQUIRES_REVIEW"
         : providerOrder && !providerShipping ? "SHIPPING_ADDRESS_MISSING" : current.issue,
@@ -329,7 +330,12 @@ type RetentionPaymentState = "scrub" | "keep" | "provider-missing";
 async function inspectAbandonedOrderProviderState(
   order: ProductOrder,
   persistProviderOrderId: boolean,
-): Promise<{ providerOrderId: string | null; state: RetentionPaymentState; paymentIds: string[] }> {
+): Promise<{
+  providerOrderId: string | null;
+  state: RetentionPaymentState;
+  paymentIds: string[];
+  authorizationExpired: boolean;
+}> {
   let providerOrderId = order.razorpayOrderId;
   let remoteOrder: RazorpayOrder | undefined;
   if (!providerOrderId) {
@@ -338,7 +344,7 @@ async function inspectAbandonedOrderProviderState(
     );
     if (!Array.isArray(remote.items)) throw new Error("Invalid provider order listing");
     const matching = remote.items.find(item => item.receipt === order.id);
-    if (!matching) return { providerOrderId: null, state: "provider-missing", paymentIds: [] };
+    if (!matching) return { providerOrderId: null, state: "provider-missing", paymentIds: [], authorizationExpired: false };
     if (!providerOrderAmountMatches(order, matching) ||
         !/^order_[A-Za-z0-9]+$/.test(matching.id)) {
       throw new Error("Provider order does not match the local checkout");
@@ -366,7 +372,7 @@ async function inspectAbandonedOrderProviderState(
   // A full page can hide a newer capture; keep the snapshot until a later,
   // complete reconciliation rather than treating a truncated list as empty.
   if (remote.items.length >= 100) {
-    return { providerOrderId, state: "keep", paymentIds: [] };
+    return { providerOrderId, state: "keep", paymentIds: [], authorizationExpired: false };
   }
 
   let state: RetentionPaymentState = remoteOrder?.status === "paid" ? "keep" : "scrub";
@@ -374,6 +380,7 @@ async function inspectAbandonedOrderProviderState(
     state = "keep";
   }
   const paymentIds: string[] = [];
+  let authorizationExpired = false;
   for (const item of remote.items) {
     if (!/^pay_[A-Za-z0-9]+$/.test(item.id)) throw new Error("Invalid provider payment reference");
     const payment = await razorpayRequest<RazorpayPayment>(`payments/${encodeURIComponent(item.id)}`);
@@ -382,21 +389,47 @@ async function inspectAbandonedOrderProviderState(
       throw new Error("Provider payment does not match the local checkout");
     }
     paymentIds.push(payment.id);
-    if (payment.status !== "failed") state = "keep";
+    const fullyRefundedUncapturedAuthorization = payment.status === "refunded" &&
+      payment.captured === false && payment.amount_refunded >= payment.amount;
+    if (fullyRefundedUncapturedAuthorization) {
+      authorizationExpired = true;
+    } else if (payment.status !== "failed") {
+      state = "keep";
+    }
   }
-  return { providerOrderId, state, paymentIds };
+  return { providerOrderId, state, paymentIds, authorizationExpired };
+}
+
+async function recordProviderAuthorizationExpiry(orderId: string, now: Date): Promise<boolean> {
+  return db.transaction(async tx => {
+    const [current] = await tx.select().from(productOrdersTable)
+      .where(eq(productOrdersTable.id, orderId)).for("update");
+    if (!current || current.personalDataScrubbedAt ||
+        !["PENDING", "AUTHORIZED", "FAILED", "REFUNDED"].includes(current.paymentStatus) ||
+        current.businessId || current.campaignId || current.provisioningStatus !== "PENDING" ||
+        current.leaseUntil || !current.buyerEmail || !current.businessDetails) return false;
+    await tx.update(productOrdersTable).set({
+      providerAuthorizationExpiredAt: current.providerAuthorizationExpiredAt ?? now,
+      updatedAt: now,
+    }).where(eq(productOrdersTable.id, orderId));
+    return true;
+  });
 }
 
 async function scrubAbandonedProductOrderPersonalData(
   orderId: string,
   now: Date,
+  authorizationExpired: boolean,
 ): Promise<boolean> {
   return db.transaction(async tx => {
     const [current] = await tx.select().from(productOrdersTable)
       .where(eq(productOrdersTable.id, orderId)).for("update");
     if (!current || current.personalDataScrubbedAt ||
-        !["PENDING", "FAILED"].includes(current.paymentStatus) ||
-        current.paymentId || current.businessId || current.campaignId ||
+        !(
+          (["PENDING", "FAILED"].includes(current.paymentStatus) && !current.paymentId) ||
+          (authorizationExpired && current.paymentStatus === "REFUNDED" &&
+            Boolean(current.paymentId) && Boolean(current.providerAuthorizationExpiredAt))
+        ) || current.businessId || current.campaignId ||
         current.provisioningStatus !== "PENDING" || current.leaseUntil ||
         !current.buyerEmail || !current.businessDetails) return false;
 
@@ -412,6 +445,7 @@ async function scrubAbandonedProductOrderPersonalData(
       businessDetails: null,
       shipping: null,
       personalDataScrubbedAt: now,
+      ...(authorizationExpired ? { providerAuthorizationExpiredAt: current.providerAuthorizationExpiredAt ?? now } : {}),
       updatedAt: now,
     }).where(and(eq(productOrdersTable.id, orderId), isNull(productOrdersTable.personalDataScrubbedAt)))
       .returning({ id: productOrdersTable.id });
@@ -434,9 +468,18 @@ export async function cleanupAbandonedProductOrderPersonalData(options: {
   const cutoff = new Date(now.getTime() - ABANDONED_PRODUCT_ORDER_RETENTION_DAYS * DAY_MS);
   const candidates = await db.select().from(productOrdersTable).where(and(
     lte(productOrdersTable.createdAt, cutoff),
-    inArray(productOrdersTable.paymentStatus, ["PENDING", "AUTHORIZED", "FAILED"]),
+    or(
+      inArray(productOrdersTable.paymentStatus, ["PENDING", "AUTHORIZED", "FAILED"]),
+      and(eq(productOrdersTable.paymentStatus, "REFUNDED"), isNotNull(productOrdersTable.providerAuthorizationExpiredAt)),
+    ),
     eq(productOrdersTable.provisioningStatus, "PENDING"),
-    isNull(productOrdersTable.paymentId),
+    or(
+      isNull(productOrdersTable.paymentId),
+      and(
+        eq(productOrdersTable.paymentStatus, "REFUNDED"),
+        isNotNull(productOrdersTable.providerAuthorizationExpiredAt),
+      ),
+    ),
     isNull(productOrdersTable.businessId),
     isNull(productOrdersTable.campaignId),
     isNull(productOrdersTable.personalDataScrubbedAt),
@@ -463,13 +506,18 @@ export async function cleanupAbandonedProductOrderPersonalData(options: {
         result.scrubbed++;
         continue;
       }
+      if (provider.authorizationExpired &&
+          !await recordProviderAuthorizationExpiry(order.id, now)) {
+        result.preserved++;
+        continue;
+      }
       if (provider.paymentIds.length) {
         // A payment may have moved from authorized to failed since the last
         // webhook. Re-read each provider record before deciding to scrub.
         const orderedPaymentIds = [...provider.paymentIds].sort((a, b) => a.localeCompare(b));
         for (const paymentId of orderedPaymentIds) await applyVerifiedPayment(order.id, paymentId);
       }
-      if (await scrubAbandonedProductOrderPersonalData(order.id, now)) result.scrubbed++;
+      if (await scrubAbandonedProductOrderPersonalData(order.id, now, provider.authorizationExpired)) result.scrubbed++;
       else result.preserved++;
     } catch {
       // Provider errors and inconsistent state are fail-closed; leave details

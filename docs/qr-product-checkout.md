@@ -90,10 +90,16 @@ Razorpay's API references:
 - The buyer, business-contact, guest-access and standee-shipping snapshot is
   removed from unpaid attempts after 30 days. A daily job examines at most 20
   attempts per run and checks the current Razorpay order and payment state first.
-  Provider errors, inconsistent records and any captured, authorized or unclear
-  payment state fail closed and retain the snapshot for a later check. Paid or
-  provisioned orders, businesses, entitlements, payment references and audit
-  records are never removed by this cleanup.
+  Active authorizations and unclear provider states retain the snapshot. An
+  authorization is eligible only after Razorpay reports it fully refunded with
+  `captured: false`; the cleanup records that confirmation, rechecks current
+  payment state, and then removes only the personal checkout snapshot. A capture
+  that wins the race is applied before the final cleanup check and prevents
+  scrubbing. Provider errors and inconsistent records fail closed.
+- Payment references, amounts, payment-event and audit history, businesses and
+  entitlements are retained. Reconciliation may update the local payment status
+  to match Razorpay; cleanup does not remove or scrub financial or business
+  records. A refund of a captured payment is not authorization expiry.
 - If a payment is captured after an abandoned attempt's details were removed,
   the payment remains recorded as paid, the order is flagged `ORDER_DETAILS_EXPIRED`
   for team review, and no business is created without verified checkout details.

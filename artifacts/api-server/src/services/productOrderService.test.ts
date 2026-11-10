@@ -55,6 +55,7 @@ let pdf: ProductCheckout, standee: ProductCheckout;
 let pdfPayment: ReturnType<typeof makePayment>;
 let providerUnavailable = false;
 let ambiguousCreate = false;
+let captureOnSecondPaymentRead: { id: string; reads: number } | null = null;
 const restoreLimiter = setRateLimitStoreForTesting({ async increment(_key, ttlMs) { return { count: 1, ttlMs }; } });
 
 function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF"): ProductOrderInput {
@@ -141,7 +142,21 @@ before(async () => {
       items: [...payments.values()].filter(p => p.order_id === path.split("/")[1]).map(({ id }) => ({ id })),
     };
     else if (path.startsWith("orders/")) result = orders.get(path.split("/")[1]);
-    else if (path.startsWith("payments/")) result = payments.get(path.split("/")[1]);
+    else if (path.startsWith("payments/")) {
+      const paymentId = path.split("/")[1];
+      const currentPayment = payments.get(paymentId);
+      result = currentPayment;
+      if (captureOnSecondPaymentRead?.id === paymentId) {
+        captureOnSecondPaymentRead.reads += 1;
+        if (captureOnSecondPaymentRead.reads === 2 && currentPayment) {
+          const captured = { ...currentPayment, status: "captured", captured: true, amount_refunded: 0 };
+          payments.set(paymentId, captured);
+          const remoteOrder = orders.get(captured.order_id);
+          if (remoteOrder) orders.set(remoteOrder.id, { ...remoteOrder, status: "paid" });
+          result = captured;
+        }
+      }
+    }
     else throw new Error(`Unexpected provider path ${path}`);
     return Response.json(result ?? {}, { status: result ? 200 : 404 });
   };
@@ -310,6 +325,88 @@ test("provider failure preserves the same retryable pending order", async () => 
   const checkout = await create(data);
   const again = await createProductOrder(data);
   assert.equal(again.order.id, checkout.order.id);
+});
+test("active authorizations retain details until an uncaptured refund confirms expiry", async () => {
+  const data = input();
+  const checkout = await create(data);
+  const payment = makePayment(checkout, "authorized");
+  const now = new Date();
+  const old = new Date(now.getTime() - 31 * 86400_000);
+  await db.update(productOrdersTable).set({ createdAt: old, updatedAt: old })
+    .where(eq(productOrdersTable.id, checkout.order.id));
+
+  const active = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1, dryRun: true });
+  assert.deepEqual(active, { examined: 1, scrubbed: 0, preserved: 1, errors: 0 });
+  const [stillAuthorized] = await db.select().from(productOrdersTable)
+    .where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(stillAuthorized.buyerEmail, data.buyerEmail);
+  assert.ok(stillAuthorized.businessDetails);
+  assert.equal(stillAuthorized.providerAuthorizationExpiredAt, null);
+
+  payments.set(payment.id, {
+    ...payment, status: "refunded", captured: false, amount_refunded: payment.amount,
+  });
+  const providerOrder = orders.get(checkout.razorpayOrderId);
+  assert.ok(providerOrder);
+  orders.set(providerOrder.id, { ...providerOrder, status: "attempted" });
+
+  const preview = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1, dryRun: true });
+  assert.deepEqual(preview, { examined: 1, scrubbed: 1, preserved: 0, errors: 0 });
+  const applied = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1 });
+  assert.deepEqual(applied, { examined: 1, scrubbed: 1, preserved: 0, errors: 0 });
+
+  const [expired] = await db.select().from(productOrdersTable)
+    .where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(expired.paymentStatus, "REFUNDED");
+  assert.equal(expired.paymentId, payment.id);
+  assert.ok(expired.providerAuthorizationExpiredAt);
+  assert.ok(expired.personalDataScrubbedAt);
+  assert.equal(expired.accessHash, null);
+  assert.equal(expired.inputHash, null);
+  assert.equal(expired.buyerEmail, null);
+  assert.equal(expired.paymentEmail, null);
+  assert.equal(expired.businessDetails, null);
+  assert.equal(expired.shipping, null);
+  assert.equal(expired.businessId, null);
+  assert.equal(expired.campaignId, null);
+  assert.equal((await db.select().from(productEntitlementsTable)
+    .where(eq(productEntitlementsTable.orderId, checkout.order.id))).length, 0);
+  assert.equal((await db.select().from(platformBusinessAuditTable)
+    .where(eq(platformBusinessAuditTable.targetId, checkout.order.id))).length, 0);
+});
+test("a capture racing with expiry cleanup keeps checkout and financial records", async () => {
+  const data = input();
+  const checkout = await create(data);
+  const payment = makePayment(checkout, "authorized");
+  payments.set(payment.id, {
+    ...payment, status: "refunded", captured: false, amount_refunded: payment.amount,
+  });
+  const now = new Date();
+  const old = new Date(now.getTime() - 31 * 86400_000);
+  await db.update(productOrdersTable).set({ createdAt: old, updatedAt: old })
+    .where(eq(productOrdersTable.id, checkout.order.id));
+  captureOnSecondPaymentRead = { id: payment.id, reads: 0 };
+
+  const result = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1 });
+  captureOnSecondPaymentRead = null;
+  assert.deepEqual(result, { examined: 1, scrubbed: 0, preserved: 1, errors: 0 });
+
+  const [captured] = await db.select().from(productOrdersTable)
+    .where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(captured.paymentStatus, "PAID");
+  assert.equal(captured.paymentId, payment.id);
+  assert.equal(captured.providerAuthorizationExpiredAt, null);
+  assert.equal(captured.personalDataScrubbedAt, null);
+  assert.equal(captured.buyerEmail, data.buyerEmail);
+  assert.ok(captured.businessDetails);
+  assert.ok(captured.businessId);
+  assert.ok(captured.campaignId);
+  assert.equal((await db.select().from(productEntitlementsTable)
+    .where(eq(productEntitlementsTable.orderId, checkout.order.id))).length, 1);
+  const auditRows = await db.select().from(platformBusinessAuditTable)
+    .where(eq(platformBusinessAuditTable.targetId, checkout.order.id));
+  assert.equal(auditRows.filter(row => row.action === "PAID_ORDER_PROVISIONED").length, 1);
+  assert.equal(auditRows.filter(row => row.action === "BUSINESS_CREATED").length, 1);
 });
 test("abandoned checkout cleanup is bounded, reconciles ambiguous creation, and preserves late captures", async () => {
   const data = input();

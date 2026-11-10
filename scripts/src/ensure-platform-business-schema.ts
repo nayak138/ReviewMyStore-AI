@@ -44,7 +44,7 @@ try {
       razorpay_order_id text UNIQUE, payment_id text UNIQUE,
       business_id text UNIQUE REFERENCES businesses(id) ON DELETE RESTRICT,
       campaign_id text UNIQUE REFERENCES campaigns(id) ON DELETE RESTRICT,
-      issue text, lease_until timestamptz,
+      issue text, lease_until timestamptz, provider_authorization_expired_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
     );
     ALTER TABLE product_orders
@@ -52,7 +52,8 @@ try {
       ALTER COLUMN input_hash DROP NOT NULL,
       ALTER COLUMN buyer_email DROP NOT NULL,
       ALTER COLUMN business_details DROP NOT NULL,
-      ADD COLUMN IF NOT EXISTS personal_data_scrubbed_at timestamptz;
+      ADD COLUMN IF NOT EXISTS personal_data_scrubbed_at timestamptz,
+      ADD COLUMN IF NOT EXISTS provider_authorization_expired_at timestamptz;
     CREATE INDEX IF NOT EXISTS product_orders_created_idx ON product_orders(created_at);
     CREATE TABLE IF NOT EXISTS product_payment_events (
       id text PRIMARY KEY, body_hash text NOT NULL, processed_at timestamptz NOT NULL DEFAULT now()

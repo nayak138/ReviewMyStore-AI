@@ -31,6 +31,7 @@ export const productOrdersTable = pgTable("product_orders", {
   campaignId: text("campaign_id").unique().references(() => campaignsTable.id, { onDelete: "restrict" }),
   issue: text("issue"),
   leaseUntil: timestamp("lease_until", { withTimezone: true }),
+  providerAuthorizationExpiredAt: timestamp("provider_authorization_expired_at", { withTimezone: true }),
   personalDataScrubbedAt: timestamp("personal_data_scrubbed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
