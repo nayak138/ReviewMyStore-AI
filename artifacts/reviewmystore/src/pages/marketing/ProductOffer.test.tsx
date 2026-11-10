@@ -73,7 +73,8 @@ describe("product-offer funnel analytics", () => {
 
   it("shows the QR-only examples and clearly distinguishes standard from custom design", () => {
     render(<ProductOffer />);
-    expect(screen.getByTestId("img-gallery-0")).toHaveClass("aspect-[3/4]", "object-contain");
+    expect(screen.getByTestId("gallery-product")).toHaveClass("w-[92%]", "max-w-[32rem]");
+    expect(screen.getByTestId("img-gallery-0")).toHaveClass("aspect-[4/5]", "object-contain");
     expect(screen.getByTestId("img-gallery-0")).toHaveAttribute("alt", "Example standard QR PDF for ICON Fitness; not a buyer-specific QR");
     expect(screen.getByTestId("button-gallery-thumb-0")).toHaveAttribute("aria-label", "Show ICON Fitness design example");
     expect(screen.getByTestId("gallery-controls")).not.toHaveClass("absolute");

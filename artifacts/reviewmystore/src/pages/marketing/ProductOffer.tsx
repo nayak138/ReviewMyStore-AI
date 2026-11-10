@@ -69,7 +69,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
   useEffect(() => setActiveIndex(0), [productId]);
 
   return (
-    <div className="mx-auto w-full max-w-[36rem]" data-testid="gallery-product">
+    <div className="mx-auto w-[92%] max-w-[32rem]" data-testid="gallery-product">
       <div className="relative overflow-hidden rounded-[1.7rem] border border-card-border bg-[#e9e4d9] shadow-[0_24px_70px_-36px_hsl(var(--foreground)/0.36)]">
         <img
           src={active.src}
@@ -79,7 +79,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           decoding="async"
           className={cn(
             "w-full",
-            isPdf ? "aspect-[3/4] bg-white object-contain" : "aspect-[9/8] object-fill sm:aspect-square",
+            isPdf ? "aspect-[4/5] bg-white object-contain" : "aspect-[9/8] object-fill sm:aspect-square",
           )}
           data-testid={`img-gallery-${activeIndex}`}
         />
