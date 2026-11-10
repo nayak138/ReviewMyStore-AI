@@ -30,6 +30,13 @@ export const productOrdersTable = pgTable("product_orders", {
   businessId: text("business_id").unique().references(() => businessesTable.id, { onDelete: "restrict" }),
   campaignId: text("campaign_id").unique().references(() => campaignsTable.id, { onDelete: "restrict" }),
   issue: text("issue"),
+  emailStatus: text("email_status").notNull().default("DEFERRED")
+    .$type<"DEFERRED" | "WAITING_FOR_PAYMENT" | "WAITING_FOR_SETUP" | "SENDING" | "SENT" | "FAILED" | "MISSING_EMAIL">(),
+  emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
+  emailErrorCode: text("email_error_code"),
+  emailAttempts: integer("email_attempts").notNull().default(0),
+  emailLastAttemptAt: timestamp("email_last_attempt_at", { withTimezone: true }),
+  emailMessageId: text("email_message_id"),
   leaseUntil: timestamp("lease_until", { withTimezone: true }),
   providerAuthorizationExpiredAt: timestamp("provider_authorization_expired_at", { withTimezone: true }),
   personalDataScrubbedAt: timestamp("personal_data_scrubbed_at", { withTimezone: true }),

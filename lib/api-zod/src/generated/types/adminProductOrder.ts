@@ -31,4 +31,9 @@ export type AdminProductOrder = ProductOrderStatus & ({
   /** @nullable */
   personalDataScrubbedAt: Date | null;
   emailStatus: AdminProductOrderEmailStatus;
+  /** @nullable */
+  emailSentAt: Date | null;
+  /** @nullable */
+  emailErrorCode: string | null;
+  emailAttempts: number;
 });

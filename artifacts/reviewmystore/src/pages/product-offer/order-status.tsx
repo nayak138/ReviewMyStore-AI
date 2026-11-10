@@ -126,7 +126,7 @@ export function OrderStatusPanel({
               {tone === "success" ? "Order confirmed" : tone === "failed" ? "Payment not completed" : tone === "review" ? "Our team is checking this order" : "Confirming your payment"}
             </h2>
             <p className="mt-2 text-base text-foreground" data-testid="text-status-message">
-              {tone === "success" ? SUCCESS_TEXT : status.message}
+              {tone === "success" ? status.message || SUCCESS_TEXT : status.message}
             </p>
             {tone === "failed" && lastFailure && <p className="mt-1 text-sm text-muted-foreground" data-testid="text-last-failure">{lastFailure}</p>}
           </div>

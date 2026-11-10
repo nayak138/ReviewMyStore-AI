@@ -14,8 +14,12 @@ export interface ProductOrderInput {
   /** @pattern ^[a-f0-9]{64}$ */
   accessToken: string;
   productId: ProductOrderInputProductId;
-  /** @maxLength 254 */
-  buyerEmail: string;
+  /**
+     * Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.
+     * @deprecated
+     * @maxLength 254
+     */
+  buyerEmail?: string;
   business: ManagedBusinessFields;
   shipping?: ProductShipping;
   acceptedTerms: true;

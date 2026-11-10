@@ -189,8 +189,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
       name: "5-STAR.AI",
       description: checkout.order.productName,
       ...(checkout.order.productId === "NFC_STANDEE" ? { one_click_checkout: true } : {}),
-      prefill: { email: a.input.buyerEmail, contact: a.input.business.phone },
-      readonly: { email: true },
+      prefill: { contact: a.input.business.phone },
       theme: { color: "#2a62de" },
       handler: (res) => {
         paymentResultReceived = true;
@@ -250,7 +249,12 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
     attemptRef.current = attempt;
     try {
       const checkout = await create.mutateAsync({
-        data: { ...attempt.input, requestId: attempt.requestId, accessToken: attempt.accessToken },
+        data: {
+          ...attempt.input,
+          ...(attempt.orderId && attempt.legacyBuyerEmail ? { buyerEmail: attempt.legacyBuyerEmail } : {}),
+          requestId: attempt.requestId,
+          accessToken: attempt.accessToken,
+        },
       });
       persist({ orderId: checkout.order.id });
       recordServerStatus(checkout.order);
@@ -285,7 +289,6 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
     }
     const input: StoredAttempt["input"] = {
       productId,
-      buyerEmail: result.buyerEmail!,
       business: result.business,
       acceptedTerms: true,
     };
@@ -310,7 +313,14 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
       recordServerStatus(latest);
       if (latest.paymentStatus !== "PENDING" && latest.paymentStatus !== "FAILED") return;
       // Same requestId + accessToken: the server returns the existing order, never a new one.
-      const checkout = await create.mutateAsync({ data: { ...a.input, requestId: a.requestId, accessToken: a.accessToken } });
+      const checkout = await create.mutateAsync({
+        data: {
+          ...a.input,
+          ...(a.legacyBuyerEmail ? { buyerEmail: a.legacyBuyerEmail } : {}),
+          requestId: a.requestId,
+          accessToken: a.accessToken,
+        },
+      });
       if (checkout.order.id !== a.orderId || (a.razorpayOrderId && checkout.razorpayOrderId !== a.razorpayOrderId)) {
         setStatusError("This order changed on our side. Please contact us with your order reference instead of paying again.");
         return;

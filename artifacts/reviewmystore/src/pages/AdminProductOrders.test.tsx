@@ -28,7 +28,8 @@ const order = {
   message: "Needs review", createdAt: "2025-01-01T00:00:00Z", buyerEmail: "owner@sharmasweets.in", paymentEmail: null,
   businessDetails: { name: "Sharma Sweets", category: "Sweet shop", phone: "+919829012345" }, shipping: null,
   personalDataScrubbedAt: null, businessId: null,
-  campaignId: null, razorpayOrderId: "order_1", paymentId: "pay_1", issue: "DUPLICATE_GOOGLE_PLACE", fulfilmentNotes: "", emailStatus: "DEFERRED",
+  campaignId: null, razorpayOrderId: "order_1", paymentId: "pay_1", issue: "DUPLICATE_GOOGLE_PLACE", fulfilmentNotes: "",
+  emailStatus: "DEFERRED", emailSentAt: null, emailErrorCode: null, emailAttempts: 0,
 };
 
 const renderPage = () =>
@@ -80,6 +81,23 @@ describe("AdminProductOrders", () => {
     await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));
     expect(screen.getByTestId("button-save-fulfilment-po_1")).toBeDisabled();
     expect(screen.getByTestId("text-fulfilment-locked-po_1")).toHaveTextContent("provisioning is READY");
+  });
+
+  it("lets the platform team retry a failed campaign email", async () => {
+    m.orders = [{
+      ...order,
+      paymentStatus: "PAID",
+      provisioningStatus: "READY",
+      emailStatus: "FAILED",
+      emailErrorCode: "RESEND_HTTP_403",
+      businessId: "business_1",
+      campaignId: "campaign_1",
+    }];
+    renderPage();
+    await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));
+    expect(screen.getByTestId("text-email-status-po_1")).toHaveTextContent("Failed · RESEND_HTTP_403");
+    await userEvent.click(screen.getByTestId("button-retry-email-po_1"));
+    expect(m.retry).toHaveBeenCalledWith({ id: "po_1", data: { allowSeparateBusiness: false } });
   });
 
   it("requires explicit confirmation for the separate-business override", async () => {

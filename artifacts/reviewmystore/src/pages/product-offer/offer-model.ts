@@ -46,7 +46,6 @@ export interface BusinessDraft {
 }
 
 export interface CheckoutDraft {
-  buyerEmail: string;
   business: BusinessDraft;
 }
 
@@ -66,10 +65,7 @@ export const emptyBusiness = (): BusinessDraft => ({
   googleReviewCount: null,
 });
 
-export const emptyDraft = (): CheckoutDraft => ({
-  buyerEmail: "",
-  business: emptyBusiness(),
-});
+export const emptyDraft = (): CheckoutDraft => ({ business: emptyBusiness() });
 
 /**
  * Replace everything Google-derived with the newly selected place. Fields
@@ -105,18 +101,14 @@ export function missingFromPlace(place: PlaceDetails): string[] {
 
 export type FieldErrors = Record<string, string>;
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const opt = (v: string) => (v.trim() ? v.trim() : null);
 const withScheme = (v: string) => (/^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim()}`);
 
 export function validateDraft(
   draft: CheckoutDraft,
-): { errors: FieldErrors; business?: ManagedBusinessFields; buyerEmail?: string } {
+): { errors: FieldErrors; business?: ManagedBusinessFields } {
   const errors: FieldErrors = {};
   const b = draft.business;
-  const email = draft.buyerEmail.trim();
-  if (!email) errors.buyerEmail = "Email is required";
-  else if (!EMAIL.test(email) || email.length > 254) errors.buyerEmail = "Enter a valid email address";
 
   if (!b.name.trim()) errors.name = "Business name is required";
   else if (b.name.trim().length > 200) errors.name = "Keep it under 200 characters";
@@ -142,7 +134,6 @@ export function validateDraft(
   if (Object.keys(errors).length) return { errors };
   return {
     errors,
-    buyerEmail: email,
     business: {
       name: b.name.trim(),
       category: b.category.trim(),
@@ -170,6 +161,8 @@ export interface StoredAttempt {
   accessToken: string;
   fingerprint: string;
   input: Omit<ProductOrderInput, "requestId" | "accessToken">;
+  /** Kept only to resume an older order whose input hash included a pre-checkout email. */
+  legacyBuyerEmail?: string;
   orderId?: string;
   razorpayOrderId?: string;
   paymentStarted?: boolean;
@@ -190,9 +183,18 @@ export function loadAttempt(): StoredAttempt | null {
   try {
     const raw = window.sessionStorage.getItem(ATTEMPT_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredAttempt;
+    const parsed = JSON.parse(raw) as StoredAttempt & { input?: Record<string, unknown> };
     if (!parsed?.requestId || !/^[a-f0-9]{64}$/.test(parsed.accessToken ?? "")) return null;
-    return parsed;
+    const input = { ...(parsed.input ?? {}) };
+    const legacyBuyerEmail = typeof input.buyerEmail === "string" ? input.buyerEmail : parsed.legacyBuyerEmail;
+    delete input.buyerEmail;
+    const cleanedInput = input as StoredAttempt["input"];
+    return {
+      ...parsed,
+      input: cleanedInput,
+      fingerprint: fingerprintOf(cleanedInput),
+      ...(parsed.orderId && legacyBuyerEmail ? { legacyBuyerEmail } : {}),
+    };
   } catch {
     return null;
   }

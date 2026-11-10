@@ -11,6 +11,8 @@ import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { PRODUCTS, paymentMode, requireCheckout } from "./productCatalog";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
+import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
+import { logger } from "../lib/logger";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const notFound = () => new PlatformBusinessError(404, "ORDER_NOT_FOUND", "Order not found or confirmation access has expired.");
@@ -82,7 +84,11 @@ export async function productOrderStatus(order: ProductOrder) {
   }
   const message = order.paymentStatus === "PAID"
     ? order.provisioningStatus === "READY"
-      ? "Your order has been placed successfully. Our team will contact you shortly for QR Code configuration."
+      ? order.emailStatus === "SENT"
+        ? "Your order has been placed successfully. We emailed your campaign link to the address used at Razorpay checkout. Our team will contact you shortly for QR Code configuration."
+        : order.emailStatus === "FAILED" || order.emailStatus === "MISSING_EMAIL"
+          ? "Your order has been placed successfully. Your campaign link is shown below, but we could not email a copy. Our team will contact you shortly for QR Code configuration."
+          : "Your order has been placed successfully. Your campaign link is shown below. Our team will contact you shortly for QR Code configuration."
       : "Your payment is confirmed. Our team is setting up your review page. Do not pay again."
     : order.paymentStatus === "AUTHORIZED"
       ? "Your payment is awaiting capture confirmation. Do not pay again. Check the payment status shortly."
@@ -105,7 +111,11 @@ async function adminView(order: ProductOrder) {
     businessDetails: order.businessDetails, shipping: order.shipping, businessId: order.businessId,
     campaignId: order.campaignId, razorpayOrderId: order.razorpayOrderId, paymentId: order.paymentId,
     issue: order.issue, fulfilmentNotes: order.fulfilmentNotes,
-    personalDataScrubbedAt: order.personalDataScrubbedAt, emailStatus: "DEFERRED" as const,
+    personalDataScrubbedAt: order.personalDataScrubbedAt,
+    emailStatus: order.emailStatus,
+    emailSentAt: order.emailSentAt,
+    emailErrorCode: order.emailErrorCode,
+    emailAttempts: order.emailAttempts,
   };
 }
 
@@ -119,13 +129,17 @@ export async function createProductOrder(raw: ProductOrderInput) {
   if (!business.name || !business.category || !business.phone || !input.acceptedTerms) {
     throw new PlatformBusinessError(400, "INVALID_DETAILS", "Business name, category, phone and agreement to the terms are required.");
   }
-  const snapshot = { productId: input.productId, buyerEmail: input.buyerEmail.trim().toLowerCase(), business };
+  const snapshot = { productId: input.productId, business };
   const inputHash = hash(JSON.stringify(snapshot));
+  const legacyBuyerEmail = input.buyerEmail?.trim().toLowerCase();
+  const legacyInputHash = legacyBuyerEmail
+    ? hash(JSON.stringify({ productId: input.productId, buyerEmail: legacyBuyerEmail, business }))
+    : null;
   const [prior] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.requestId, input.requestId));
   let order: ProductOrder;
   if (prior) {
     order = await authorizeGuestOrder(prior.id, input.accessToken);
-    if (order.inputHash !== inputHash || order.mode !== mode) {
+    if ((order.inputHash !== inputHash && order.inputHash !== legacyInputHash) || order.mode !== mode) {
       throw new PlatformBusinessError(409, "ORDER_INPUT_CHANGED", "This checkout already has saved details. Resume it or start a new order explicitly.");
     }
   } else {
@@ -136,7 +150,8 @@ export async function createProductOrder(raw: ProductOrderInput) {
     const inserted = await db.insert(productOrdersTable).values({
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
       productId: product.id, productName: product.name, amount: product.total, shippingAmount: product.shipping,
-      mode, buyerEmail: snapshot.buyerEmail, businessDetails: business, shipping: null,
+      mode, buyerEmail: null, businessDetails: business, shipping: null,
+      emailStatus: "WAITING_FOR_PAYMENT",
       termsVersion: "qr-offer-2026-11-india-7-10-days-no-email-v2",
     }).onConflictDoNothing().returning();
     if (!inserted[0]) return createProductOrder(input);
@@ -228,11 +243,17 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
             : payment.status === "failed" ? "FAILED" : current.paymentStatus;
     await tx.update(productOrdersTable).set({
       paymentStatus: status,
+      emailStatus: captured && current.emailStatus === "WAITING_FOR_PAYMENT"
+        ? "WAITING_FOR_SETUP" : current.emailStatus,
       // A failed attempt must not prevent a subsequent successful attempt on
       // the same Razorpay order from being settled.
       paymentId: captured || reversed || disputed ? payment.id : current.paymentId,
       paymentEmail: current.personalDataScrubbedAt ? null
-        : typeof payment.email === "string" ? payment.email.slice(0, 254) : current.paymentEmail,
+        : typeof payment.email === "string" && payment.email.trim()
+          ? payment.email.trim().slice(0, 254)
+          : typeof providerOrder?.customer_details?.email === "string" && providerOrder.customer_details.email.trim()
+            ? providerOrder.customer_details.email.trim().slice(0, 254)
+            : current.paymentEmail,
       providerAuthorizationExpiredAt: payment.captured === true ? null : current.providerAuthorizationExpiredAt,
       shipping: providerOrder ? providerShipping : current.shipping,
       issue: reversed || disputed ? "PAYMENT_REVERSAL_REQUIRES_REVIEW"
@@ -283,6 +304,12 @@ export async function provisionProductOrder(id: string, allowSeparateBusiness = 
       updatedAt: new Date(),
     }).where(and(eq(productOrdersTable.id, id), eq(productOrdersTable.paymentStatus, "PAID"),
       sql`${productOrdersTable.provisioningStatus} <> 'READY'`));
+  }
+  try {
+    await sendProductOrderConfirmationEmail(id);
+  } catch (error) {
+    // A mail failure must never roll back or hide a captured order.
+    logger.error({ orderId: id }, "Product order email processing failed");
   }
 }
 
@@ -407,7 +434,7 @@ async function recordProviderAuthorizationExpiry(orderId: string, now: Date): Pr
     if (!current || current.personalDataScrubbedAt ||
         !["PENDING", "AUTHORIZED", "FAILED", "REFUNDED"].includes(current.paymentStatus) ||
         current.businessId || current.campaignId || current.provisioningStatus !== "PENDING" ||
-        current.leaseUntil || !current.buyerEmail || !current.businessDetails) return false;
+        current.leaseUntil || !current.businessDetails) return false;
     await tx.update(productOrdersTable).set({
       providerAuthorizationExpiredAt: current.providerAuthorizationExpiredAt ?? now,
       updatedAt: now,
@@ -431,7 +458,7 @@ async function scrubAbandonedProductOrderPersonalData(
             Boolean(current.paymentId) && Boolean(current.providerAuthorizationExpiredAt))
         ) || current.businessId || current.campaignId ||
         current.provisioningStatus !== "PENDING" || current.leaseUntil ||
-        !current.buyerEmail || !current.businessDetails) return false;
+        !current.businessDetails) return false;
 
     const [entitlement] = await tx.select({ businessId: productEntitlementsTable.businessId })
       .from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, orderId)).limit(1);
@@ -484,7 +511,6 @@ export async function cleanupAbandonedProductOrderPersonalData(options: {
     isNull(productOrdersTable.campaignId),
     isNull(productOrdersTable.personalDataScrubbedAt),
     isNull(productOrdersTable.leaseUntil),
-    isNotNull(productOrdersTable.buyerEmail),
     isNotNull(productOrdersTable.businessDetails),
   )).orderBy(productOrdersTable.createdAt).limit(boundedBatchSize);
 
@@ -531,7 +557,8 @@ export async function cleanupAbandonedProductOrderPersonalData(options: {
 export async function listProductOrders(actorId: string, page = 1, search = "") {
   await requirePlatformBusinessAccess(actorId);
   const escaped = `%${search.trim().replace(/[\\%_]/g, "\\$&")}%`;
-  const where = search.trim() ? or(ilike(productOrdersTable.id, escaped), ilike(productOrdersTable.buyerEmail, escaped),
+  const where = search.trim() ? or(ilike(productOrdersTable.id, escaped),
+    ilike(productOrdersTable.buyerEmail, escaped), ilike(productOrdersTable.paymentEmail, escaped),
     sql`${productOrdersTable.businessDetails}->>'name' ILIKE ${escaped}`) : undefined;
   const [total] = await db.select({ value: count() }).from(productOrdersTable).where(where);
   const rows = await db.select().from(productOrdersTable).where(where).orderBy(desc(productOrdersTable.createdAt))

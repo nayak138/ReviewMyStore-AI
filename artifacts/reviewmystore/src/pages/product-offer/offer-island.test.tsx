@@ -58,7 +58,9 @@ describe("cancelled payment recovery", () => {
     await waitFor(() => expect(m.open).toHaveBeenCalled(), { timeout: 2000 });
     expect(m.reconcile).toHaveBeenCalledBefore(m.create);
     expect(m.create.mock.calls[0][0].data).toMatchObject({ requestId: "req-1", accessToken: "a".repeat(64) });
-    expect(m.ctor.mock.calls[0][0]).toMatchObject({ order_id: "order_ABC", readonly: { email: true } });
+    expect(m.create.mock.calls[0][0].data.buyerEmail).toBe("o@s.in");
+    expect(m.ctor.mock.calls[0][0]).toMatchObject({ order_id: "order_ABC", prefill: { contact: "+919829012345" } });
+    expect(m.ctor.mock.calls[0][0].readonly).toBeUndefined();
   });
 
   it("does not reopen checkout when reconcile finds the payment authorized", async () => {

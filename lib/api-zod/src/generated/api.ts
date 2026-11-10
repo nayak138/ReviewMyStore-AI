@@ -80,7 +80,7 @@ export const CreateProductOrderBody = zod.object({
   "requestId": zod.uuid(),
   "accessToken": zod.string().regex(createProductOrderBodyAccessTokenRegExp),
   "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
-  "buyerEmail": zod.email().max(createProductOrderBodyBuyerEmailMax),
+  "buyerEmail": zod.email().max(createProductOrderBodyBuyerEmailMax).optional().describe('Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.'),
   "business": zod.object({
   "name": zod.string().min(1).max(createProductOrderBodyBusinessNameMax),
   "category": zod.string().min(1).max(createProductOrderBodyBusinessCategoryMax),
@@ -360,7 +360,10 @@ export const ListProductOrdersResponse = zod.object({
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
   "personalDataScrubbedAt": zod.coerce.date().nullable(),
-  "emailStatus": zod.enum(['DEFERRED'])
+  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'FAILED', 'MISSING_EMAIL']),
+  "emailSentAt": zod.coerce.date().nullable(),
+  "emailErrorCode": zod.string().nullable(),
+  "emailAttempts": zod.int()
 }))),
   "total": zod.int(),
   "pageSize": zod.int()
@@ -478,7 +481,10 @@ export const UpdateProductFulfilmentResponse = zod.object({
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
   "personalDataScrubbedAt": zod.coerce.date().nullable(),
-  "emailStatus": zod.enum(['DEFERRED'])
+  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'FAILED', 'MISSING_EMAIL']),
+  "emailSentAt": zod.coerce.date().nullable(),
+  "emailErrorCode": zod.string().nullable(),
+  "emailAttempts": zod.int()
 }))
 
 
@@ -590,7 +596,10 @@ export const RetryProductProvisioningResponse = zod.object({
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
   "personalDataScrubbedAt": zod.coerce.date().nullable(),
-  "emailStatus": zod.enum(['DEFERRED'])
+  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'FAILED', 'MISSING_EMAIL']),
+  "emailSentAt": zod.coerce.date().nullable(),
+  "emailErrorCode": zod.string().nullable(),
+  "emailAttempts": zod.int()
 }))
 
 

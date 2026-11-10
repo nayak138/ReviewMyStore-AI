@@ -18,8 +18,8 @@ export interface RazorpayOptions {
   one_click_checkout?: boolean;
   name: string;
   description: string;
-  prefill: { email: string; contact: string };
-  readonly: { email: boolean };
+  prefill: { email?: string; contact: string };
+  readonly?: { email?: boolean };
   theme: { color: string };
   handler: (response: RazorpaySuccess) => void;
   modal: { ondismiss: () => void; escape: boolean; confirm_close: boolean };

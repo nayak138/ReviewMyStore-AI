@@ -23,6 +23,7 @@ import {
   retryProductOrder,
   updateProductFulfilment,
 } from "./productOrderService";
+import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
 import { productOffer } from "./productCatalog";
 import { validSignature } from "./razorpayService";
 
@@ -61,7 +62,7 @@ const restoreLimiter = setRateLimitStoreForTesting({ async increment(_key, ttlMs
 function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF"): ProductOrderInput {
   const value: ProductOrderInput = {
     requestId: randomUUID(), accessToken: randomBytes(32).toString("hex"),
-    productId, buyerEmail: `qr-buyer-${run}@example.com`, acceptedTerms: true,
+    productId, acceptedTerms: true,
     business: { name: `Checkout fixture ${randomUUID()}`, category: "Cafe", phone: "+919876543210",
       googlePlaceId: `fixture-${randomUUID()}`, website: "https://example.com" },
   };
@@ -211,9 +212,9 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
   assert.equal(productOffer().checkoutEnabled, false);
   process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
 });
-test("required email, phone, INR price and consent are server enforced", async () => {
+test("business details and consent are server enforced; Razorpay collects checkout email", async () => {
   const valid = input("NFC_STANDEE");
-  for (const patch of [{ buyerEmail: "" }, { acceptedTerms: false }, { business: { ...valid.business, phone: "" } },
+  for (const patch of [{ acceptedTerms: false }, { business: { ...valid.business, phone: "" } },
     { business: { ...valid.business, name: "" } }]) {
     const r = await req("/product-orders", { ...valid, ...patch }); assert.equal(r.status, 400);
   }
@@ -226,13 +227,14 @@ test("required email, phone, INR price and consent are server enforced", async (
   assert.equal(pdf.order.amount, 99900);
   assert.equal((await db.select().from(businessesTable).where(eq(businessesTable.id, pdf.order.id))).length, 0);
   assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, pdf.order.id))).length, 0);
+  assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].buyerEmail, null);
 });
 test("retries use one local/provider order and reject changed details or credentials", async () => {
   const data = inputs[1];
   const repeated = await createProductOrder(data);
   assert.equal(repeated.order.id, pdf.order.id);
   assert.equal(repeated.razorpayOrderId, pdf.razorpayOrderId);
-  await assert.rejects(createProductOrder({ ...data, buyerEmail: "other@example.com" }), /saved details/);
+  await assert.rejects(createProductOrder({ ...data, business: { ...data.business, name: "Changed business" } }), /saved details/);
   await assert.rejects(createProductOrder({ ...data, accessToken: "0".repeat(64) }), /not found/);
   const row = (await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0];
   assert.notEqual(row.accessHash, data.accessToken);
@@ -267,6 +269,45 @@ test("authorization waits for capture, then repeated verification provisions exa
   assert.equal((await db.select().from(campaignsTable).where(eq(campaignsTable.businessId, pdf.order.id))).length, 1);
   assert.equal(await hasLifetimeReviewEntitlement(pdf.order.id), true);
   assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].paymentEmail, pdfPayment.email);
+});
+test("campaign email uses Razorpay checkout email and can be safely retried", async () => {
+  const originalOrigin = process.env.PUBLIC_APP_ORIGIN;
+  process.env.PUBLIC_APP_ORIGIN = "https://5-star.ai";
+  const deliveries: Array<{ payload: { to: string; subject: string; text: string; html: string }; key: string }> = [];
+  const sender = async (
+    payload: { to: string; subject: string; text: string; html: string },
+    key: string,
+  ) => {
+    deliveries.push({ payload, key });
+    if (deliveries.length === 1) throw new Error("fixture transport failure");
+    return { id: "email_fixture_1" };
+  };
+  try {
+    await sendProductOrderConfirmationEmail(pdf.order.id, sender);
+    let [saved] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id));
+    assert.equal(saved.emailStatus, "FAILED");
+    assert.equal(saved.emailErrorCode, "RESEND_REQUEST_FAILED");
+
+    await sendProductOrderConfirmationEmail(pdf.order.id, sender);
+    await sendProductOrderConfirmationEmail(pdf.order.id, sender);
+    [saved] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id));
+    assert.equal(saved.emailStatus, "SENT");
+    assert.equal(saved.emailAttempts, 2);
+    assert.equal(saved.emailMessageId, "email_fixture_1");
+    assert.equal(saved.emailErrorCode, null);
+    assert.equal(deliveries.length, 2);
+    assert.equal(deliveries[0].payload.to, pdfPayment.email);
+    assert.match(deliveries[1].payload.text, /https:\/\/5-star\.ai\/review\//);
+    assert.match(deliveries[1].payload.html, /Open your campaign link/);
+    assert.equal(deliveries[0].key, `product-order-confirmation-${pdf.order.id}`);
+    assert.equal(deliveries[1].key, deliveries[0].key);
+
+    const status = await req(`/product-orders/${pdf.order.id}/status`, { accessToken: inputs[1].accessToken });
+    assert.match((await status.json() as ProductOrderStatus).message, /emailed your campaign link/);
+  } finally {
+    if (originalOrigin === undefined) delete process.env.PUBLIC_APP_ORIGIN;
+    else process.env.PUBLIC_APP_ORIGIN = originalOrigin;
+  }
 });
 test("standee total and shipping persist; reconcile recovers a missed callback", async () => {
   const data = input("NFC_STANDEE"); standee = await create(data);
@@ -339,7 +380,7 @@ test("active authorizations retain details until an uncaptured refund confirms e
   assert.deepEqual(active, { examined: 1, scrubbed: 0, preserved: 1, errors: 0 });
   const [stillAuthorized] = await db.select().from(productOrdersTable)
     .where(eq(productOrdersTable.id, checkout.order.id));
-  assert.equal(stillAuthorized.buyerEmail, data.buyerEmail);
+  assert.equal(stillAuthorized.buyerEmail, null);
   assert.ok(stillAuthorized.businessDetails);
   assert.equal(stillAuthorized.providerAuthorizationExpiredAt, null);
 
@@ -397,7 +438,7 @@ test("a capture racing with expiry cleanup keeps checkout and financial records"
   assert.equal(captured.paymentId, payment.id);
   assert.equal(captured.providerAuthorizationExpiredAt, null);
   assert.equal(captured.personalDataScrubbedAt, null);
-  assert.equal(captured.buyerEmail, data.buyerEmail);
+  assert.equal(captured.buyerEmail, null);
   assert.ok(captured.businessDetails);
   assert.ok(captured.businessId);
   assert.ok(captured.campaignId);
@@ -431,7 +472,7 @@ test("abandoned checkout cleanup is bounded, reconciles ambiguous creation, and 
   const preview = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1, dryRun: true });
   assert.deepEqual(preview, { examined: 1, scrubbed: 1, preserved: 0, errors: 0 });
   const [beforeApply] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, ambiguous.id));
-  assert.equal(beforeApply.buyerEmail, data.buyerEmail);
+  assert.equal(beforeApply.buyerEmail, null);
   assert.equal(beforeApply.razorpayOrderId, null);
   assert.ok(ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE >= 1);
 
@@ -449,7 +490,7 @@ test("abandoned checkout cleanup is bounded, reconciles ambiguous creation, and 
   assert.equal(scrubbed.businessId, null);
   assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, ambiguous.id))).length, 0);
   const [notYetProcessed] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, second.order.id));
-  assert.ok(notYetProcessed.buyerEmail);
+  assert.ok(notYetProcessed.businessDetails);
   const adminResponse = await req("/admin/product-orders", undefined, staffId);
   assert.equal(adminResponse.status, 200);
   const adminOrders = await adminResponse.json() as { orders: Array<Record<string, unknown>> };

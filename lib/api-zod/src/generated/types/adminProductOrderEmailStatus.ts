@@ -11,4 +11,10 @@ export type AdminProductOrderEmailStatus = typeof AdminProductOrderEmailStatus[k
 
 export const AdminProductOrderEmailStatus = {
   DEFERRED: 'DEFERRED',
+  WAITING_FOR_PAYMENT: 'WAITING_FOR_PAYMENT',
+  WAITING_FOR_SETUP: 'WAITING_FOR_SETUP',
+  SENDING: 'SENDING',
+  SENT: 'SENT',
+  FAILED: 'FAILED',
+  MISSING_EMAIL: 'MISSING_EMAIL',
 } as const;

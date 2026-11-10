@@ -237,9 +237,11 @@ export function CheckoutDialog({
                   <Field id={f("name")} label="Business name" error={errors.name}>{input("name", draft.business.name, (v) => setBiz("name", v), { autoComplete: "organization" })}</Field>
                   <Field id={f("category")} label="Category" error={errors.category} hint="For example: Sweet shop, Salon, Clinic">{input("category", draft.business.category, (v) => setBiz("category", v))}</Field>
                   <Field id={f("phone")} label="Business phone" error={errors.phone}>{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
-                  <Field id={f("buyerEmail")} label="Your email" error={errors.buyerEmail} hint="For the payment receipt and our team to reach you.">{input("buyerEmail", draft.buyerEmail, (v) => setDraft((d) => ({ ...d, buyerEmail: v })), { type: "email", inputMode: "email", autoComplete: "email" })}</Field>
                 </div>
                 <Field id={f("address")} label="Business address" optional>{input("address", draft.business.address, (v) => setBiz("address", v), { autoComplete: "street-address" })}</Field>
+                <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" data-testid="text-razorpay-checkout-details">
+                  Razorpay will collect your checkout email and, for a standee, delivery address and charges.
+                </p>
               </section>
 
               <section className="space-y-4">

@@ -5,6 +5,7 @@ import {
   attemptFor,
   emptyDraft,
   FALLBACK_PRODUCTS,
+  fingerprintOf,
   formatInr,
   loadAttempt,
   saveAttempt,
@@ -14,7 +15,6 @@ import {
 
 const filled = (): CheckoutDraft => {
   const d = emptyDraft();
-  d.buyerEmail = "owner@sharmasweets.in";
   d.business = { ...d.business, name: "Sharma Sweets", category: "Sweet shop", phone: "+91 98290 12345" };
   return d;
 };
@@ -30,18 +30,17 @@ describe("totals", () => {
 });
 
 describe("validateDraft", () => {
-  it("requires name, category, phone and a valid email", () => {
+  it("requires business name, category and phone only", () => {
     const d = emptyDraft();
-    d.buyerEmail = "not-an-email";
-    const { errors } = validateDraft(d, "QR_PDF");
-    expect(Object.keys(errors).sort()).toEqual(["buyerEmail", "category", "name", "phone"]);
+    const { errors } = validateDraft(d);
+    expect(Object.keys(errors).sort()).toEqual(["category", "name", "phone"]);
   });
 
-  it("validates business and buyer details without collecting shipping address", () => {
+  it("validates business details without collecting checkout or shipping details", () => {
     const r = validateDraft(filled());
     expect(r.errors).toEqual({});
     expect(validateDraft(emptyDraft()).errors).toMatchObject({
-      buyerEmail: expect.any(String), name: expect.any(String), category: expect.any(String), phone: expect.any(String),
+      name: expect.any(String), category: expect.any(String), phone: expect.any(String),
     });
   });
 });
@@ -64,15 +63,42 @@ describe("applyPlace", () => {
 describe("attempt persistence", () => {
   beforeEach(() => sessionStorage.clear());
   it("reuses IDs for identical input and mints new ones when details change", () => {
-    const input = { productId: "QR_PDF" as const, buyerEmail: "a@b.in", business: { name: "X", category: "Y", phone: "+919829012345" }, acceptedTerms: true as const };
+    const input = { productId: "QR_PDF" as const, business: { name: "X", category: "Y", phone: "+919829012345" }, acceptedTerms: true as const };
     const a = attemptFor(input, null);
     expect(a.accessToken).toMatch(/^[a-f0-9]{64}$/);
     saveAttempt({ ...a, orderId: "ord_1" });
     const restored = loadAttempt();
     expect(restored?.orderId).toBe("ord_1");
     expect(attemptFor(input, restored)).toBe(restored);
-    const changed = attemptFor({ ...input, buyerEmail: "c@d.in" }, restored);
+    const changed = attemptFor({ ...input, business: { ...input.business, phone: "+91911112222" } }, restored);
     expect(changed.requestId).not.toBe(a.requestId);
+  });
+
+  it("migrates a saved pre-Razorpay email only for an existing order", () => {
+    const oldInput = {
+      productId: "QR_PDF" as const,
+      buyerEmail: "owner@sharmasweets.in",
+      business: { name: "Sharma Sweets", category: "Sweet shop", phone: "+919829012345" },
+      acceptedTerms: true as const,
+    };
+    const old = {
+      requestId: "request-old",
+      accessToken: "a".repeat(64),
+      fingerprint: fingerprintOf(oldInput),
+      orderId: "order-old",
+      input: oldInput,
+    };
+    saveAttempt(old);
+
+    const restored = loadAttempt();
+    expect(restored?.legacyBuyerEmail).toBe("owner@sharmasweets.in");
+    expect(restored?.input).not.toHaveProperty("buyerEmail");
+    expect(restored?.fingerprint).toBe(fingerprintOf({
+      productId: oldInput.productId,
+      business: oldInput.business,
+      acceptedTerms: oldInput.acceptedTerms,
+    }));
+    expect(attemptFor(restored!.input, restored)).toBe(restored);
   });
 });
 
@@ -81,7 +107,7 @@ describe("storage failure", () => {
     const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("QuotaExceeded");
     });
-    const input = { productId: "QR_PDF" as const, buyerEmail: "a@b.in", business: { name: "X", category: "Y", phone: "+919829012345" }, acceptedTerms: true as const };
+    const input = { productId: "QR_PDF" as const, business: { name: "X", category: "Y", phone: "+919829012345" }, acceptedTerms: true as const };
     expect(saveAttempt(attemptFor(input, null))).toBe(false);
     spy.mockRestore();
   });

@@ -4275,12 +4275,17 @@ components:
         accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
     ProductOrderInput:
       type: object
-      required: [requestId, accessToken, productId, buyerEmail, business, acceptedTerms]
+      required: [requestId, accessToken, productId, business, acceptedTerms]
       properties:
         requestId: { type: string, format: uuid }
         accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
         productId: { type: string, enum: [QR_PDF, NFC_STANDEE] }
-        buyerEmail: { type: string, format: email, maxLength: 254 }
+        buyerEmail:
+          type: string
+          format: email
+          maxLength: 254
+          deprecated: true
+          description: Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.
         business: { $ref: "#/components/schemas/ManagedBusinessFields" }
         shipping: { $ref: "#/components/schemas/ProductShipping" }
         acceptedTerms: { type: boolean, enum: [true] }
@@ -4320,7 +4325,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/ProductOrderStatus"
         - type: object
-          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, personalDataScrubbedAt, emailStatus]
+          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, personalDataScrubbedAt, emailStatus, emailSentAt, emailErrorCode, emailAttempts]
           properties:
             buyerEmail: { type: ["string", "null"] }
             paymentEmail: { type: [string, "null"] }
@@ -4333,7 +4338,10 @@ components:
             issue: { type: [string, "null"] }
             fulfilmentNotes: { type: string }
             personalDataScrubbedAt: { type: [string, "null"], format: date-time }
-            emailStatus: { type: string, enum: [DEFERRED] }
+            emailStatus: { type: string, enum: [DEFERRED, WAITING_FOR_PAYMENT, WAITING_FOR_SETUP, SENDING, SENT, FAILED, MISSING_EMAIL] }
+            emailSentAt: { type: [string, "null"], format: date-time }
+            emailErrorCode: { type: [string, "null"] }
+            emailAttempts: { type: integer }
     ProductOrderList:
       type: object
       required: [orders, total, pageSize]

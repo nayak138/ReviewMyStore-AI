@@ -35,7 +35,7 @@ describe("OrderStatusPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Try again shortly.");
   });
   it("shows the exact success text once paid", () => {
-    renderPanel({ ...base, paymentStatus: "PAID" });
+    renderPanel({ ...base, paymentStatus: "PAID", message: SUCCESS_TEXT });
     expect(screen.getByTestId("text-status-message")).toHaveTextContent(SUCCESS_TEXT);
     expect(screen.getByTestId("text-save-reference")).toBeInTheDocument();
   });

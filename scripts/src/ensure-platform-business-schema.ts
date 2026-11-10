@@ -44,7 +44,10 @@ try {
       razorpay_order_id text UNIQUE, payment_id text UNIQUE,
       business_id text UNIQUE REFERENCES businesses(id) ON DELETE RESTRICT,
       campaign_id text UNIQUE REFERENCES campaigns(id) ON DELETE RESTRICT,
-      issue text, lease_until timestamptz, provider_authorization_expired_at timestamptz,
+      issue text, email_status text NOT NULL DEFAULT 'DEFERRED', email_sent_at timestamptz,
+      email_error_code text, email_attempts integer NOT NULL DEFAULT 0,
+      email_last_attempt_at timestamptz, email_message_id text,
+      lease_until timestamptz, provider_authorization_expired_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
     );
     ALTER TABLE product_orders
@@ -53,7 +56,13 @@ try {
       ALTER COLUMN buyer_email DROP NOT NULL,
       ALTER COLUMN business_details DROP NOT NULL,
       ADD COLUMN IF NOT EXISTS personal_data_scrubbed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS provider_authorization_expired_at timestamptz;
+      ADD COLUMN IF NOT EXISTS provider_authorization_expired_at timestamptz,
+      ADD COLUMN IF NOT EXISTS email_status text NOT NULL DEFAULT 'DEFERRED',
+      ADD COLUMN IF NOT EXISTS email_sent_at timestamptz,
+      ADD COLUMN IF NOT EXISTS email_error_code text,
+      ADD COLUMN IF NOT EXISTS email_attempts integer NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS email_last_attempt_at timestamptz,
+      ADD COLUMN IF NOT EXISTS email_message_id text;
     CREATE INDEX IF NOT EXISTS product_orders_created_idx ON product_orders(created_at);
     CREATE TABLE IF NOT EXISTS product_payment_events (
       id text PRIMARY KEY, body_hash text NOT NULL, processed_at timestamptz NOT NULL DEFAULT now()

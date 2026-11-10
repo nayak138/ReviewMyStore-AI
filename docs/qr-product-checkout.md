@@ -7,8 +7,20 @@
 - PDF: ₹999. Standee: ₹1,799 + ₹80 India-only shipping = ₹1,879, including PDF.
 - Delivery estimate: 7–10 days. No added tax; no tax-exemption claim.
 - No refund once confirmed, subject to applicable legal rights.
-- Team configures/designs QR and fulfils orders manually. No automated finished
-  PDF delivery or order email. Do not imply either was sent.
+- Team configures/designs QR and fulfils orders manually. After payment is
+  verified and the campaign is ready, Resend emails the buyer the campaign link.
+  This is a separate message from Razorpay's receipt; it does not attach or alter
+  Razorpay's confirmation email. No finished QR PDF is sent automatically.
+- The product form collects business details only. Razorpay collects the buyer's
+  checkout email and standee address; configure Razorpay to require the buyer
+  email so Resend can deliver the campaign link. The server uses the email from
+  Razorpay's verified payment record, not a browser-supplied address.
+- New order emails are idempotent and visible in `/admin/product-orders`.
+  Failed sends can be retried there. Earlier orders stay marked as deferred and
+  are not automatically emailed retroactively.
+- The Resend integration is used for application email. The default sender is
+  `hello@5-star.ai`; verify that sender domain in Resend or set
+  `RESEND_FROM_EMAIL` to another verified sender before relying on delivery.
 
 ## Published checkout funnel analytics
 

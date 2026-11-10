@@ -8,7 +8,7 @@ import {
   type AdminProductOrder,
   type ProductFulfilmentInputFulfilmentStatus,
 } from "@workspace/api-client-react";
-import { AlertTriangle, ChevronDown, ExternalLink, Loader2, MailX, Pencil, RefreshCw, Save, Truck } from "lucide-react";
+import { AlertTriangle, ChevronDown, ExternalLink, Loader2, MailCheck, MailWarning, MailX, Pencil, RefreshCw, Save, Truck } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,6 +50,25 @@ function provisionTone(s: string) {
   return "border-border bg-muted text-muted-foreground";
 }
 
+function emailStatusLabel(order: AdminProductOrder) {
+  switch (order.emailStatus) {
+    case "SENT":
+      return `Sent${order.emailSentAt ? ` · ${new Date(order.emailSentAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}`;
+    case "SENDING":
+      return "Sending";
+    case "FAILED":
+      return `Failed${order.emailErrorCode ? ` · ${order.emailErrorCode}` : ""}`;
+    case "MISSING_EMAIL":
+      return "Razorpay did not return an email";
+    case "WAITING_FOR_SETUP":
+      return "Waiting for campaign setup";
+    case "WAITING_FOR_PAYMENT":
+      return "Waiting for payment";
+    default:
+      return "Not sent for this older order";
+  }
+}
+
 function Row({ k, v, testId }: { k: string; v: React.ReactNode; testId?: string }) {
   return (
     <div className="grid grid-cols-[8.5rem_1fr] gap-2 py-1.5 text-sm">
@@ -82,7 +101,10 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
   const retry = useRetryProductProvisioning({
     mutation: {
       onSuccess: (o) => {
-        toast({ title: o.provisioningStatus === "READY" ? "Provisioning ready" : "Checked again", description: o.issue ?? o.message });
+        toast({
+          title: o.emailStatus === "SENT" ? "Campaign link emailed" : o.provisioningStatus === "READY" ? "Order checked" : "Checked again",
+          description: o.emailErrorCode ?? o.issue ?? o.message,
+        });
         void invalidate();
       },
       onError: (e) => toast({ title: "Retry failed", description: apiErrorMessage(e, "Try again."), variant: "destructive" }),
@@ -112,7 +134,7 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
             <Badge variant="outline" className={cn("text-[10px]", provisionTone(order.provisioningStatus))} data-testid={`status-provisioning-${order.id}`}>{order.provisioningStatus}</Badge>
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {order.productName} · {formatInr(order.amount)} · {new Date(order.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {order.buyerEmail ?? "Buyer details removed"}
+            {order.productName} · {formatInr(order.amount)} · {new Date(order.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {order.paymentEmail ?? order.buyerEmail ?? (order.personalDataScrubbedAt ? "Buyer details removed" : "Checkout email pending")}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -151,8 +173,8 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
               <dl className="mt-2 divide-y divide-border/60">
                 <Row k="Order ID" v={<code className="text-xs">{order.id}</code>} />
                 <Row
-                  k="Buyer email"
-                  v={order.buyerEmail ?? (order.personalDataScrubbedAt ? "Removed by retention policy" : null)}
+                  k="Checkout email"
+                  v={order.paymentEmail ?? order.buyerEmail ?? (order.personalDataScrubbedAt ? "Removed by retention policy" : null)}
                   testId={`text-buyer-email-${order.id}`}
                 />
                 <Row k="Payment email" v={order.paymentEmail} />
@@ -160,7 +182,15 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
                 <Row k="Razorpay order" v={order.razorpayOrderId ? <code className="text-xs">{order.razorpayOrderId}</code> : null} />
                 <Row k="Payment ID" v={order.paymentId ? <code className="text-xs">{order.paymentId}</code> : null} />
                 <Row k="Message" v={order.message} />
-                <Row k="Email" v={<span className="inline-flex items-center gap-1.5"><MailX className="h-3.5 w-3.5" /> {order.emailStatus}: nothing sent automatically</span>} />
+                <Row
+                  k="Campaign email"
+                  v={<span className="inline-flex items-center gap-1.5" data-testid={`text-email-status-${order.id}`}>
+                    {order.emailStatus === "SENT" ? <MailCheck className="h-3.5 w-3.5 text-success" /> :
+                      order.emailStatus === "FAILED" || order.emailStatus === "MISSING_EMAIL" ? <MailWarning className="h-3.5 w-3.5 text-warning" /> :
+                        <MailX className="h-3.5 w-3.5" />}
+                    {emailStatusLabel(order)}
+                  </span>}
+                />
               </dl>
             </div>
             {order.shipping ? (
@@ -200,6 +230,12 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
                   <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate({ id: order.id, data: { allowSeparateBusiness: false } })} data-testid={`button-retry-${order.id}`}>
                     {retry.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
                     Re-check payment and provisioning
+                  </Button>
+                )}
+                {canFulfil && (order.emailStatus === "FAILED" || order.emailStatus === "MISSING_EMAIL") && (
+                  <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate({ id: order.id, data: { allowSeparateBusiness: false } })} data-testid={`button-retry-email-${order.id}`}>
+                    {retry.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+                    Retry campaign email
                   </Button>
                 )}
                 {duplicatePlace && canManageStaff && order.provisioningStatus !== "READY" && (

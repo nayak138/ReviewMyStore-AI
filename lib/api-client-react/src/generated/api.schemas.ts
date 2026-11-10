@@ -893,8 +893,12 @@ export interface ProductOrderInput {
   /** @pattern ^[a-f0-9]{64}$ */
   accessToken: string;
   productId: ProductOrderInputProductId;
-  /** @maxLength 254 */
-  buyerEmail: string;
+  /**
+     * Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.
+     * @deprecated
+     * @maxLength 254
+     */
+  buyerEmail?: string;
   business: ManagedBusinessFields;
   shipping?: ProductShipping;
   acceptedTerms: true;
@@ -993,6 +997,12 @@ export type AdminProductOrderEmailStatus = typeof AdminProductOrderEmailStatus[k
 
 export const AdminProductOrderEmailStatus = {
   DEFERRED: 'DEFERRED',
+  WAITING_FOR_PAYMENT: 'WAITING_FOR_PAYMENT',
+  WAITING_FOR_SETUP: 'WAITING_FOR_SETUP',
+  SENDING: 'SENDING',
+  SENT: 'SENT',
+  FAILED: 'FAILED',
+  MISSING_EMAIL: 'MISSING_EMAIL',
 } as const;
 
 export type AdminProductOrder = ProductOrderStatus & ({
@@ -1016,6 +1026,11 @@ export type AdminProductOrder = ProductOrderStatus & ({
   /** @nullable */
   personalDataScrubbedAt: string | null;
   emailStatus: AdminProductOrderEmailStatus;
+  /** @nullable */
+  emailSentAt: string | null;
+  /** @nullable */
+  emailErrorCode: string | null;
+  emailAttempts: number;
 });
 
 export interface ProductOrderList {
