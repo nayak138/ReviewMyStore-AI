@@ -33,6 +33,12 @@ For NFC standees, use Razorpay Magic Checkout with its direct Shiprocket integra
 
 **How to apply:** Do not add a parallel PIN-code API or collect the standee address in the business form. For TEST acceptance, use a PIN known to be serviceable in the connected Shiprocket account; an arbitrary Indian PIN may be excluded. Verify the final Razorpay amount and retrieve the address from the paid order before marking a standee shipped.
 
+Do not assume that viewing shipping settings in LIVE mode explains a TEST checkout's serviceability rejection.
+
+**Why:** Razorpay's Magic Checkout Web FAQ says the URL configured in live mode is used for testing, and account-specific test merchant mapping may require its account representative. This does not establish whether Shiprocket serviceability is correctly mapped for a particular test merchant.
+
+**How to apply:** Keep TEST keys until live use is explicitly approved. If known-serviceable PINs fail, obtain the provider's actual failure details or ask Razorpay to confirm the TEST merchant's Shiprocket mapping rather than repeatedly trying PINs or claiming separate TEST settings must exist. Reference: https://razorpay.com/docs/build/llm-docs/payments/magic-checkout/troubleshooting-faqs.md
+
 Purchased businesses are managed only by the Super Admin and their team, not by buyer dashboards or agency owners. Initially provide only the campaign link; the team later configures and custom-designs the QR code. Do not automatically deliver a QR PDF at purchase.
 
 **Why:** The user stated “Yes only the Super Admin and his Team” and “only send a Campaign link. The team will later configure and custom design a QR Code.”
