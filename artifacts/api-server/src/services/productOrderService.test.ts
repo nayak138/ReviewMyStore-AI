@@ -189,7 +189,7 @@ after(async () => {
 });
 
 test("catalog exact totals and no unapproved live/test production checkout", () => {
-  assert.deepEqual(productOffer().products.map(p => p.total), [99900, 187900]);
+  assert.deepEqual(productOffer().products.map(p => p.total), [99900, 189900]);
   assert.equal(productOffer().shippingArea, "India only");
   process.env.NODE_ENV = "production"; assert.equal(productOffer().checkoutEnabled, false);
   process.env.NODE_ENV = "test"; process.env.RAZORPAY_KEY_ID = "rzp_live_fixture";
@@ -255,7 +255,7 @@ test("authorization waits for capture, then repeated verification provisions exa
 });
 test("standee total and shipping persist; reconcile recovers a missed callback", async () => {
   const data = input("NFC_STANDEE"); standee = await create(data);
-  assert.equal(standee.order.amount, 187900); assert.equal(standee.order.shippingAmount, 8000);
+  assert.equal(standee.order.amount, 189900); assert.equal(standee.order.shippingAmount, 10000);
   makePayment(standee);
   const response = await req(`/product-orders/${standee.order.id}/reconcile`, { accessToken: data.accessToken });
   assert.equal((await response.json() as ProductOrderStatus).provisioningStatus, "READY");

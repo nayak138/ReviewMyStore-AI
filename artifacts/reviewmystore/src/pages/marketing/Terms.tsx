@@ -135,7 +135,7 @@ const sections = [
         <p>
           The separate offer at /product-offer is not an agency subscription. The Google
           Reviews QR PDF costs ₹999, with no shipping charge. The NFC Standee costs ₹1,799
-          plus ₹80 shipping, for a total of ₹1,879, and includes the QR PDF. No additional
+          plus ₹100 shipping, for a total of ₹1,899, and includes the QR PDF. No additional
           tax is added at checkout; this does not represent a claim of tax exemption.
           Standee delivery is available in India only, with an estimate of 7–10 days.
         </p>

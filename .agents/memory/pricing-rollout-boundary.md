@@ -9,7 +9,7 @@ The general public pricing section and matching Terms copy do not authorize subs
 
 **How to apply:** Keep general marketing CTAs on “Request a Call.” Scope payment and entitlement changes to the agreed product-offer plan and do not begin implementation merely because the plan exists.
 
-The requested products are a Google Reviews QR PDF soft copy at ₹999 (print yourself) and a Google Reviews QR Code NFC Standee at ₹1799, including a free QR PDF. Shipping is ₹80 for the standee only, making its checkout total ₹1879; the PDF total is ₹999. The user specified “No tax for now” and “No Refund once the Order is Confirmed.”
+The requested products are a Google Reviews QR PDF soft copy at ₹999 (print yourself) and a Google Reviews QR Code NFC Standee at ₹1799, including a free QR PDF. The user later corrected the Shiprocket Magic Checkout delivery fee to ₹100 for the standee, making its checkout total ₹1899; the PDF total is ₹999. The user specified “No tax for now” and “No Refund once the Order is Confirmed.”
 
 **Why:** These are the user's stated product definitions, one-time prices and confirmed commercial terms.
 
@@ -27,9 +27,9 @@ Standee shipping is “India Only” with a delivery estimate of “7-10 days.�
 
 **How to apply:** Use calendar days as stated; do not change the estimate to business days or add an unapproved start condition. Keep shipping details separate from the Google business address.
 
-For NFC standees, use Razorpay Magic Checkout with its direct Shiprocket integration for PIN-code serviceability and delivery details; configure the ₹80 flat fee and disable COD in Razorpay. Use regular checkout for the digital PDF so it does not request a delivery address. Save the paid Magic order's shipping address for team fulfilment.
+For NFC standees, use Razorpay Magic Checkout with its direct Shiprocket integration for PIN-code serviceability and delivery details; the confirmed flat fee is ₹100 and COD is disabled in Razorpay. Use regular checkout for the digital PDF so it does not request a delivery address. Save the paid Magic order's shipping address for team fulfilment.
 
-**Why:** The user said Magic Checkout has Shiprocket PIN checking, requested Razorpay to handle shipping, and set ₹80 shipping for standees only. Razorpay documents Shiprocket serviceability and flat-charge settings in its Magic Checkout dashboard.
+**Why:** The user said Magic Checkout has Shiprocket PIN checking, requested Razorpay to handle shipping, and later confirmed the Shiprocket Checkout delivery fee is ₹100 and it is connected to Magic Checkout. Razorpay documents Shiprocket serviceability and flat-charge settings in its Magic Checkout dashboard.
 
 **How to apply:** Do not add a parallel PIN-code API or collect the standee address in the business form. For TEST acceptance, use a PIN known to be serviceable in the connected Shiprocket account; an arbitrary Indian PIN may be excluded. Verify the final Razorpay amount and retrieve the address from the paid order before marking a standee shipped.
 

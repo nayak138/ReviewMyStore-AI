@@ -4,7 +4,7 @@ import type { ProductOrderStatus } from "@workspace/api-client-react";
 import { OrderStatusPanel, SUCCESS_TEXT } from "./order-status";
 
 const base: ProductOrderStatus = {
-  id: "po_123", productId: "NFC_STANDEE", productName: "NFC + QR Standee", amount: 187900, shippingAmount: 8000,
+  id: "po_123", productId: "NFC_STANDEE", productName: "NFC + QR Standee", amount: 189900, shippingAmount: 10000,
   currency: "INR", mode: "LIVE", paymentStatus: "PENDING", provisioningStatus: "PENDING",
   fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null, message: "Waiting for the bank.", createdAt: "2025-01-01T00:00:00Z",
 };

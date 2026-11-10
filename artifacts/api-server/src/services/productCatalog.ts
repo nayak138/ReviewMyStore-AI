@@ -2,7 +2,7 @@ import { PlatformBusinessError } from "./platformBusinessAccess";
 
 export const PRODUCTS = {
   QR_PDF: { id: "QR_PDF", name: "5-STAR.AI Google Reviews QR Code — PDF", price: 99900, shipping: 0, total: 99900 },
-  NFC_STANDEE: { id: "NFC_STANDEE", name: "5-STAR.AI Google Reviews QR Code NFC Standee", price: 179900, shipping: 8000, total: 187900 },
+  NFC_STANDEE: { id: "NFC_STANDEE", name: "5-STAR.AI Google Reviews QR Code NFC Standee", price: 179900, shipping: 10000, total: 189900 },
 } as const;
 
 export function paymentMode(): "TEST" | "LIVE" | "UNAVAILABLE" {

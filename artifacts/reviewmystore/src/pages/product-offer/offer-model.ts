@@ -16,7 +16,7 @@ export type ProductId = "QR_PDF" | "NFC_STANDEE";
 /** Static prices used only for the prerendered shell; checkout always uses the server catalog. */
 export const FALLBACK_PRODUCTS: ProductOfferItem[] = [
   { id: "QR_PDF", name: "QR Code PDF", price: 99900, shipping: 0, total: 99900 },
-  { id: "NFC_STANDEE", name: "NFC + QR Standee", price: 179900, shipping: 8000, total: 187900 },
+  { id: "NFC_STANDEE", name: "NFC + QR Standee", price: 179900, shipping: 10000, total: 189900 },
 ];
 
 export function formatInr(paise: number): string {

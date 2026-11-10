@@ -137,7 +137,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
       productId: product.id, productName: product.name, amount: product.total, shippingAmount: product.shipping,
       mode, buyerEmail: snapshot.buyerEmail, businessDetails: business, shipping: null,
-      termsVersion: "qr-offer-2026-11-india-7-10-days-no-email",
+      termsVersion: "qr-offer-2026-11-india-7-10-days-no-email-v2",
     }).onConflictDoNothing().returning();
     if (!inserted[0]) return createProductOrder(input);
     order = inserted[0];
