@@ -52,6 +52,25 @@ describe("product-offer funnel analytics", () => {
     expect(screen.queryByText("QR Code PDF ₹999")).not.toBeInTheDocument();
   });
 
+  it("puts gallery, quick links, product choices, and Buy now in the requested order", async () => {
+    render(<ProductOffer />);
+
+    const orderedBlocks = [
+      screen.getByTestId("gallery-product"),
+      screen.getByTestId("product-quick-links"),
+      screen.getByTestId("product-choice-group"),
+      screen.getByTestId("button-buy-now"),
+    ];
+
+    for (let index = 0; index < orderedBlocks.length - 1; index += 1) {
+      expect(orderedBlocks[index].compareDocumentPosition(orderedBlocks[index + 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+
+    expect(screen.getByTestId("product-quick-links")).toHaveClass("grid-cols-2");
+    expect(screen.getByTestId("product-choice-group")).toHaveClass("grid-cols-2");
+    await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
+  });
+
   it("tracks format changes and checkout opening with only the product ID", async () => {
     render(<ProductOffer />);
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
