@@ -9,11 +9,29 @@ The general public pricing section and matching Terms copy do not authorize subs
 
 **How to apply:** Keep general marketing CTAs on “Request a Call.” Scope payment and entitlement changes to the agreed product-offer plan and do not begin implementation merely because the plan exists.
 
-The requested products are a Google Reviews QR PDF soft copy at ₹999 (print yourself) and a Google Reviews QR Code NFC Standee at ₹1799, including a free QR PDF.
+The requested products are a Google Reviews QR PDF soft copy at ₹999 (print yourself) and a Google Reviews QR Code NFC Standee at ₹1799, including a free QR PDF. Shipping is ₹80 for the standee only, making its checkout total ₹1879; the PDF total is ₹999. The user specified “No tax for now” and “No Refund once the Order is Confirmed.”
 
-**Why:** These are the user's stated product definitions and one-time prices.
+**Why:** These are the user's stated product definitions, one-time prices and confirmed commercial terms.
 
-**How to apply:** Keep these offers separate from agency subscriptions. Do not infer tax, shipping or lifetime hosting/AI terms from the stated lifetime customer support benefit.
+**How to apply:** Keep these offers separate from agency subscriptions. Show the shipping breakdown and refund terms before payment. Do not infer tax-exempt status from the instruction to add no tax, or treat a no-refund policy as overriding applicable consumer rights.
+
+The one-time purchase includes lifetime hosting and AI with abuse protection, as well as lifetime customer support.
+
+**Why:** The user explicitly confirmed lifetime hosting and AI when asked to distinguish these from lifetime support.
+
+**How to apply:** Preserve abuse safeguards but do not silently apply recurring subscriptions or hidden monthly commercial quotas to these purchases.
+
+Purchased businesses are managed only by the Super Admin and their team, not by buyer dashboards or agency owners. Initially provide only the campaign link; the team later configures and custom-designs the QR code. Do not automatically deliver a QR PDF at purchase.
+
+**Why:** The user stated “Yes only the Super Admin and his Team” and “only send a Campaign link. The team will later configure and custom design a QR Code.”
+
+**How to apply:** Require explicit platform-team authorization rather than granting access to every agency teammate. Keep the campaign URL stable through later QR/NFC configuration and keep fulfilment under the team's control.
+
+Use “Private Feedback Management” rather than “Negative Review Blocker.” Discuss and build order-email automation later; no replacement email provider is approved yet.
+
+**Why:** The user approved the private-feedback label and deferred the email-delivery decision.
+
+**How to apply:** Do not restrict access to Google reviewing by rating, automatically deliver order emails through Clerk or Resend, or represent an email as sent while automation remains deferred.
 
 Operational insights/trends and team access/aggregate analytics are basic features included in both business plans, but not in the Agency base.
 
