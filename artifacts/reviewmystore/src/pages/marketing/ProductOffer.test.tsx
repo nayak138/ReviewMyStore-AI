@@ -71,9 +71,11 @@ describe("product-offer funnel analytics", () => {
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
   });
 
-  it("shows the complete main image without cropping", () => {
+  it("slightly shortens the main image and reverses the gallery order", () => {
     render(<ProductOffer />);
-    expect(screen.getByTestId("img-gallery-0")).toHaveClass("aspect-square", "object-contain");
+    expect(screen.getByTestId("img-gallery-0")).toHaveClass("aspect-[9/8]", "object-fill");
+    expect(screen.getByTestId("img-gallery-0")).toHaveAttribute("alt", "Illustrative standee design for an Indian restaurant");
+    expect(screen.getByTestId("button-gallery-thumb-0")).toHaveAttribute("aria-label", "Show Restaurant design example");
   });
 
   it("tracks format changes and checkout opening with only the product ID", async () => {

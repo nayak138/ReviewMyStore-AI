@@ -44,10 +44,10 @@ const FEATURES = [
 ];
 
 const DESIGN_EXAMPLES = [
-  { src: "/api/storage/public-objects/product-offer/fitzone.webp?inline=true", alt: "Illustrative standee design for a fitness business", label: "Fitness studio" },
-  { src: "/api/storage/public-objects/product-offer/brightsmile.webp?inline=true", alt: "Illustrative standee design for a dental practice", label: "Dental practice" },
-  { src: "/api/storage/public-objects/product-offer/blush-glow.webp?inline=true", alt: "Illustrative standee design for a beauty salon", label: "Beauty salon" },
   { src: "/api/storage/public-objects/product-offer/mirchi-masala.webp?inline=true", alt: "Illustrative standee design for an Indian restaurant", label: "Restaurant" },
+  { src: "/api/storage/public-objects/product-offer/blush-glow.webp?inline=true", alt: "Illustrative standee design for a beauty salon", label: "Beauty salon" },
+  { src: "/api/storage/public-objects/product-offer/brightsmile.webp?inline=true", alt: "Illustrative standee design for a dental practice", label: "Dental practice" },
+  { src: "/api/storage/public-objects/product-offer/fitzone.webp?inline=true", alt: "Illustrative standee design for a fitness business", label: "Fitness studio" },
 ];
 
 const DEMO_URL = "https://5-star.ai/r/1CbS9esanN";
@@ -67,7 +67,7 @@ function ProductGallery() {
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          className="aspect-square w-full object-contain"
+          className="aspect-[9/8] w-full object-fill sm:aspect-square"
           data-testid={`img-gallery-${activeIndex}`}
         />
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-[#171b22]/80 via-[#171b22]/35 to-transparent p-4 pt-12 text-white sm:p-5 sm:pt-16">
