@@ -20,3 +20,9 @@ Manual platform business creation is not proof of a paid lifetime entitlement.
 **Why:** The user required manual administration first, then a separately approved checkout milestone with entitlement creation only after verified payment.
 
 **How to apply:** Do not activate paid benefits simply because a business is platform-managed; attach lifetime purchase access to verified order fulfilment in the checkout milestone.
+
+Treat payment reversals and disputes as manual-review cases until an access-revocation policy is agreed; do not automatically delete a purchased business or its lifetime access.
+
+**Why:** The no-refund sales term does not define what should happen to service access after an actual refund or chargeback. Data deletion and automatic revocation would add an unapproved business policy.
+
+**How to apply:** Surface the payment issue to platform staff, preserve the business and audit history, and obtain an explicit policy before automating reversals of service entitlements.

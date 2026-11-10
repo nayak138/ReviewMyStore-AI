@@ -52,6 +52,12 @@ export const TERMS_META: RouteMeta = {
     "Read the Terms of Service for 5-STAR.AI, the AI-powered Google review platform for local businesses.",
 };
 
+export const PRODUCT_OFFER_META: RouteMeta = {
+  title: "Buy a Google Review QR for Your Shop — 5-STAR.AI",
+  description:
+    "One-time QR Code PDF or NFC + QR standee for Indian local businesses. Our team designs and configures it for you after purchase, with lifetime hosting and support.",
+};
+
 export function blogPostMeta(post: {
   slug: string;
   title: string;
@@ -76,6 +82,7 @@ export function marketingRouteMeta(): Record<string, RouteMeta> {
     "/resources": RESOURCES_META,
     "/privacy": PRIVACY_META,
     "/terms": TERMS_META,
+    "/product-offer": PRODUCT_OFFER_META,
   };
   for (const post of blogPosts) {
     meta[`/blog/${post.slug}`] = blogPostMeta(post);

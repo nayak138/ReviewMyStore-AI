@@ -28,6 +28,7 @@ function marketingRoutes(): string[] {
     "/resources",
     "/privacy",
     "/terms",
+    "/product-offer",
   ];
 }
 

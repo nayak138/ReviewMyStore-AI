@@ -27,6 +27,7 @@ const BlogPost = lazy(() => import("./pages/marketing/BlogPost"));
 const Resources = lazy(() => import("./pages/marketing/Resources"));
 const Privacy = lazy(() => import("./pages/marketing/Privacy"));
 const Terms = lazy(() => import("./pages/marketing/Terms"));
+const ProductOffer = lazy(() => import("./pages/marketing/ProductOffer"));
 const Marketing = lazy(() => import("./pages/Marketing"));
 const RepoLandingPage = lazy(
   () => import("./pages/marketing/repo-landing/RepoLandingPage"),
@@ -169,6 +170,7 @@ function PublicAppRouter() {
         <Route path="/resources" component={Resources} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />
+        <Route path="/product-offer" component={ProductOffer} />
         <Route
           path="/review/:businessSlug/:campaignSlug"
           component={CustomerReview}
@@ -191,6 +193,7 @@ function isPublicRoute(pathname: string): boolean {
     path === "/resources" ||
     path === "/privacy" ||
     path === "/terms" ||
+    path === "/product-offer" ||
     path.startsWith("/review/") ||
     path.startsWith("/r/")
   );

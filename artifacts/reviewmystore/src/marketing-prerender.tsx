@@ -6,6 +6,7 @@ import About from "./pages/marketing/About";
 import Blog from "./pages/marketing/Blog";
 import BlogPost from "./pages/marketing/BlogPost";
 import ContactUs from "./pages/marketing/ContactUs";
+import ProductOffer from "./pages/marketing/ProductOffer";
 import Privacy from "./pages/marketing/Privacy";
 import RepoLandingPage from "./pages/marketing/repo-landing/RepoLandingPage";
 import Resources from "./pages/marketing/Resources";
@@ -24,6 +25,7 @@ export function renderMarketingRoute(route: string): string {
     "/resources": Resources,
     "/privacy": Privacy,
     "/terms": Terms,
+    "/product-offer": ProductOffer,
   } as const;
   const isBlogPost = route.startsWith("/blog/");
   const Page = componentByRoute[route as keyof typeof componentByRoute];

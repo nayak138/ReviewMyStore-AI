@@ -66,6 +66,7 @@ const Analytics = lazy(() => import("@/pages/Analytics"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const AdminLeads = lazy(() => import("@/pages/AdminLeads"));
 const AdminPortal = lazy(() => import("@/pages/AdminPortal"));
+const AdminProductOrders = lazy(() => import("@/pages/AdminProductOrders"));
 const AdminManagedBusinesses = lazy(() => import("@/pages/AdminManagedBusinesses"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
@@ -442,6 +443,7 @@ export function AuthenticatedRoutes() {
         <Route path="/admin/leads" component={AdminLeads} />
         <Route path="/admin/portal" component={AdminPortal} />
         <Route path="/admin/businesses" component={AdminManagedBusinesses} />
+        <Route path="/admin/product-orders" component={AdminProductOrders} />
         <Route component={NotFound} />
       </Switch>
     </Suspense>

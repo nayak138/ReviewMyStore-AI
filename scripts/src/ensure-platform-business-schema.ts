@@ -33,6 +33,31 @@ try {
         FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL
     );
     CREATE INDEX IF NOT EXISTS platform_business_audit_target_idx ON platform_business_audit(target_id);
+    CREATE TABLE IF NOT EXISTS product_orders (
+      id text PRIMARY KEY, request_id text NOT NULL UNIQUE, access_hash text NOT NULL,
+      input_hash text NOT NULL, product_id text NOT NULL, product_name text NOT NULL,
+      amount integer NOT NULL, shipping_amount integer NOT NULL, currency text NOT NULL DEFAULT 'INR',
+      mode text NOT NULL, buyer_email text NOT NULL, payment_email text,
+      business_details jsonb NOT NULL, shipping jsonb, terms_version text NOT NULL,
+      payment_status text NOT NULL DEFAULT 'PENDING', provisioning_status text NOT NULL DEFAULT 'PENDING',
+      fulfilment_status text NOT NULL DEFAULT 'CONFIGURATION_PENDING', fulfilment_notes text NOT NULL DEFAULT '',
+      razorpay_order_id text UNIQUE, payment_id text UNIQUE,
+      business_id text UNIQUE REFERENCES businesses(id) ON DELETE RESTRICT,
+      campaign_id text UNIQUE REFERENCES campaigns(id) ON DELETE RESTRICT,
+      issue text, lease_until timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS product_orders_created_idx ON product_orders(created_at);
+    CREATE TABLE IF NOT EXISTS product_payment_events (
+      id text PRIMARY KEY, body_hash text NOT NULL, processed_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS product_entitlements (
+      business_id text PRIMARY KEY REFERENCES businesses(id) ON DELETE RESTRICT,
+      order_id text NOT NULL UNIQUE REFERENCES product_orders(id) ON DELETE RESTRICT,
+      mode text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE review_generation_reservations
+      ADD COLUMN IF NOT EXISTS organization_quota_debited boolean NOT NULL DEFAULT true;
   `);
   console.log("Platform business schema applied to development.");
 } finally {

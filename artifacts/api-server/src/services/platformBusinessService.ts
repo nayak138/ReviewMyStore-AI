@@ -135,8 +135,15 @@ export async function getManagedBusiness(actorId: string, id: string) {
 
 export async function createManagedBusiness(actorId: string, input: ManagedBusinessCreateInput) {
   await requirePlatformBusinessAccess(actorId);
+  return db.transaction(tx => createPlatformBusinessInTransaction(tx, input, actorId));
+}
+
+/** Internal only: checkout calls this after verifying captured payment. */
+export async function createPlatformBusinessInTransaction(
+  tx: Transaction, input: ManagedBusinessCreateInput, actorId: string | null,
+  allowSeparateBusiness = false,
+) {
   const normalized = normalizeInput(input);
-  return db.transaction(async tx => {
     // Transaction-scoped, released on commit/rollback; serializes admin writes
     // to keep workspace creation, place uniqueness and retry checks atomic.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(5301801)`);
@@ -149,7 +156,7 @@ export async function createManagedBusiness(actorId: string, input: ManagedBusin
       }
       return detail(tx, input.requestId);
     }
-    await checkPlace(tx, organizationId, normalized.business.googlePlaceId);
+    if (!allowSeparateBusiness) await checkPlace(tx, organizationId, normalized.business.googlePlaceId);
     const [business] = await tx.insert(businessesTable).values({
       ...normalized.business,
       id: input.requestId,
@@ -165,7 +172,6 @@ export async function createManagedBusiness(actorId: string, input: ManagedBusin
     await saveKeywords(tx, campaign.id, keywords);
     await tx.insert(platformBusinessAuditTable).values({ actorUserId: actorId, action: "BUSINESS_CREATED", targetId: business.id });
     return detail(tx, business.id);
-  });
 }
 
 export async function updateManagedBusiness(actorId: string, id: string, input: ManagedBusinessSaveInput) {

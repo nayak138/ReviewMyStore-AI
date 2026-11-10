@@ -1,0 +1,74 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import AdminProductOrders from "./AdminProductOrders";
+
+const m = vi.hoisted(() => ({
+  access: { canManageBusinesses: true, canManageStaff: false },
+  orders: [] as unknown[],
+  retry: vi.fn(),
+}));
+
+vi.mock("@clerk/react", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true }) }));
+vi.mock("@/components/layout/app-layout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("@workspace/api-client-react", () => ({
+  getGetManagedBusinessAccessQueryKey: () => ["access"],
+  getListProductOrdersQueryKey: (p?: unknown) => ["orders", p],
+  useGetManagedBusinessAccess: () => ({ data: m.access, isLoading: false, isError: false }),
+  useListProductOrders: () => ({ data: { orders: m.orders, total: m.orders.length, pageSize: 20 }, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }),
+  useUpdateProductFulfilment: () => ({ mutate: vi.fn(), isPending: false }),
+  useRetryProductProvisioning: () => ({ mutate: m.retry, isPending: false }),
+}));
+
+const order = {
+  id: "po_1", productId: "QR_PDF", productName: "QR Code PDF", amount: 99900, shippingAmount: 0, currency: "INR", mode: "LIVE",
+  paymentStatus: "PAID", provisioningStatus: "NEEDS_REVIEW", fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null,
+  message: "Needs review", createdAt: "2025-01-01T00:00:00Z", buyerEmail: "owner@sharmasweets.in", paymentEmail: null,
+  businessDetails: { name: "Sharma Sweets", category: "Sweet shop", phone: "+919829012345" }, shipping: null, businessId: null,
+  campaignId: null, razorpayOrderId: "order_1", paymentId: "pay_1", issue: "DUPLICATE_GOOGLE_PLACE", fulfilmentNotes: "", emailStatus: "DEFERRED",
+};
+
+const renderPage = () =>
+  render(<QueryClientProvider client={new QueryClient()}><AdminProductOrders /></QueryClientProvider>);
+
+describe("AdminProductOrders", () => {
+  beforeEach(() => {
+    m.access = { canManageBusinesses: true, canManageStaff: false };
+    m.orders = [order];
+    m.retry.mockReset();
+  });
+
+  it("denies users without managed-business access", () => {
+    m.access = { canManageBusinesses: false, canManageStaff: false };
+    renderPage();
+    expect(screen.getByTestId("status-access-denied")).toBeInTheDocument();
+  });
+
+  it("shows order details and only a safe retry without staff rights", async () => {
+    renderPage();
+    await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));
+    expect(screen.getByTestId("text-buyer-email-po_1")).toHaveTextContent("owner@sharmasweets.in");
+    expect(screen.queryByTestId("button-separate-business-po_1")).toBeNull();
+    await userEvent.click(screen.getByTestId("button-retry-po_1"));
+    expect(m.retry).toHaveBeenCalledWith({ id: "po_1", data: { allowSeparateBusiness: false } });
+  });
+
+  it("locks fulfilment while a paid order is not provisioned", async () => {
+    renderPage();
+    await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));
+    expect(screen.getByTestId("button-save-fulfilment-po_1")).toBeDisabled();
+    expect(screen.getByTestId("text-fulfilment-locked-po_1")).toHaveTextContent("provisioning is READY");
+  });
+
+  it("requires explicit confirmation for the separate-business override", async () => {
+    m.access = { canManageBusinesses: true, canManageStaff: true };
+    renderPage();
+    await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));
+    await userEvent.click(screen.getByTestId("button-separate-business-po_1"));
+    expect(m.retry).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId("button-confirm-separate-po_1"));
+    expect(m.retry).toHaveBeenCalledWith({ id: "po_1", data: { allowSeparateBusiness: true } });
+  });
+});

@@ -24,6 +24,16 @@ const sections = [
     body: (
       <>
         <p>
+          <strong className="text-foreground">QR product orders.</strong> We collect the
+          buyer email, business and contact details, chosen product and payment references.
+          Standee orders also require a separate delivery name, phone number and postal
+          address. Razorpay processes payment details; we do not collect or store card
+          numbers or payment passwords. We receive payment status and the email supplied
+          with the verified payment. Authorized platform staff use order details for
+          configuration, delivery and support; agency accounts do not receive access.
+          Delivery details may be shared with the delivery provider for fulfilment.
+        </p>
+        <p>
           <strong className="text-foreground">Account information.</strong> When a business signs
           up, we collect a name, email address, and business details such as business name, Google
           Business Profile link, and campaign settings.

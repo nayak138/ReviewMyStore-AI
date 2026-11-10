@@ -7,6 +7,7 @@ import {
   Settings,
   ShieldCheck,
   Building2,
+  PackageCheck,
   LogOut,
   Menu,
   X
@@ -45,6 +46,7 @@ const TEAM_MEMBER_NAV_ITEMS: NavItem[] = [
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { name: "Admin Portal", icon: ShieldCheck, href: "/admin/portal", ready: true },
   { name: "Managed businesses", icon: Building2, href: "/admin/businesses", ready: true },
+  { name: "Product orders", icon: PackageCheck, href: "/admin/product-orders", ready: true },
   { name: "Settings", icon: Settings, href: "/settings", ready: true },
 ];
 
@@ -89,6 +91,7 @@ export function AppLayout({ children, title, businessName }: AppLayoutProps) {
   if (staffCanManage) {
     navItems = [
       { name: "Managed businesses", icon: Building2, href: "/admin/businesses", ready: true },
+      { name: "Product orders", icon: PackageCheck, href: "/admin/product-orders", ready: true },
       ...navItems,
     ];
   }

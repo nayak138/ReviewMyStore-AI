@@ -39,6 +39,116 @@ tags:
   - name: teams
     description: Business teammate invitations, memberships, and permissions
 paths:
+  /v1/product-offer:
+    get:
+      operationId: getProductOffer
+      tags: [products]
+      responses:
+        "200":
+          description: Server prices and checkout availability
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOffer" } } }
+  /v1/product-orders:
+    post:
+      operationId: createProductOrder
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderInput" } } }
+      responses:
+        "200":
+          description: Durable order and Razorpay checkout details
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductCheckout" } } }
+  /v1/product-orders/razorpay/webhook:
+    post:
+      operationId: receiveRazorpayWebhook
+      tags: [products]
+      description: Razorpay only. HMAC-SHA256 over exact raw request bytes; no browser authorization.
+      parameters:
+        - { name: X-Razorpay-Signature, in: header, required: true, schema: { type: string, pattern: "^[a-f0-9]{64}$" } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductWebhookEnvelope" } } }
+      responses:
+        "200":
+          description: Verified event acknowledged
+        "400":
+          description: Invalid signature or payload
+  /v1/product-orders/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: readProductOrder
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductGuestAccess" } } }
+      responses:
+        "200":
+          description: Private confirmation accessible only with the guest credential
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderStatus" } } }
+  /v1/product-orders/{id}/verify:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: verifyProductPayment
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductPaymentInput" } } }
+      responses:
+        "200":
+          description: Server-verified payment and provisioning status
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderStatus" } } }
+  /v1/product-orders/{id}/reconcile:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reconcileProductPayment
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductGuestAccess" } } }
+      responses:
+        "200":
+          description: Recover a missed payment callback without paying again
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderStatus" } } }
+  /v1/admin/product-orders:
+    get:
+      operationId: listProductOrders
+      tags: [admin]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+      responses:
+        "200":
+          description: Platform-team order and fulfilment workspace
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderList" } } }
+  /v1/admin/product-orders/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateProductFulfilment
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductFulfilmentInput" } } }
+      responses:
+        "200":
+          description: Saved manual fulfilment
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminProductOrder" } } }
+  /v1/admin/product-orders/{id}/retry:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: retryProductProvisioning
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductProvisioningInput" } } }
+      responses:
+        "200":
+          description: Reconciled payment and retried provisioning without another charge
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminProductOrder" } } }
   /v1/admin/managed-business-access:
     get:
       operationId: getManagedBusinessAccess
@@ -4120,6 +4230,126 @@ components:
       properties:
         canManageBusinesses: { type: boolean }
         canManageStaff: { type: boolean }
+    ProductOfferItem:
+      type: object
+      required: [id, name, price, shipping, total]
+      properties:
+        id: { type: string, enum: [QR_PDF, NFC_STANDEE] }
+        name: { type: string }
+        price: { type: integer }
+        shipping: { type: integer }
+        total: { type: integer }
+    ProductWebhookEnvelope:
+      type: object
+      required: [event, payload]
+      properties:
+        event: { type: string, maxLength: 100 }
+        payload: { type: object, additionalProperties: true }
+    ProductOffer:
+      type: object
+      required: [products, currency, checkoutEnabled, mode, message, shippingArea, deliveryEstimate]
+      properties:
+        products: { type: array, items: { $ref: "#/components/schemas/ProductOfferItem" } }
+        currency: { type: string, enum: [INR] }
+        checkoutEnabled: { type: boolean }
+        mode: { type: string, enum: [TEST, LIVE, UNAVAILABLE] }
+        message: { type: string }
+        shippingArea: { type: string }
+        deliveryEstimate: { type: string }
+    ProductShipping:
+      type: object
+      required: [recipient, phone, line1, city, state, postalCode, country]
+      properties:
+        recipient: { type: string, minLength: 1, maxLength: 120 }
+        phone: { type: string, minLength: 7, maxLength: 30 }
+        line1: { type: string, minLength: 5, maxLength: 250 }
+        line2: { type: string, maxLength: 250 }
+        city: { type: string, minLength: 1, maxLength: 100 }
+        state: { type: string, minLength: 1, maxLength: 100 }
+        postalCode: { type: string, pattern: "^[1-9][0-9]{5}$" }
+        country: { type: string, enum: [IN] }
+    ProductGuestAccess:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+    ProductOrderInput:
+      type: object
+      required: [requestId, accessToken, productId, buyerEmail, business, acceptedTerms]
+      properties:
+        requestId: { type: string, format: uuid }
+        accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+        productId: { type: string, enum: [QR_PDF, NFC_STANDEE] }
+        buyerEmail: { type: string, format: email, maxLength: 254 }
+        business: { $ref: "#/components/schemas/ManagedBusinessFields" }
+        shipping: { $ref: "#/components/schemas/ProductShipping" }
+        acceptedTerms: { type: boolean, enum: [true] }
+    ProductPaymentInput:
+      type: object
+      required: [accessToken, razorpayOrderId, razorpayPaymentId, razorpaySignature]
+      properties:
+        accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+        razorpayOrderId: { type: string, pattern: "^order_[a-zA-Z0-9]+$", maxLength: 100 }
+        razorpayPaymentId: { type: string, pattern: "^pay_[a-zA-Z0-9]+$", maxLength: 100 }
+        razorpaySignature: { type: string, pattern: "^[a-f0-9]{64}$" }
+    ProductOrderStatus:
+      type: object
+      required: [id, productId, productName, amount, shippingAmount, currency, mode, paymentStatus, provisioningStatus, fulfilmentStatus, reviewPath, message, createdAt]
+      properties:
+        id: { type: string }
+        productId: { type: string, enum: [QR_PDF, NFC_STANDEE] }
+        productName: { type: string }
+        amount: { type: integer }
+        shippingAmount: { type: integer }
+        currency: { type: string }
+        mode: { type: string, enum: [TEST, LIVE] }
+        paymentStatus: { type: string, enum: [PENDING, AUTHORIZED, PAID, FAILED, REFUNDED, REVIEW_REQUIRED] }
+        provisioningStatus: { type: string, enum: [PENDING, READY, NEEDS_REVIEW] }
+        fulfilmentStatus: { type: string, enum: [CONFIGURATION_PENDING, CONFIGURING, READY_TO_DELIVER, SHIPPED, COMPLETED] }
+        reviewPath: { type: [string, "null"] }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+    ProductCheckout:
+      type: object
+      required: [order, keyId, razorpayOrderId]
+      properties:
+        order: { $ref: "#/components/schemas/ProductOrderStatus" }
+        keyId: { type: string }
+        razorpayOrderId: { type: string }
+    AdminProductOrder:
+      allOf:
+        - $ref: "#/components/schemas/ProductOrderStatus"
+        - type: object
+          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, emailStatus]
+          properties:
+            buyerEmail: { type: string }
+            paymentEmail: { type: [string, "null"] }
+            businessDetails: { $ref: "#/components/schemas/ManagedBusinessFields" }
+            shipping: { anyOf: [{ $ref: "#/components/schemas/ProductShipping" }, { type: "null" }] }
+            businessId: { type: [string, "null"] }
+            campaignId: { type: [string, "null"] }
+            razorpayOrderId: { type: [string, "null"] }
+            paymentId: { type: [string, "null"] }
+            issue: { type: [string, "null"] }
+            fulfilmentNotes: { type: string }
+            emailStatus: { type: string, enum: [DEFERRED] }
+    ProductOrderList:
+      type: object
+      required: [orders, total, pageSize]
+      properties:
+        orders: { type: array, items: { $ref: "#/components/schemas/AdminProductOrder" } }
+        total: { type: integer }
+        pageSize: { type: integer }
+    ProductFulfilmentInput:
+      type: object
+      required: [fulfilmentStatus, fulfilmentNotes]
+      properties:
+        fulfilmentStatus: { type: string, enum: [CONFIGURATION_PENDING, CONFIGURING, READY_TO_DELIVER, SHIPPED, COMPLETED] }
+        fulfilmentNotes: { type: string, maxLength: 2000 }
+    ProductProvisioningInput:
+      type: object
+      properties:
+        allowSeparateBusiness: { type: boolean, default: false }
     ManagedBusinessFields:
       type: object
       required: [name, category, phone]

@@ -8,6 +8,589 @@
 import * as zod from 'zod';
 
 
+export const GetProductOfferResponse = zod.object({
+  "products": zod.array(zod.object({
+  "id": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "name": zod.string(),
+  "price": zod.int(),
+  "shipping": zod.int(),
+  "total": zod.int()
+})),
+  "currency": zod.enum(['INR']),
+  "checkoutEnabled": zod.boolean(),
+  "mode": zod.enum(['TEST', 'LIVE', 'UNAVAILABLE']),
+  "message": zod.string(),
+  "shippingArea": zod.string(),
+  "deliveryEstimate": zod.string()
+})
+
+
+export const createProductOrderBodyAccessTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+export const createProductOrderBodyBuyerEmailMax = 254;
+
+export const createProductOrderBodyBusinessNameMax = 200;
+
+export const createProductOrderBodyBusinessCategoryMax = 120;
+
+export const createProductOrderBodyBusinessPhoneMin = 7;
+export const createProductOrderBodyBusinessPhoneMax = 32;
+
+export const createProductOrderBodyBusinessGooglePlaceIdMax = 300;
+
+export const createProductOrderBodyBusinessAddressMax = 1000;
+
+export const createProductOrderBodyBusinessWebsiteMax = 2000;
+
+export const createProductOrderBodyBusinessInstagramUrlMax = 2000;
+
+export const createProductOrderBodyBusinessFacebookUrlMax = 2000;
+
+export const createProductOrderBodyBusinessWhatsappNumberMax = 32;
+
+export const createProductOrderBodyBusinessLatitudeMin = -90;
+export const createProductOrderBodyBusinessLatitudeMax = 90;
+
+export const createProductOrderBodyBusinessLongitudeMin = -180;
+export const createProductOrderBodyBusinessLongitudeMax = 180;
+
+export const createProductOrderBodyBusinessGoogleRatingMin = 0;
+export const createProductOrderBodyBusinessGoogleRatingMax = 5;
+
+export const createProductOrderBodyBusinessGoogleReviewCountMin = 0;
+export const createProductOrderBodyBusinessGoogleReviewCountMax = 2147483647;
+
+export const createProductOrderBodyShippingRecipientMax = 120;
+
+export const createProductOrderBodyShippingPhoneMin = 7;
+export const createProductOrderBodyShippingPhoneMax = 30;
+
+export const createProductOrderBodyShippingLine1Min = 5;
+export const createProductOrderBodyShippingLine1Max = 250;
+
+export const createProductOrderBodyShippingLine2Max = 250;
+
+export const createProductOrderBodyShippingCityMax = 100;
+
+export const createProductOrderBodyShippingStateMax = 100;
+
+export const createProductOrderBodyShippingPostalCodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+
+
+export const CreateProductOrderBody = zod.object({
+  "requestId": zod.uuid(),
+  "accessToken": zod.string().regex(createProductOrderBodyAccessTokenRegExp),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "buyerEmail": zod.email().max(createProductOrderBodyBuyerEmailMax),
+  "business": zod.object({
+  "name": zod.string().min(1).max(createProductOrderBodyBusinessNameMax),
+  "category": zod.string().min(1).max(createProductOrderBodyBusinessCategoryMax),
+  "phone": zod.string().min(createProductOrderBodyBusinessPhoneMin).max(createProductOrderBodyBusinessPhoneMax),
+  "googlePlaceId": zod.string().max(createProductOrderBodyBusinessGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(createProductOrderBodyBusinessAddressMax).nullish(),
+  "website": zod.string().max(createProductOrderBodyBusinessWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(createProductOrderBodyBusinessInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(createProductOrderBodyBusinessFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(createProductOrderBodyBusinessWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(createProductOrderBodyBusinessLatitudeMin).max(createProductOrderBodyBusinessLatitudeMax).nullish(),
+  "longitude": zod.number().min(createProductOrderBodyBusinessLongitudeMin).max(createProductOrderBodyBusinessLongitudeMax).nullish(),
+  "googleRating": zod.number().min(createProductOrderBodyBusinessGoogleRatingMin).max(createProductOrderBodyBusinessGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(createProductOrderBodyBusinessGoogleReviewCountMin).max(createProductOrderBodyBusinessGoogleReviewCountMax).nullish(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
+}),
+  "shipping": zod.object({
+  "recipient": zod.string().min(1).max(createProductOrderBodyShippingRecipientMax),
+  "phone": zod.string().min(createProductOrderBodyShippingPhoneMin).max(createProductOrderBodyShippingPhoneMax),
+  "line1": zod.string().min(createProductOrderBodyShippingLine1Min).max(createProductOrderBodyShippingLine1Max),
+  "line2": zod.string().max(createProductOrderBodyShippingLine2Max).optional(),
+  "city": zod.string().min(1).max(createProductOrderBodyShippingCityMax),
+  "state": zod.string().min(1).max(createProductOrderBodyShippingStateMax),
+  "postalCode": zod.string().regex(createProductOrderBodyShippingPostalCodeRegExp),
+  "country": zod.enum(['IN'])
+}).optional(),
+  "acceptedTerms": zod.literal(true)
+})
+
+export const CreateProductOrderResponse = zod.object({
+  "order": zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "keyId": zod.string(),
+  "razorpayOrderId": zod.string()
+})
+
+
+/**
+ * Razorpay only. HMAC-SHA256 over exact raw request bytes; no browser authorization.
+ */
+export const receiveRazorpayWebhookHeaderXRazorpaySignatureRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const ReceiveRazorpayWebhookHeader = zod.object({
+  "X-Razorpay-Signature": zod.string().regex(receiveRazorpayWebhookHeaderXRazorpaySignatureRegExp)
+})
+
+export const receiveRazorpayWebhookBodyEventMax = 100;
+
+
+
+export const ReceiveRazorpayWebhookBody = zod.object({
+  "event": zod.string().max(receiveRazorpayWebhookBodyEventMax),
+  "payload": zod.record(zod.string(), zod.unknown())
+})
+
+export const ReceiveRazorpayWebhookResponse = zod.unknown()
+
+
+export const ReadProductOrderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const readProductOrderBodyAccessTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const ReadProductOrderBody = zod.object({
+  "accessToken": zod.string().regex(readProductOrderBodyAccessTokenRegExp)
+})
+
+export const ReadProductOrderResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const VerifyProductPaymentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const verifyProductPaymentBodyAccessTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+export const verifyProductPaymentBodyRazorpayOrderIdMax = 100;
+
+
+export const verifyProductPaymentBodyRazorpayOrderIdRegExp = new RegExp('^order_[a-zA-Z0-9]+$');
+export const verifyProductPaymentBodyRazorpayPaymentIdMax = 100;
+
+
+export const verifyProductPaymentBodyRazorpayPaymentIdRegExp = new RegExp('^pay_[a-zA-Z0-9]+$');
+export const verifyProductPaymentBodyRazorpaySignatureRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const VerifyProductPaymentBody = zod.object({
+  "accessToken": zod.string().regex(verifyProductPaymentBodyAccessTokenRegExp),
+  "razorpayOrderId": zod.string().max(verifyProductPaymentBodyRazorpayOrderIdMax).regex(verifyProductPaymentBodyRazorpayOrderIdRegExp),
+  "razorpayPaymentId": zod.string().max(verifyProductPaymentBodyRazorpayPaymentIdMax).regex(verifyProductPaymentBodyRazorpayPaymentIdRegExp),
+  "razorpaySignature": zod.string().regex(verifyProductPaymentBodyRazorpaySignatureRegExp)
+})
+
+export const VerifyProductPaymentResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const ReconcileProductPaymentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const reconcileProductPaymentBodyAccessTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const ReconcileProductPaymentBody = zod.object({
+  "accessToken": zod.string().regex(reconcileProductPaymentBodyAccessTokenRegExp)
+})
+
+export const ReconcileProductPaymentResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const listProductOrdersQueryPageDefault = 1;
+export const listProductOrdersQueryPageMax = 100000;
+
+export const listProductOrdersQuerySearchMax = 120;
+
+
+
+export const ListProductOrdersQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(listProductOrdersQueryPageMax).default(listProductOrdersQueryPageDefault),
+  "search": zod.coerce.string().max(listProductOrdersQuerySearchMax).optional()
+})
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsNameMax = 200;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsCategoryMax = 120;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsPhoneMin = 7;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsPhoneMax = 32;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGooglePlaceIdMax = 300;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsAddressMax = 1000;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsWebsiteMax = 2000;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsInstagramUrlMax = 2000;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsFacebookUrlMax = 2000;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsWhatsappNumberMax = 32;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsLatitudeMin = -90;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsLatitudeMax = 90;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsLongitudeMin = -180;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsLongitudeMax = 180;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleRatingMin = 0;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleRatingMax = 5;
+
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleReviewCountMin = 0;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleReviewCountMax = 2147483647;
+
+export const listProductOrdersResponseOrdersItemTwoShippingOneRecipientMax = 120;
+
+export const listProductOrdersResponseOrdersItemTwoShippingOnePhoneMin = 7;
+export const listProductOrdersResponseOrdersItemTwoShippingOnePhoneMax = 30;
+
+export const listProductOrdersResponseOrdersItemTwoShippingOneLine1Min = 5;
+export const listProductOrdersResponseOrdersItemTwoShippingOneLine1Max = 250;
+
+export const listProductOrdersResponseOrdersItemTwoShippingOneLine2Max = 250;
+
+export const listProductOrdersResponseOrdersItemTwoShippingOneCityMax = 100;
+
+export const listProductOrdersResponseOrdersItemTwoShippingOneStateMax = 100;
+
+export const listProductOrdersResponseOrdersItemTwoShippingOnePostalCodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+
+
+export const ListProductOrdersResponse = zod.object({
+  "orders": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "buyerEmail": zod.string(),
+  "paymentEmail": zod.string().nullable(),
+  "businessDetails": zod.object({
+  "name": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsNameMax),
+  "category": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsCategoryMax),
+  "phone": zod.string().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsPhoneMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsPhoneMax),
+  "googlePlaceId": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsAddressMax).nullish(),
+  "website": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsLatitudeMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsLatitudeMax).nullish(),
+  "longitude": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsLongitudeMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsLongitudeMax).nullish(),
+  "googleRating": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleRatingMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleReviewCountMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleReviewCountMax).nullish(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
+}),
+  "shipping": zod.union([zod.object({
+  "recipient": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoShippingOneRecipientMax),
+  "phone": zod.string().min(listProductOrdersResponseOrdersItemTwoShippingOnePhoneMin).max(listProductOrdersResponseOrdersItemTwoShippingOnePhoneMax),
+  "line1": zod.string().min(listProductOrdersResponseOrdersItemTwoShippingOneLine1Min).max(listProductOrdersResponseOrdersItemTwoShippingOneLine1Max),
+  "line2": zod.string().max(listProductOrdersResponseOrdersItemTwoShippingOneLine2Max).optional(),
+  "city": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoShippingOneCityMax),
+  "state": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoShippingOneStateMax),
+  "postalCode": zod.string().regex(listProductOrdersResponseOrdersItemTwoShippingOnePostalCodeRegExp),
+  "country": zod.enum(['IN'])
+}),zod.null()]),
+  "businessId": zod.string().nullable(),
+  "campaignId": zod.string().nullable(),
+  "razorpayOrderId": zod.string().nullable(),
+  "paymentId": zod.string().nullable(),
+  "issue": zod.string().nullable(),
+  "fulfilmentNotes": zod.string(),
+  "emailStatus": zod.enum(['DEFERRED'])
+}))),
+  "total": zod.int(),
+  "pageSize": zod.int()
+})
+
+
+export const UpdateProductFulfilmentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const updateProductFulfilmentBodyFulfilmentNotesMax = 2000;
+
+
+
+export const UpdateProductFulfilmentBody = zod.object({
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "fulfilmentNotes": zod.string().max(updateProductFulfilmentBodyFulfilmentNotesMax)
+})
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsNameMax = 200;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsCategoryMax = 120;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsPhoneMin = 7;
+export const updateProductFulfilmentResponseTwoBusinessDetailsPhoneMax = 32;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsGooglePlaceIdMax = 300;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsAddressMax = 1000;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsWebsiteMax = 2000;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsInstagramUrlMax = 2000;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsFacebookUrlMax = 2000;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsWhatsappNumberMax = 32;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsLatitudeMin = -90;
+export const updateProductFulfilmentResponseTwoBusinessDetailsLatitudeMax = 90;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsLongitudeMin = -180;
+export const updateProductFulfilmentResponseTwoBusinessDetailsLongitudeMax = 180;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsGoogleRatingMin = 0;
+export const updateProductFulfilmentResponseTwoBusinessDetailsGoogleRatingMax = 5;
+
+export const updateProductFulfilmentResponseTwoBusinessDetailsGoogleReviewCountMin = 0;
+export const updateProductFulfilmentResponseTwoBusinessDetailsGoogleReviewCountMax = 2147483647;
+
+export const updateProductFulfilmentResponseTwoShippingOneRecipientMax = 120;
+
+export const updateProductFulfilmentResponseTwoShippingOnePhoneMin = 7;
+export const updateProductFulfilmentResponseTwoShippingOnePhoneMax = 30;
+
+export const updateProductFulfilmentResponseTwoShippingOneLine1Min = 5;
+export const updateProductFulfilmentResponseTwoShippingOneLine1Max = 250;
+
+export const updateProductFulfilmentResponseTwoShippingOneLine2Max = 250;
+
+export const updateProductFulfilmentResponseTwoShippingOneCityMax = 100;
+
+export const updateProductFulfilmentResponseTwoShippingOneStateMax = 100;
+
+export const updateProductFulfilmentResponseTwoShippingOnePostalCodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+
+
+export const UpdateProductFulfilmentResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "buyerEmail": zod.string(),
+  "paymentEmail": zod.string().nullable(),
+  "businessDetails": zod.object({
+  "name": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsNameMax),
+  "category": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsCategoryMax),
+  "phone": zod.string().min(updateProductFulfilmentResponseTwoBusinessDetailsPhoneMin).max(updateProductFulfilmentResponseTwoBusinessDetailsPhoneMax),
+  "googlePlaceId": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsAddressMax).nullish(),
+  "website": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsLatitudeMin).max(updateProductFulfilmentResponseTwoBusinessDetailsLatitudeMax).nullish(),
+  "longitude": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsLongitudeMin).max(updateProductFulfilmentResponseTwoBusinessDetailsLongitudeMax).nullish(),
+  "googleRating": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsGoogleRatingMin).max(updateProductFulfilmentResponseTwoBusinessDetailsGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(updateProductFulfilmentResponseTwoBusinessDetailsGoogleReviewCountMin).max(updateProductFulfilmentResponseTwoBusinessDetailsGoogleReviewCountMax).nullish(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
+}),
+  "shipping": zod.union([zod.object({
+  "recipient": zod.string().min(1).max(updateProductFulfilmentResponseTwoShippingOneRecipientMax),
+  "phone": zod.string().min(updateProductFulfilmentResponseTwoShippingOnePhoneMin).max(updateProductFulfilmentResponseTwoShippingOnePhoneMax),
+  "line1": zod.string().min(updateProductFulfilmentResponseTwoShippingOneLine1Min).max(updateProductFulfilmentResponseTwoShippingOneLine1Max),
+  "line2": zod.string().max(updateProductFulfilmentResponseTwoShippingOneLine2Max).optional(),
+  "city": zod.string().min(1).max(updateProductFulfilmentResponseTwoShippingOneCityMax),
+  "state": zod.string().min(1).max(updateProductFulfilmentResponseTwoShippingOneStateMax),
+  "postalCode": zod.string().regex(updateProductFulfilmentResponseTwoShippingOnePostalCodeRegExp),
+  "country": zod.enum(['IN'])
+}),zod.null()]),
+  "businessId": zod.string().nullable(),
+  "campaignId": zod.string().nullable(),
+  "razorpayOrderId": zod.string().nullable(),
+  "paymentId": zod.string().nullable(),
+  "issue": zod.string().nullable(),
+  "fulfilmentNotes": zod.string(),
+  "emailStatus": zod.enum(['DEFERRED'])
+}))
+
+
+export const RetryProductProvisioningParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const retryProductProvisioningBodyAllowSeparateBusinessDefault = false;
+
+export const RetryProductProvisioningBody = zod.object({
+  "allowSeparateBusiness": zod.boolean().default(retryProductProvisioningBodyAllowSeparateBusinessDefault)
+})
+
+export const retryProductProvisioningResponseTwoBusinessDetailsNameMax = 200;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsCategoryMax = 120;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsPhoneMin = 7;
+export const retryProductProvisioningResponseTwoBusinessDetailsPhoneMax = 32;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsGooglePlaceIdMax = 300;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsAddressMax = 1000;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsWebsiteMax = 2000;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsInstagramUrlMax = 2000;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsFacebookUrlMax = 2000;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsWhatsappNumberMax = 32;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsLatitudeMin = -90;
+export const retryProductProvisioningResponseTwoBusinessDetailsLatitudeMax = 90;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsLongitudeMin = -180;
+export const retryProductProvisioningResponseTwoBusinessDetailsLongitudeMax = 180;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsGoogleRatingMin = 0;
+export const retryProductProvisioningResponseTwoBusinessDetailsGoogleRatingMax = 5;
+
+export const retryProductProvisioningResponseTwoBusinessDetailsGoogleReviewCountMin = 0;
+export const retryProductProvisioningResponseTwoBusinessDetailsGoogleReviewCountMax = 2147483647;
+
+export const retryProductProvisioningResponseTwoShippingOneRecipientMax = 120;
+
+export const retryProductProvisioningResponseTwoShippingOnePhoneMin = 7;
+export const retryProductProvisioningResponseTwoShippingOnePhoneMax = 30;
+
+export const retryProductProvisioningResponseTwoShippingOneLine1Min = 5;
+export const retryProductProvisioningResponseTwoShippingOneLine1Max = 250;
+
+export const retryProductProvisioningResponseTwoShippingOneLine2Max = 250;
+
+export const retryProductProvisioningResponseTwoShippingOneCityMax = 100;
+
+export const retryProductProvisioningResponseTwoShippingOneStateMax = 100;
+
+export const retryProductProvisioningResponseTwoShippingOnePostalCodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+
+
+export const RetryProductProvisioningResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "buyerEmail": zod.string(),
+  "paymentEmail": zod.string().nullable(),
+  "businessDetails": zod.object({
+  "name": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsNameMax),
+  "category": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsCategoryMax),
+  "phone": zod.string().min(retryProductProvisioningResponseTwoBusinessDetailsPhoneMin).max(retryProductProvisioningResponseTwoBusinessDetailsPhoneMax),
+  "googlePlaceId": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsAddressMax).nullish(),
+  "website": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsLatitudeMin).max(retryProductProvisioningResponseTwoBusinessDetailsLatitudeMax).nullish(),
+  "longitude": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsLongitudeMin).max(retryProductProvisioningResponseTwoBusinessDetailsLongitudeMax).nullish(),
+  "googleRating": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsGoogleRatingMin).max(retryProductProvisioningResponseTwoBusinessDetailsGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(retryProductProvisioningResponseTwoBusinessDetailsGoogleReviewCountMin).max(retryProductProvisioningResponseTwoBusinessDetailsGoogleReviewCountMax).nullish(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
+}),
+  "shipping": zod.union([zod.object({
+  "recipient": zod.string().min(1).max(retryProductProvisioningResponseTwoShippingOneRecipientMax),
+  "phone": zod.string().min(retryProductProvisioningResponseTwoShippingOnePhoneMin).max(retryProductProvisioningResponseTwoShippingOnePhoneMax),
+  "line1": zod.string().min(retryProductProvisioningResponseTwoShippingOneLine1Min).max(retryProductProvisioningResponseTwoShippingOneLine1Max),
+  "line2": zod.string().max(retryProductProvisioningResponseTwoShippingOneLine2Max).optional(),
+  "city": zod.string().min(1).max(retryProductProvisioningResponseTwoShippingOneCityMax),
+  "state": zod.string().min(1).max(retryProductProvisioningResponseTwoShippingOneStateMax),
+  "postalCode": zod.string().regex(retryProductProvisioningResponseTwoShippingOnePostalCodeRegExp),
+  "country": zod.enum(['IN'])
+}),zod.null()]),
+  "businessId": zod.string().nullable(),
+  "campaignId": zod.string().nullable(),
+  "razorpayOrderId": zod.string().nullable(),
+  "paymentId": zod.string().nullable(),
+  "issue": zod.string().nullable(),
+  "fulfilmentNotes": zod.string(),
+  "emailStatus": zod.enum(['DEFERRED'])
+}))
+
+
 export const GetManagedBusinessAccessResponse = zod.object({
   "canManageBusinesses": zod.boolean(),
   "canManageStaff": zod.boolean()

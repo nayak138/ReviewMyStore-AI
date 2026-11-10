@@ -1,0 +1,333 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  getGetPlaceDetailsQueryKey,
+  useGetPlaceDetails,
+  type PlaceAutocompleteSuggestion,
+  type ProductOfferItem,
+} from "@workspace/api-client-react";
+import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin, PencilLine, Truck } from "lucide-react";
+import { BusinessSearch } from "@/components/business-search";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import {
+  applyPlace,
+  formatInr,
+  missingFromPlace,
+  type CheckoutDraft,
+  type FieldErrors,
+  type ProductId,
+} from "./offer-model";
+
+type Step = "lookup" | "details";
+
+interface CheckoutDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  product: ProductOfferItem;
+  draft: CheckoutDraft;
+  setDraft: (updater: (d: CheckoutDraft) => CheckoutDraft) => void;
+  errors: FieldErrors;
+  submitting: boolean;
+  submitLabel: string;
+  submitError: string | null;
+  checkoutEnabled: boolean;
+  onSubmit: (acceptedTerms: boolean) => void;
+}
+
+export const EXAMPLE_QUERY = "Sharma Sweets, Jaipur";
+
+function Field({
+  id,
+  label,
+  error,
+  hint,
+  optional,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  hint?: string;
+  optional?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="flex items-baseline justify-between gap-2 text-xs font-semibold text-foreground">
+        <span>{label}</span>
+        {optional && <span className="font-normal text-muted-foreground">Optional</span>}
+      </Label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="text-xs font-medium text-destructive" data-testid={`error-${id}`}>{error}</p>
+      ) : hint ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function CheckoutDialog({
+  open,
+  onOpenChange,
+  product,
+  draft,
+  setDraft,
+  errors,
+  submitting,
+  submitLabel,
+  submitError,
+  checkoutEnabled,
+  onSubmit,
+}: CheckoutDialogProps) {
+  const uid = useId();
+  const [step, setStep] = useState<Step>(draft.business.name ? "details" : "lookup");
+  const [query, setQuery] = useState("");
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const [missing, setMissing] = useState<string[]>([]);
+  const [accepted, setAccepted] = useState(false);
+  const appliedRef = useRef<string | null>(null);
+  const isStandee = product.id === ("NFC_STANDEE" satisfies ProductId);
+
+  const place = useGetPlaceDetails(placeId ?? "", {
+    query: { enabled: !!placeId, queryKey: getGetPlaceDetailsQueryKey(placeId ?? ""), retry: false },
+  });
+
+  useEffect(() => {
+    if (place.data && placeId && appliedRef.current !== placeId) {
+      appliedRef.current = placeId;
+      const data = place.data;
+      setDraft((d) => ({ ...d, business: applyPlace(d.business, data) }));
+      setMissing(missingFromPlace(data));
+      setStep("details");
+    }
+  }, [place.data, placeId, setDraft]);
+
+  const onSelect = (s: PlaceAutocompleteSuggestion) => {
+    appliedRef.current = null;
+    setPlaceId(s.placeId);
+  };
+
+  const setBiz = (key: keyof CheckoutDraft["business"], value: string) =>
+    setDraft((d) => ({ ...d, business: { ...d.business, [key]: value } }));
+  const setShip = (key: keyof CheckoutDraft["shipping"], value: string) =>
+    setDraft((d) => ({ ...d, shipping: { ...d.shipping, [key]: value } }));
+
+  const input = (
+    id: string,
+    value: string,
+    onChange: (v: string) => void,
+    props: Partial<React.ComponentProps<typeof Input>> = {},
+  ) => (
+    <Input
+      id={`${uid}-${id}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-invalid={!!errors[id]}
+      aria-describedby={errors[id] ? `${uid}-${id}-error` : undefined}
+      className={cn("h-11 bg-card", errors[id] && "border-destructive")}
+      data-testid={`input-${id.replace(".", "-")}`}
+      {...props}
+    />
+  );
+  const f = (id: string) => `${uid}-${id}`;
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !submitting && onOpenChange(o)}>
+      <DialogContent
+        className="flex max-h-[100dvh] w-full max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[92dvh] sm:rounded-2xl"
+        onCloseAutoFocus={(e) => {
+          // While handing off to Razorpay, don't pull focus back onto the page.
+          if (submitting) e.preventDefault();
+        }}
+        data-testid="dialog-checkout"
+      >
+        <DialogHeader className="border-b border-border bg-card px-5 pb-4 pt-5 text-left sm:px-7">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+            {step === "lookup" ? "Step 1 of 2 · Find your business" : "Step 2 of 2 · Details and payment"}
+          </p>
+          <DialogTitle className="font-display text-2xl font-semibold tracking-tight">
+            {step === "lookup" ? "Which shop is this for?" : "Check your details"}
+          </DialogTitle>
+          <DialogDescription className="text-sm text-muted-foreground">
+            {product.name} · <span className="font-semibold text-foreground">{formatInr(product.total)}</span> one-time
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+          {step === "lookup" ? (
+            <div className="space-y-5" data-testid="step-lookup">
+              <p className="text-sm text-muted-foreground">
+                Search Google for your business. We copy the name, category, phone and address so you only fix what is missing.
+              </p>
+              <BusinessSearch
+                value={query}
+                onQueryChange={setQuery}
+                openOnValueChange
+                autoFocus
+                onSelect={onSelect}
+                placeholder="Business name and city"
+                inputClassName="h-12 text-base"
+              />
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span>Example:</span>
+                <button
+                  type="button"
+                  onClick={() => setQuery(EXAMPLE_QUERY)}
+                  className="rounded-full border border-border bg-card px-3 py-1 font-medium text-foreground transition hover:border-primary/50 hover:text-primary"
+                  data-testid="button-example-query"
+                >
+                  {EXAMPLE_QUERY}
+                </button>
+              </div>
+              {place.isFetching && (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading business details from Google...
+                </p>
+              )}
+              {place.isError && (
+                <p className="flex items-center gap-2 text-sm text-destructive" role="alert">
+                  <AlertCircle className="h-4 w-4" /> Google details could not load. Pick again or enter details yourself.
+                </p>
+              )}
+              <div className="rounded-xl border border-dashed border-border bg-muted/40 p-4">
+                <p className="text-sm font-medium text-foreground">Not on Google Maps yet?</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">That is fine. Type the details in and our team takes it from there.</p>
+                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setStep("details")} data-testid="button-enter-manually">
+                  <PencilLine className="mr-1.5 h-3.5 w-3.5" /> Enter details manually
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form
+              id={`${uid}-form`}
+              className="space-y-7"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!submitting) onSubmit(accepted);
+              }}
+              data-testid="step-details"
+            >
+              {draft.business.googlePlaceId ? (
+                <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/20 bg-primary/[0.06] p-3.5">
+                  <p className="flex min-w-0 items-start gap-2 text-sm">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-foreground">{draft.business.name || "Selected place"}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{draft.business.address || "No address from Google"}</span>
+                    </span>
+                  </p>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setStep("lookup")} data-testid="button-change-place">Change</Button>
+                </div>
+              ) : (
+                <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => setStep("lookup")} data-testid="button-back-lookup">
+                  <ArrowLeft className="mr-1.5 h-4 w-4" /> Search Google instead
+                </Button>
+              )}
+              {missing.length > 0 && (
+                <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground" role="status" data-testid="text-missing-from-google">
+                  Google did not list a {missing.join(", ")} for this place. Please fill {missing.length === 1 ? "it" : "them"} in below.
+                </p>
+              )}
+
+              <section className="space-y-4">
+                <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field id={f("name")} label="Business name" error={errors.name}>{input("name", draft.business.name, (v) => setBiz("name", v), { autoComplete: "organization" })}</Field>
+                  <Field id={f("category")} label="Category" error={errors.category} hint="For example: Sweet shop, Salon, Clinic">{input("category", draft.business.category, (v) => setBiz("category", v))}</Field>
+                  <Field id={f("phone")} label="Business phone" error={errors.phone}>{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
+                  <Field id={f("buyerEmail")} label="Your email" error={errors.buyerEmail} hint="For the payment receipt and our team to reach you.">{input("buyerEmail", draft.buyerEmail, (v) => setDraft((d) => ({ ...d, buyerEmail: v })), { type: "email", inputMode: "email", autoComplete: "email" })}</Field>
+                </div>
+                <Field id={f("address")} label="Business address" optional>{input("address", draft.business.address, (v) => setBiz("address", v), { autoComplete: "street-address" })}</Field>
+              </section>
+
+              <section className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Links for your digital card</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">Google does not share email or social profiles. Add any you want customers to see.</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field id={f("website")} label="Website" optional error={errors.website}>{input("website", draft.business.website, (v) => setBiz("website", v), { inputMode: "url", placeholder: "https://" })}</Field>
+                  <Field id={f("whatsappNumber")} label="WhatsApp" optional error={errors.whatsappNumber}>{input("whatsappNumber", draft.business.whatsappNumber, (v) => setBiz("whatsappNumber", v), { type: "tel", inputMode: "tel", placeholder: "+91 98290 12345" })}</Field>
+                  <Field id={f("instagramUrl")} label="Instagram" optional error={errors.instagramUrl}>{input("instagramUrl", draft.business.instagramUrl, (v) => setBiz("instagramUrl", v), { inputMode: "url", placeholder: "instagram.com/yourshop" })}</Field>
+                  <Field id={f("facebookUrl")} label="Facebook" optional error={errors.facebookUrl}>{input("facebookUrl", draft.business.facebookUrl, (v) => setBiz("facebookUrl", v), { inputMode: "url", placeholder: "facebook.com/yourshop" })}</Field>
+                </div>
+              </section>
+
+              {isStandee && (
+                <section className="space-y-4 rounded-2xl border border-accent/30 bg-accent/[0.06] p-4 sm:p-5" data-testid="section-shipping">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-foreground"><Truck className="h-4 w-4 text-accent" /> Ship the standee to</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">Enter the delivery address separately, even if it matches the shop. India only.</p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field id={f("shipping.recipient")} label="Recipient name" error={errors["shipping.recipient"]}>{input("shipping.recipient", draft.shipping.recipient, (v) => setShip("recipient", v), { autoComplete: "shipping name" })}</Field>
+                    <Field id={f("shipping.phone")} label="Recipient phone" error={errors["shipping.phone"]}>{input("shipping.phone", draft.shipping.phone, (v) => setShip("phone", v), { type: "tel", inputMode: "tel", autoComplete: "shipping tel" })}</Field>
+                  </div>
+                  <Field id={f("shipping.line1")} label="Address line 1" error={errors["shipping.line1"]}>{input("shipping.line1", draft.shipping.line1, (v) => setShip("line1", v), { autoComplete: "shipping address-line1" })}</Field>
+                  <Field id={f("shipping.line2")} label="Address line 2" optional>{input("shipping.line2", draft.shipping.line2, (v) => setShip("line2", v), { autoComplete: "shipping address-line2" })}</Field>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <Field id={f("shipping.city")} label="City" error={errors["shipping.city"]}>{input("shipping.city", draft.shipping.city, (v) => setShip("city", v), { autoComplete: "shipping address-level2" })}</Field>
+                    <Field id={f("shipping.state")} label="State" error={errors["shipping.state"]}>{input("shipping.state", draft.shipping.state, (v) => setShip("state", v), { autoComplete: "shipping address-level1" })}</Field>
+                    <Field id={f("shipping.postalCode")} label="PIN code" error={errors["shipping.postalCode"]}>{input("shipping.postalCode", draft.shipping.postalCode, (v) => setShip("postalCode", v.replace(/\D/g, "").slice(0, 6)), { inputMode: "numeric", autoComplete: "shipping postal-code" })}</Field>
+                  </div>
+                </section>
+              )}
+
+              <section className="rounded-2xl border border-border bg-card p-4 sm:p-5" data-testid="section-summary">
+                <dl className="space-y-2 text-sm">
+                  <div className="flex justify-between"><dt className="text-muted-foreground">{product.name}</dt><dd className="tabular-nums" data-testid="text-summary-price">{formatInr(product.price)}</dd></div>
+                  {product.shipping > 0 && (
+                    <div className="flex justify-between"><dt className="text-muted-foreground">Shipping within India</dt><dd className="tabular-nums" data-testid="text-summary-shipping">{formatInr(product.shipping)}</dd></div>
+                  )}
+                  <div className="flex items-baseline justify-between border-t border-border pt-2">
+                    <dt className="font-semibold text-foreground">Total charged</dt>
+                    <dd className="font-display text-2xl font-semibold tabular-nums text-foreground" data-testid="text-summary-total">{formatInr(product.total)}</dd>
+                  </div>
+                </dl>
+                <p className="mt-2 text-xs text-muted-foreground">This is the final amount. No extra tax is added at checkout.</p>
+                <p className="mt-3 rounded-lg bg-muted/60 px-3 py-2 text-xs text-foreground" data-testid="text-refund-policy">
+                  One-time payment. Once your order is confirmed it is not refundable, subject to your rights under applicable law.
+                </p>
+                <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
+                  <Checkbox checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" aria-invalid={!!errors.acceptedTerms} data-testid="checkbox-accept-terms" />
+                  <span>
+                    I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">Terms of Service</a> and the no-refund policy above.
+                  </span>
+                </label>
+                {errors.acceptedTerms && <p className="mt-1 text-xs font-medium text-destructive" data-testid="error-acceptedTerms">{errors.acceptedTerms}</p>}
+              </section>
+
+              {submitError && (
+                <p className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="text-submit-error">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {submitError}
+                </p>
+              )}
+            </form>
+          )}
+        </div>
+
+        {step === "details" && (
+          <div className="border-t border-border bg-card px-5 py-4 sm:px-7">
+            <Button
+              type="submit"
+              form={`${uid}-form`}
+              className="h-12 w-full text-base"
+              disabled={submitting || !checkoutEnabled}
+              data-testid="button-pay"
+            >
+              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
+              {submitting ? "Please wait..." : `${submitLabel} ${formatInr(product.total)}`}
+            </Button>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">Secure payment by Razorpay. Your QR is designed by our team after purchase.</p>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

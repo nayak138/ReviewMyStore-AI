@@ -1,0 +1,262 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getListProductOrdersQueryKey,
+  useRetryProductProvisioning,
+  useUpdateProductFulfilment,
+  type AdminProductOrder,
+  type ProductFulfilmentInputFulfilmentStatus,
+} from "@workspace/api-client-react";
+import { AlertTriangle, ChevronDown, ExternalLink, Loader2, MailX, Pencil, RefreshCw, Save, Truck } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+import { reviewUrl } from "@/components/managed-business/form-model";
+import { apiErrorMessage, formatInr } from "@/pages/product-offer/offer-model";
+
+export const FULFILMENT_STEPS: { value: ProductFulfilmentInputFulfilmentStatus; label: string }[] = [
+  { value: "CONFIGURATION_PENDING", label: "Configuration pending" },
+  { value: "CONFIGURING", label: "Configuring" },
+  { value: "READY_TO_DELIVER", label: "Ready to deliver" },
+  { value: "SHIPPED", label: "Shipped" },
+  { value: "COMPLETED", label: "Completed" },
+];
+
+function paymentTone(s: string) {
+  if (s === "PAID") return "border-success/30 bg-success/10 text-success";
+  if (s === "FAILED" || s === "REFUNDED") return "border-destructive/30 bg-destructive/10 text-destructive";
+  if (s === "REVIEW_REQUIRED") return "border-warning/40 bg-warning/15 text-foreground";
+  return "border-primary/30 bg-primary/10 text-primary";
+}
+
+function provisionTone(s: string) {
+  if (s === "READY") return "border-success/30 bg-success/10 text-success";
+  if (s === "NEEDS_REVIEW") return "border-warning/40 bg-warning/15 text-foreground";
+  return "border-border bg-muted text-muted-foreground";
+}
+
+function Row({ k, v, testId }: { k: string; v: React.ReactNode; testId?: string }) {
+  return (
+    <div className="grid grid-cols-[8.5rem_1fr] gap-2 py-1.5 text-sm">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className="min-w-0 break-words text-foreground" data-testid={testId}>{v ?? <span className="text-muted-foreground">Not provided</span>}</dd>
+    </div>
+  );
+}
+
+export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder; canManageStaff: boolean }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [fulfilment, setFulfilment] = useState(order.fulfilmentStatus);
+  const [notes, setNotes] = useState(order.fulfilmentNotes);
+  const [confirmSeparate, setConfirmSeparate] = useState(false);
+  const invalidate = () => qc.invalidateQueries({ queryKey: getListProductOrdersQueryKey() });
+
+  const update = useUpdateProductFulfilment({
+    mutation: {
+      onSuccess: (o) => {
+        setFulfilment(o.fulfilmentStatus);
+        setNotes(o.fulfilmentNotes);
+        toast({ title: "Fulfilment saved" });
+        void invalidate();
+      },
+      onError: (e) => toast({ title: "Could not save", description: apiErrorMessage(e, "Try again."), variant: "destructive" }),
+    },
+  });
+  const retry = useRetryProductProvisioning({
+    mutation: {
+      onSuccess: (o) => {
+        toast({ title: o.provisioningStatus === "READY" ? "Provisioning ready" : "Checked again", description: o.issue ?? o.message });
+        void invalidate();
+      },
+      onError: (e) => toast({ title: "Retry failed", description: apiErrorMessage(e, "Try again."), variant: "destructive" }),
+    },
+  });
+
+  const b = order.businessDetails;
+  const dirty = fulfilment !== order.fulfilmentStatus || notes !== order.fulfilmentNotes;
+  const duplicatePlace = order.issue === "DUPLICATE_GOOGLE_PLACE";
+  const paid = order.paymentStatus === "PAID";
+  const canFulfil = paid && order.provisioningStatus === "READY";
+
+  return (
+    <li className="overflow-hidden rounded-2xl border border-card-border bg-card" data-testid={`row-order-${order.id}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="grid w-full gap-2 px-4 py-4 text-left transition hover:bg-muted/40 md:grid-cols-[1fr_auto] md:items-center md:px-5"
+        data-testid={`button-toggle-order-${order.id}`}
+      >
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate font-semibold text-foreground">{b.name}</p>
+            {order.mode === "TEST" && <Badge variant="outline" className="border-warning/50 bg-warning/15 text-[10px]">TEST</Badge>}
+            <Badge variant="outline" className={cn("text-[10px]", paymentTone(order.paymentStatus))} data-testid={`status-payment-${order.id}`}>{order.paymentStatus}</Badge>
+            <Badge variant="outline" className={cn("text-[10px]", provisionTone(order.provisioningStatus))} data-testid={`status-provisioning-${order.id}`}>{order.provisioningStatus}</Badge>
+          </div>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {order.productName} · {formatInr(order.amount)} · {new Date(order.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {order.buyerEmail}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-foreground" data-testid={`status-fulfilment-${order.id}`}>
+            {FULFILMENT_STEPS.find((s) => s.value === order.fulfilmentStatus)?.label}
+          </span>
+          <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </div>
+      </button>
+
+      {open && (
+        <div className="grid gap-6 border-t border-border px-4 py-5 md:px-5 lg:grid-cols-[1fr_1fr_20rem]">
+          <section>
+            <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Business details</h4>
+            <dl className="mt-2 divide-y divide-border/60">
+              <Row k="Name" v={b.name} />
+              <Row k="Category" v={b.category} />
+              <Row k="Phone" v={b.phone} />
+              <Row k="Address" v={b.address} />
+              <Row k="Google place" v={b.googlePlaceId ? <code className="text-xs">{b.googlePlaceId}</code> : null} />
+              <Row k="Website" v={b.website} />
+              <Row k="WhatsApp" v={b.whatsappNumber} />
+              <Row k="Instagram" v={b.instagramUrl} />
+              <Row k="Facebook" v={b.facebookUrl} />
+            </dl>
+          </section>
+          <section className="space-y-5">
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Order and payment</h4>
+              <dl className="mt-2 divide-y divide-border/60">
+                <Row k="Order ID" v={<code className="text-xs">{order.id}</code>} />
+                <Row k="Buyer email" v={order.buyerEmail} testId={`text-buyer-email-${order.id}`} />
+                <Row k="Payment email" v={order.paymentEmail} />
+                <Row k="Amount" v={`${formatInr(order.amount)}${order.shippingAmount ? ` incl. ${formatInr(order.shippingAmount)} shipping` : ""}`} />
+                <Row k="Razorpay order" v={order.razorpayOrderId ? <code className="text-xs">{order.razorpayOrderId}</code> : null} />
+                <Row k="Payment ID" v={order.paymentId ? <code className="text-xs">{order.paymentId}</code> : null} />
+                <Row k="Message" v={order.message} />
+                <Row k="Email" v={<span className="inline-flex items-center gap-1.5"><MailX className="h-3.5 w-3.5" /> {order.emailStatus}: nothing sent automatically</span>} />
+              </dl>
+            </div>
+            {order.shipping ? (
+              <div className="rounded-xl border border-accent/30 bg-accent/[0.06] p-3.5" data-testid={`panel-shipping-${order.id}`}>
+                <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-foreground"><Truck className="h-3.5 w-3.5" /> Ship to</h4>
+                <p className="mt-2 text-sm text-foreground">
+                  {order.shipping.recipient} · {order.shipping.phone}<br />
+                  {order.shipping.line1}{order.shipping.line2 ? `, ${order.shipping.line2}` : ""}<br />
+                  {order.shipping.city}, {order.shipping.state} {order.shipping.postalCode}, India
+                </p>
+              </div>
+            ) : order.productId === "NFC_STANDEE" ? (
+              <p className="text-sm text-destructive">Standee order without shipping details. Contact the buyer.</p>
+            ) : null}
+          </section>
+
+          <section className="space-y-4 rounded-2xl bg-muted/50 p-4">
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Provisioning</h4>
+              {order.issue && (
+                <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs text-foreground" data-testid={`text-issue-${order.id}`}>
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" /> {order.issue}
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {order.businessId && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/admin/businesses" data-testid={`link-edit-business-${order.id}`}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit in managed businesses</Link>
+                  </Button>
+                )}
+                {order.reviewPath && (
+                  <Button asChild size="sm" variant="ghost">
+                    <a href={reviewUrl(order.reviewPath)} target="_blank" rel="noreferrer" data-testid={`link-review-${order.id}`}><ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Review page</a>
+                  </Button>
+                )}
+                {order.provisioningStatus !== "READY" && (
+                  <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate({ id: order.id, data: { allowSeparateBusiness: false } })} data-testid={`button-retry-${order.id}`}>
+                    {retry.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+                    Re-check payment and provisioning
+                  </Button>
+                )}
+                {duplicatePlace && canManageStaff && order.provisioningStatus !== "READY" && (
+                  <Button size="sm" variant="destructive" disabled={retry.isPending} onClick={() => setConfirmSeparate(true)} data-testid={`button-separate-business-${order.id}`}>
+                    Create separate business
+                  </Button>
+                )}
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">Re-check only recaptures or re-reads payment and retries setup. It never charges the buyer.</p>
+            </div>
+
+            <form
+              className="space-y-3 border-t border-border pt-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                update.mutate({ id: order.id, data: { fulfilmentStatus: fulfilment, fulfilmentNotes: notes.trim() } });
+              }}
+            >
+              <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Manual fulfilment</h4>
+              <div className="space-y-1.5">
+                <Label htmlFor={`fulfil-${order.id}`} className="text-xs">Status</Label>
+                <Select value={fulfilment} onValueChange={(v) => setFulfilment(v as ProductFulfilmentInputFulfilmentStatus)} disabled={!canFulfil}>
+                  <SelectTrigger id={`fulfil-${order.id}`} className="bg-card" data-testid={`select-fulfilment-${order.id}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {FULFILMENT_STEPS.filter((s) => order.productId === "NFC_STANDEE" || s.value !== "SHIPPED").map((s) => (
+                      <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`notes-${order.id}`} className="text-xs">Team notes</Label>
+                <Textarea id={`notes-${order.id}`} value={notes} maxLength={2000} rows={3} onChange={(e) => setNotes(e.target.value)} className="bg-card" placeholder="Called buyer, design sent on WhatsApp, courier AWB..." data-testid={`input-notes-${order.id}`} />
+              </div>
+              <Button type="submit" size="sm" className="w-full" disabled={!dirty || update.isPending || !canFulfil} data-testid={`button-save-fulfilment-${order.id}`}>
+                {update.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />} Save fulfilment
+              </Button>
+              {!canFulfil && (
+                <p className="text-[11px] text-muted-foreground" data-testid={`text-fulfilment-locked-${order.id}`}>
+                  {paid ? "Fulfilment unlocks once provisioning is READY. Re-check or fix the business first." : "Fulfilment unlocks once payment is PAID and provisioning is READY."}
+                </p>
+              )}
+            </form>
+          </section>
+        </div>
+      )}
+
+      <AlertDialog open={confirmSeparate} onOpenChange={setConfirmSeparate}>
+        <AlertDialogContent data-testid={`dialog-separate-${order.id}`}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Create a separate business for this place?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This Google place already belongs to an existing business. Continuing creates a brand-new, separate business and campaign for this order. It will not link to or change the existing business. Only do this after confirming with the buyer that it is a different shop or owner.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => retry.mutate({ id: order.id, data: { allowSeparateBusiness: true } })}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid={`button-confirm-separate-${order.id}`}
+            >
+              Create separate business
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </li>
+  );
+}

@@ -129,6 +129,36 @@ const sections = [
     ),
   },
   {
+    title: "One-time QR products",
+    body: (
+      <>
+        <p>
+          The separate offer at /product-offer is not an agency subscription. The Google
+          Reviews QR PDF costs ₹999, with no shipping charge. The NFC Standee costs ₹1,799
+          plus ₹80 shipping, for a total of ₹1,879, and includes the QR PDF. No additional
+          tax is added at checkout; this does not represent a claim of tax exemption.
+          Standee delivery is available in India only, with an estimate of 7–10 days.
+        </p>
+        <p>
+          Orders are confirmed only after Razorpay confirms captured payment. Once confirmed,
+          an order is not refundable, subject to applicable consumer rights. The team will
+          contact you for QR configuration and custom design. Your review-page link is shown
+          after setup; the finished PDF is not automatically delivered at checkout.
+          Order-email automation is not currently included.
+        </p>
+        <p>
+          The one-time price includes lifetime hosting, AI-assisted review drafts and customer
+          support, without a recurring subscription or monthly commercial generation allowance.
+          Temporary per-session and rate limits, shared service safety budgets and anti-abuse
+          protections still apply. Customers control their review wording and whether to post
+          to Google. Private feedback never prevents a public review, and Google rankings or
+          review outcomes are not guaranteed. The platform team manages purchased businesses;
+          a buyer dashboard is not included.
+        </p>
+      </>
+    ),
+  },
+  {
     title: "Refunds",
     body: (
       <p>
@@ -196,7 +226,9 @@ const sections = [
           to that category's base limit is 2×, and the second additional block
           is 3×. Owners and admins can view a manual invoice estimate for
           monthly overages. The estimate is not an automatic charge, and
-          5-STAR.AI does not automatically collect payment.
+          5-STAR.AI does not automatically collect payment for these manual agency
+          invoice estimates. The separate one-time QR checkout described above
+          accepts payments through Razorpay.
         </p>
       </>
     ),

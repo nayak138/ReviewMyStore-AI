@@ -1,0 +1,55 @@
+import { pgTable, text, integer, timestamp, jsonb, index } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { businessesTable } from "./businesses";
+import { campaignsTable } from "./campaigns";
+
+// Private order snapshots. Never expose tokens, contacts or shipping in public
+// review APIs. Receipt IDs and prices are server-owned.
+export const productOrdersTable = pgTable("product_orders", {
+  id: text("id").primaryKey(),
+  requestId: text("request_id").notNull().unique(),
+  accessHash: text("access_hash").notNull(),
+  inputHash: text("input_hash").notNull(),
+  productId: text("product_id").notNull().$type<"QR_PDF" | "NFC_STANDEE">(),
+  productName: text("product_name").notNull(),
+  amount: integer("amount").notNull(),
+  shippingAmount: integer("shipping_amount").notNull(),
+  currency: text("currency").notNull().default("INR"),
+  mode: text("mode").notNull().$type<"TEST" | "LIVE">(),
+  buyerEmail: text("buyer_email").notNull(),
+  paymentEmail: text("payment_email"),
+  businessDetails: jsonb("business_details").notNull().$type<Record<string, unknown>>(),
+  shipping: jsonb("shipping").$type<Record<string, unknown>>(),
+  termsVersion: text("terms_version").notNull(),
+  paymentStatus: text("payment_status").notNull().default("PENDING").$type<"PENDING" | "AUTHORIZED" | "PAID" | "FAILED" | "REFUNDED" | "REVIEW_REQUIRED">(),
+  provisioningStatus: text("provisioning_status").notNull().default("PENDING").$type<"PENDING" | "READY" | "NEEDS_REVIEW">(),
+  fulfilmentStatus: text("fulfilment_status").notNull().default("CONFIGURATION_PENDING").$type<"CONFIGURATION_PENDING" | "CONFIGURING" | "READY_TO_DELIVER" | "SHIPPED" | "COMPLETED">(),
+  fulfilmentNotes: text("fulfilment_notes").notNull().default(""),
+  razorpayOrderId: text("razorpay_order_id").unique(),
+  paymentId: text("payment_id").unique(),
+  businessId: text("business_id").unique().references(() => businessesTable.id, { onDelete: "restrict" }),
+  campaignId: text("campaign_id").unique().references(() => campaignsTable.id, { onDelete: "restrict" }),
+  issue: text("issue"),
+  leaseUntil: timestamp("lease_until", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [index("product_orders_created_idx").on(table.createdAt)]);
+export const insertProductOrderSchema = createInsertSchema(productOrdersTable);
+export type ProductOrder = typeof productOrdersTable.$inferSelect;
+
+export const productPaymentEventsTable = pgTable("product_payment_events", {
+  id: text("id").primaryKey(),
+  bodyHash: text("body_hash").notNull(),
+  processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const insertProductPaymentEventSchema = createInsertSchema(productPaymentEventsTable);
+export type ProductPaymentEvent = typeof productPaymentEventsTable.$inferSelect;
+
+export const productEntitlementsTable = pgTable("product_entitlements", {
+  businessId: text("business_id").primaryKey().references(() => businessesTable.id, { onDelete: "restrict" }),
+  orderId: text("order_id").notNull().unique().references(() => productOrdersTable.id, { onDelete: "restrict" }),
+  mode: text("mode").notNull().$type<"TEST" | "LIVE">(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const insertProductEntitlementSchema = createInsertSchema(productEntitlementsTable);
+export type ProductEntitlement = typeof productEntitlementsTable.$inferSelect;

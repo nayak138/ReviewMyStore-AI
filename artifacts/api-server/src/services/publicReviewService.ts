@@ -10,6 +10,7 @@ import {
   reviewSessionsTable,
 } from "@workspace/db";
 import { AIGenerationError, generateReviewText } from "./aiService";
+import { hasLifetimeReviewEntitlement } from "./productEntitlementService";
 import {
   safePublicHttpUrl,
   safePublicPhoneNumber,
@@ -335,6 +336,7 @@ export async function generatePublicReview(
     campaignSlug,
   );
   const language = options.language ?? business.defaultLanguage ?? "en";
+  const lifetimeReviews = await hasLifetimeReviewEntitlement(business.id);
   const businessUsageReservation = await reserveBusinessUsage({
     organizationId: business.organizationId,
     businessId: business.id,
@@ -358,6 +360,7 @@ export async function generatePublicReview(
     // billing counter. The business-scoped reservation above is the plan
     // allowance that prevents one business from consuming another business's
     // capacity.
+    if (!lifetimeReviews) {
     const [organization] = await tx
       .update(organizationsTable)
       .set({ aiQuota: sql`${organizationsTable.aiQuota} - 1` })
@@ -369,6 +372,7 @@ export async function generatePublicReview(
       )
       .returning({ aiQuota: organizationsTable.aiQuota });
     if (!organization) throw new OrganizationQuotaExhaustedError();
+    }
 
     let generationCount: number;
     if (existingSession) {
@@ -422,6 +426,7 @@ export async function generatePublicReview(
       sessionId,
       campaignId: campaign.id,
       organizationId: business.organizationId,
+      organizationQuotaDebited: !lifetimeReviews,
       status: PENDING_RESERVATION,
     });
 
@@ -446,7 +451,7 @@ export async function generatePublicReview(
       organizationId: business.organizationId,
       businessId: business.id,
       campaignId: campaign.id,
-    });
+    }, lifetimeReviews ? { maxTokens: 800 } : {});
 
     const finalizedGenerationCount = await db.transaction(async (tx) => {
       const [updatedSession] = await tx
@@ -583,6 +588,7 @@ async function releaseGenerationReservation(
         sessionId: reviewGenerationReservationsTable.sessionId,
         organizationId: reviewGenerationReservationsTable.organizationId,
         campaignId: reviewGenerationReservationsTable.campaignId,
+        organizationQuotaDebited: reviewGenerationReservationsTable.organizationQuotaDebited,
       });
 
     if (!reservation) return false;
@@ -601,7 +607,7 @@ async function releaseGenerationReservation(
         ),
       );
 
-    await tx
+    if (reservation.organizationQuotaDebited) await tx
       .update(organizationsTable)
       .set({
         aiQuota: sql`GREATEST(${organizationsTable.aiQuota} + 1, 0)`,

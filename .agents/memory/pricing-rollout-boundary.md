@@ -21,6 +21,12 @@ The one-time purchase includes lifetime hosting and AI with abuse protection, as
 
 **How to apply:** Preserve abuse safeguards but do not silently apply recurring subscriptions or hidden monthly commercial quotas to these purchases.
 
+Standee shipping is “India Only” with a delivery estimate of “7-10 days.”
+
+**Why:** The user confirmed these delivery terms when checkout work began.
+
+**How to apply:** Use calendar days as stated; do not change the estimate to business days or add an unapproved start condition. Keep shipping details separate from the Google business address.
+
 Purchased businesses are managed only by the Super Admin and their team, not by buyer dashboards or agency owners. Initially provide only the campaign link; the team later configures and custom-designs the QR code. Do not automatically deliver a QR PDF at purchase.
 
 **Why:** The user stated “Yes only the Super Admin and his Team” and “only send a Campaign link. The team will later configure and custom design a QR Code.”

@@ -683,6 +683,109 @@ export interface ManagedBusinessAccess {
   canManageStaff: boolean;
 }
 
+export type ProductOfferItemId = typeof ProductOfferItemId[keyof typeof ProductOfferItemId];
+
+
+export const ProductOfferItemId = {
+  QR_PDF: 'QR_PDF',
+  NFC_STANDEE: 'NFC_STANDEE',
+} as const;
+
+export interface ProductOfferItem {
+  id: ProductOfferItemId;
+  name: string;
+  price: number;
+  shipping: number;
+  total: number;
+}
+
+export type ProductWebhookEnvelopePayload = { [key: string]: unknown };
+
+export interface ProductWebhookEnvelope {
+  /** @maxLength 100 */
+  event: string;
+  payload: ProductWebhookEnvelopePayload;
+}
+
+export type ProductOfferCurrency = typeof ProductOfferCurrency[keyof typeof ProductOfferCurrency];
+
+
+export const ProductOfferCurrency = {
+  INR: 'INR',
+} as const;
+
+export type ProductOfferMode = typeof ProductOfferMode[keyof typeof ProductOfferMode];
+
+
+export const ProductOfferMode = {
+  TEST: 'TEST',
+  LIVE: 'LIVE',
+  UNAVAILABLE: 'UNAVAILABLE',
+} as const;
+
+export interface ProductOffer {
+  products: ProductOfferItem[];
+  currency: ProductOfferCurrency;
+  checkoutEnabled: boolean;
+  mode: ProductOfferMode;
+  message: string;
+  shippingArea: string;
+  deliveryEstimate: string;
+}
+
+export type ProductShippingCountry = typeof ProductShippingCountry[keyof typeof ProductShippingCountry];
+
+
+export const ProductShippingCountry = {
+  IN: 'IN',
+} as const;
+
+export interface ProductShipping {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  recipient: string;
+  /**
+     * @minLength 7
+     * @maxLength 30
+     */
+  phone: string;
+  /**
+     * @minLength 5
+     * @maxLength 250
+     */
+  line1: string;
+  /** @maxLength 250 */
+  line2?: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  city: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  state: string;
+  /** @pattern ^[1-9][0-9]{5}$ */
+  postalCode: string;
+  country: ProductShippingCountry;
+}
+
+export interface ProductGuestAccess {
+  /** @pattern ^[a-f0-9]{64}$ */
+  accessToken: string;
+}
+
+export type ProductOrderInputProductId = typeof ProductOrderInputProductId[keyof typeof ProductOrderInputProductId];
+
+
+export const ProductOrderInputProductId = {
+  QR_PDF: 'QR_PDF',
+  NFC_STANDEE: 'NFC_STANDEE',
+} as const;
+
 export type SupportedLanguage = typeof SupportedLanguage[keyof typeof SupportedLanguage];
 
 
@@ -783,6 +886,160 @@ export interface ManagedBusinessFields {
      */
   googleReviewCount?: number | null;
   defaultLanguage?: SupportedLanguage;
+}
+
+export interface ProductOrderInput {
+  requestId: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  accessToken: string;
+  productId: ProductOrderInputProductId;
+  /** @maxLength 254 */
+  buyerEmail: string;
+  business: ManagedBusinessFields;
+  shipping?: ProductShipping;
+  acceptedTerms: true;
+}
+
+export interface ProductPaymentInput {
+  /** @pattern ^[a-f0-9]{64}$ */
+  accessToken: string;
+  /**
+     * @maxLength 100
+     * @pattern ^order_[a-zA-Z0-9]+$
+     */
+  razorpayOrderId: string;
+  /**
+     * @maxLength 100
+     * @pattern ^pay_[a-zA-Z0-9]+$
+     */
+  razorpayPaymentId: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  razorpaySignature: string;
+}
+
+export type ProductOrderStatusProductId = typeof ProductOrderStatusProductId[keyof typeof ProductOrderStatusProductId];
+
+
+export const ProductOrderStatusProductId = {
+  QR_PDF: 'QR_PDF',
+  NFC_STANDEE: 'NFC_STANDEE',
+} as const;
+
+export type ProductOrderStatusMode = typeof ProductOrderStatusMode[keyof typeof ProductOrderStatusMode];
+
+
+export const ProductOrderStatusMode = {
+  TEST: 'TEST',
+  LIVE: 'LIVE',
+} as const;
+
+export type ProductOrderStatusPaymentStatus = typeof ProductOrderStatusPaymentStatus[keyof typeof ProductOrderStatusPaymentStatus];
+
+
+export const ProductOrderStatusPaymentStatus = {
+  PENDING: 'PENDING',
+  AUTHORIZED: 'AUTHORIZED',
+  PAID: 'PAID',
+  FAILED: 'FAILED',
+  REFUNDED: 'REFUNDED',
+  REVIEW_REQUIRED: 'REVIEW_REQUIRED',
+} as const;
+
+export type ProductOrderStatusProvisioningStatus = typeof ProductOrderStatusProvisioningStatus[keyof typeof ProductOrderStatusProvisioningStatus];
+
+
+export const ProductOrderStatusProvisioningStatus = {
+  PENDING: 'PENDING',
+  READY: 'READY',
+  NEEDS_REVIEW: 'NEEDS_REVIEW',
+} as const;
+
+export type ProductOrderStatusFulfilmentStatus = typeof ProductOrderStatusFulfilmentStatus[keyof typeof ProductOrderStatusFulfilmentStatus];
+
+
+export const ProductOrderStatusFulfilmentStatus = {
+  CONFIGURATION_PENDING: 'CONFIGURATION_PENDING',
+  CONFIGURING: 'CONFIGURING',
+  READY_TO_DELIVER: 'READY_TO_DELIVER',
+  SHIPPED: 'SHIPPED',
+  COMPLETED: 'COMPLETED',
+} as const;
+
+export interface ProductOrderStatus {
+  id: string;
+  productId: ProductOrderStatusProductId;
+  productName: string;
+  amount: number;
+  shippingAmount: number;
+  currency: string;
+  mode: ProductOrderStatusMode;
+  paymentStatus: ProductOrderStatusPaymentStatus;
+  provisioningStatus: ProductOrderStatusProvisioningStatus;
+  fulfilmentStatus: ProductOrderStatusFulfilmentStatus;
+  /** @nullable */
+  reviewPath: string | null;
+  message: string;
+  createdAt: string;
+}
+
+export interface ProductCheckout {
+  order: ProductOrderStatus;
+  keyId: string;
+  razorpayOrderId: string;
+}
+
+export type AdminProductOrderEmailStatus = typeof AdminProductOrderEmailStatus[keyof typeof AdminProductOrderEmailStatus];
+
+
+export const AdminProductOrderEmailStatus = {
+  DEFERRED: 'DEFERRED',
+} as const;
+
+export type AdminProductOrder = ProductOrderStatus & ({
+  buyerEmail: string;
+  /** @nullable */
+  paymentEmail: string | null;
+  businessDetails: ManagedBusinessFields;
+  shipping: ProductShipping | null;
+  /** @nullable */
+  businessId: string | null;
+  /** @nullable */
+  campaignId: string | null;
+  /** @nullable */
+  razorpayOrderId: string | null;
+  /** @nullable */
+  paymentId: string | null;
+  /** @nullable */
+  issue: string | null;
+  fulfilmentNotes: string;
+  emailStatus: AdminProductOrderEmailStatus;
+});
+
+export interface ProductOrderList {
+  orders: AdminProductOrder[];
+  total: number;
+  pageSize: number;
+}
+
+export type ProductFulfilmentInputFulfilmentStatus = typeof ProductFulfilmentInputFulfilmentStatus[keyof typeof ProductFulfilmentInputFulfilmentStatus];
+
+
+export const ProductFulfilmentInputFulfilmentStatus = {
+  CONFIGURATION_PENDING: 'CONFIGURATION_PENDING',
+  CONFIGURING: 'CONFIGURING',
+  READY_TO_DELIVER: 'READY_TO_DELIVER',
+  SHIPPED: 'SHIPPED',
+  COMPLETED: 'COMPLETED',
+} as const;
+
+export interface ProductFulfilmentInput {
+  fulfilmentStatus: ProductFulfilmentInputFulfilmentStatus;
+  /** @maxLength 2000 */
+  fulfilmentNotes: string;
+}
+
+export interface ProductProvisioningInput {
+  allowSeparateBusiness?: boolean;
 }
 
 export type KeywordCategory = typeof KeywordCategory[keyof typeof KeywordCategory];
@@ -2135,6 +2392,18 @@ export interface TeamMemberActionResult {
   status: string;
   businessId?: string;
 }
+
+export type ListProductOrdersParams = {
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
+/**
+ * @maxLength 120
+ */
+search?: string;
+};
 
 export type ListManagedBusinessesParams = {
 /**
