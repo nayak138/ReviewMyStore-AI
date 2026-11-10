@@ -173,6 +173,7 @@ export interface StoredAttempt {
   orderId?: string;
   razorpayOrderId?: string;
   paymentStarted?: boolean;
+  analyticsReadyTracked?: boolean;
 }
 
 export function newAccessToken(): string {

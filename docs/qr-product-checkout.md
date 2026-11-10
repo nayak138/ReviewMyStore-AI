@@ -10,6 +10,25 @@
 - Team configures/designs QR and fulfils orders manually. No automated finished
   PDF delivery or order email. Do not imply either was sent.
 
+## Published checkout funnel analytics
+
+The product-offer page uses the existing Replit-injected Umami tracker. Events
+are best-effort and are emitted only when the server catalog or order response
+is in `LIVE` mode; `TEST` and unavailable modes are excluded.
+
+| Event | When it fires | Properties |
+| --- | --- | --- |
+| `qr_product_selected` | A buyer changes the selected format | `product_id` |
+| `qr_checkout_opened` | A buyer opens the checkout form | `product_id` |
+| `qr_payment_window_cancelled` | A LIVE Razorpay window is dismissed without a payment result callback | `product_id` |
+| `qr_order_ready` | The server confirms a LIVE order is `PAID` and provisioning is `READY` | `product_id` |
+
+Analytics contains only the fixed product ID. It never includes guest access
+tokens, order or payment IDs, email addresses, phone numbers, Places IDs,
+shipping data, or business details. A boolean in the existing same-tab
+`sessionStorage` attempt prevents the ready event from being repeated after a
+reload. Tracker errors are swallowed and do not interrupt checkout.
+
 ## Secure configuration and launch boundary
 
 Use workspace Secrets for `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and

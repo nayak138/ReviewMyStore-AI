@@ -10,8 +10,10 @@ const m = vi.hoisted(() => ({
   create: vi.fn(),
   open: vi.fn(),
   ctor: vi.fn(),
+  trackEvent: vi.fn(),
 }));
 
+vi.mock("@/lib/analytics", () => ({ trackEvent: m.trackEvent }));
 vi.mock("@/components/app-providers", () => ({ AppProviders: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("./checkout-dialog", () => ({ CheckoutDialog: () => null }));
 vi.mock("./razorpay", () => ({
@@ -30,9 +32,9 @@ vi.mock("@workspace/api-client-react", () => ({
   useVerifyProductPayment: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-const order = (paymentStatus: string) => ({
-  id: "po_9", productId: "QR_PDF", productName: "QR Code PDF", amount: 99900, shippingAmount: 0, currency: "INR", mode: "TEST",
-  paymentStatus, provisioningStatus: "PENDING", fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null, message: "Awaiting payment", createdAt: "2025-01-01T00:00:00Z",
+const order = (paymentStatus: string, mode = "TEST", provisioningStatus = "PENDING") => ({
+  id: "po_9", productId: "QR_PDF", productName: "QR Code PDF", amount: 99900, shippingAmount: 0, currency: "INR", mode,
+  paymentStatus, provisioningStatus, fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null, message: "Awaiting payment", createdAt: "2025-01-01T00:00:00Z",
 });
 const attempt = {
   requestId: "req-1", accessToken: "a".repeat(64), fingerprint: "f", orderId: "po_9", razorpayOrderId: "order_ABC", paymentStarted: true,
@@ -75,5 +77,48 @@ describe("cancelled payment recovery", () => {
     await userEvent.click(await screen.findByTestId("button-resume-payment"));
     expect(await screen.findByTestId("text-status-error")).toBeInTheDocument();
     expect(m.open).not.toHaveBeenCalled();
+  });
+
+  it("tracks only a LIVE payment-window dismissal", async () => {
+    m.reconcile.mockResolvedValue(order("PENDING", "LIVE"));
+    m.create.mockResolvedValue({ order: order("PENDING", "LIVE"), keyId: "rzp_live_key", razorpayOrderId: "order_ABC" });
+    render(<OfferIsland {...props} />);
+    await userEvent.click(await screen.findByTestId("button-resume-payment"));
+    await waitFor(() => expect(m.open).toHaveBeenCalled(), { timeout: 2000 });
+
+    const options = m.ctor.mock.calls[0][0] as { modal: { ondismiss: () => void } };
+    options.modal.ondismiss();
+    expect(m.trackEvent).toHaveBeenCalledWith("qr_payment_window_cancelled", { product_id: "QR_PDF" });
+    expect(m.trackEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not track payment-window dismissal in TEST mode", async () => {
+    m.reconcile.mockResolvedValue(order("PENDING", "TEST"));
+    m.create.mockResolvedValue({ order: order("PENDING", "TEST"), keyId: "rzp_test_key", razorpayOrderId: "order_ABC" });
+    render(<OfferIsland {...props} />);
+    await userEvent.click(await screen.findByTestId("button-resume-payment"));
+    await waitFor(() => expect(m.open).toHaveBeenCalled(), { timeout: 2000 });
+
+    const options = m.ctor.mock.calls[0][0] as { modal: { ondismiss: () => void } };
+    options.modal.ondismiss();
+    expect(m.trackEvent).not.toHaveBeenCalled();
+  });
+
+  it("tracks a server-confirmed LIVE ready order once across reloads", async () => {
+    m.read.mockResolvedValue(order("PAID", "LIVE", "READY"));
+    const first = render(<OfferIsland {...props} />);
+    await waitFor(() => expect(m.trackEvent).toHaveBeenCalledWith("qr_order_ready", { product_id: "QR_PDF" }));
+    first.unmount();
+
+    render(<OfferIsland {...props} />);
+    await waitFor(() => expect(m.read).toHaveBeenCalledTimes(2));
+    expect(m.trackEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not track a TEST ready order", async () => {
+    m.read.mockResolvedValue(order("PAID", "TEST", "READY"));
+    render(<OfferIsland {...props} />);
+    await waitFor(() => expect(m.read).toHaveBeenCalled());
+    expect(m.trackEvent).not.toHaveBeenCalled();
   });
 });

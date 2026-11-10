@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CheckoutDialog } from "./checkout-dialog";
 import { OrderStatusPanel } from "./order-status";
+import { trackEvent } from "@/lib/analytics";
 import {
   apiErrorMessage,
   attemptFor,
@@ -90,6 +91,26 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
     saveAttempt(attemptRef.current);
   };
 
+  const recordServerStatus = (next: ProductOrderStatus) => {
+    setStatus(next);
+    const attempt = attemptRef.current;
+    if (
+      next.mode !== "LIVE" ||
+      next.paymentStatus !== "PAID" ||
+      next.provisioningStatus !== "READY" ||
+      !attempt?.orderId ||
+      attempt.orderId !== next.id ||
+      attempt.analyticsReadyTracked
+    ) {
+      return;
+    }
+
+    // Store only a boolean locally; never include order or guest identifiers in analytics.
+    attemptRef.current = { ...attempt, analyticsReadyTracked: true };
+    saveAttempt(attemptRef.current);
+    trackEvent("qr_order_ready", { product_id: next.productId });
+  };
+
   /** Close our Radix dialog fully (incl. exit animation, focus trap, body pointer lock) before Razorpay opens. */
   const closeDialogForPayment = () =>
     new Promise<void>((resolve) => {
@@ -112,7 +133,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
     try {
       const fn = useReconcile ? reconcileFn.current : readFn.current;
       const next = await fn({ id: a.orderId, data: { accessToken: a.accessToken } });
-      setStatus(next);
+      recordServerStatus(next);
       setStatusError(null);
       return next;
     } catch (err) {
@@ -159,6 +180,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
     }
     persist({ paymentStarted: true, razorpayOrderId: checkout.razorpayOrderId });
     await closeDialogForPayment();
+    let paymentResultReceived = false;
     const rzp = new Razorpay({
       key: checkout.keyId,
       amount: checkout.order.amount - checkout.order.shippingAmount,
@@ -171,6 +193,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
       readonly: { email: true },
       theme: { color: "#2a62de" },
       handler: (res) => {
+        paymentResultReceived = true;
         setStatus((s) => s ?? checkout.order);
         cbRef.current.onCheckoutOpenChange(false);
         cbRef.current.onViewChange("status");
@@ -184,7 +207,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
               razorpaySignature: res.razorpay_signature,
             },
           })
-          .then((next) => setStatus(next))
+          .then(recordServerStatus)
           .catch(() => void refreshStatus(true));
       },
       modal: {
@@ -193,11 +216,15 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
         ondismiss: () => {
           cbRef.current.onCheckoutOpenChange(false);
           cbRef.current.onViewChange("status");
+          if (!paymentResultReceived && checkout.order.mode === "LIVE") {
+            trackEvent("qr_payment_window_cancelled", { product_id: checkout.order.productId });
+          }
           void refreshStatus(false);
         },
       },
     });
     rzp.on("payment.failed", (res) => {
+      paymentResultReceived = true;
       setLastFailure(res.error?.description ?? "The bank declined the payment.");
     });
     setStatus(checkout.order);
@@ -226,8 +253,8 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
         data: { ...attempt.input, requestId: attempt.requestId, accessToken: attempt.accessToken },
       });
       persist({ orderId: checkout.order.id });
+      recordServerStatus(checkout.order);
       if (checkout.order.paymentStatus !== "PENDING" && checkout.order.paymentStatus !== "FAILED") {
-        setStatus(checkout.order);
         cbRef.current.onCheckoutOpenChange(false);
         cbRef.current.onViewChange("status");
         return;
@@ -280,7 +307,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
     try {
       // Reconcile first: a payment may have succeeded after the window closed.
       const latest = await reconcileFn.current({ id: a.orderId!, data: { accessToken: a.accessToken } });
-      setStatus(latest);
+      recordServerStatus(latest);
       if (latest.paymentStatus !== "PENDING" && latest.paymentStatus !== "FAILED") return;
       // Same requestId + accessToken: the server returns the existing order, never a new one.
       const checkout = await create.mutateAsync({ data: { ...a.input, requestId: a.requestId, accessToken: a.accessToken } });
@@ -288,7 +315,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
         setStatusError("This order changed on our side. Please contact us with your order reference instead of paying again.");
         return;
       }
-      setStatus(checkout.order);
+      recordServerStatus(checkout.order);
       if (checkout.order.paymentStatus === "PENDING" || checkout.order.paymentStatus === "FAILED") await openPayment(checkout);
     } catch (err) {
       setStatusError(err instanceof Error && !("status" in err) ? err.message : apiErrorMessage(err, "Payment could not restart."));

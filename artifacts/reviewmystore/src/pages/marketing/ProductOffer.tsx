@@ -24,6 +24,7 @@ import { usePageMeta } from "./use-page-meta";
 import { PRODUCT_OFFER_META } from "./route-meta";
 import { FALLBACK_PRODUCTS, formatInr, loadAttempt, type ProductId } from "../product-offer/offer-model";
 import type { IslandView } from "../product-offer/offer-island";
+import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 class IslandBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
@@ -147,6 +148,19 @@ export default function ProductOffer() {
   const product = products.find((p) => p.id === productId) ?? products[0];
   const checkoutReady = !!catalog && catalog.checkoutEnabled && catalog.mode !== "UNAVAILABLE";
   const buyLabel = loadFailed ? "Checkout unavailable" : !islandMounted || !catalog ? "Loading secure checkout…" : checkoutReady ? "Continue to secure checkout" : "Currently unavailable";
+  const chooseProduct = (nextProductId: ProductId) => {
+    if (nextProductId === productId) return;
+    setProductId(nextProductId);
+    if (catalog?.mode === "LIVE") {
+      trackEvent("qr_product_selected", { product_id: nextProductId });
+    }
+  };
+  const openCheckout = () => {
+    if (catalog?.mode === "LIVE") {
+      trackEvent("qr_checkout_opened", { product_id: productId });
+    }
+    setCheckoutOpen(true);
+  };
 
   const island = islandMounted && !islandFailed && (
     <IslandBoundary key={islandAttempt} onError={() => setIslandFailed(true)}>
@@ -232,7 +246,7 @@ export default function ProductOffer() {
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      onClick={() => setProductId(p.id)}
+                      onClick={() => chooseProduct(p.id)}
                       className={cn("flex min-h-[76px] items-center gap-3 rounded-xl border-2 p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", active ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40")}
                       data-testid={`pill-product-${p.id}`}
                     >
@@ -266,7 +280,7 @@ export default function ProductOffer() {
 
               <button
                 type="button"
-                onClick={() => setCheckoutOpen(true)}
+                onClick={openCheckout}
                 disabled={!checkoutReady}
                 className="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-base font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 data-testid="button-buy-now"
