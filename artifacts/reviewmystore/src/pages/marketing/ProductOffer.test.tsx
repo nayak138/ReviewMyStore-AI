@@ -19,7 +19,7 @@ vi.mock("../product-offer/offer-island", () => ({
       onCatalog({
         products: [
           { id: "QR_PDF", name: "QR Code PDF", price: 99900, shipping: 0, total: 99900 },
-          { id: "NFC_STANDEE", name: "NFC + QR Standee", price: 179900, shipping: 8000, total: 187900 },
+          { id: "NFC_STANDEE", name: "NFC + QR Standee", price: 179900, shipping: 10000, total: 189900 },
         ],
         currency: "INR",
         checkoutEnabled: true,
@@ -41,6 +41,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("product-offer funnel analytics", () => {
+  it("shows a compact feature checklist without the duplicate product walkthroughs", async () => {
+    render(<ProductOffer />);
+    const features = screen.getByTestId("features-checklist");
+
+    expect(features.querySelectorAll("li")).toHaveLength(8);
+    expect(screen.getByText("Private Feedback Management")).toBeInTheDocument();
+    expect(screen.getByText("QR Code PDF included with NFC standee")).toBeInTheDocument();
+    expect(screen.queryByText("Your QR, made with you.")).not.toBeInTheDocument();
+    expect(screen.queryByText("QR Code PDF ₹999")).not.toBeInTheDocument();
+  });
+
   it("tracks format changes and checkout opening with only the product ID", async () => {
     render(<ProductOffer />);
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
