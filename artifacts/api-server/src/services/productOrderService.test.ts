@@ -126,6 +126,11 @@ before(async () => {
       const remote = { id: `order_${randomBytes(8).toString("hex")}`, status: "created", ...body };
       assert.equal(body.partial_payment, false);
       assert.ok(!("accessToken" in body.notes));
+      if (body.notes.product === "NFC_STANDEE") {
+        assert.equal(body.line_items_total, body.amount);
+        assert.equal(body.line_items.length, 1);
+        assert.match(body.line_items[0].image_url, /^https:\/\/.+\/api\/storage\/public-objects\/product-offer\/.+\?inline=true$/);
+      }
       orders.set(remote.id, remote); result = remote;
       if (ambiguousCreate) {
         ambiguousCreate = false;

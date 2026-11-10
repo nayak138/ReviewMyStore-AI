@@ -15,7 +15,7 @@ import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const notFound = () => new PlatformBusinessError(404, "ORDER_NOT_FOUND", "Order not found or confirmation access has expired.");
 const DAY_MS = 24 * 60 * 60 * 1000;
-const STANDEE_IMAGE = "product-offer/mirchi-masala.webp";
+const STANDEE_IMAGE = "product-offer/mirchi-masala.webp?inline=true";
 export const ABANDONED_PRODUCT_ORDER_RETENTION_DAYS = 30;
 export const ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE = 20;
 

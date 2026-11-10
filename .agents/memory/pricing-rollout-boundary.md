@@ -27,6 +27,12 @@ Standee shipping is “India Only” with a delivery estimate of “7-10 days.�
 
 **How to apply:** Use calendar days as stated; do not change the estimate to business days or add an unapproved start condition. Keep shipping details separate from the Google business address.
 
+For NFC standees, use Razorpay Magic Checkout with its direct Shiprocket integration for PIN-code serviceability and delivery details; configure the ₹80 flat fee and disable COD in Razorpay. Use regular checkout for the digital PDF so it does not request a delivery address. Save the paid Magic order's shipping address for team fulfilment.
+
+**Why:** The user said Magic Checkout has Shiprocket PIN checking, requested Razorpay to handle shipping, and set ₹80 shipping for standees only. Razorpay documents Shiprocket serviceability and flat-charge settings in its Magic Checkout dashboard.
+
+**How to apply:** Do not add a parallel PIN-code API or collect the standee address in the business form. Verify the final Razorpay amount and retrieve the address from the paid order before marking a standee shipped.
+
 Purchased businesses are managed only by the Super Admin and their team, not by buyer dashboards or agency owners. Initially provide only the campaign link; the team later configures and custom-designs the QR code. Do not automatically deliver a QR PDF at purchase.
 
 **Why:** The user stated “Yes only the Super Admin and his Team” and “only send a Campaign link. The team will later configure and custom design a QR Code.”

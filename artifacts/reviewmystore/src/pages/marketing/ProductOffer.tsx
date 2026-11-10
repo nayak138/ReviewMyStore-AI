@@ -51,10 +51,10 @@ const FEATURES = [
 ];
 
 const DESIGN_EXAMPLES = [
-  { src: "/api/storage/public-objects/product-offer/fitzone.webp", alt: "Illustrative standee design for a fitness business", label: "Fitness studio" },
-  { src: "/api/storage/public-objects/product-offer/brightsmile.webp", alt: "Illustrative standee design for a dental practice", label: "Dental practice" },
-  { src: "/api/storage/public-objects/product-offer/blush-glow.webp", alt: "Illustrative standee design for a beauty salon", label: "Beauty salon" },
-  { src: "/api/storage/public-objects/product-offer/mirchi-masala.webp", alt: "Illustrative standee design for an Indian restaurant", label: "Restaurant" },
+  { src: "/api/storage/public-objects/product-offer/fitzone.webp?inline=true", alt: "Illustrative standee design for a fitness business", label: "Fitness studio" },
+  { src: "/api/storage/public-objects/product-offer/brightsmile.webp?inline=true", alt: "Illustrative standee design for a dental practice", label: "Dental practice" },
+  { src: "/api/storage/public-objects/product-offer/blush-glow.webp?inline=true", alt: "Illustrative standee design for a beauty salon", label: "Beauty salon" },
+  { src: "/api/storage/public-objects/product-offer/mirchi-masala.webp?inline=true", alt: "Illustrative standee design for an Indian restaurant", label: "Restaurant" },
 ];
 
 const DEMO_URL = "https://5-star.ai/r/1CbS9esanN";
@@ -71,6 +71,9 @@ function ProductGallery({ productId }: { productId: ProductId }) {
         <img
           src={active.src}
           alt={active.alt}
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
           className="aspect-[1/1] w-full object-cover"
           data-testid={`img-gallery-${activeIndex}`}
         />
@@ -204,10 +207,10 @@ export default function ProductOffer() {
 
             <div className="mt-6 flex flex-wrap gap-3">
               <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="link-review-demo">
-                Try the live review demo <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                AI Review Page Demo <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </a>
               <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="link-whatsapp-support">
-                <MessageSquareLock className="h-4 w-4 text-success" /> WhatsApp support
+                <MessageSquareLock className="h-4 w-4 text-success" /> WhatsApp +91 82609 58168
               </a>
             </div>
 
@@ -251,10 +254,15 @@ export default function ProductOffer() {
                 </div>
                 {productId === "NFC_STANDEE" && <span className="max-w-[10rem] text-right text-xs font-semibold leading-snug text-primary">QR PDF included with the standee</span>}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="text-shipping-note">
-                Razorpay checks PIN-code serviceability and shows delivery details before payment. India only; estimated delivery 7–10 days for the standee.
-              </p>
-              {productId === "QR_PDF" && <p className="mt-1 text-xs text-muted-foreground" data-testid="text-pdf-price-note">The standalone QR PDF is ₹999. No PDF is automatically emailed or delivered.</p>}
+              {productId === "NFC_STANDEE" ? (
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="text-shipping-note">
+                  Razorpay checks PIN-code serviceability and shows delivery details before payment. India only; estimated delivery 7–10 days.
+                </p>
+              ) : (
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="text-pdf-price-note">
+                  Digital soft-copy PDF only. Print it yourself; no delivery address is needed.
+                </p>
+              )}
 
               <button
                 type="button"
@@ -277,7 +285,7 @@ export default function ProductOffer() {
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-foreground/70">
               <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-success" /> Setup handled for you</span>
               <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-success" /> Lifetime hosting</span>
-              <span className="inline-flex items-center gap-1.5"><Truck className="h-3.5 w-3.5 text-success" /> Ships within India</span>
+              <span className="inline-flex items-center gap-1.5"><Truck className="h-3.5 w-3.5 text-success" /> Standee shipping within India</span>
             </div>
           </div>
         </div>
@@ -309,7 +317,7 @@ export default function ProductOffer() {
           <div className="rounded-2xl border border-card-border bg-background p-6 sm:p-7">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent/15 text-accent"><Nfc className="h-5 w-5" /></span>
             <h2 className="mt-4 font-display text-2xl font-semibold text-foreground">NFC + QR standee <span className="text-primary">₹1,799</span></h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">A finished counter standee customers can scan or tap. Shipping is separately calculated in checkout. India only, estimated delivery 7–10 days. Includes your QR PDF.</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">A finished counter standee customers can scan or tap. Razorpay checks PIN-code coverage and shows the delivery fee before payment. India only, estimated delivery 7–10 days. Includes your QR PDF.</p>
           </div>
         </div>
       </section>
