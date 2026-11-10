@@ -8,6 +8,23 @@ export function validSignature(message: string | Buffer, signature: string, secr
 
 export interface RazorpayOrder {
   id: string; amount: number; currency: string; receipt: string; status: string;
+  line_items_total?: number;
+  shipping_fee?: number;
+  cod_fee?: number;
+  customer_details?: {
+    contact?: string;
+    email?: string;
+    shipping_address?: {
+      city?: string;
+      contact?: string;
+      country?: string;
+      line1?: string;
+      line2?: string;
+      name?: string;
+      state?: string;
+      zipcode?: string;
+    };
+  };
 }
 export interface RazorpayPayment {
   id: string; order_id: string; amount: number; currency: string;

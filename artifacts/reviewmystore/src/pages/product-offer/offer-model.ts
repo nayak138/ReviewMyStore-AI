@@ -3,7 +3,6 @@ import type {
   PlaceDetails,
   ProductOfferItem,
   ProductOrderInput,
-  ProductShipping,
 } from "@workspace/api-client-react";
 import {
   safeHttpsUrl,
@@ -46,20 +45,9 @@ export interface BusinessDraft {
   googleReviewCount: number | null;
 }
 
-export interface ShippingDraft {
-  recipient: string;
-  phone: string;
-  line1: string;
-  line2: string;
-  city: string;
-  state: string;
-  postalCode: string;
-}
-
 export interface CheckoutDraft {
   buyerEmail: string;
   business: BusinessDraft;
-  shipping: ShippingDraft;
 }
 
 export const emptyBusiness = (): BusinessDraft => ({
@@ -78,26 +66,15 @@ export const emptyBusiness = (): BusinessDraft => ({
   googleReviewCount: null,
 });
 
-export const emptyShipping = (): ShippingDraft => ({
-  recipient: "",
-  phone: "",
-  line1: "",
-  line2: "",
-  city: "",
-  state: "",
-  postalCode: "",
-});
-
 export const emptyDraft = (): CheckoutDraft => ({
   buyerEmail: "",
   business: emptyBusiness(),
-  shipping: emptyShipping(),
 });
 
 /**
  * Replace everything Google-derived with the newly selected place. Fields
  * Google cannot supply (socials, WhatsApp) are cleared when the place changes
- * so one shop's details never leak onto another. Shipping is never touched.
+ * so one shop's details never leak onto another.
  */
 export function applyPlace(current: BusinessDraft, place: PlaceDetails): BusinessDraft {
   const samePlace = current.googlePlaceId === place.placeId;
@@ -129,15 +106,12 @@ export function missingFromPlace(place: PlaceDetails): string[] {
 export type FieldErrors = Record<string, string>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PIN = /^[1-9][0-9]{5}$/;
-
 const opt = (v: string) => (v.trim() ? v.trim() : null);
 const withScheme = (v: string) => (/^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim()}`);
 
 export function validateDraft(
   draft: CheckoutDraft,
-  productId: ProductId,
-): { errors: FieldErrors; business?: ManagedBusinessFields; shipping?: ProductShipping; buyerEmail?: string } {
+): { errors: FieldErrors; business?: ManagedBusinessFields; buyerEmail?: string } {
   const errors: FieldErrors = {};
   const b = draft.business;
   const email = draft.buyerEmail.trim();
@@ -165,36 +139,10 @@ export function validateDraft(
     else whatsappNumber = `+${digits}`;
   }
 
-  let shipping: ProductShipping | undefined;
-  if (productId === "NFC_STANDEE") {
-    const s = draft.shipping;
-    if (!s.recipient.trim()) errors["shipping.recipient"] = "Recipient name is required";
-    const sPhone = safePhoneNumber(s.phone);
-    if (!s.phone.trim()) errors["shipping.phone"] = "Recipient phone is required";
-    else if (!sPhone) errors["shipping.phone"] = "Enter a real phone number";
-    if (s.line1.trim().length < 5) errors["shipping.line1"] = "Enter the full street address";
-    if (!s.city.trim()) errors["shipping.city"] = "City is required";
-    if (!s.state.trim()) errors["shipping.state"] = "State is required";
-    if (!PIN.test(s.postalCode.trim())) errors["shipping.postalCode"] = "Enter a 6-digit Indian PIN code";
-    if (!Object.keys(errors).some((k) => k.startsWith("shipping."))) {
-      shipping = {
-        recipient: s.recipient.trim(),
-        phone: sPhone!,
-        line1: s.line1.trim(),
-        ...(s.line2.trim() ? { line2: s.line2.trim() } : {}),
-        city: s.city.trim(),
-        state: s.state.trim(),
-        postalCode: s.postalCode.trim(),
-        country: "IN",
-      };
-    }
-  }
-
   if (Object.keys(errors).length) return { errors };
   return {
     errors,
     buyerEmail: email,
-    shipping,
     business: {
       name: b.name.trim(),
       category: b.category.trim(),

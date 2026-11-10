@@ -36,28 +36,12 @@ describe("validateDraft", () => {
     expect(Object.keys(errors).sort()).toEqual(["buyerEmail", "category", "name", "phone"]);
   });
 
-  it("does not require shipping for the PDF", () => {
-    const r = validateDraft(filled(), "QR_PDF");
+  it("validates business and buyer details without collecting shipping address", () => {
+    const r = validateDraft(filled());
     expect(r.errors).toEqual({});
-    expect(r.shipping).toBeUndefined();
-  });
-
-  it("requires a separate shipping address for the standee and never copies the business address", () => {
-    const d = filled();
-    d.business.address = "Johari Bazaar, Jaipur";
-    const r = validateDraft(d, "NFC_STANDEE");
-    expect(r.errors["shipping.recipient"]).toBeTruthy();
-    expect(r.errors["shipping.postalCode"]).toBeTruthy();
-    d.shipping = { recipient: "Ravi Sharma", phone: "9829012345", line1: "12 Johari Bazaar", line2: "", city: "Jaipur", state: "Rajasthan", postalCode: "302003" };
-    const ok = validateDraft(d, "NFC_STANDEE");
-    expect(ok.errors).toEqual({});
-    expect(ok.shipping?.country).toBe("IN");
-  });
-
-  it("rejects invalid PIN codes", () => {
-    const d = filled();
-    d.shipping = { recipient: "R", phone: "9829012345", line1: "12 Johari Bazaar", line2: "", city: "Jaipur", state: "RJ", postalCode: "012345" };
-    expect(validateDraft(d, "NFC_STANDEE").errors["shipping.postalCode"]).toBeTruthy();
+    expect(validateDraft(emptyDraft()).errors).toMatchObject({
+      buyerEmail: expect.any(String), name: expect.any(String), category: expect.any(String), phone: expect.any(String),
+    });
   });
 });
 

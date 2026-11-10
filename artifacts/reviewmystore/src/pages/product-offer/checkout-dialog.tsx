@@ -5,7 +5,7 @@ import {
   type PlaceAutocompleteSuggestion,
   type ProductOfferItem,
 } from "@workspace/api-client-react";
-import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin, PencilLine, Truck } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin, PencilLine } from "lucide-react";
 import { BusinessSearch } from "@/components/business-search";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,7 +19,6 @@ import {
   missingFromPlace,
   type CheckoutDraft,
   type FieldErrors,
-  type ProductId,
 } from "./offer-model";
 
 type Step = "lookup" | "details";
@@ -91,7 +90,6 @@ export function CheckoutDialog({
   const [missing, setMissing] = useState<string[]>([]);
   const [accepted, setAccepted] = useState(false);
   const appliedRef = useRef<string | null>(null);
-  const isStandee = product.id === ("NFC_STANDEE" satisfies ProductId);
 
   const place = useGetPlaceDetails(placeId ?? "", {
     query: { enabled: !!placeId, queryKey: getGetPlaceDetailsQueryKey(placeId ?? ""), retry: false },
@@ -114,8 +112,6 @@ export function CheckoutDialog({
 
   const setBiz = (key: keyof CheckoutDraft["business"], value: string) =>
     setDraft((d) => ({ ...d, business: { ...d.business, [key]: value } }));
-  const setShip = (key: keyof CheckoutDraft["shipping"], value: string) =>
-    setDraft((d) => ({ ...d, shipping: { ...d.shipping, [key]: value } }));
 
   const input = (
     id: string,
@@ -259,38 +255,13 @@ export function CheckoutDialog({
                 </div>
               </section>
 
-              {isStandee && (
-                <section className="space-y-4 rounded-2xl border border-accent/30 bg-accent/[0.06] p-4 sm:p-5" data-testid="section-shipping">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-foreground"><Truck className="h-4 w-4 text-accent" /> Ship the standee to</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">Enter the delivery address separately, even if it matches the shop. India only.</p>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field id={f("shipping.recipient")} label="Recipient name" error={errors["shipping.recipient"]}>{input("shipping.recipient", draft.shipping.recipient, (v) => setShip("recipient", v), { autoComplete: "shipping name" })}</Field>
-                    <Field id={f("shipping.phone")} label="Recipient phone" error={errors["shipping.phone"]}>{input("shipping.phone", draft.shipping.phone, (v) => setShip("phone", v), { type: "tel", inputMode: "tel", autoComplete: "shipping tel" })}</Field>
-                  </div>
-                  <Field id={f("shipping.line1")} label="Address line 1" error={errors["shipping.line1"]}>{input("shipping.line1", draft.shipping.line1, (v) => setShip("line1", v), { autoComplete: "shipping address-line1" })}</Field>
-                  <Field id={f("shipping.line2")} label="Address line 2" optional>{input("shipping.line2", draft.shipping.line2, (v) => setShip("line2", v), { autoComplete: "shipping address-line2" })}</Field>
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <Field id={f("shipping.city")} label="City" error={errors["shipping.city"]}>{input("shipping.city", draft.shipping.city, (v) => setShip("city", v), { autoComplete: "shipping address-level2" })}</Field>
-                    <Field id={f("shipping.state")} label="State" error={errors["shipping.state"]}>{input("shipping.state", draft.shipping.state, (v) => setShip("state", v), { autoComplete: "shipping address-level1" })}</Field>
-                    <Field id={f("shipping.postalCode")} label="PIN code" error={errors["shipping.postalCode"]}>{input("shipping.postalCode", draft.shipping.postalCode, (v) => setShip("postalCode", v.replace(/\D/g, "").slice(0, 6)), { inputMode: "numeric", autoComplete: "shipping postal-code" })}</Field>
-                  </div>
-                </section>
-              )}
-
               <section className="rounded-2xl border border-border bg-card p-4 sm:p-5" data-testid="section-summary">
                 <dl className="space-y-2 text-sm">
                   <div className="flex justify-between"><dt className="text-muted-foreground">{product.name}</dt><dd className="tabular-nums" data-testid="text-summary-price">{formatInr(product.price)}</dd></div>
-                  {product.shipping > 0 && (
-                    <div className="flex justify-between"><dt className="text-muted-foreground">Shipping within India</dt><dd className="tabular-nums" data-testid="text-summary-shipping">{formatInr(product.shipping)}</dd></div>
-                  )}
-                  <div className="flex items-baseline justify-between border-t border-border pt-2">
-                    <dt className="font-semibold text-foreground">Total charged</dt>
-                    <dd className="font-display text-2xl font-semibold tabular-nums text-foreground" data-testid="text-summary-total">{formatInr(product.total)}</dd>
-                  </div>
                 </dl>
-                <p className="mt-2 text-xs text-muted-foreground">This is the final amount. No extra tax is added at checkout.</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Razorpay will show any delivery charge and confirm the PIN code before you pay. No tax is added by this offer.
+                </p>
                 <p className="mt-3 rounded-lg bg-muted/60 px-3 py-2 text-xs text-foreground" data-testid="text-refund-policy">
                   One-time payment. Once your order is confirmed it is not refundable, subject to your rights under applicable law.
                 </p>
@@ -322,7 +293,7 @@ export function CheckoutDialog({
               data-testid="button-pay"
             >
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
-              {submitting ? "Please wait..." : `${submitLabel} ${formatInr(product.total)}`}
+              {submitting ? "Please wait..." : `${submitLabel} ${formatInr(product.price)}`}
             </Button>
             <p className="mt-2 text-center text-[11px] text-muted-foreground">Secure payment by Razorpay. Your QR is designed by our team after purchase.</p>
           </div>

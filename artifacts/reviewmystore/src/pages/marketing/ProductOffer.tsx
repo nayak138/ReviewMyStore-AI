@@ -1,7 +1,11 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ProductOffer as Catalog } from "@workspace/api-client-react";
 import {
+  ArrowUpRight,
   BadgeCheck,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Infinity as InfinityIcon,
   Loader2,
@@ -36,13 +40,77 @@ class IslandBoundary extends Component<{ onError: () => void; children: ReactNod
 }
 
 const FEATURES = [
-  { icon: UserRound, title: "Digital business card", body: "One scan opens your shop's card with phone, WhatsApp, directions and social links." },
-  { icon: Sparkles, title: "Unlimited AI review drafts", body: "No monthly allowance to run out of. Customers edit every draft in their own words. Temporary per-session and rate safety limits apply to stop abuse. Reviews are never guaranteed." },
-  { icon: MessageSquareLock, title: "Private Feedback Management", body: "Customers can also message you privately. Every customer can still post a public Google review." },
-  { icon: Search, title: "SEO keywords", body: "Drafts can mention what you actually sell, which may help your shop show up in Google Search. Rankings are never guaranteed." },
-  { icon: InfinityIcon, title: "Pay once, keep it", body: "One-time payment includes lifetime hosting and support. No subscription, no renewals, no monthly usage plan." },
-  { icon: Wrench, title: "We set it up for you", body: "Our team custom designs and configures your QR after purchase, then contacts you." },
+  { icon: UserRound, title: "Digital business card", body: "One scan opens your shop’s card with phone, WhatsApp, directions and social links." },
+  { icon: Sparkles, title: "Unlimited AI-assisted review drafts", body: "Drafts are available without a monthly allowance. Per-session and rate safeguards help prevent abuse. Customers choose their own words; reviews are never guaranteed." },
+  { icon: MessageSquareLock, title: "Private Feedback Management", body: "Hear concerns privately without blocking anyone from leaving a negative public review." },
+  { icon: InfinityIcon, title: "One-time payment. Lifetime hosting.", body: "Pay once for hosting and abuse-protected AI. No subscription or renewals." },
+  { icon: Search, title: "SEO keywords", body: "Add relevant search terms that describe your business and services." },
+  { icon: Search, title: "Google Search visibility", body: "A search-friendly review page supports visibility. Google rankings are never guaranteed." },
+  { icon: Wrench, title: "Lifetime customer support", body: "Our team custom designs and configures your QR after purchase, then contacts you to confirm the details." },
+  { icon: FileText, title: "QR Code PDF included with standee", body: "The printable soft-copy QR PDF is included at no extra cost when you order the NFC standee." },
 ];
+
+const DESIGN_EXAMPLES = [
+  { src: "/api/storage/public-objects/product-offer/fitzone.webp", alt: "Illustrative standee design for a fitness business", label: "Fitness studio" },
+  { src: "/api/storage/public-objects/product-offer/brightsmile.webp", alt: "Illustrative standee design for a dental practice", label: "Dental practice" },
+  { src: "/api/storage/public-objects/product-offer/blush-glow.webp", alt: "Illustrative standee design for a beauty salon", label: "Beauty salon" },
+  { src: "/api/storage/public-objects/product-offer/mirchi-masala.webp", alt: "Illustrative standee design for an Indian restaurant", label: "Restaurant" },
+];
+
+const DEMO_URL = "https://5-star.ai/r/1CbS9esanN";
+const WHATSAPP_URL = "https://wa.me/918260958168";
+
+function ProductGallery({ productId }: { productId: ProductId }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const active = DESIGN_EXAMPLES[activeIndex];
+  const go = (direction: number) => setActiveIndex((index) => (index + direction + DESIGN_EXAMPLES.length) % DESIGN_EXAMPLES.length);
+
+  return (
+    <div className="mx-auto w-full max-w-[36rem]" data-testid="gallery-product">
+      <div className="relative overflow-hidden rounded-[1.7rem] border border-card-border bg-[#e9e4d9] shadow-[0_24px_70px_-36px_hsl(var(--foreground)/0.36)]">
+        <img
+          src={active.src}
+          alt={active.alt}
+          className="aspect-[1/1] w-full object-cover"
+          data-testid={`img-gallery-${activeIndex}`}
+        />
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-[#171b22]/80 via-[#171b22]/35 to-transparent p-5 pt-16 text-white">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/75">Design example {String(activeIndex + 1).padStart(2, "0")} / 04</span>
+            <p className="mt-1 font-display text-xl font-semibold">{active.label}</p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => go(-1)} aria-label="Previous design example" className="grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/15 backdrop-blur transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="button-gallery-previous">
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button type="button" onClick={() => go(1)} aria-label="Next design example" className="grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/15 backdrop-blur transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="button-gallery-next">
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+        <div className="absolute left-4 top-4 rounded-full bg-background/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-foreground shadow-sm">Illustrative example</div>
+      </div>
+      <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="Choose a design example">
+        {DESIGN_EXAMPLES.map((example, index) => (
+          <button
+            key={example.label}
+            type="button"
+            onClick={() => setActiveIndex(index)}
+            aria-label={`Show ${example.label} design example`}
+            aria-pressed={index === activeIndex}
+            className={cn("overflow-hidden rounded-xl border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", index === activeIndex ? "border-primary" : "border-transparent opacity-75 hover:opacity-100")}
+            data-testid={`button-gallery-thumb-${index}`}
+          >
+            <img src={example.src} alt="" className="aspect-square w-full object-cover" />
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-gallery-disclaimer">
+        {productId === "NFC_STANDEE" ? "Design inspiration only. The pictured businesses and QR codes are not your final design." : "These are standee design examples, shown for inspiration. Your QR PDF is custom configured for your business."}
+      </p>
+    </div>
+  );
+}
 
 export default function ProductOffer() {
   const [productId, setProductId] = useState<ProductId>("QR_PDF");
@@ -53,7 +121,6 @@ export default function ProductOffer() {
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [islandFailed, setIslandFailed] = useState(false);
   const [islandAttempt, setIslandAttempt] = useState(0);
-  // A fresh lazy() per attempt so a failed chunk import can actually be retried.
   const OfferIsland = useMemo(() => {
     void islandAttempt;
     return lazy(() => import("../product-offer/offer-island"));
@@ -66,12 +133,7 @@ export default function ProductOffer() {
   };
   const loadFailed = islandFailed || catalogFailed;
 
-  usePageMeta(
-    PRODUCT_OFFER_META.title,
-    PRODUCT_OFFER_META.description,
-    "/product-offer",
-    view === "status" ? "noindex,nofollow" : undefined,
-  );
+  usePageMeta(PRODUCT_OFFER_META.title, PRODUCT_OFFER_META.description, "/product-offer", view === "status" ? "noindex,nofollow" : undefined);
 
   useEffect(() => {
     if (loadAttempt()?.orderId) setView("status");
@@ -81,73 +143,83 @@ export default function ProductOffer() {
   const products = catalog?.products.length ? catalog.products : FALLBACK_PRODUCTS;
   const product = products.find((p) => p.id === productId) ?? products[0];
   const checkoutReady = !!catalog && catalog.checkoutEnabled && catalog.mode !== "UNAVAILABLE";
-  const buyLabel = loadFailed ? "Checkout unavailable" : !islandMounted || !catalog ? "Loading..." : checkoutReady ? "Buy Now" : "Currently unavailable";
+  const buyLabel = loadFailed ? "Checkout unavailable" : !islandMounted || !catalog ? "Loading secure checkout…" : checkoutReady ? "Continue to secure checkout" : "Currently unavailable";
 
   const island = islandMounted && !islandFailed && (
     <IslandBoundary key={islandAttempt} onError={() => setIslandFailed(true)}>
-    <Suspense fallback={view === "status" ? <div className="mx-auto h-80 max-w-2xl animate-pulse rounded-3xl bg-muted" role="status" aria-label="Loading order" /> : null}>
-      <OfferIsland
-        view={view}
-        productId={productId}
-        checkoutOpen={checkoutOpen}
-        onCheckoutOpenChange={setCheckoutOpen}
-        onCatalog={(c, failed) => {
-          setCatalog(c);
-          setCatalogFailed(failed);
-        }}
-        onViewChange={(v) => {
-          setView(v);
-          window.scrollTo({ top: 0 });
-        }}
-      />
-    </Suspense>
+      <Suspense fallback={view === "status" ? <div className="mx-auto h-80 max-w-2xl animate-pulse rounded-3xl bg-muted" role="status" aria-label="Loading order" /> : null}>
+        <OfferIsland
+          view={view}
+          productId={productId}
+          checkoutOpen={checkoutOpen}
+          onCheckoutOpenChange={setCheckoutOpen}
+          onCatalog={(c, failed) => {
+            setCatalog(c);
+            setCatalogFailed(failed);
+          }}
+          onViewChange={(v) => {
+            setView(v);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </Suspense>
     </IslandBoundary>
   );
   const retryPanel = loadFailed && (
-    <div className="mt-2 flex flex-col items-center gap-2 text-center" role="alert" data-testid="text-catalog-error">
+    <div className="mt-3 flex flex-col items-center gap-2 text-center" role="alert" data-testid="text-catalog-error">
       <p className="text-xs text-destructive">Checkout could not load. Check your connection and try again.</p>
-      <button type="button" onClick={retryIsland} className="rounded-full border border-border bg-background px-4 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50" data-testid="button-retry-checkout">
-        Retry
-      </button>
+      <button type="button" onClick={retryIsland} className="min-h-10 rounded-full border border-border bg-background px-4 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-retry-checkout">Retry</button>
     </div>
   );
 
   if (view === "status") {
-    return (
-      <MarketingLayout>
-        <section className="review-noise relative min-h-[70dvh] px-5 py-14 sm:py-20">
-          <h1 className="sr-only">Your 5-STAR.AI QR order</h1>
-          {island}
-          {islandFailed && <div className="mx-auto max-w-md">{retryPanel}</div>}
-        </section>
-      </MarketingLayout>
-    );
+    return <MarketingLayout><section className="review-noise relative min-h-[70dvh] px-5 py-14 sm:py-20"><h1 className="sr-only">Your 5-STAR.AI QR order</h1>{island}{islandFailed && <div className="mx-auto max-w-md">{retryPanel}</div>}</section></MarketingLayout>;
   }
 
   return (
     <MarketingLayout>
       {catalog?.mode === "TEST" && (
-        <div className="border-b border-warning/40 bg-warning/15 px-5 py-2 text-center text-xs font-semibold uppercase tracking-[0.16em] text-foreground" role="status" data-testid="banner-test-mode">
+        <div className="border-b border-warning/40 bg-warning/15 px-5 py-2 text-center text-xs font-semibold uppercase tracking-[0.12em] text-foreground" role="status" data-testid="banner-test-mode">
           Test mode. Payments here are simulated and no real money is charged.
         </div>
       )}
       <section className="review-noise relative overflow-hidden bg-background">
-        <div className="editorial-grid pointer-events-none absolute inset-0 opacity-40 [mask-image:linear-gradient(to_bottom,black,transparent_75%)]" aria-hidden="true" />
-        <div className="relative mx-auto grid max-w-[80rem] gap-12 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:px-10">
-          <div>
-            <p className="inline-flex rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              For Indian local businesses
-            </p>
-            <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground text-balance sm:text-6xl">
-              One QR for your counter. <span className="text-primary">We set up the rest.</span>
+        <div className="editorial-grid pointer-events-none absolute inset-0 opacity-25 [mask-image:linear-gradient(to_bottom,black,transparent_78%)]" aria-hidden="true" />
+        <div className="relative mx-auto grid max-w-[80rem] gap-9 px-5 py-9 sm:px-8 sm:py-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-start lg:gap-14 lg:px-10 lg:py-16">
+          <div className="order-2 lg:order-1">
+            <ProductGallery productId={productId} />
+          </div>
+          <div className="order-1 lg:order-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-semibold text-foreground/70">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-3 py-1.5 text-success"><BadgeCheck className="h-4 w-4" /> Made for Indian businesses</span>
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-primary" /> Secure checkout with Razorpay</span>
+            </div>
+            <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">A little more trust at your counter</p>
+            <h1 className="mt-3 max-w-2xl font-display text-[2.65rem] font-semibold leading-[1.03] tracking-tight text-foreground text-balance sm:text-5xl xl:text-[3.55rem]">
+              Make it easy for happy customers to find you.
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-              Buy once, tell us your shop, and our team designs and configures your review QR. No dashboard to learn, no monthly bill.
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              We create a custom review QR for your business, then configure it with you. Choose a print-ready PDF or a tap-and-scan counter standee.
             </p>
 
-            <div className="mt-8 rounded-3xl border border-card-border bg-card/90 p-5 shadow-[0_30px_80px_-55px_hsl(var(--primary)/0.6)] backdrop-blur sm:p-6">
-              <p id="product-choice-label" className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Choose your product</p>
-              <div role="radiogroup" aria-labelledby="product-choice-label" className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="link-review-demo">
+                Try the live review demo <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" data-testid="link-whatsapp-support">
+                <MessageSquareLock className="h-4 w-4 text-success" /> WhatsApp support
+              </a>
+            </div>
+
+            <div className="mt-8 rounded-[1.5rem] border border-card-border bg-card p-5 shadow-[0_24px_70px_-52px_hsl(var(--foreground)/0.45)] sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p id="product-choice-label" className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Choose your format</p>
+                  <p className="mt-1 text-sm text-foreground/75">One-time payment, set up by our team.</p>
+                </div>
+                <span className="hidden rounded-full bg-secondary px-3 py-1 text-[11px] font-semibold text-foreground sm:inline-flex">No subscription</span>
+              </div>
+              <div role="radiogroup" aria-labelledby="product-choice-label" className="mt-4 grid gap-2 sm:grid-cols-2">
                 {products.map((p) => {
                   const active = p.id === productId;
                   const Icon = p.id === "NFC_STANDEE" ? Nfc : QrCode;
@@ -158,119 +230,119 @@ export default function ProductOffer() {
                       role="radio"
                       aria-checked={active}
                       onClick={() => setProductId(p.id)}
-                      className={cn(
-                        "inline-flex items-center gap-2 rounded-full border-2 px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                        active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:border-primary/50",
-                      )}
+                      className={cn("flex min-h-[76px] items-center gap-3 rounded-xl border-2 p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", active ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40")}
                       data-testid={`pill-product-${p.id}`}
                     >
-                      <Icon className="h-4 w-4" /> {p.name}
-                      <span className={cn("tabular-nums", active ? "text-primary-foreground/80" : "text-muted-foreground")}>{formatInr(p.price)}</span>
+                      <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground")}><Icon className="h-5 w-5" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-foreground">{p.id === "NFC_STANDEE" ? "NFC + QR standee" : "QR Code PDF"}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{p.id === "NFC_STANDEE" ? "Finished counter display" : "Print it your way"}</span>
+                      </span>
+                      <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">{formatInr(p.price)}</span>
                     </button>
                   );
                 })}
               </div>
 
-              <dl className="mt-5 space-y-1.5 text-sm">
-                <div className="flex justify-between"><dt className="text-muted-foreground">{product.name}</dt><dd className="tabular-nums" data-testid="text-offer-price">{formatInr(product.price)}</dd></div>
-                {product.shipping > 0 && (
-                  <div className="flex justify-between"><dt className="text-muted-foreground">Shipping within India</dt><dd className="tabular-nums" data-testid="text-offer-shipping">{formatInr(product.shipping)}</dd></div>
-                )}
-                <div className="flex items-baseline justify-between border-t border-border pt-2">
-                  <dt className="font-semibold text-foreground">You pay</dt>
-                  <dd className="font-display text-3xl font-semibold tabular-nums text-foreground" data-testid="text-offer-total">{formatInr(product.total)}</dd>
+              <div className="mt-5 flex items-end justify-between gap-4 border-t border-border pt-4">
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground">Your one-time item price</p>
+                  <p className="mt-0.5 font-display text-4xl font-semibold tracking-tight text-foreground" data-testid="text-offer-price">{formatInr(product.price)}</p>
                 </div>
-              </dl>
-              <p className="mt-1 text-xs text-muted-foreground">Final amount, one time. No extra tax added at checkout.</p>
-              {product.id === "NFC_STANDEE" && (
-                <p className="mt-3 flex items-start gap-2 rounded-xl bg-accent/10 px-3 py-2 text-xs text-foreground" data-testid="text-delivery">
-                  <Truck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  Delivery in {catalog?.deliveryEstimate || "7–10 days"}. {catalog?.shippingArea || "India only"}. Includes the QR PDF too.
-                </p>
-              )}
+                {productId === "NFC_STANDEE" && <span className="max-w-[10rem] text-right text-xs font-semibold leading-snug text-primary">QR PDF included with the standee</span>}
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="text-shipping-note">
+                Razorpay checks PIN-code serviceability and shows delivery details before payment. India only; estimated delivery 7–10 days for the standee.
+              </p>
+              {productId === "QR_PDF" && <p className="mt-1 text-xs text-muted-foreground" data-testid="text-pdf-price-note">The standalone QR PDF is ₹999. No PDF is automatically emailed or delivered.</p>}
 
               <button
                 type="button"
                 onClick={() => setCheckoutOpen(true)}
                 disabled={!checkoutReady}
-                className="mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-base font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 data-testid="button-buy-now"
               >
-                {buyLabel === "Loading..." && <Loader2 className="h-4 w-4 animate-spin" />}
+                {buyLabel.startsWith("Loading") && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 {buyLabel}
+                {checkoutReady && <ArrowUpRight className="h-4 w-4" aria-hidden="true" />}
               </button>
-              {catalog && !checkoutReady && (
-                <p className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="text-unavailable">{catalog.message}</p>
-              )}
+              {catalog && !checkoutReady && <p className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="text-unavailable">{catalog.message}</p>}
               {retryPanel}
-              <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                Not refundable once your order is confirmed, subject to your rights under applicable law.
-              </p>
-            </div>
-          </div>
-
-          <div className="relative mx-auto w-full max-w-sm" aria-hidden="true">
-            <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-primary/15 via-transparent to-accent/20 blur-2xl" />
-            <div className={cn("relative rounded-[2rem] border border-card-border bg-card p-7 shadow-xl transition-transform duration-500", productId === "NFC_STANDEE" ? "-rotate-2" : "rotate-1")}>
-              <div className="google-spectrum h-1.5 rounded-full" />
-              <p className="mt-6 text-center font-display text-xl font-semibold text-foreground">Sharma Sweets</p>
-              <p className="text-center text-xs text-muted-foreground">Johari Bazaar, Jaipur</p>
-              <div className="mx-auto mt-6 grid aspect-square w-44 grid-cols-7 gap-1 rounded-2xl border-4 border-foreground/90 bg-background p-3">
-                {Array.from({ length: 49 }, (_, i) => (
-                  <span key={i} className={cn("rounded-[2px]", (i * 7 + (i % 5) * 3) % 3 === 0 || [0, 1, 7, 8, 5, 6, 12, 13, 35, 36, 42, 43].includes(i) ? "bg-foreground/90" : "bg-transparent")} />
-                ))}
+              <div className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <p>Secure payment. Delivery charges are added separately at checkout. Not refundable once your order is confirmed, subject to your rights under applicable law.</p>
               </div>
-              <p className="mt-5 text-center text-sm font-semibold text-foreground">Loved it? Scan to review</p>
-              {productId === "NFC_STANDEE" && (
-                <p className="mt-2 flex items-center justify-center gap-1.5 text-xs font-medium text-primary"><Nfc className="h-3.5 w-3.5" /> or tap your phone here</p>
-              )}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-foreground/70">
+              <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-success" /> Setup handled for you</span>
+              <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-success" /> Lifetime hosting</span>
+              <span className="inline-flex items-center gap-1.5"><Truck className="h-3.5 w-3.5 text-success" /> Ships within India</span>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-[80rem] px-5 py-16 sm:px-8 lg:px-10">
-        <h2 className="max-w-2xl font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">What you get with every order</h2>
-        <div className="mt-10 grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="mx-auto max-w-[80rem] px-5 py-14 sm:px-8 sm:py-20 lg:px-10" id="features">
+        <div className="max-w-xl">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Useful, not complicated</p>
+          <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">A thoughtful setup for the way local shops work.</h2>
+        </div>
+        <div className="mt-9 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, body }) => (
             <div key={title} className="border-t border-border pt-5">
-              <Icon className="h-5 w-5 text-primary" />
-              <h3 className="mt-3 text-lg font-semibold text-foreground">{title}</h3>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
+              <h3 className="mt-4 text-lg font-semibold text-foreground">{title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="border-y border-border bg-card/60">
-        <div className="mx-auto grid max-w-[80rem] gap-8 px-5 py-14 sm:px-8 md:grid-cols-2 lg:px-10">
-          <div>
-            <h2 className="flex items-center gap-2 text-2xl font-semibold text-foreground"><FileText className="h-5 w-5 text-primary" /> QR Code PDF</h2>
-            <p className="mt-2 text-sm text-muted-foreground">A print-ready QR designed for your shop. Print it at any local shop and place it on your counter, menu or bill.</p>
+      <section className="border-y border-border bg-card/65">
+        <div className="mx-auto grid max-w-[80rem] gap-8 px-5 py-12 sm:px-8 md:grid-cols-2 lg:px-10 lg:py-14">
+          <div className="rounded-2xl border border-card-border bg-background p-6 sm:p-7">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FileText className="h-5 w-5" /></span>
+            <h2 className="mt-4 font-display text-2xl font-semibold text-foreground">QR Code PDF <span className="text-primary">₹999</span></h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">A custom, print-ready QR configured for your shop. Print locally and place it on your counter, menu or bill. It is not automatically emailed; our team contacts you after purchase.</p>
           </div>
-          <div>
-            <h2 className="flex items-center gap-2 text-2xl font-semibold text-foreground"><Nfc className="h-5 w-5 text-accent" /> NFC + QR Standee</h2>
-            <p className="mt-2 text-sm text-muted-foreground">A finished counter standee customers can scan or tap, shipped to your door within India in 7–10 days. The QR PDF is included.</p>
+          <div className="rounded-2xl border border-card-border bg-background p-6 sm:p-7">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent/15 text-accent"><Nfc className="h-5 w-5" /></span>
+            <h2 className="mt-4 font-display text-2xl font-semibold text-foreground">NFC + QR standee <span className="text-primary">₹1,799</span></h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">A finished counter standee customers can scan or tap. Shipping is separately calculated in checkout. India only, estimated delivery 7–10 days. Includes your QR PDF.</p>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-[80rem] px-5 py-16 sm:px-8 lg:px-10">
-        <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground">How it works</h2>
-        <ol className="mt-8 grid gap-6 md:grid-cols-3">
+      <section className="mx-auto max-w-[80rem] px-5 py-14 sm:px-8 sm:py-20 lg:px-10" id="how-it-works">
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Simple from first click</p>
+            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Your QR, made with you.</h2>
+          </div>
+          <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="link-how-demo">AI Review Page Demo <ArrowUpRight className="h-4 w-4" /></a>
+        </div>
+        <ol className="mt-8 grid gap-4 md:grid-cols-3">
           {[
-            { icon: Search, t: "Find your shop", b: "Search Google for your business. We copy the details; you fix anything missing." },
-            { icon: ShieldCheck, t: "Pay once", b: "Pay securely with Razorpay. You see the final amount before you pay." },
-            { icon: BadgeCheck, t: "We contact you", b: "Our team calls you to configure your QR. Nothing is generated or emailed automatically." },
+            { icon: Search, t: "Tell us about your business", b: "Our team confirms your Google Business details with you and fixes anything missing." },
+            { icon: ShieldCheck, t: "Pay securely once", b: "Razorpay shows your final item and delivery amount before you approve payment." },
+            { icon: BadgeCheck, t: "We configure your QR", b: "Our team contacts you to create the design. Nothing is generated or emailed automatically." },
           ].map(({ icon: Icon, t, b }, i) => (
             <li key={t} className="rounded-2xl border border-card-border bg-card p-6">
-              <span className="font-display text-sm font-semibold text-primary">0{i + 1}</span>
-              <Icon className="mt-3 h-5 w-5 text-foreground" />
-              <h3 className="mt-2 text-lg font-semibold text-foreground">{t}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{b}</p>
+              <span className="flex items-center justify-between"><span className="font-display text-sm font-semibold text-primary">0{i + 1}</span><Icon className="h-5 w-5 text-foreground/80" /></span>
+              <h3 className="mt-5 text-lg font-semibold text-foreground">{t}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{b}</p>
             </li>
           ))}
         </ol>
+        <div className="mt-8 rounded-2xl bg-[#222b39] p-6 text-[#f8f4eb] sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-8">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#e7b79d]">Need a hand deciding?</p>
+            <h3 className="mt-2 font-display text-2xl font-semibold">Ask us before you order.</h3>
+            <p className="mt-1 text-sm text-white/70">We’re happy to help you choose the right format for your counter.</p>
+          </div>
+          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#f8f4eb] px-5 text-sm font-bold text-[#222b39] transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:mt-0" data-testid="link-whatsapp-cta">WhatsApp +91 82609 58168 <ArrowUpRight className="h-4 w-4" /></a>
+        </div>
       </section>
       {island}
     </MarketingLayout>

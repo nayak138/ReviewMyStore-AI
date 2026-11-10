@@ -15,6 +15,7 @@ export interface RazorpayOptions {
   amount: number;
   currency: string;
   order_id: string;
+  one_click_checkout?: boolean;
   name: string;
   description: string;
   prefill: { email: string; contact: string };

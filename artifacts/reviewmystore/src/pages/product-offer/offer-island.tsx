@@ -161,11 +161,12 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
     await closeDialogForPayment();
     const rzp = new Razorpay({
       key: checkout.keyId,
-      amount: checkout.order.amount,
+      amount: checkout.order.amount - checkout.order.shippingAmount,
       currency: checkout.order.currency,
       order_id: checkout.razorpayOrderId,
       name: "5-STAR.AI",
       description: checkout.order.productName,
+      ...(checkout.order.productId === "NFC_STANDEE" ? { one_click_checkout: true } : {}),
       prefill: { email: a.input.buyerEmail, contact: a.input.business.phone },
       readonly: { email: true },
       theme: { color: "#2a62de" },
@@ -247,7 +248,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
   };
 
   const submit = (acceptedTerms: boolean) => {
-    const result = validateDraft(draft, productId);
+    const result = validateDraft(draft);
     const nextErrors = { ...result.errors };
     if (!acceptedTerms) nextErrors.acceptedTerms = "Please accept the terms to continue";
     setErrors(nextErrors);
@@ -259,7 +260,6 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
       productId,
       buyerEmail: result.buyerEmail!,
       business: result.business,
-      ...(result.shipping ? { shipping: result.shipping } : {}),
       acceptedTerms: true,
     };
     const existing = attemptRef.current ?? loadAttempt();

@@ -35,7 +35,14 @@ process.env.RAZORPAY_WEBHOOK_SECRET = "fixture-webhook-secret";
 process.env.SUPER_ADMIN_EMAILS = `qr-admin-${run}@example.com`;
 const originalFetch = globalThis.fetch;
 const originalAI = openrouter.chat.completions.create;
-const orders = new Map<string, { id: string; amount: number; currency: string; receipt: string; status: string }>();
+const orders = new Map<string, {
+  id: string; amount: number; currency: string; receipt: string; status: string;
+  line_items_total?: number; shipping_fee?: number; cod_fee?: number;
+  customer_details?: { contact?: string; email?: string; shipping_address?: {
+    city: string; contact: string; country: string; line1: string; line2: string;
+    name: string; state: string; zipcode: string;
+  } };
+}>();
 const payments = new Map<string, { id: string; order_id: string; amount: number; currency: string; status: string; captured: boolean; amount_refunded: number; email: string }>();
 const inputs: ProductOrderInput[] = [];
 const localIds: string[] = [];
@@ -56,8 +63,6 @@ function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF"): ProductOrderInpu
     productId, buyerEmail: `qr-buyer-${run}@example.com`, acceptedTerms: true,
     business: { name: `Checkout fixture ${randomUUID()}`, category: "Cafe", phone: "+919876543210",
       googlePlaceId: `fixture-${randomUUID()}`, website: "https://example.com" },
-    ...(productId === "NFC_STANDEE" ? { shipping: { recipient: "Test buyer", phone: "+919876543210",
-      line1: "42 Test Road", city: "Jaipur", state: "Rajasthan", postalCode: "302001", country: "IN" as const } } : {}),
   };
   inputs.push(value);
   return value;
@@ -68,7 +73,19 @@ function makePayment(checkout: ProductCheckout, status = "captured") {
     amount_refunded: 0, email: `payment-${run}@example.com` };
   payments.set(p.id, p);
   const remoteOrder = orders.get(checkout.razorpayOrderId);
-  if (remoteOrder) orders.set(remoteOrder.id, { ...remoteOrder, status: status === "captured" ? "paid" : "attempted" });
+  if (remoteOrder) {
+    const shippingFee = checkout.order.shippingAmount;
+    orders.set(remoteOrder.id, {
+      ...remoteOrder, amount: checkout.order.amount, status: status === "captured" ? "paid" : "attempted",
+      ...(checkout.order.productId === "NFC_STANDEE" ? {
+        line_items_total: checkout.order.amount - shippingFee, shipping_fee: shippingFee, cod_fee: 0,
+        customer_details: { contact: "+919876543210", email: `payment-${run}@example.com`, shipping_address: {
+          city: "Jaipur", contact: "+919876543210", country: "in", line1: "42 Test Road", line2: "",
+          name: "Test buyer", state: "Rajasthan", zipcode: "302001",
+        } },
+      } : {}),
+    });
+  }
   return p;
 }
 async function create(value = input()) {
@@ -174,12 +191,13 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
   assert.equal(productOffer().checkoutEnabled, false);
   process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
 });
-test("required email, phone, shipping, INR price and consent are server enforced", async () => {
+test("required email, phone, INR price and consent are server enforced", async () => {
   const valid = input("NFC_STANDEE");
   for (const patch of [{ buyerEmail: "" }, { acceptedTerms: false }, { business: { ...valid.business, phone: "" } },
-    { shipping: undefined }, { shipping: { ...valid.shipping, country: "US" } }]) {
+    { business: { ...valid.business, name: "" } }]) {
     const r = await req("/product-orders", { ...valid, ...patch }); assert.equal(r.status, 400);
   }
+  assert.equal((await req("/product-orders", valid)).status, 200);
   const data = input();
   const response = await req("/product-orders", { ...data, amount: 1 });
   assert.equal(response.status, 200);

@@ -10,12 +10,46 @@ import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platform
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { PRODUCTS, paymentMode, requireCheckout } from "./productCatalog";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
+import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const notFound = () => new PlatformBusinessError(404, "ORDER_NOT_FOUND", "Order not found or confirmation access has expired.");
 const DAY_MS = 24 * 60 * 60 * 1000;
+const STANDEE_IMAGE = "product-offer/mirchi-masala.webp";
 export const ABANDONED_PRODUCT_ORDER_RETENTION_DAYS = 30;
 export const ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE = 20;
+
+function providerBaseAmount(order: ProductOrder) {
+  return order.amount - order.shippingAmount;
+}
+
+function providerOrderAmountMatches(order: ProductOrder, remote: RazorpayOrder) {
+  const baseAmount = providerBaseAmount(order);
+  const isUnquoted = remote.amount === baseAmount && (remote.shipping_fee ?? 0) === 0;
+  const isQuoted = remote.amount === order.amount &&
+    (remote.shipping_fee ?? 0) === order.shippingAmount && (remote.cod_fee ?? 0) === 0;
+  return (remote.status === "paid" ? isQuoted : isUnquoted || isQuoted) &&
+    remote.currency === order.currency && remote.receipt === order.id;
+}
+
+function shippingFromRazorpay(order: RazorpayOrder) {
+  const address = order.customer_details?.shipping_address;
+  const postalCode = address?.zipcode?.trim() ?? "";
+  if (!address || address.country?.toUpperCase() !== "IN" ||
+      !/^[1-9][0-9]{5}$/.test(postalCode) ||
+      !address.name?.trim() || !address.contact?.trim() || !address.line1?.trim() ||
+      !address.city?.trim() || !address.state?.trim()) return null;
+  return {
+    recipient: address.name.trim(),
+    phone: address.contact.trim(),
+    line1: address.line1.trim(),
+    ...(address.line2?.trim() ? { line2: address.line2.trim() } : {}),
+    city: address.city.trim(),
+    state: address.state.trim(),
+    postalCode,
+    country: "IN" as const,
+  };
+}
 
 export async function loadProductOrder(id: string) {
   const [order] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, id));
@@ -85,16 +119,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
   if (!business.name || !business.category || !business.phone || !input.acceptedTerms) {
     throw new PlatformBusinessError(400, "INVALID_DETAILS", "Business name, category, phone and agreement to the terms are required.");
   }
-  if (input.productId === "NFC_STANDEE" && (!input.shipping ||
-      ["recipient", "line1", "city", "state", "phone"].some(k => !String(input.shipping?.[k as keyof typeof input.shipping] ?? "").trim()))) {
-    throw new PlatformBusinessError(400, "SHIPPING_REQUIRED", "Enter a separate delivery address in India for the standee.");
-  }
-  if (input.shipping) {
-    // Reuse the business phone validator without accepting an arbitrary string.
-    normalizeBusinessUrls({ phone: input.shipping.phone });
-  }
-  const snapshot = { productId: input.productId, buyerEmail: input.buyerEmail.trim().toLowerCase(), business,
-    shipping: input.productId === "NFC_STANDEE" ? input.shipping : null };
+  const snapshot = { productId: input.productId, buyerEmail: input.buyerEmail.trim().toLowerCase(), business };
   const inputHash = hash(JSON.stringify(snapshot));
   const [prior] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.requestId, input.requestId));
   let order: ProductOrder;
@@ -111,7 +136,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
     const inserted = await db.insert(productOrdersTable).values({
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
       productId: product.id, productName: product.name, amount: product.total, shippingAmount: product.shipping,
-      mode, buyerEmail: snapshot.buyerEmail, businessDetails: business, shipping: snapshot.shipping,
+      mode, buyerEmail: snapshot.buyerEmail, businessDetails: business, shipping: null,
       termsVersion: "qr-offer-2026-11-india-7-10-days-no-email",
     }).onConflictDoNothing().returning();
     if (!inserted[0]) return createProductOrder(input);
@@ -133,12 +158,27 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     // Receipt is unique at Razorpay as well as locally. Recover a provider order
     // after a timeout/crash instead of creating a new chargeable order.
     const existing = await razorpayRequest<{ items: RazorpayOrder[] }>(`orders?receipt=${encodeURIComponent(order.id)}&count=100`);
+    const baseAmount = providerBaseAmount(order);
+    const product = PRODUCTS[order.productId];
+    const origin = order.productId === "NFC_STANDEE" ? getConfiguredPublicAppOrigin() : undefined;
+    if (order.productId === "NFC_STANDEE" && !origin) {
+      throw new PlatformBusinessError(503, "PUBLIC_ORIGIN_NOT_CONFIGURED", "The standee checkout is not ready. Please contact the team.");
+    }
     const remote = existing.items.find(item => item.receipt === order.id) ??
       await razorpayRequest<RazorpayOrder>("orders", {
-        amount: order.amount, currency: order.currency, receipt: order.id, partial_payment: false,
+        amount: baseAmount, currency: order.currency, receipt: order.id, partial_payment: false,
         notes: { product: order.productId, local_order: order.id },
+        ...(order.productId === "NFC_STANDEE" ? {
+          line_items_total: baseAmount,
+          line_items: [{
+            sku: product.id, variant_id: product.id, price: baseAmount, offer_price: baseAmount, quantity: 1,
+            name: product.name, description: "Custom-designed QR review standee with NFC tap support.",
+            image_url: `${origin}/api/storage/public-objects/${STANDEE_IMAGE}`,
+            product_url: `${origin}/product-offer`,
+          }],
+        } : {}),
       });
-    if (!/^order_[A-Za-z0-9]+$/.test(remote.id) || remote.amount !== order.amount || remote.currency !== order.currency || remote.receipt !== order.id) {
+    if (!/^order_[A-Za-z0-9]+$/.test(remote.id) || remote.amount !== baseAmount || remote.currency !== order.currency || remote.receipt !== order.id) {
       throw new PlatformBusinessError(502, "PAYMENT_ORDER_MISMATCH", "The payment order could not be confirmed. Contact the team.");
     }
     const [saved] = await db.update(productOrdersTable).set({ razorpayOrderId: remote.id, leaseUntil: null, issue: null, updatedAt: new Date() })
@@ -161,6 +201,20 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
       payment.amount !== order.amount || payment.currency !== order.currency) {
     throw new PlatformBusinessError(400, "PAYMENT_MISMATCH", "Payment details do not match this order.");
   }
+  const capturedPayment = payment.status === "captured" && payment.captured === true;
+  const providerOrder = order.productId === "NFC_STANDEE" && capturedPayment
+    ? await razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(order.razorpayOrderId!)}`)
+    : null;
+  if (providerOrder && (
+    providerOrder.id !== order.razorpayOrderId ||
+    !providerOrderAmountMatches(order, providerOrder) ||
+    (providerOrder.shipping_fee ?? 0) !== order.shippingAmount ||
+    (providerOrder.cod_fee ?? 0) !== 0 ||
+    providerOrder.line_items_total !== providerBaseAmount(order)
+  )) {
+    throw new PlatformBusinessError(400, "SHIPPING_TOTAL_MISMATCH", "The Razorpay total does not match this standee order. Contact the team; do not pay again.");
+  }
+  const providerShipping = providerOrder ? shippingFromRazorpay(providerOrder) : null;
   await db.transaction(async tx => {
     const [current] = await tx.select().from(productOrdersTable).where(eq(productOrdersTable.id, orderId)).for("update");
     if (current.paymentId && current.paymentId !== paymentId && ["PAID", "REFUNDED", "REVIEW_REQUIRED"].includes(current.paymentStatus)) return;
@@ -179,7 +233,9 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
       paymentId: captured || reversed || disputed ? payment.id : current.paymentId,
       paymentEmail: current.personalDataScrubbedAt ? null
         : typeof payment.email === "string" ? payment.email.slice(0, 254) : current.paymentEmail,
-      issue: reversed || disputed ? "PAYMENT_REVERSAL_REQUIRES_REVIEW" : current.issue,
+      shipping: providerOrder ? providerShipping : current.shipping,
+      issue: reversed || disputed ? "PAYMENT_REVERSAL_REQUIRES_REVIEW"
+        : providerOrder && !providerShipping ? "SHIPPING_ADDRESS_MISSING" : current.issue,
       updatedAt: new Date(),
     }).where(eq(productOrdersTable.id, orderId));
   });
@@ -212,7 +268,8 @@ export async function provisionProductOrder(id: string, allowSeparateBusiness = 
       await tx.insert(productEntitlementsTable).values({ businessId: result.business.id, orderId: id, mode: order.mode });
       await tx.update(productOrdersTable).set({
         businessId: result.business.id, campaignId: result.campaign.id, provisioningStatus: "READY",
-        issue: null, updatedAt: new Date(),
+        issue: order.productId === "NFC_STANDEE" && !order.shipping ? "SHIPPING_ADDRESS_MISSING" : null,
+        updatedAt: new Date(),
       }).where(eq(productOrdersTable.id, id));
       await tx.insert(platformBusinessAuditTable).values({ actorUserId: actorId, action: "PAID_ORDER_PROVISIONED", targetId: id });
     });
@@ -282,7 +339,7 @@ async function inspectAbandonedOrderProviderState(
     if (!Array.isArray(remote.items)) throw new Error("Invalid provider order listing");
     const matching = remote.items.find(item => item.receipt === order.id);
     if (!matching) return { providerOrderId: null, state: "provider-missing", paymentIds: [] };
-    if (matching.amount !== order.amount || matching.currency !== order.currency ||
+    if (!providerOrderAmountMatches(order, matching) ||
         !/^order_[A-Za-z0-9]+$/.test(matching.id)) {
       throw new Error("Provider order does not match the local checkout");
     }
@@ -297,8 +354,7 @@ async function inspectAbandonedOrderProviderState(
     }
   } else {
     remoteOrder = await razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(providerOrderId)}`);
-    if (remoteOrder.id !== providerOrderId || remoteOrder.receipt !== order.id ||
-        remoteOrder.amount !== order.amount || remoteOrder.currency !== order.currency) {
+    if (remoteOrder.id !== providerOrderId || !providerOrderAmountMatches(order, remoteOrder)) {
       throw new Error("Provider order does not match the local checkout");
     }
   }
@@ -322,7 +378,7 @@ async function inspectAbandonedOrderProviderState(
     if (!/^pay_[A-Za-z0-9]+$/.test(item.id)) throw new Error("Invalid provider payment reference");
     const payment = await razorpayRequest<RazorpayPayment>(`payments/${encodeURIComponent(item.id)}`);
     if (payment.id !== item.id || payment.order_id !== providerOrderId ||
-        payment.amount !== order.amount || payment.currency !== order.currency) {
+        payment.amount !== (remoteOrder?.amount ?? providerBaseAmount(order)) || payment.currency !== order.currency) {
       throw new Error("Provider payment does not match the local checkout");
     }
     paymentIds.push(payment.id);
@@ -445,6 +501,9 @@ export async function updateProductFulfilment(actorId: string, id: string, input
     }
     if (input.fulfilmentStatus === "SHIPPED" && order.productId !== "NFC_STANDEE") {
       throw new PlatformBusinessError(400, "PDF_NOT_SHIPPABLE", "PDF orders do not have physical shipping.");
+    }
+    if (input.fulfilmentStatus === "SHIPPED" && !order.shipping) {
+      throw new PlatformBusinessError(409, "SHIPPING_DETAILS_REQUIRED", "Shipping address is missing from the Razorpay order.");
     }
     const [saved] = await tx.update(productOrdersTable).set({ ...input, updatedAt: new Date() })
       .where(eq(productOrdersTable.id, id)).returning();
