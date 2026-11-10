@@ -31,7 +31,7 @@ For NFC standees, use Razorpay Magic Checkout with its direct Shiprocket integra
 
 **Why:** The user said Magic Checkout has Shiprocket PIN checking, requested Razorpay to handle shipping, and set ₹80 shipping for standees only. Razorpay documents Shiprocket serviceability and flat-charge settings in its Magic Checkout dashboard.
 
-**How to apply:** Do not add a parallel PIN-code API or collect the standee address in the business form. Verify the final Razorpay amount and retrieve the address from the paid order before marking a standee shipped.
+**How to apply:** Do not add a parallel PIN-code API or collect the standee address in the business form. For TEST acceptance, use a PIN known to be serviceable in the connected Shiprocket account; an arbitrary Indian PIN may be excluded. Verify the final Razorpay amount and retrieve the address from the paid order before marking a standee shipped.
 
 Purchased businesses are managed only by the Super Admin and their team, not by buyer dashboards or agency owners. Initially provide only the campaign link; the team later configures and custom-designs the QR code. Do not automatically deliver a QR PDF at purchase.
 
