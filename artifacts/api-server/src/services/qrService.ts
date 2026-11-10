@@ -38,7 +38,7 @@ const TEMPLATE_HEIGHT = 6 * INCH;
 const QR_X = 75.25885;
 const QR_Y = 157.3901;
 const QR_SIZE = 137.48229;
-const BUSINESS_NAME_BOX = { x: 24, y: 296.5, width: 240, height: 23 };
+const BUSINESS_NAME_BOX = { x: 24, y: 296.5, width: 240, height: 29 };
 
 function readPdfAsset(name: string): Buffer {
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +54,7 @@ function readPdfAsset(name: string): Buffer {
 let templateBackground: Buffer | undefined;
 let businessNameFont: Buffer | undefined;
 
-/** Print-ready branded 4in x 6in card matching the supplied Canva template. */
+/** Print-ready 4in x 6in card following the latest Canva layout. */
 export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
   // Rasterize the QR at high resolution so the embedded image prints crisply.
   const qrPng = await QRCode.toBuffer(input.url, {
@@ -87,7 +87,7 @@ export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
 
   const businessName = input.businessName.trim() || "Your Business";
   doc.font(businessNameFont).fillColor("#090909");
-  let nameFontSize = 16.5;
+  let nameFontSize = 22.5;
   while (nameFontSize > 8) {
     doc.fontSize(nameFontSize);
     if (doc.widthOfString(businessName) <= BUSINESS_NAME_BOX.width) break;
