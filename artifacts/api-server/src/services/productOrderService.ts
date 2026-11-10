@@ -83,13 +83,20 @@ export async function productOrderStatus(order: ProductOrder) {
       .where(and(eq(businessesTable.id, order.businessId), eq(campaignsTable.id, order.campaignId)));
     if (row) reviewPath = `/review/${row.businessSlug}/${row.campaignSlug}`;
   }
+  const isPdfOrder = order.productId === "QR_PDF";
   const message = order.paymentStatus === "PAID"
     ? order.provisioningStatus === "READY"
       ? order.emailStatus === "SENT"
-        ? "Order confirmed. Your campaign link was emailed. Our team will contact you about your QR setup."
+        ? isPdfOrder
+          ? "Order confirmed. Your standard QR PDF and campaign link were emailed. Print the PDF yourself; custom design is included only with the NFC standee."
+          : "Order confirmed. Your campaign link was emailed. Our team will contact you about the custom standee design and delivery."
         : order.emailStatus === "FAILED" || order.emailStatus === "MISSING_EMAIL"
-          ? "Order confirmed. Your campaign link is below, but we could not email a copy. Our team will contact you about your QR setup."
-          : "Order confirmed. Your campaign link is below. Our team will contact you about your QR setup."
+          ? isPdfOrder
+            ? "Order confirmed. Your campaign link is below, but we could not email your standard QR PDF. Contact our team to have the PDF resent; do not pay again."
+            : "Order confirmed. Your campaign link is below, but we could not email a copy. Our team will contact you about the custom standee design and delivery."
+          : isPdfOrder
+            ? "Order confirmed. We are preparing your standard QR PDF and campaign-link email."
+            : "Order confirmed. Your campaign link is being prepared for email; our team will contact you about the custom standee design and delivery."
       : "Your payment is confirmed. Our team is setting up your review page. Do not pay again."
     : order.paymentStatus === "AUTHORIZED"
       ? "Your payment is awaiting capture confirmation. Do not pay again. Check the payment status shortly."

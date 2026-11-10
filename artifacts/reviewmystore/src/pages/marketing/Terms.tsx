@@ -141,10 +141,13 @@ const sections = [
         </p>
         <p>
           Orders are confirmed only after Razorpay confirms captured payment. Once confirmed,
-          an order is not refundable, subject to applicable consumer rights. The team will
-          contact you for QR configuration and custom design. Your review-page link is shown
-          after setup; the finished PDF is not automatically delivered at checkout.
-          Order-email automation is not currently included.
+          an order is not refundable, subject to applicable consumer rights. The ₹999 QR PDF
+          order receives a standard, print-ready PDF personalized with the buyer's business
+          name and review link by email after setup; the buyer prints it themselves, and custom
+          design is not included. The ₹1,799 NFC Standee order includes custom QR artwork and
+          a matching PDF. The team will confirm the design and delivery details, then email the
+          finished custom PDF after setup. The review-page link is shown after setup and emailed
+          with the order details.
         </p>
         <p>
           The one-time price includes lifetime hosting, AI-assisted review drafts and customer

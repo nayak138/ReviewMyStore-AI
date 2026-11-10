@@ -23,7 +23,7 @@ import {
   retryProductOrder,
   updateProductFulfilment,
 } from "./productOrderService";
-import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
+import { sendProductOrderConfirmationEmail, type ProductOrderEmailPayload } from "./productOrderEmailService";
 import { productOffer } from "./productCatalog";
 import { validSignature } from "./razorpayService";
 
@@ -280,12 +280,12 @@ test("authorization waits for capture, then repeated verification provisions exa
   assert.equal(await hasLifetimeReviewEntitlement(pdf.order.id), true);
   assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].paymentEmail, pdfPayment.email);
 });
-test("campaign email uses Razorpay checkout email and can be safely retried", async () => {
+test("standard QR PDF is attached to the Razorpay-email order message and retries safely", async () => {
   const originalOrigin = process.env.PUBLIC_APP_ORIGIN;
   process.env.PUBLIC_APP_ORIGIN = "https://5-star.ai";
-  const deliveries: Array<{ payload: { to: string; subject: string; text: string; html: string }; key: string }> = [];
+  const deliveries: Array<{ payload: ProductOrderEmailPayload; key: string }> = [];
   const sender = async (
-    payload: { to: string; subject: string; text: string; html: string },
+    payload: ProductOrderEmailPayload,
     key: string,
   ) => {
     deliveries.push({ payload, key });
@@ -308,12 +308,21 @@ test("campaign email uses Razorpay checkout email and can be safely retried", as
     assert.equal(deliveries.length, 2);
     assert.equal(deliveries[0].payload.to, pdfPayment.email);
     assert.match(deliveries[1].payload.text, /https:\/\/5-star\.ai\/review\//);
+    assert.match(deliveries[1].payload.text, /standard QR PDF.*attached/i);
     assert.match(deliveries[1].payload.html, /Open your campaign link/);
-    assert.equal(deliveries[0].key, `product-order-confirmation-${pdf.order.id}`);
+    assert.match(deliveries[1].payload.html, /Custom design is included only with the ₹1,799 NFC standee/);
+    assert.equal(deliveries[1].payload.attachments?.length, 1);
+    assert.equal(deliveries[1].payload.attachments?.[0].content_type, "application/pdf");
+    assert.equal(
+      Buffer.from(deliveries[1].payload.attachments![0].content, "base64").subarray(0, 4).toString(),
+      "%PDF",
+    );
+    assert.equal(deliveries[1].payload.attachments?.[0].filename.startsWith("5-STAR-AI-QR-"), true);
+    assert.equal(deliveries[0].key, `product-order-confirmation-v2-${pdf.order.id}`);
     assert.equal(deliveries[1].key, deliveries[0].key);
 
     const status = await req(`/product-orders/${pdf.order.id}/status`, { accessToken: inputs[1].accessToken });
-    assert.match((await status.json() as ProductOrderStatus).message, /campaign link was emailed/);
+    assert.match((await status.json() as ProductOrderStatus).message, /standard QR PDF and campaign link were emailed/);
   } finally {
     if (originalOrigin === undefined) delete process.env.PUBLIC_APP_ORIGIN;
     else process.env.PUBLIC_APP_ORIGIN = originalOrigin;
@@ -327,6 +336,15 @@ test("standee total and shipping persist; reconcile recovers a missed callback",
   assert.equal((await response.json() as ProductOrderStatus).provisioningStatus, "READY");
   const [row] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, standee.order.id));
   assert.equal(row.shipping?.city, "Jaipur");
+  const standeeEmails: ProductOrderEmailPayload[] = [];
+  await sendProductOrderConfirmationEmail(standee.order.id, async (payload) => {
+    standeeEmails.push(payload);
+    return { id: "standee_email_fixture" };
+  });
+  assert.equal(standeeEmails.length, 1);
+  assert.equal(standeeEmails[0].attachments, undefined);
+  assert.match(standeeEmails[0].text, /custom NFC standee/);
+  assert.match(standeeEmails[0].text, /finished custom QR PDF will be sent after setup/);
 });
 test("duplicate listing before checkout is blocked; post-payment conflict is recoverable and isolated", async () => {
   await assert.rejects(createProductOrder({ ...input(), business: { ...inputs[1].business } }), /team check/);

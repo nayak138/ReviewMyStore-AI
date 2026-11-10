@@ -40,6 +40,7 @@ describe("OrderStatusPanel", () => {
   it("shows the exact success text once paid", () => {
     renderPanel({ ...base, paymentStatus: "PAID", message: SUCCESS_TEXT });
     expect(screen.getByTestId("text-status-message")).toHaveTextContent(SUCCESS_TEXT);
+    expect(screen.getByTestId("text-status-message")).toHaveTextContent("Check the email used at checkout");
     expect(screen.queryByTestId("text-save-reference")).toBeNull();
   });
 

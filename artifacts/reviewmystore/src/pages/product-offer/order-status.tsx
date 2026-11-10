@@ -7,7 +7,7 @@ import { formatInr } from "./offer-model";
 import { reviewUrl } from "@/components/managed-business/form-model";
 
 export const SUCCESS_TEXT =
-  "Order confirmed. Our team will contact you shortly about your QR setup.";
+  "Order confirmed. Check the email used at checkout for your order details and next steps.";
 
 interface OrderStatusPanelProps {
   status: ProductOrderStatus | null;

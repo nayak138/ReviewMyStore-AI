@@ -55,7 +55,7 @@ export const TERMS_META: RouteMeta = {
 export const PRODUCT_OFFER_META: RouteMeta = {
   title: "Buy a Google Review QR for Your Shop — 5-STAR.AI",
   description:
-    "One-time QR Code PDF or NFC + QR standee for Indian local businesses. Our team designs and configures it for you after purchase, with lifetime hosting and support.",
+    "Choose a standard, personalized QR PDF to print yourself, or a custom-designed NFC standee. Custom design is included only with the standee.",
 };
 
 export function blogPostMeta(post: {

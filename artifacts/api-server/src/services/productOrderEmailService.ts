@@ -5,9 +5,11 @@ import {
   businessesTable,
   campaignsTable,
   productOrdersTable,
+  type ProductOrder,
 } from "@workspace/db";
 import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
 import { logger } from "../lib/logger";
+import { generateQrPdf } from "./qrService";
 
 export type ProductOrderEmailPayload = {
   from: string;
@@ -15,6 +17,11 @@ export type ProductOrderEmailPayload = {
   subject: string;
   html: string;
   text: string;
+  attachments?: Array<{
+    filename: string;
+    content: string;
+    content_type: "application/pdf";
+  }>;
 };
 
 export type ProductOrderEmailSender = (
@@ -75,21 +82,31 @@ async function sendWithResend(
   return { id: result.id };
 }
 
-function emailMarkup(businessName: string, orderId: string, campaignUrl: string) {
+function emailMarkup(
+  businessName: string,
+  orderId: string,
+  campaignUrl: string,
+  productId: ProductOrder["productId"],
+) {
   const safeName = escapeHtml(businessName);
   const safeOrderId = escapeHtml(orderId);
   const safeUrl = escapeHtml(campaignUrl);
   const subjectName = businessName.replace(/[\r\n]/g, " ").trim().slice(0, 80) || "your business";
+  const isPdfOrder = productId === "QR_PDF";
   return {
-    subject: `Your 5-STAR.AI campaign link is ready`,
+    subject: isPdfOrder
+      ? "Your standard QR PDF is attached"
+      : "Your custom NFC standee order is confirmed",
     html: `<!doctype html>
 <html><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#172033">
   <div style="max-width:600px;margin:32px auto;padding:32px 24px;background:#fff;border:1px solid #e3e8f1;border-radius:16px">
     <p style="margin:0 0 12px;color:#2563eb;font-weight:700">5-STAR.AI</p>
-    <h1 style="margin:0 0 16px;font-size:24px">Your review page is ready</h1>
+    <h1 style="margin:0 0 16px;font-size:24px">${isPdfOrder ? "Your standard QR PDF is ready" : "Your standee order is confirmed"}</h1>
     <p style="line-height:1.6">The campaign link for <strong>${safeName}</strong> is ready to share with customers.</p>
     <p style="margin:24px 0"><a href="${safeUrl}" style="display:inline-block;padding:13px 20px;border-radius:10px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700">Open your campaign link</a></p>
-    <p style="line-height:1.6">Our team will contact you shortly to configure your custom QR code.</p>
+    ${isPdfOrder
+      ? `<p style="line-height:1.6">Your standard, print-ready QR PDF is attached. It uses your business name and review link in the standard layout; print it yourself. Custom design is included only with the ₹1,799 NFC standee.</p>`
+      : `<p style="line-height:1.6">The ₹1,799 NFC standee includes a custom design and matching QR PDF. Our team will contact you to confirm the design and delivery details; the finished custom PDF will be sent after setup.</p>`}
     <p style="color:#64748b;font-size:13px">Order reference: ${safeOrderId}</p>
     <p style="color:#64748b;font-size:13px">If the button does not work, copy this link:<br><a href="${safeUrl}" style="color:#2563eb;word-break:break-all">${safeUrl}</a></p>
   </div>
@@ -97,19 +114,24 @@ function emailMarkup(businessName: string, orderId: string, campaignUrl: string)
     text: [
       "5-STAR.AI",
       "",
-      `Your review page for ${subjectName} is ready.`,
+      isPdfOrder
+        ? `Your standard QR PDF for ${subjectName} is attached. It uses your business name and review link in the standard layout; print it yourself.`
+        : `Your custom NFC standee order for ${subjectName} is confirmed.`,
       `Open your campaign link: ${campaignUrl}`,
       "",
-      "Our team will contact you shortly to configure your custom QR code.",
+      isPdfOrder
+        ? "Custom design is included only with the ₹1,799 NFC standee."
+        : "Our team will contact you to confirm the custom design and delivery details. The finished custom QR PDF will be sent after setup.",
       `Order reference: ${orderId}`,
     ].join("\n"),
   };
 }
 
 /**
- * Send the campaign URL only after a captured payment and successful campaign
- * setup. The database claim plus Resend idempotency key prevents webhook and
- * browser-verification retries from sending duplicate messages.
+ * Send the order email after a captured payment and successful campaign setup.
+ * Standard QR PDF orders attach their print-ready PDF; standee orders receive
+ * custom-design next steps. The claim plus Resend idempotency key prevents
+ * webhook and browser-verification retries from sending duplicate messages.
  */
 export async function sendProductOrderConfirmationEmail(
   orderId: string,
@@ -208,17 +230,29 @@ export async function sendProductOrderConfirmationEmail(
     `/review/${encodeURIComponent(campaign.businessSlug)}/${encodeURIComponent(campaign.campaignSlug)}`,
     origin,
   ).toString();
-  const message = emailMarkup(campaign.businessName, order.id, campaignUrl);
-  const payload: ProductOrderEmailPayload = {
-    from: process.env.RESEND_FROM_EMAIL?.trim() || "5-STAR.AI <hello@5-star.ai>",
-    to: recipient,
-    subject: message.subject,
-    html: message.html,
-    text: message.text,
-  };
+  const message = emailMarkup(campaign.businessName, order.id, campaignUrl, order.productId);
 
   try {
-    const delivered = await (sender ?? sendWithResend)(payload, `product-order-confirmation-${order.id}`);
+    const attachments = order.productId === "QR_PDF"
+      ? [{
+          filename: `5-STAR-AI-QR-${campaign.businessSlug.replace(/[^a-z0-9-]/gi, "-").slice(0, 64) || "review"}.pdf`,
+          content: (await generateQrPdf({
+            url: campaignUrl,
+            businessName: campaign.businessName,
+            campaignName: campaign.campaignSlug,
+          })).toString("base64"),
+          content_type: "application/pdf" as const,
+        }]
+      : undefined;
+    const payload: ProductOrderEmailPayload = {
+      from: process.env.RESEND_FROM_EMAIL?.trim() || "5-STAR.AI <hello@5-star.ai>",
+      to: recipient,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      ...(attachments ? { attachments } : {}),
+    };
+    const delivered = await (sender ?? sendWithResend)(payload, `product-order-confirmation-v2-${order.id}`);
     await db.update(productOrdersTable).set({
       emailStatus: "SENT",
       emailSentAt: new Date(),

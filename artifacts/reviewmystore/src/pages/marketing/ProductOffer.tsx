@@ -40,23 +40,33 @@ const FEATURES = [
   "Lifetime hosting and customer support",
   "SEO keywords",
   "Google Search visibility support",
-  "QR Code PDF included with NFC standee",
+  "Matching custom QR PDF included with NFC standee",
 ];
 
-const DESIGN_EXAMPLES = [
+const STANDEE_EXAMPLES = [
   { src: "/api/storage/public-objects/product-offer/mirchi-masala.webp?inline=true", alt: "Illustrative standee design for an Indian restaurant", label: "Restaurant" },
   { src: "/api/storage/public-objects/product-offer/blush-glow.webp?inline=true", alt: "Illustrative standee design for a beauty salon", label: "Beauty salon" },
   { src: "/api/storage/public-objects/product-offer/brightsmile.webp?inline=true", alt: "Illustrative standee design for a dental practice", label: "Dental practice" },
   { src: "/api/storage/public-objects/product-offer/fitzone.webp?inline=true", alt: "Illustrative standee design for a fitness business", label: "Fitness studio" },
 ];
 
+const QR_PDF_EXAMPLES = [
+  { src: "/product-offer/qr-pdf-examples/icon-fitness.webp", alt: "Example standard QR PDF for ICON Fitness; not a buyer-specific QR", label: "ICON Fitness" },
+  { src: "/product-offer/qr-pdf-examples/mirchi-masala.webp", alt: "Example standard QR PDF for Mirchi Masala; not a buyer-specific QR", label: "Mirchi Masala" },
+  { src: "/product-offer/qr-pdf-examples/diva-beauty.webp", alt: "Example standard QR PDF for Diva Beauty Salon; not a buyer-specific QR", label: "Diva Beauty Salon" },
+  { src: "/product-offer/qr-pdf-examples/smilex-dental.webp", alt: "Example standard QR PDF for SmileX Dental Clinic; not a buyer-specific QR", label: "SmileX Dental Clinic" },
+];
+
 const DEMO_URL = "https://5-star.ai/r/1CbS9esanN";
 const WHATSAPP_URL = "https://wa.me/918260958168";
 
-function ProductGallery() {
+function ProductGallery({ productId }: { productId: ProductId }) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const active = DESIGN_EXAMPLES[activeIndex];
-  const go = (direction: number) => setActiveIndex((index) => (index + direction + DESIGN_EXAMPLES.length) % DESIGN_EXAMPLES.length);
+  const isPdf = productId === "QR_PDF";
+  const examples = isPdf ? QR_PDF_EXAMPLES : STANDEE_EXAMPLES;
+  const active = examples[activeIndex];
+  const go = (direction: number) => setActiveIndex((index) => (index + direction + examples.length) % examples.length);
+  useEffect(() => setActiveIndex(0), [productId]);
 
   return (
     <div className="mx-auto w-full max-w-[36rem]" data-testid="gallery-product">
@@ -67,26 +77,61 @@ function ProductGallery() {
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          className="aspect-[9/8] w-full object-fill sm:aspect-square"
+          className={cn(
+            "w-full",
+            isPdf ? "aspect-[3/4] bg-white object-contain" : "aspect-[9/8] object-fill sm:aspect-square",
+          )}
           data-testid={`img-gallery-${activeIndex}`}
         />
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-[#171b22]/80 via-[#171b22]/35 to-transparent p-4 pt-12 text-white sm:p-5 sm:pt-16">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-3",
+            isPdf
+              ? "border-t border-card-border bg-background px-4 py-3 text-foreground"
+              : "absolute inset-x-0 bottom-0 items-end bg-gradient-to-t from-[#171b22]/80 via-[#171b22]/35 to-transparent p-4 pt-12 text-white sm:p-5 sm:pt-16",
+          )}
+          data-testid="gallery-controls"
+        >
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/75">Example {activeIndex + 1} of 4</span>
+            <span className={cn("text-[10px] font-bold uppercase tracking-[0.14em]", isPdf ? "text-muted-foreground" : "text-white/75")}>
+              Example {activeIndex + 1} of 4
+            </span>
             <p className="mt-1 font-display text-lg font-semibold sm:text-xl">{active.label}</p>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={() => go(-1)} aria-label="Previous design example" className="grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/15 backdrop-blur transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="button-gallery-previous">
+            <button
+              type="button"
+              onClick={() => go(-1)}
+              aria-label="Previous design example"
+              className={cn(
+                "grid h-10 w-10 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2",
+                isPdf
+                  ? "border-card-border bg-background text-foreground hover:bg-muted focus-visible:ring-ring"
+                  : "border-white/40 bg-white/15 text-white backdrop-blur hover:bg-white/30 focus-visible:ring-white",
+              )}
+              data-testid="button-gallery-previous"
+            >
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <button type="button" onClick={() => go(1)} aria-label="Next design example" className="grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/15 backdrop-blur transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="button-gallery-next">
+            <button
+              type="button"
+              onClick={() => go(1)}
+              aria-label="Next design example"
+              className={cn(
+                "grid h-10 w-10 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2",
+                isPdf
+                  ? "border-card-border bg-background text-foreground hover:bg-muted focus-visible:ring-ring"
+                  : "border-white/40 bg-white/15 text-white backdrop-blur hover:bg-white/30 focus-visible:ring-white",
+              )}
+              data-testid="button-gallery-next"
+            >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="Choose a design example">
-        {DESIGN_EXAMPLES.map((example, index) => (
+        {examples.map((example, index) => (
           <button
             key={example.label}
             type="button"
@@ -96,10 +141,24 @@ function ProductGallery() {
             className={cn("overflow-hidden rounded-xl border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", index === activeIndex ? "border-primary" : "border-transparent opacity-75 hover:opacity-100")}
             data-testid={`button-gallery-thumb-${index}`}
           >
-             <img src={example.src} alt="" loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+             <img
+               src={example.src}
+               alt=""
+               loading="lazy"
+               decoding="async"
+               className={cn(
+                 "w-full",
+                 isPdf ? "aspect-[3/4] bg-white object-contain" : "aspect-square object-cover",
+               )}
+             />
           </button>
         ))}
       </div>
+      <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-gallery-note">
+        {isPdf
+          ? "Examples only. The ₹999 order receives a standard QR PDF with your own business name and review link. Custom design is included only with the ₹1,799 NFC standee."
+          : "Standee images are examples. The ₹1,799 NFC standee includes a custom design prepared by our team after purchase."}
+      </p>
     </div>
   );
 }
@@ -190,14 +249,14 @@ export default function ProductOffer() {
       <section className="review-noise relative overflow-hidden bg-background">
         <div className="mx-auto grid max-w-[80rem] gap-4 px-4 py-4 sm:gap-7 sm:px-8 sm:py-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-start lg:gap-12 lg:px-10 lg:py-14">
           <div className="order-1 lg:col-start-1 lg:row-span-3">
-            <ProductGallery />
+            <ProductGallery productId={productId} />
           </div>
           <div className="order-2 lg:col-start-2 lg:row-start-1">
             <h1 className="sr-only max-w-2xl font-display text-[2.35rem] font-semibold leading-[1.05] tracking-tight text-foreground text-balance lg:not-sr-only sm:text-5xl xl:text-[3.55rem]">
               Make it easy for happy customers to find you.
             </h1>
             <p className="mt-3 hidden max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-4 sm:text-base lg:block">
-              Get a custom Google review QR for your business. Choose a print-ready PDF or a tap-and-scan NFC standee.
+              Choose a standard QR PDF for ₹999, personalized with your business name and review link, or a custom-designed NFC standee for ₹1,799.
             </p>
           </div>
           <div className="order-3 grid grid-cols-2 gap-2 lg:col-start-2 lg:row-start-2" data-testid="product-quick-links">
@@ -224,12 +283,17 @@ export default function ProductOffer() {
                     data-testid={`pill-product-${p.id}`}
                   >
                     <span className={cn("grid h-8 w-8 place-items-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground")}><Icon className="h-4 w-4" /></span>
-                    <span className="text-xs font-bold text-foreground sm:text-sm">{p.id === "NFC_STANDEE" ? "NFC Standee" : "QR Code PDF"}</span>
+                    <span className="text-xs font-bold text-foreground sm:text-sm">{p.id === "NFC_STANDEE" ? "NFC Standee" : "Standard QR PDF"}</span>
                     <span className="text-xs font-bold tabular-nums text-foreground">{formatInr(p.price)}</span>
                   </button>
                 );
               })}
             </div>
+            <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-product-delivery-copy">
+              {productId === "QR_PDF"
+                ? "Standard layout, personalized for your business and emailed as a print-ready PDF. No custom design."
+                : "Custom QR artwork, NFC standee, and a matching QR PDF after our team confirms your design."}
+            </p>
             <button
               type="button"
               onClick={openCheckout}

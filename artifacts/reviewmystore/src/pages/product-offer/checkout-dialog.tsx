@@ -287,7 +287,11 @@ export function CheckoutDialog({
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
               {submitting ? "Please wait..." : `${submitLabel} ${formatInr(product.price)}`}
             </Button>
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">Secure payment by Razorpay. Your QR is designed by our team after purchase.</p>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              {product.id === "QR_PDF"
+                ? "Secure payment by Razorpay. Your standard, print-ready QR PDF will be emailed after setup. Custom design is not included."
+                : "Secure payment by Razorpay. Our team will confirm your custom standee design and delivery after purchase."}
+            </p>
           </div>
         )}
       </DialogContent>

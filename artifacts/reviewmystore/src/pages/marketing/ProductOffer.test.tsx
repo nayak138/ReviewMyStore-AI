@@ -47,7 +47,7 @@ describe("product-offer funnel analytics", () => {
 
     expect(features.querySelectorAll("li")).toHaveLength(8);
     expect(screen.getByText("Private Feedback Management")).toBeInTheDocument();
-    expect(screen.getByText("QR Code PDF included with NFC standee")).toBeInTheDocument();
+    expect(screen.getByText("Matching custom QR PDF included with NFC standee")).toBeInTheDocument();
     expect(screen.queryByText("Your QR, made with you.")).not.toBeInTheDocument();
     expect(screen.queryByText("QR Code PDF ₹999")).not.toBeInTheDocument();
   });
@@ -71,11 +71,23 @@ describe("product-offer funnel analytics", () => {
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
   });
 
-  it("slightly shortens the main image and reverses the gallery order", () => {
+  it("shows the QR-only examples and clearly distinguishes standard from custom design", () => {
     render(<ProductOffer />);
-    expect(screen.getByTestId("img-gallery-0")).toHaveClass("aspect-[9/8]", "object-fill");
+    expect(screen.getByTestId("img-gallery-0")).toHaveClass("aspect-[3/4]", "object-contain");
+    expect(screen.getByTestId("img-gallery-0")).toHaveAttribute("alt", "Example standard QR PDF for ICON Fitness; not a buyer-specific QR");
+    expect(screen.getByTestId("button-gallery-thumb-0")).toHaveAttribute("aria-label", "Show ICON Fitness design example");
+    expect(screen.getByTestId("gallery-controls")).not.toHaveClass("absolute");
+    expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("Custom design is included only with the ₹1,799 NFC standee");
+    expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("Standard layout, personalized for your business");
+  });
+
+  it("switches to standee inspiration and custom-design fulfillment when selected", async () => {
+    render(<ProductOffer />);
+    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
+
     expect(screen.getByTestId("img-gallery-0")).toHaveAttribute("alt", "Illustrative standee design for an Indian restaurant");
-    expect(screen.getByTestId("button-gallery-thumb-0")).toHaveAttribute("aria-label", "Show Restaurant design example");
+    expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("custom design prepared by our team after purchase");
+    expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("Custom QR artwork");
   });
 
   it("tracks format changes and checkout opening with only the product ID", async () => {
