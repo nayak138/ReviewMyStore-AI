@@ -68,8 +68,24 @@ Razorpay's API references:
   current provider state. Signed refund/dispute events flag the payment for
   review; they do not issue refunds or silently delete/revoke a business.
 - No card, bank-account, raw webhook or full payment-provider payload is stored.
-  The order snapshot contains necessary buyer/shipping details; retention of
-  abandoned attempts should be finalized before large-scale sales.
+- The buyer, business-contact, guest-access and standee-shipping snapshot is
+  removed from unpaid attempts after 30 days. A daily job examines at most 20
+  attempts per run and checks the current Razorpay order and payment state first.
+  Provider errors, inconsistent records and any captured, authorized or unclear
+  payment state fail closed and retain the snapshot for a later check. Paid or
+  provisioned orders, businesses, entitlements, payment references and audit
+  records are never removed by this cleanup.
+- If a payment is captured after an abandoned attempt's details were removed,
+  the payment remains recorded as paid, the order is flagged `ORDER_DETAILS_EXPIRED`
+  for team review, and no business is created without verified checkout details.
+  Replays of the original request cannot restore guest access or recreate a
+  second checkout.
+- Operator preview (read-only; provider state is still checked):
+  `pnpm --filter @workspace/api-server run cleanup:abandoned-product-orders`
+  Apply one bounded batch only after reviewing the preview:
+  `pnpm --filter @workspace/api-server run cleanup:abandoned-product-orders -- --apply --confirm-abandoned-order-retention`
+  Optional `--batch-size N` is capped at 20. The daily job uses the same limits
+  and reconciliation checks.
 
 ## Lifetime service
 

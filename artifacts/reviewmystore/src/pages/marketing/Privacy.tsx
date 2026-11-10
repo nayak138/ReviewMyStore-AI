@@ -32,6 +32,12 @@ const sections = [
           with the verified payment. Authorized platform staff use order details for
           configuration, delivery and support; agency accounts do not receive access.
           Delivery details may be shared with the delivery provider for fulfilment.
+          For an unpaid checkout, we remove buyer contact, business contact, guest
+          access, and shipping details after 30 days once we have checked the payment
+          provider's current order and payment status. Captured or authorized payments,
+          provider records that need review, and completed orders are not treated as
+          abandoned. A payment captured after details have been removed is retained for
+          financial review and does not automatically create a business account.
         </p>
         <p>
           <strong className="text-foreground">Account information.</strong> When a business signs
@@ -119,7 +125,11 @@ const sections = [
       <p>
         We keep account information for as long as your account is active and as needed to comply
         with legal obligations. Campaign analytics are retained so businesses can track performance
-        over time. You can request deletion of your account and associated data at any time by
+        over time. For unpaid QR product checkouts, personal contact and shipping snapshots are
+        removed after 30 days following a payment-provider status check. Captured orders retain
+        payment and audit records as needed for accounting, fulfilment, support, and legal obligations;
+        businesses and entitlements created from paid orders are not removed by abandoned-checkout
+        cleanup. You can request deletion of your account and associated data at any time by
         contacting us.
       </p>
     ),
@@ -187,7 +197,7 @@ export default function Privacy() {
       badge="Legal"
       title="Privacy Policy"
       intro="How 5-STAR.AI collects, uses, and protects your information."
-      lastUpdated="August 6, 2026"
+      lastUpdated="November 10, 2026"
       sections={sections}
       metaTitle={PRIVACY_META.title}
       metaDescription={PRIVACY_META.description}

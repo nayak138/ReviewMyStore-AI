@@ -9,6 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "pnpm -w run typecheck:libs && tsc -p tsconfig.json --noEmit",
     "cleanup:business-images": "tsx src/scripts/cleanupBusinessImages.ts",
+    "cleanup:abandoned-product-orders": "tsx src/scripts/cleanupAbandonedProductOrders.ts",
     "check:bundle-social-import-history": "tsx src/scripts/checkBundleSocialImportHistory.ts",
     "check:rate-limit-integration": "tsx src/scripts/rateLimitIntegration.ts",
     "cleanup:invalid-business-links": "tsx src/scripts/cleanupInvalidBusinessLinks.ts",

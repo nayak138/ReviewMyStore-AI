@@ -261,36 +261,36 @@ export const ListProductOrdersQueryParams = zod.object({
   "search": zod.coerce.string().max(listProductOrdersQuerySearchMax).optional()
 })
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsNameMax = 200;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneNameMax = 200;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsCategoryMax = 120;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneCategoryMax = 120;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsPhoneMin = 7;
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsPhoneMax = 32;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOnePhoneMin = 7;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOnePhoneMax = 32;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGooglePlaceIdMax = 300;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGooglePlaceIdMax = 300;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsAddressMax = 1000;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneAddressMax = 1000;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsWebsiteMax = 2000;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneWebsiteMax = 2000;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsInstagramUrlMax = 2000;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneInstagramUrlMax = 2000;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsFacebookUrlMax = 2000;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneFacebookUrlMax = 2000;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsWhatsappNumberMax = 32;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneWhatsappNumberMax = 32;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsLatitudeMin = -90;
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsLatitudeMax = 90;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneLatitudeMin = -90;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneLatitudeMax = 90;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsLongitudeMin = -180;
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsLongitudeMax = 180;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneLongitudeMin = -180;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneLongitudeMax = 180;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleRatingMin = 0;
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleRatingMax = 5;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGoogleRatingMin = 0;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGoogleRatingMax = 5;
 
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleReviewCountMin = 0;
-export const listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleReviewCountMax = 2147483647;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGoogleReviewCountMin = 0;
+export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGoogleReviewCountMax = 2147483647;
 
 export const listProductOrdersResponseOrdersItemTwoShippingOneRecipientMax = 120;
 
@@ -325,24 +325,24 @@ export const ListProductOrdersResponse = zod.object({
   "message": zod.string(),
   "createdAt": zod.coerce.date()
 }).and(zod.object({
-  "buyerEmail": zod.string(),
+  "buyerEmail": zod.string().nullable(),
   "paymentEmail": zod.string().nullable(),
-  "businessDetails": zod.object({
-  "name": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsNameMax),
-  "category": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsCategoryMax),
-  "phone": zod.string().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsPhoneMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsPhoneMax),
-  "googlePlaceId": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsGooglePlaceIdMax).nullish(),
-  "address": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsAddressMax).nullish(),
-  "website": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsWebsiteMax).nullish(),
-  "instagramUrl": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsInstagramUrlMax).nullish(),
-  "facebookUrl": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsFacebookUrlMax).nullish(),
-  "whatsappNumber": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsWhatsappNumberMax).nullish(),
-  "latitude": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsLatitudeMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsLatitudeMax).nullish(),
-  "longitude": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsLongitudeMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsLongitudeMax).nullish(),
-  "googleRating": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleRatingMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleRatingMax).nullish(),
-  "googleReviewCount": zod.int().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleReviewCountMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsGoogleReviewCountMax).nullish(),
+  "businessDetails": zod.union([zod.object({
+  "name": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneNameMax),
+  "category": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneCategoryMax),
+  "phone": zod.string().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsOnePhoneMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOnePhoneMax),
+  "googlePlaceId": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneAddressMax).nullish(),
+  "website": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneLatitudeMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneLatitudeMax).nullish(),
+  "longitude": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneLongitudeMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneLongitudeMax).nullish(),
+  "googleRating": zod.number().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGoogleRatingMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGoogleReviewCountMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGoogleReviewCountMax).nullish(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
-}),
+}),zod.null()]),
   "shipping": zod.union([zod.object({
   "recipient": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoShippingOneRecipientMax),
   "phone": zod.string().min(listProductOrdersResponseOrdersItemTwoShippingOnePhoneMin).max(listProductOrdersResponseOrdersItemTwoShippingOnePhoneMax),
@@ -359,6 +359,7 @@ export const ListProductOrdersResponse = zod.object({
   "paymentId": zod.string().nullable(),
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
+  "personalDataScrubbedAt": zod.coerce.date().nullable(),
   "emailStatus": zod.enum(['DEFERRED'])
 }))),
   "total": zod.int(),
@@ -379,36 +380,36 @@ export const UpdateProductFulfilmentBody = zod.object({
   "fulfilmentNotes": zod.string().max(updateProductFulfilmentBodyFulfilmentNotesMax)
 })
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsNameMax = 200;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneNameMax = 200;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsCategoryMax = 120;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneCategoryMax = 120;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsPhoneMin = 7;
-export const updateProductFulfilmentResponseTwoBusinessDetailsPhoneMax = 32;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOnePhoneMin = 7;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOnePhoneMax = 32;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsGooglePlaceIdMax = 300;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneGooglePlaceIdMax = 300;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsAddressMax = 1000;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneAddressMax = 1000;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsWebsiteMax = 2000;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneWebsiteMax = 2000;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsInstagramUrlMax = 2000;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneInstagramUrlMax = 2000;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsFacebookUrlMax = 2000;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneFacebookUrlMax = 2000;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsWhatsappNumberMax = 32;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneWhatsappNumberMax = 32;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsLatitudeMin = -90;
-export const updateProductFulfilmentResponseTwoBusinessDetailsLatitudeMax = 90;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneLatitudeMin = -90;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneLatitudeMax = 90;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsLongitudeMin = -180;
-export const updateProductFulfilmentResponseTwoBusinessDetailsLongitudeMax = 180;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneLongitudeMin = -180;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneLongitudeMax = 180;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsGoogleRatingMin = 0;
-export const updateProductFulfilmentResponseTwoBusinessDetailsGoogleRatingMax = 5;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneGoogleRatingMin = 0;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneGoogleRatingMax = 5;
 
-export const updateProductFulfilmentResponseTwoBusinessDetailsGoogleReviewCountMin = 0;
-export const updateProductFulfilmentResponseTwoBusinessDetailsGoogleReviewCountMax = 2147483647;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneGoogleReviewCountMin = 0;
+export const updateProductFulfilmentResponseTwoBusinessDetailsOneGoogleReviewCountMax = 2147483647;
 
 export const updateProductFulfilmentResponseTwoShippingOneRecipientMax = 120;
 
@@ -442,24 +443,24 @@ export const UpdateProductFulfilmentResponse = zod.object({
   "message": zod.string(),
   "createdAt": zod.coerce.date()
 }).and(zod.object({
-  "buyerEmail": zod.string(),
+  "buyerEmail": zod.string().nullable(),
   "paymentEmail": zod.string().nullable(),
-  "businessDetails": zod.object({
-  "name": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsNameMax),
-  "category": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsCategoryMax),
-  "phone": zod.string().min(updateProductFulfilmentResponseTwoBusinessDetailsPhoneMin).max(updateProductFulfilmentResponseTwoBusinessDetailsPhoneMax),
-  "googlePlaceId": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsGooglePlaceIdMax).nullish(),
-  "address": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsAddressMax).nullish(),
-  "website": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsWebsiteMax).nullish(),
-  "instagramUrl": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsInstagramUrlMax).nullish(),
-  "facebookUrl": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsFacebookUrlMax).nullish(),
-  "whatsappNumber": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsWhatsappNumberMax).nullish(),
-  "latitude": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsLatitudeMin).max(updateProductFulfilmentResponseTwoBusinessDetailsLatitudeMax).nullish(),
-  "longitude": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsLongitudeMin).max(updateProductFulfilmentResponseTwoBusinessDetailsLongitudeMax).nullish(),
-  "googleRating": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsGoogleRatingMin).max(updateProductFulfilmentResponseTwoBusinessDetailsGoogleRatingMax).nullish(),
-  "googleReviewCount": zod.int().min(updateProductFulfilmentResponseTwoBusinessDetailsGoogleReviewCountMin).max(updateProductFulfilmentResponseTwoBusinessDetailsGoogleReviewCountMax).nullish(),
+  "businessDetails": zod.union([zod.object({
+  "name": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsOneNameMax),
+  "category": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsOneCategoryMax),
+  "phone": zod.string().min(updateProductFulfilmentResponseTwoBusinessDetailsOnePhoneMin).max(updateProductFulfilmentResponseTwoBusinessDetailsOnePhoneMax),
+  "googlePlaceId": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneAddressMax).nullish(),
+  "website": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsOneLatitudeMin).max(updateProductFulfilmentResponseTwoBusinessDetailsOneLatitudeMax).nullish(),
+  "longitude": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsOneLongitudeMin).max(updateProductFulfilmentResponseTwoBusinessDetailsOneLongitudeMax).nullish(),
+  "googleRating": zod.number().min(updateProductFulfilmentResponseTwoBusinessDetailsOneGoogleRatingMin).max(updateProductFulfilmentResponseTwoBusinessDetailsOneGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(updateProductFulfilmentResponseTwoBusinessDetailsOneGoogleReviewCountMin).max(updateProductFulfilmentResponseTwoBusinessDetailsOneGoogleReviewCountMax).nullish(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
-}),
+}),zod.null()]),
   "shipping": zod.union([zod.object({
   "recipient": zod.string().min(1).max(updateProductFulfilmentResponseTwoShippingOneRecipientMax),
   "phone": zod.string().min(updateProductFulfilmentResponseTwoShippingOnePhoneMin).max(updateProductFulfilmentResponseTwoShippingOnePhoneMax),
@@ -476,6 +477,7 @@ export const UpdateProductFulfilmentResponse = zod.object({
   "paymentId": zod.string().nullable(),
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
+  "personalDataScrubbedAt": zod.coerce.date().nullable(),
   "emailStatus": zod.enum(['DEFERRED'])
 }))
 
@@ -490,36 +492,36 @@ export const RetryProductProvisioningBody = zod.object({
   "allowSeparateBusiness": zod.boolean().default(retryProductProvisioningBodyAllowSeparateBusinessDefault)
 })
 
-export const retryProductProvisioningResponseTwoBusinessDetailsNameMax = 200;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneNameMax = 200;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsCategoryMax = 120;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneCategoryMax = 120;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsPhoneMin = 7;
-export const retryProductProvisioningResponseTwoBusinessDetailsPhoneMax = 32;
+export const retryProductProvisioningResponseTwoBusinessDetailsOnePhoneMin = 7;
+export const retryProductProvisioningResponseTwoBusinessDetailsOnePhoneMax = 32;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsGooglePlaceIdMax = 300;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneGooglePlaceIdMax = 300;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsAddressMax = 1000;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneAddressMax = 1000;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsWebsiteMax = 2000;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneWebsiteMax = 2000;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsInstagramUrlMax = 2000;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneInstagramUrlMax = 2000;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsFacebookUrlMax = 2000;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneFacebookUrlMax = 2000;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsWhatsappNumberMax = 32;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneWhatsappNumberMax = 32;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsLatitudeMin = -90;
-export const retryProductProvisioningResponseTwoBusinessDetailsLatitudeMax = 90;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneLatitudeMin = -90;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneLatitudeMax = 90;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsLongitudeMin = -180;
-export const retryProductProvisioningResponseTwoBusinessDetailsLongitudeMax = 180;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneLongitudeMin = -180;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneLongitudeMax = 180;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsGoogleRatingMin = 0;
-export const retryProductProvisioningResponseTwoBusinessDetailsGoogleRatingMax = 5;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneGoogleRatingMin = 0;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneGoogleRatingMax = 5;
 
-export const retryProductProvisioningResponseTwoBusinessDetailsGoogleReviewCountMin = 0;
-export const retryProductProvisioningResponseTwoBusinessDetailsGoogleReviewCountMax = 2147483647;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneGoogleReviewCountMin = 0;
+export const retryProductProvisioningResponseTwoBusinessDetailsOneGoogleReviewCountMax = 2147483647;
 
 export const retryProductProvisioningResponseTwoShippingOneRecipientMax = 120;
 
@@ -553,24 +555,24 @@ export const RetryProductProvisioningResponse = zod.object({
   "message": zod.string(),
   "createdAt": zod.coerce.date()
 }).and(zod.object({
-  "buyerEmail": zod.string(),
+  "buyerEmail": zod.string().nullable(),
   "paymentEmail": zod.string().nullable(),
-  "businessDetails": zod.object({
-  "name": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsNameMax),
-  "category": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsCategoryMax),
-  "phone": zod.string().min(retryProductProvisioningResponseTwoBusinessDetailsPhoneMin).max(retryProductProvisioningResponseTwoBusinessDetailsPhoneMax),
-  "googlePlaceId": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsGooglePlaceIdMax).nullish(),
-  "address": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsAddressMax).nullish(),
-  "website": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsWebsiteMax).nullish(),
-  "instagramUrl": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsInstagramUrlMax).nullish(),
-  "facebookUrl": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsFacebookUrlMax).nullish(),
-  "whatsappNumber": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsWhatsappNumberMax).nullish(),
-  "latitude": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsLatitudeMin).max(retryProductProvisioningResponseTwoBusinessDetailsLatitudeMax).nullish(),
-  "longitude": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsLongitudeMin).max(retryProductProvisioningResponseTwoBusinessDetailsLongitudeMax).nullish(),
-  "googleRating": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsGoogleRatingMin).max(retryProductProvisioningResponseTwoBusinessDetailsGoogleRatingMax).nullish(),
-  "googleReviewCount": zod.int().min(retryProductProvisioningResponseTwoBusinessDetailsGoogleReviewCountMin).max(retryProductProvisioningResponseTwoBusinessDetailsGoogleReviewCountMax).nullish(),
+  "businessDetails": zod.union([zod.object({
+  "name": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsOneNameMax),
+  "category": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsOneCategoryMax),
+  "phone": zod.string().min(retryProductProvisioningResponseTwoBusinessDetailsOnePhoneMin).max(retryProductProvisioningResponseTwoBusinessDetailsOnePhoneMax),
+  "googlePlaceId": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneAddressMax).nullish(),
+  "website": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsOneLatitudeMin).max(retryProductProvisioningResponseTwoBusinessDetailsOneLatitudeMax).nullish(),
+  "longitude": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsOneLongitudeMin).max(retryProductProvisioningResponseTwoBusinessDetailsOneLongitudeMax).nullish(),
+  "googleRating": zod.number().min(retryProductProvisioningResponseTwoBusinessDetailsOneGoogleRatingMin).max(retryProductProvisioningResponseTwoBusinessDetailsOneGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(retryProductProvisioningResponseTwoBusinessDetailsOneGoogleReviewCountMin).max(retryProductProvisioningResponseTwoBusinessDetailsOneGoogleReviewCountMax).nullish(),
   "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
-}),
+}),zod.null()]),
   "shipping": zod.union([zod.object({
   "recipient": zod.string().min(1).max(retryProductProvisioningResponseTwoShippingOneRecipientMax),
   "phone": zod.string().min(retryProductProvisioningResponseTwoShippingOnePhoneMin).max(retryProductProvisioningResponseTwoShippingOnePhoneMax),
@@ -587,6 +589,7 @@ export const RetryProductProvisioningResponse = zod.object({
   "paymentId": zod.string().nullable(),
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
+  "personalDataScrubbedAt": zod.coerce.date().nullable(),
   "emailStatus": zod.enum(['DEFERRED'])
 }))
 

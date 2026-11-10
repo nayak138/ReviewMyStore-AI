@@ -106,13 +106,13 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate font-semibold text-foreground">{b.name}</p>
+            <p className="truncate font-semibold text-foreground">{b?.name ?? "Checkout details removed"}</p>
             {order.mode === "TEST" && <Badge variant="outline" className="border-warning/50 bg-warning/15 text-[10px]">TEST</Badge>}
             <Badge variant="outline" className={cn("text-[10px]", paymentTone(order.paymentStatus))} data-testid={`status-payment-${order.id}`}>{order.paymentStatus}</Badge>
             <Badge variant="outline" className={cn("text-[10px]", provisionTone(order.provisioningStatus))} data-testid={`status-provisioning-${order.id}`}>{order.provisioningStatus}</Badge>
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {order.productName} · {formatInr(order.amount)} · {new Date(order.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {order.buyerEmail}
+            {order.productName} · {formatInr(order.amount)} · {new Date(order.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {order.buyerEmail ?? "Buyer details removed"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -127,24 +127,34 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
         <div className="grid gap-6 border-t border-border px-4 py-5 md:px-5 lg:grid-cols-[1fr_1fr_20rem]">
           <section>
             <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Business details</h4>
-            <dl className="mt-2 divide-y divide-border/60">
-              <Row k="Name" v={b.name} />
-              <Row k="Category" v={b.category} />
-              <Row k="Phone" v={b.phone} />
-              <Row k="Address" v={b.address} />
-              <Row k="Google place" v={b.googlePlaceId ? <code className="text-xs">{b.googlePlaceId}</code> : null} />
-              <Row k="Website" v={b.website} />
-              <Row k="WhatsApp" v={b.whatsappNumber} />
-              <Row k="Instagram" v={b.instagramUrl} />
-              <Row k="Facebook" v={b.facebookUrl} />
-            </dl>
+            {b ? (
+              <dl className="mt-2 divide-y divide-border/60">
+                <Row k="Name" v={b.name} />
+                <Row k="Category" v={b.category} />
+                <Row k="Phone" v={b.phone} />
+                <Row k="Address" v={b.address} />
+                <Row k="Google place" v={b.googlePlaceId ? <code className="text-xs">{b.googlePlaceId}</code> : null} />
+                <Row k="Website" v={b.website} />
+                <Row k="WhatsApp" v={b.whatsappNumber} />
+                <Row k="Instagram" v={b.instagramUrl} />
+                <Row k="Facebook" v={b.facebookUrl} />
+              </dl>
+            ) : (
+              <p className="mt-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground">
+                Personal details were removed after the checkout retention period.
+              </p>
+            )}
           </section>
           <section className="space-y-5">
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Order and payment</h4>
               <dl className="mt-2 divide-y divide-border/60">
                 <Row k="Order ID" v={<code className="text-xs">{order.id}</code>} />
-                <Row k="Buyer email" v={order.buyerEmail} testId={`text-buyer-email-${order.id}`} />
+                <Row
+                  k="Buyer email"
+                  v={order.buyerEmail ?? (order.personalDataScrubbedAt ? "Removed by retention policy" : null)}
+                  testId={`text-buyer-email-${order.id}`}
+                />
                 <Row k="Payment email" v={order.paymentEmail} />
                 <Row k="Amount" v={`${formatInr(order.amount)}${order.shippingAmount ? ` incl. ${formatInr(order.shippingAmount)} shipping` : ""}`} />
                 <Row k="Razorpay order" v={order.razorpayOrderId ? <code className="text-xs">{order.razorpayOrderId}</code> : null} />
@@ -162,7 +172,7 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
                   {order.shipping.city}, {order.shipping.state} {order.shipping.postalCode}, India
                 </p>
               </div>
-            ) : order.productId === "NFC_STANDEE" ? (
+            ) : order.productId === "NFC_STANDEE" && !order.personalDataScrubbedAt ? (
               <p className="text-sm text-destructive">Standee order without shipping details. Contact the buyer.</p>
             ) : null}
           </section>

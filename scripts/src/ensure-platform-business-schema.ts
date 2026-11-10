@@ -47,6 +47,12 @@ try {
       issue text, lease_until timestamptz,
       created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE product_orders
+      ALTER COLUMN access_hash DROP NOT NULL,
+      ALTER COLUMN input_hash DROP NOT NULL,
+      ALTER COLUMN buyer_email DROP NOT NULL,
+      ALTER COLUMN business_details DROP NOT NULL,
+      ADD COLUMN IF NOT EXISTS personal_data_scrubbed_at timestamptz;
     CREATE INDEX IF NOT EXISTS product_orders_created_idx ON product_orders(created_at);
     CREATE TABLE IF NOT EXISTS product_payment_events (
       id text PRIMARY KEY, body_hash text NOT NULL, processed_at timestamptz NOT NULL DEFAULT now()

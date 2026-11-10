@@ -26,7 +26,8 @@ const order = {
   id: "po_1", productId: "QR_PDF", productName: "QR Code PDF", amount: 99900, shippingAmount: 0, currency: "INR", mode: "LIVE",
   paymentStatus: "PAID", provisioningStatus: "NEEDS_REVIEW", fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null,
   message: "Needs review", createdAt: "2025-01-01T00:00:00Z", buyerEmail: "owner@sharmasweets.in", paymentEmail: null,
-  businessDetails: { name: "Sharma Sweets", category: "Sweet shop", phone: "+919829012345" }, shipping: null, businessId: null,
+  businessDetails: { name: "Sharma Sweets", category: "Sweet shop", phone: "+919829012345" }, shipping: null,
+  personalDataScrubbedAt: null, businessId: null,
   campaignId: null, razorpayOrderId: "order_1", paymentId: "pay_1", issue: "DUPLICATE_GOOGLE_PLACE", fulfilmentNotes: "", emailStatus: "DEFERRED",
 };
 
@@ -53,6 +54,25 @@ describe("AdminProductOrders", () => {
     expect(screen.queryByTestId("button-separate-business-po_1")).toBeNull();
     await userEvent.click(screen.getByTestId("button-retry-po_1"));
     expect(m.retry).toHaveBeenCalledWith({ id: "po_1", data: { allowSeparateBusiness: false } });
+  });
+
+  it("explains when abandoned checkout details have been removed", async () => {
+    m.orders = [{
+      ...order,
+      paymentStatus: "PENDING",
+      provisioningStatus: "PENDING",
+      buyerEmail: null,
+      businessDetails: null,
+      shipping: null,
+      paymentId: null,
+      personalDataScrubbedAt: "2026-11-10T00:00:00.000Z",
+    }];
+    renderPage();
+    expect(screen.getByText("Checkout details removed")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));
+    expect(screen.getByText("Personal details were removed after the checkout retention period.")).toBeInTheDocument();
+    expect(screen.getByTestId("text-buyer-email-po_1")).toHaveTextContent("Removed by retention policy");
+    expect(screen.queryByText("Standee order without shipping details. Contact the buyer.")).toBeNull();
   });
 
   it("locks fulfilment while a paid order is not provisioned", async () => {

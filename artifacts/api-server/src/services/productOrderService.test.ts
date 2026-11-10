@@ -15,7 +15,14 @@ import type { ProductOrderInput, ProductCheckout, ProductOrderStatus } from "@wo
 import { setRateLimitStoreForTesting } from "../middlewares/rateLimit";
 import { generatePublicReview } from "./publicReviewService";
 import { hasLifetimeReviewEntitlement } from "./productEntitlementService";
-import { createProductOrder, provisionProductOrder, retryProductOrder, updateProductFulfilment } from "./productOrderService";
+import {
+  ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE,
+  cleanupAbandonedProductOrderPersonalData,
+  createProductOrder,
+  provisionProductOrder,
+  retryProductOrder,
+  updateProductFulfilment,
+} from "./productOrderService";
 import { productOffer } from "./productCatalog";
 import { validSignature } from "./razorpayService";
 
@@ -40,6 +47,7 @@ let server: Server, base: string;
 let pdf: ProductCheckout, standee: ProductCheckout;
 let pdfPayment: ReturnType<typeof makePayment>;
 let providerUnavailable = false;
+let ambiguousCreate = false;
 const restoreLimiter = setRateLimitStoreForTesting({ async increment(_key, ttlMs) { return { count: 1, ttlMs }; } });
 
 function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF"): ProductOrderInput {
@@ -58,7 +66,10 @@ function makePayment(checkout: ProductCheckout, status = "captured") {
   const p = { id: `pay_${randomBytes(8).toString("hex")}`, order_id: checkout.razorpayOrderId,
     amount: checkout.order.amount, currency: "INR", status, captured: status === "captured",
     amount_refunded: 0, email: `payment-${run}@example.com` };
-  payments.set(p.id, p); return p;
+  payments.set(p.id, p);
+  const remoteOrder = orders.get(checkout.razorpayOrderId);
+  if (remoteOrder) orders.set(remoteOrder.id, { ...remoteOrder, status: status === "captured" ? "paid" : "attempted" });
+  return p;
 }
 async function create(value = input()) {
   const checkout = await createProductOrder(value);
@@ -99,9 +110,16 @@ before(async () => {
       assert.equal(body.partial_payment, false);
       assert.ok(!("accessToken" in body.notes));
       orders.set(remote.id, remote); result = remote;
+      if (ambiguousCreate) {
+        ambiguousCreate = false;
+        throw new Error("fixture timeout after provider order creation");
+      }
     } else if (path === "orders") result = { items: [...orders.values()].filter(o => o.receipt === parsed.searchParams.get("receipt")) };
+    else if (path.startsWith("orders/") && path.endsWith("/payments")) result = {
+      items: [...payments.values()].filter(p => p.order_id === path.split("/")[1]).map(({ id }) => ({ id })),
+    };
+    else if (path.startsWith("orders/")) result = orders.get(path.split("/")[1]);
     else if (path.startsWith("payments/")) result = payments.get(path.split("/")[1]);
-    else if (path.endsWith("/payments")) result = { items: [...payments.values()].filter(p => p.order_id === path.split("/")[1]) };
     else throw new Error(`Unexpected provider path ${path}`);
     return Response.json(result ?? {}, { status: result ? 200 : 404 });
   };
@@ -269,6 +287,102 @@ test("provider failure preserves the same retryable pending order", async () => 
   const checkout = await create(data);
   const again = await createProductOrder(data);
   assert.equal(again.order.id, checkout.order.id);
+});
+test("abandoned checkout cleanup is bounded, reconciles ambiguous creation, and preserves late captures", async () => {
+  const data = input();
+  ambiguousCreate = true;
+  await assert.rejects(createProductOrder(data), /temporarily unavailable/);
+  const [ambiguous] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.requestId, data.requestId));
+  assert.ok(ambiguous);
+  const secondData = input();
+  const second = await create(secondData);
+  const now = new Date();
+  const oldest = new Date(now.getTime() - 32 * 86400_000);
+  await db.update(productOrdersTable).set({ createdAt: oldest, updatedAt: oldest }).where(eq(productOrdersTable.id, ambiguous.id));
+  await db.update(productOrdersTable).set({
+    createdAt: new Date(now.getTime() - 31 * 86400_000),
+    updatedAt: new Date(now.getTime() - 31 * 86400_000),
+  }).where(eq(productOrdersTable.id, second.order.id));
+
+  providerUnavailable = true;
+  const unavailable = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1, dryRun: true });
+  providerUnavailable = false;
+  assert.deepEqual(unavailable, { examined: 1, scrubbed: 0, preserved: 0, errors: 1 });
+  const preview = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1, dryRun: true });
+  assert.deepEqual(preview, { examined: 1, scrubbed: 1, preserved: 0, errors: 0 });
+  const [beforeApply] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, ambiguous.id));
+  assert.equal(beforeApply.buyerEmail, data.buyerEmail);
+  assert.equal(beforeApply.razorpayOrderId, null);
+  assert.ok(ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE >= 1);
+
+  const applied = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1 });
+  assert.deepEqual(applied, { examined: 1, scrubbed: 1, preserved: 0, errors: 0 });
+  const [scrubbed] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, ambiguous.id));
+  assert.ok(scrubbed.razorpayOrderId);
+  assert.equal(scrubbed.accessHash, null);
+  assert.equal(scrubbed.inputHash, null);
+  assert.equal(scrubbed.buyerEmail, null);
+  assert.equal(scrubbed.paymentEmail, null);
+  assert.equal(scrubbed.businessDetails, null);
+  assert.equal(scrubbed.shipping, null);
+  assert.ok(scrubbed.personalDataScrubbedAt);
+  assert.equal(scrubbed.businessId, null);
+  assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, ambiguous.id))).length, 0);
+  const [notYetProcessed] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, second.order.id));
+  assert.ok(notYetProcessed.buyerEmail);
+  const adminResponse = await req("/admin/product-orders", undefined, staffId);
+  assert.equal(adminResponse.status, 200);
+  const adminOrders = await adminResponse.json() as { orders: Array<Record<string, unknown>> };
+  const adminOrder = adminOrders.orders.find(item => item.id === ambiguous.id);
+  assert.ok(adminOrder);
+  assert.equal(adminOrder.buyerEmail, null);
+  assert.equal(adminOrder.businessDetails, null);
+  assert.ok(adminOrder.personalDataScrubbedAt);
+
+  // A replay cannot recover guest access or recreate the checkout after the
+  // request's identifying hashes have been removed.
+  await assert.rejects(createProductOrder(data), /access has expired/);
+  assert.equal((await req(`/product-orders/${ambiguous.id}/status`, { accessToken: data.accessToken })).status, 404);
+
+  const lateCheckout = {
+    order: { id: ambiguous.id, amount: scrubbed.amount },
+    razorpayOrderId: scrubbed.razorpayOrderId!,
+  } as ProductCheckout;
+  const latePayment = makePayment(lateCheckout);
+  const { createHash } = await import("node:crypto");
+  const payload = JSON.stringify({
+    event: "payment.captured", payload: { payment: { entity: { id: latePayment.id } } },
+  });
+  const signature = createHmac("sha256", "fixture-webhook-secret").update(payload).digest("hex");
+  const send = () => originalFetch(`${base}/webhook`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-razorpay-signature": signature },
+    body: payload,
+  });
+  assert.equal((await send()).status, 200);
+  eventIds.push(createHash("sha256").update(payload).digest("hex"));
+  assert.equal((await send()).status, 200);
+  const [late] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, ambiguous.id));
+  assert.equal(late.paymentStatus, "PAID");
+  assert.equal(late.paymentId, latePayment.id);
+  assert.equal(late.paymentEmail, null);
+  assert.equal(late.provisioningStatus, "NEEDS_REVIEW");
+  assert.equal(late.issue, "ORDER_DETAILS_EXPIRED");
+  assert.equal(late.businessId, null);
+  assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, ambiguous.id))).length, 0);
+
+  const limitedAgain = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1 });
+  assert.equal(limitedAgain.examined, 1);
+  assert.ok(limitedAgain.examined <= ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE);
+
+  await db.update(productOrdersTable).set({ createdAt: oldest }).where(inArray(productOrdersTable.id, [pdf.order.id, standee.order.id]));
+  const paidOrders = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE });
+  assert.equal(paidOrders.examined, 0);
+  assert.ok((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].paymentId);
+  assert.ok((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, standee.order.id)))[0].businessId);
+  assert.ok(await hasLifetimeReviewEntitlement(pdf.order.id));
+  assert.ok(await hasLifetimeReviewEntitlement(standee.order.id));
+  assert.equal((await db.select().from(productPaymentEventsTable).where(inArray(productPaymentEventsTable.id, eventIds))).length, eventIds.length);
 });
 test("paid lifetime AI exceeds monthly allowance and leaves organization quota untouched, including failures", async () => {
   // Move only this test-created business into its isolated zero-quota fixture.

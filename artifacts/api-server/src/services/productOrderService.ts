@@ -1,5 +1,5 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, count, desc, eq, ilike, isNull, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
   db, businessesTable, campaignsTable, productOrdersTable, productEntitlementsTable,
   platformBusinessAuditTable, type ProductOrder,
@@ -13,6 +13,9 @@ import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayme
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const notFound = () => new PlatformBusinessError(404, "ORDER_NOT_FOUND", "Order not found or confirmation access has expired.");
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const ABANDONED_PRODUCT_ORDER_RETENTION_DAYS = 30;
+export const ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE = 20;
 
 export async function loadProductOrder(id: string) {
   const [order] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, id));
@@ -22,7 +25,7 @@ export async function loadProductOrder(id: string) {
 
 export async function authorizeGuestOrder(id: string, token: string) {
   const order = await loadProductOrder(id);
-  if (!/^[a-f0-9]{64}$/.test(token) ||
+  if (!order.accessHash || !/^[a-f0-9]{64}$/.test(token) ||
       !timingSafeEqual(Buffer.from(order.accessHash, "hex"), Buffer.from(hash(token), "hex")) ||
       Date.now() - order.createdAt.getTime() > 30 * 86400_000) throw notFound();
   return order;
@@ -67,7 +70,8 @@ async function adminView(order: ProductOrder) {
     ...await productOrderStatus(order), buyerEmail: order.buyerEmail, paymentEmail: order.paymentEmail,
     businessDetails: order.businessDetails, shipping: order.shipping, businessId: order.businessId,
     campaignId: order.campaignId, razorpayOrderId: order.razorpayOrderId, paymentId: order.paymentId,
-    issue: order.issue, fulfilmentNotes: order.fulfilmentNotes, emailStatus: "DEFERRED" as const,
+    issue: order.issue, fulfilmentNotes: order.fulfilmentNotes,
+    personalDataScrubbedAt: order.personalDataScrubbedAt, emailStatus: "DEFERRED" as const,
   };
 }
 
@@ -173,7 +177,8 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
       // A failed attempt must not prevent a subsequent successful attempt on
       // the same Razorpay order from being settled.
       paymentId: captured || reversed || disputed ? payment.id : current.paymentId,
-      paymentEmail: typeof payment.email === "string" ? payment.email.slice(0, 254) : current.paymentEmail,
+      paymentEmail: current.personalDataScrubbedAt ? null
+        : typeof payment.email === "string" ? payment.email.slice(0, 254) : current.paymentEmail,
       issue: reversed || disputed ? "PAYMENT_REVERSAL_REQUIRES_REVIEW" : current.issue,
       updatedAt: new Date(),
     }).where(eq(productOrdersTable.id, orderId));
@@ -187,6 +192,12 @@ export async function provisionProductOrder(id: string, allowSeparateBusiness = 
     await db.transaction(async tx => {
       const [order] = await tx.select().from(productOrdersTable).where(eq(productOrdersTable.id, id)).for("update");
       if (!order || order.paymentStatus !== "PAID" || order.provisioningStatus === "READY") return;
+      if (!order.businessDetails) {
+        await tx.update(productOrdersTable).set({
+          provisioningStatus: "NEEDS_REVIEW", issue: "ORDER_DETAILS_EXPIRED", updatedAt: new Date(),
+        }).where(eq(productOrdersTable.id, id));
+        return;
+      }
       await tx.execute(sql`SELECT pg_advisory_xact_lock(5301801)`);
       const details = CreateProductOrderBody.shape.business.parse(order.businessDetails);
       if (!allowSeparateBusiness && details.googlePlaceId) {
@@ -228,7 +239,25 @@ export async function verifyProductPayment(id: string, input: ProductPaymentInpu
 
 export async function reconcileProductOrder(id: string) {
   let order = await loadProductOrder(id);
-  if (!order.razorpayOrderId) order = await ensureRazorpayOrder(order);
+  if (!order.razorpayOrderId && order.personalDataScrubbedAt) {
+    const remote = await razorpayRequest<{ items: RazorpayOrder[] }>(
+      `orders?receipt=${encodeURIComponent(order.id)}&count=100`,
+    );
+    if (!Array.isArray(remote.items)) {
+      throw new PlatformBusinessError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Payment status could not be confirmed.");
+    }
+    const match = remote.items.find(item => item.receipt === order.id);
+    if (!match || !/^order_[A-Za-z0-9]+$/.test(match.id) ||
+        match.amount !== order.amount || match.currency !== order.currency) {
+      throw new PlatformBusinessError(409, "ORDER_DETAILS_EXPIRED", "This checkout has expired and cannot be reopened.");
+    }
+    await db.update(productOrdersTable).set({
+      razorpayOrderId: match.id, updatedAt: new Date(),
+    }).where(and(eq(productOrdersTable.id, order.id), isNull(productOrdersTable.razorpayOrderId)));
+    order = await loadProductOrder(id);
+  } else if (!order.razorpayOrderId) {
+    order = await ensureRazorpayOrder(order);
+  }
   if (order.mode !== paymentMode()) throw new PlatformBusinessError(503, "PAYMENT_MODE_CHANGED", "This order needs team review after a payment configuration change.");
   if (order.paymentId) return applyVerifiedPayment(id, order.paymentId);
   const remote = await razorpayRequest<{ items: RazorpayPayment[] }>(`orders/${order.razorpayOrderId}/payments`);
@@ -236,6 +265,163 @@ export async function reconcileProductOrder(id: string) {
     (["captured", "refunded"].includes(b.status) ? 2 : b.status === "authorized" ? 1 : 0) -
     (["captured", "refunded"].includes(a.status) ? 2 : a.status === "authorized" ? 1 : 0));
   return sorted[0] ? applyVerifiedPayment(id, sorted[0].id) : order;
+}
+
+type RetentionPaymentState = "scrub" | "keep" | "provider-missing";
+
+async function inspectAbandonedOrderProviderState(
+  order: ProductOrder,
+  persistProviderOrderId: boolean,
+): Promise<{ providerOrderId: string | null; state: RetentionPaymentState; paymentIds: string[] }> {
+  let providerOrderId = order.razorpayOrderId;
+  let remoteOrder: RazorpayOrder | undefined;
+  if (!providerOrderId) {
+    const remote = await razorpayRequest<{ items: RazorpayOrder[] }>(
+      `orders?receipt=${encodeURIComponent(order.id)}&count=100`,
+    );
+    if (!Array.isArray(remote.items)) throw new Error("Invalid provider order listing");
+    const matching = remote.items.find(item => item.receipt === order.id);
+    if (!matching) return { providerOrderId: null, state: "provider-missing", paymentIds: [] };
+    if (matching.amount !== order.amount || matching.currency !== order.currency ||
+        !/^order_[A-Za-z0-9]+$/.test(matching.id)) {
+      throw new Error("Provider order does not match the local checkout");
+    }
+    providerOrderId = matching.id;
+    remoteOrder = matching;
+    if (persistProviderOrderId) {
+      // Link the receipt before reading payments so a concurrent capture webhook
+      // can find this order instead of recording an unlinked replay.
+      await db.update(productOrdersTable).set({
+        razorpayOrderId: providerOrderId, updatedAt: new Date(),
+      }).where(and(eq(productOrdersTable.id, order.id), isNull(productOrdersTable.razorpayOrderId)));
+    }
+  } else {
+    remoteOrder = await razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(providerOrderId)}`);
+    if (remoteOrder.id !== providerOrderId || remoteOrder.receipt !== order.id ||
+        remoteOrder.amount !== order.amount || remoteOrder.currency !== order.currency) {
+      throw new Error("Provider order does not match the local checkout");
+    }
+  }
+
+  const remote = await razorpayRequest<{ items: Array<{ id: string }> }>(
+    `orders/${encodeURIComponent(providerOrderId)}/payments?count=100`,
+  );
+  if (!Array.isArray(remote.items)) throw new Error("Invalid provider payment listing");
+  // A full page can hide a newer capture; keep the snapshot until a later,
+  // complete reconciliation rather than treating a truncated list as empty.
+  if (remote.items.length >= 100) {
+    return { providerOrderId, state: "keep", paymentIds: [] };
+  }
+
+  let state: RetentionPaymentState = remoteOrder?.status === "paid" ? "keep" : "scrub";
+  if (remoteOrder && !["created", "attempted", "paid"].includes(remoteOrder.status)) {
+    state = "keep";
+  }
+  const paymentIds: string[] = [];
+  for (const item of remote.items) {
+    if (!/^pay_[A-Za-z0-9]+$/.test(item.id)) throw new Error("Invalid provider payment reference");
+    const payment = await razorpayRequest<RazorpayPayment>(`payments/${encodeURIComponent(item.id)}`);
+    if (payment.id !== item.id || payment.order_id !== providerOrderId ||
+        payment.amount !== order.amount || payment.currency !== order.currency) {
+      throw new Error("Provider payment does not match the local checkout");
+    }
+    paymentIds.push(payment.id);
+    if (payment.status !== "failed") state = "keep";
+  }
+  return { providerOrderId, state, paymentIds };
+}
+
+async function scrubAbandonedProductOrderPersonalData(
+  orderId: string,
+  now: Date,
+): Promise<boolean> {
+  return db.transaction(async tx => {
+    const [current] = await tx.select().from(productOrdersTable)
+      .where(eq(productOrdersTable.id, orderId)).for("update");
+    if (!current || current.personalDataScrubbedAt ||
+        !["PENDING", "FAILED"].includes(current.paymentStatus) ||
+        current.paymentId || current.businessId || current.campaignId ||
+        current.provisioningStatus !== "PENDING" || current.leaseUntil ||
+        !current.buyerEmail || !current.businessDetails) return false;
+
+    const [entitlement] = await tx.select({ businessId: productEntitlementsTable.businessId })
+      .from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, orderId)).limit(1);
+    if (entitlement) return false;
+
+    const [scrubbed] = await tx.update(productOrdersTable).set({
+      accessHash: null,
+      inputHash: null,
+      buyerEmail: null,
+      paymentEmail: null,
+      businessDetails: null,
+      shipping: null,
+      personalDataScrubbedAt: now,
+      updatedAt: now,
+    }).where(and(eq(productOrdersTable.id, orderId), isNull(productOrdersTable.personalDataScrubbedAt)))
+      .returning({ id: productOrdersTable.id });
+    return Boolean(scrubbed);
+  });
+}
+
+/** Reconcile old unpaid checkouts first, then scrub only their personal snapshot.
+ * The fixed batch ceiling and dry-run mode prevent accidental bulk deletion. */
+export async function cleanupAbandonedProductOrderPersonalData(options: {
+  now?: Date;
+  batchSize?: number;
+  dryRun?: boolean;
+} = {}): Promise<{ examined: number; scrubbed: number; preserved: number; errors: number }> {
+  const { now = new Date(), batchSize = ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE, dryRun = false } = options;
+  if (!Number.isInteger(batchSize) || batchSize <= 0) {
+    throw new RangeError("Product order cleanup batch size must be a positive integer");
+  }
+  const boundedBatchSize = Math.min(batchSize, ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE);
+  const cutoff = new Date(now.getTime() - ABANDONED_PRODUCT_ORDER_RETENTION_DAYS * DAY_MS);
+  const candidates = await db.select().from(productOrdersTable).where(and(
+    lte(productOrdersTable.createdAt, cutoff),
+    inArray(productOrdersTable.paymentStatus, ["PENDING", "AUTHORIZED", "FAILED"]),
+    eq(productOrdersTable.provisioningStatus, "PENDING"),
+    isNull(productOrdersTable.paymentId),
+    isNull(productOrdersTable.businessId),
+    isNull(productOrdersTable.campaignId),
+    isNull(productOrdersTable.personalDataScrubbedAt),
+    isNull(productOrdersTable.leaseUntil),
+    isNotNull(productOrdersTable.buyerEmail),
+    isNotNull(productOrdersTable.businessDetails),
+  )).orderBy(productOrdersTable.createdAt).limit(boundedBatchSize);
+
+  const result = { examined: candidates.length, scrubbed: 0, preserved: 0, errors: 0 };
+  for (const order of candidates) {
+    try {
+      const provider = await inspectAbandonedOrderProviderState(order, !dryRun);
+      if (provider.state === "keep") {
+        if (!dryRun && provider.paymentIds.length) {
+          // Current payment reads, not listing snapshots, determine payment state.
+          const orderedPaymentIds = [...provider.paymentIds].sort((a, b) => a.localeCompare(b));
+          for (const paymentId of orderedPaymentIds) await applyVerifiedPayment(order.id, paymentId);
+        }
+        result.preserved++;
+        continue;
+      }
+
+      if (dryRun) {
+        result.scrubbed++;
+        continue;
+      }
+      if (provider.paymentIds.length) {
+        // A payment may have moved from authorized to failed since the last
+        // webhook. Re-read each provider record before deciding to scrub.
+        const orderedPaymentIds = [...provider.paymentIds].sort((a, b) => a.localeCompare(b));
+        for (const paymentId of orderedPaymentIds) await applyVerifiedPayment(order.id, paymentId);
+      }
+      if (await scrubAbandonedProductOrderPersonalData(order.id, now)) result.scrubbed++;
+      else result.preserved++;
+    } catch {
+      // Provider errors and inconsistent state are fail-closed; leave details
+      // intact for a later reconciliation. Do not log payment or buyer data.
+      result.errors++;
+    }
+  }
+  return result;
 }
 
 export async function listProductOrders(actorId: string, page = 1, search = "") {

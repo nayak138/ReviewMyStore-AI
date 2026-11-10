@@ -11,10 +11,11 @@ import type { ProductOrderStatus } from './productOrderStatus';
 import type { ProductShipping } from './productShipping';
 
 export type AdminProductOrder = ProductOrderStatus & ({
-  buyerEmail: string;
+  /** @nullable */
+  buyerEmail: string | null;
   /** @nullable */
   paymentEmail: string | null;
-  businessDetails: ManagedBusinessFields;
+  businessDetails: ManagedBusinessFields | null;
   shipping: ProductShipping | null;
   /** @nullable */
   businessId: string | null;
@@ -27,5 +28,7 @@ export type AdminProductOrder = ProductOrderStatus & ({
   /** @nullable */
   issue: string | null;
   fulfilmentNotes: string;
+  /** @nullable */
+  personalDataScrubbedAt: Date | null;
   emailStatus: AdminProductOrderEmailStatus;
 });

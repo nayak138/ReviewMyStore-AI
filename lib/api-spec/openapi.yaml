@@ -4320,11 +4320,11 @@ components:
       allOf:
         - $ref: "#/components/schemas/ProductOrderStatus"
         - type: object
-          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, emailStatus]
+          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, personalDataScrubbedAt, emailStatus]
           properties:
-            buyerEmail: { type: string }
+            buyerEmail: { type: ["string", "null"] }
             paymentEmail: { type: [string, "null"] }
-            businessDetails: { $ref: "#/components/schemas/ManagedBusinessFields" }
+            businessDetails: { anyOf: [{ $ref: "#/components/schemas/ManagedBusinessFields" }, { type: "null" }] }
             shipping: { anyOf: [{ $ref: "#/components/schemas/ProductShipping" }, { type: "null" }] }
             businessId: { type: [string, "null"] }
             campaignId: { type: [string, "null"] }
@@ -4332,6 +4332,7 @@ components:
             paymentId: { type: [string, "null"] }
             issue: { type: [string, "null"] }
             fulfilmentNotes: { type: string }
+            personalDataScrubbedAt: { type: [string, "null"], format: date-time }
             emailStatus: { type: string, enum: [DEFERRED] }
     ProductOrderList:
       type: object
