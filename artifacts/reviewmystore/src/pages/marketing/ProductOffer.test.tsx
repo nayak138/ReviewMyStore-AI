@@ -73,11 +73,10 @@ describe("product-offer funnel analytics", () => {
 
   it("shows the QR-only examples and clearly distinguishes standard from custom design", () => {
     render(<ProductOffer />);
-    expect(screen.getByTestId("gallery-product")).toHaveClass("w-[92%]", "max-w-[32rem]");
-    expect(screen.getByTestId("img-gallery-0")).toHaveClass("aspect-[4/5]", "object-contain");
-    expect(screen.getByTestId("img-gallery-0")).toHaveAttribute("alt", "Example standard QR PDF for ICON Fitness; not a buyer-specific QR");
-    expect(screen.getByTestId("button-gallery-thumb-0")).toHaveAttribute("aria-label", "Show ICON Fitness design example");
-    expect(screen.getByTestId("gallery-controls")).not.toHaveClass("absolute");
+    expect(screen.getByTestId("qr-pdf-product-grid")).toHaveClass("grid-cols-2");
+    expect(screen.getByTestId("qr-pdf-product-grid").querySelectorAll("article")).toHaveLength(4);
+    expect(screen.getByTestId("qr-pdf-product-card-0")).toHaveTextContent("ICON Fitness");
+    expect(screen.getByTestId("qr-pdf-product-card-0").querySelector("img")).toHaveClass("object-contain");
     expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("Custom design is included only with the ₹1,799 NFC standee");
     expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("Standard layout, personalized for your business");
   });

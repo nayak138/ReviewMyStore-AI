@@ -68,6 +68,39 @@ function ProductGallery({ productId }: { productId: ProductId }) {
   const go = (direction: number) => setActiveIndex((index) => (index + direction + examples.length) % examples.length);
   useEffect(() => setActiveIndex(0), [productId]);
 
+  if (isPdf) {
+    return (
+      <div className="mx-auto w-[92%] max-w-[32rem]" data-testid="gallery-product">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4" data-testid="qr-pdf-product-grid">
+          {QR_PDF_EXAMPLES.map((example, index) => (
+            <article
+              key={example.label}
+              className="overflow-hidden rounded-2xl border border-card-border bg-card shadow-sm"
+              data-testid={`qr-pdf-product-card-${index}`}
+            >
+              <div className="aspect-[4/5] bg-white p-2.5 sm:p-3">
+                <img
+                  src={example.src}
+                  alt={example.alt}
+                  loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  decoding="async"
+                  className="h-full w-full object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.12)]"
+                />
+              </div>
+              <p className="truncate border-t border-card-border px-3 py-2 text-center text-xs font-semibold text-foreground sm:text-sm">
+                {example.label}
+              </p>
+            </article>
+          ))}
+        </div>
+        <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-gallery-note">
+          Examples only. The ₹999 order receives a standard QR PDF with your own business name and review link. Custom design is included only with the ₹1,799 NFC standee.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-[92%] max-w-[32rem]" data-testid="gallery-product">
       <div className="relative overflow-hidden rounded-[1.7rem] border border-card-border bg-[#e9e4d9] shadow-[0_24px_70px_-36px_hsl(var(--foreground)/0.36)]">
