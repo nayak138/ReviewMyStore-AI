@@ -38,6 +38,7 @@
 - [Clerk component appearance overrides](clerk-component-appearance-overrides.md) — merge shared appearance and avoid blanket non-submit rules that flatten recovery button variants.
 - [Clerk transactional email verification](clerk-transactional-email-verification.md) — `emails.create` uses Clerk's experimental `/email` endpoint; development may return 404, so verify delivery in production.
 - [Product-order campaign email](product-order-campaign-email.md) — use Resend for the separate post-payment campaign-link email; Razorpay's receipt remains separate.
+- [Payment key isolation](payment-key-isolation.md) — development checkout must use isolated test credentials and ignore shared live credentials.
 - [Clerk onboarding invitations](clerk-onboarding-invitations.md) — use Clerk’s supported instance invitation API for agency and teammate onboarding; the transactional email API returns 404 in production.
 - [Drizzle push and legacy schema drift](drizzle-push-legacy-drift.md) — full pushes are blocked by legacy constraint drift; do not assume `--force` makes reconciliation non-interactive.
 - [Browser regression checks](browser-regression-checks.md) — the authenticated browser tester may be unavailable in Free mode; keep deterministic UI-state coverage in the artifact tests.
