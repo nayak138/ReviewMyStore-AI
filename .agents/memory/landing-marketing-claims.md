@@ -1,13 +1,13 @@
 ---
 name: Landing marketing claim boundaries
-description: User-required no-sign-up wording and evidence limits for the public product demo.
+description: Request-a-call marketing direction and evidence limits for the public product demo.
 ---
 
-The homepage must say “No Sign Up” alongside “7-Day Free Trial” and “No Credit Card,” but qualify that this means no 5-Star.AI account creation to request a guided trial. It does not mean no contact form, instant anonymous dashboard access, or bypassing Google's own sign-in.
+Marketing-page calls to action should say “Request a Call,” not “7 Days Free Trial” or its variants. The separately requested /product-offer purchase page uses “Buy Now.”
 
-**Why:** The user explicitly requested that reassurance while preserving the guided request flow and customer's control of Google publishing. Treating the label as a provisioning requirement would introduce unauthorized product scope.
+**Why:** The user explicitly replaced the trial-led marketing message with a call request, then separately requested direct product sales.
 
-**How to apply:** Keep the qualifier near trial calls to action and in the FAQ. Do not change authentication or trial provisioning to match an unqualified marketing slogan.
+**How to apply:** Do not restore trial copy during future marketing work or turn general marketing CTAs into checkout links without approval. Google review publishing remains the customer's decision and may require Google's own sign-in.
 
 The existing named hotel demonstration is not customer endorsement evidence. Business-preview fixtures and demonstration actions must remain separate from published customer proof.
 
@@ -21,8 +21,8 @@ Fictional feedback is permitted as a visual product example when it is visibly i
 
 **How to apply:** Keep the fictional label next to the cards, use fictional example identities, and never add “Verified” badges or testimonial claims to those examples.
 
-The free guided trial must not be represented as a permanently free product or a public paid price, including machine-readable metadata.
+A request for a sales call must not be represented as a permanently free product, including machine-readable metadata. The separately requested one-time QR products are distinct from quote-led service offerings.
 
-**Why:** Commercial approval is for a free request-led trial followed only by an accepted written custom quote. A generic zero-price software offer tells crawlers a different story from the visible pricing policy.
+**Why:** A free contact request is not a free software entitlement, and the user's new product purchase flow must not silently change unrelated commercial terms.
 
-**How to apply:** Apply the same quote/trial distinction to structured data, social previews, and crawler summaries as to visible pricing copy.
+**How to apply:** Keep structured data, social previews and crawler summaries consistent with each page's actual offer; distinguish the sales-contact flow from paid QR products.

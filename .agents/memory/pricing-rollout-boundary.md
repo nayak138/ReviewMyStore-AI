@@ -3,11 +3,17 @@ name: Pricing rollout boundary
 description: User-approved limit between public pricing content and billing implementation.
 ---
 
-The public pricing section and matching Terms copy are informational only. The current approved scope does not include checkout, subscription creation, automated renewal, or overage billing. Confirm a separate implementation request before adding payment or entitlement behavior.
+The general public pricing section and matching Terms copy do not authorize subscription creation, automated renewal or overage billing. The user separately requested a planned Razorpay purchase flow at /product-offer for two one-time QR products; this is a narrow exception, not permission to enable unrelated billing.
 
-**Why:** the user asked for public pricing and aligned Terms language now, while deferring billing implementation for a later discussion.
+**Why:** The earlier pricing work was display-only. The later purchase request explicitly covers two products and requires planning before building, with Super Admin business creation first.
 
-**How to apply:** keep pricing-page calls to action on the guided-trial or sales path; do not infer permission to begin charging customers.
+**How to apply:** Keep general marketing CTAs on “Request a Call.” Scope payment and entitlement changes to the agreed product-offer plan and do not begin implementation merely because the plan exists.
+
+The requested products are a Google Reviews QR PDF soft copy at ₹999 (print yourself) and a Google Reviews QR Code NFC Standee at ₹1799, including a free QR PDF.
+
+**Why:** These are the user's stated product definitions and one-time prices.
+
+**How to apply:** Keep these offers separate from agency subscriptions. Do not infer tax, shipping or lifetime hosting/AI terms from the stated lifetime customer support benefit.
 
 Operational insights/trends and team access/aggregate analytics are basic features included in both business plans, but not in the Agency base.
 
