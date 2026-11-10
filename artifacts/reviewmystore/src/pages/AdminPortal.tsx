@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Redirect } from "wouter";
+import { Link, Redirect } from "wouter";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -865,7 +865,12 @@ export default function AdminPortal() {
               Manage agencies, access links, and every business on your platform.
             </p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" /> Onboard agency</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" data-testid="link-managed-businesses">
+              <Link href="/admin/businesses"><Building2 className="mr-2 h-4 w-4" /> Managed businesses</Link>
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" /> Onboard agency</Button>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

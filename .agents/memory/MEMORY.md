@@ -51,6 +51,7 @@
 - [Landing marketing claims](landing-marketing-claims.md) — use Request a Call, not free-trial CTAs; demonstration businesses are not endorsement evidence.
 - [Legal page naming](legal-page-naming.md) — legal entity is ODICHAT AI LAB PVT LTD; SaaS brand is 5-STAR.AI, with no ReviewMyStore name.
 - [Pricing rollout boundary](pricing-rollout-boundary.md) — general pricing stays sales-led; separately requested one-time QR products do not authorize unrelated subscription billing.
+- [Direct-sale ownership](direct-business-ownership.md) — keep platform-managed buyers outside agency access; scoped staff grants are not global admin roles or proof of payment.
 - [Dialog focus after animation](dialog-focus-after-animation.md) — browser checks should wait for a Radix dialog’s close autofocus transition before asserting restored focus.
 - [Workspace Chromium for browser checks](playwright-system-chromium.md) — use system Chromium and wait for Clerk to hydrate before screenshot-based auth checks.
 - [Vitest resource contention](vitest-resource-contention.md) — rerun timeout-sensitive UI tests alone before changing code when workspace builds are running concurrently.

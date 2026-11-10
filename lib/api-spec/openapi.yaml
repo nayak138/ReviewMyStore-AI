@@ -39,6 +39,106 @@ tags:
   - name: teams
     description: Business teammate invitations, memberships, and permissions
 paths:
+  /v1/admin/managed-business-access:
+    get:
+      operationId: getManagedBusinessAccess
+      tags: [admin]
+      responses:
+        "200":
+          description: Explicit platform management permissions
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessAccess" } } }
+  /v1/admin/managed-businesses:
+    get:
+      operationId: listManagedBusinesses
+      tags: [admin]
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+      responses:
+        "200":
+          description: Platform-owned businesses, newest first, 20 per page
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessList" } } }
+    post:
+      operationId: createManagedBusiness
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessCreateInput" } } }
+      responses:
+        "201":
+          description: Business and initial campaign created atomically
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessDetail" } } }
+        "400": { description: Invalid details }
+        "403": { description: Platform access required }
+        "409": { description: Business already exists }
+  /v1/admin/managed-businesses/{id}:
+    get:
+      operationId: getManagedBusiness
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Business with its initial campaign
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessDetail" } } }
+        "404": { description: Managed business not found }
+    put:
+      operationId: updateManagedBusiness
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessSaveInput" } } }
+      responses:
+        "200":
+          description: Saved business, campaign and keywords; URL remains unchanged
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessDetail" } } }
+        "400": { description: Invalid details }
+        "403": { description: Platform access required }
+        "404": { description: Managed business not found }
+        "409": { description: Google place already connected }
+  /v1/admin/managed-businesses/{id}/qr.pdf:
+    get:
+      operationId: downloadManagedBusinessQr
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Internal QR PDF for the configuration team, not automatic buyer delivery
+          content: { application/pdf: { schema: { type: string, format: binary } } }
+        "503": { description: Public origin not configured }
+  /v1/admin/platform-business-staff:
+    get:
+      operationId: listPlatformBusinessStaff
+      tags: [admin]
+      responses:
+        "200":
+          description: Explicit staff grants, Super Admin only
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformBusinessStaffList" } } }
+    post:
+      operationId: grantPlatformBusinessStaff
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PlatformBusinessStaffInput" } } }
+      responses:
+        "200":
+          description: Existing active account granted business-management access only
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformBusinessStaffList" } } }
+        "404": { description: Active account not found; no invitation or email is sent }
+        "409": { description: Super Admin already has access }
+  /v1/admin/platform-business-staff/{userId}:
+    delete:
+      operationId: revokePlatformBusinessStaff
+      tags: [admin]
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Grant revoked
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformBusinessStaffList" } } }
   /v1/teams:
     get:
       operationId: listBusinessTeam
@@ -4014,6 +4114,100 @@ components:
       enum: [7, 14, 30, 60]
       description: Number of days before renewal to send the reminder email; defaults to 30.
 
+    ManagedBusinessAccess:
+      type: object
+      required: [canManageBusinesses, canManageStaff]
+      properties:
+        canManageBusinesses: { type: boolean }
+        canManageStaff: { type: boolean }
+    ManagedBusinessFields:
+      type: object
+      required: [name, category, phone]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, minLength: 1, maxLength: 120 }
+        phone: { type: string, minLength: 7, maxLength: 32 }
+        googlePlaceId: { type: ["string", "null"], maxLength: 300 }
+        address: { type: ["string", "null"], maxLength: 1000 }
+        website: { type: ["string", "null"], maxLength: 2000 }
+        instagramUrl: { type: ["string", "null"], maxLength: 2000 }
+        facebookUrl: { type: ["string", "null"], maxLength: 2000 }
+        whatsappNumber: { type: ["string", "null"], maxLength: 32 }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        googleRating: { type: ["number", "null"], minimum: 0, maximum: 5 }
+        googleReviewCount: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
+        defaultLanguage: { $ref: "#/components/schemas/SupportedLanguage" }
+    ManagedCampaignKeyword:
+      type: object
+      required: [label, category]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 80 }
+        category: { $ref: "#/components/schemas/KeywordCategory" }
+    ManagedCampaignFields:
+      type: object
+      required: [name, status, keywords]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: ["string", "null"], maxLength: 2000 }
+        status: { type: string, enum: [DRAFT, ACTIVE, DISABLED] }
+        keywords:
+          type: array
+          maxItems: 40
+          items: { $ref: "#/components/schemas/ManagedCampaignKeyword" }
+    ManagedBusinessSaveInput:
+      type: object
+      required: [business, campaign]
+      properties:
+        business: { $ref: "#/components/schemas/ManagedBusinessFields" }
+        campaign: { $ref: "#/components/schemas/ManagedCampaignFields" }
+    ManagedBusinessCreateInput:
+      allOf:
+        - $ref: "#/components/schemas/ManagedBusinessSaveInput"
+        - type: object
+          required: [requestId]
+          properties:
+            requestId: { type: string, format: uuid, description: Stable client-generated identifier for safe retries }
+    ManagedBusinessDetail:
+      type: object
+      required: [business, campaign, keywords, reviewPath]
+      properties:
+        business: { $ref: "#/components/schemas/Business" }
+        campaign: { $ref: "#/components/schemas/Campaign" }
+        keywords:
+          type: array
+          items: { $ref: "#/components/schemas/Keyword" }
+        reviewPath: { type: string }
+    ManagedBusinessList:
+      type: object
+      required: [businesses, total, pageSize]
+      properties:
+        businesses:
+          type: array
+          items: { $ref: "#/components/schemas/ManagedBusinessDetail" }
+        total: { type: integer }
+        pageSize: { type: integer }
+    PlatformBusinessStaff:
+      type: object
+      required: [userId, name, email, status, grantedAt]
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+        grantedAt: { type: string, format: date-time }
+    PlatformBusinessStaffList:
+      type: object
+      required: [staff]
+      properties:
+        staff:
+          type: array
+          items: { $ref: "#/components/schemas/PlatformBusinessStaff" }
+    PlatformBusinessStaffInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
     Business:
       type: object
       properties:

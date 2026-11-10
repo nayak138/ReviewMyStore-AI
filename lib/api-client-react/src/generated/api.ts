@@ -80,17 +80,25 @@ import type {
   ListBusinessesParams,
   ListCampaignsParams,
   ListDemoRequestsResult,
+  ListManagedBusinessesParams,
   ListManagedReviewsParams,
   ListPrivateFeedbackParams,
   ListPrivateFeedbackResult,
   ListSocialMediaCommentsParams,
   ListSocialMediaPostsParams,
+  ManagedBusinessAccess,
+  ManagedBusinessCreateInput,
+  ManagedBusinessDetail,
+  ManagedBusinessList,
+  ManagedBusinessSaveInput,
   ManagedReviewListResult,
   ManagedReviewMutationResult,
   ManagedReviewReplyInput,
   Organization,
   PlaceAutocompleteResult,
   PlaceDetails,
+  PlatformBusinessStaffInput,
+  PlatformBusinessStaffList,
   PrivateFeedbackInput,
   PrivateFeedbackItem,
   PrivateFeedbackResult,
@@ -164,6 +172,629 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetManagedBusinessAccessUrl = () => {
+
+
+
+
+  return `/api/v1/admin/managed-business-access`
+}
+
+export const getManagedBusinessAccess = async ( options?: Parameters<typeof customFetch>[1]): Promise<ManagedBusinessAccess> => {
+
+  return customFetch<ManagedBusinessAccess>(getGetManagedBusinessAccessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetManagedBusinessAccessQueryKey = () => {
+    return [
+    `/api/v1/admin/managed-business-access`
+    ] as const;
+    }
+
+
+export const getGetManagedBusinessAccessQueryOptions = <TData = Awaited<ReturnType<typeof getManagedBusinessAccess>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagedBusinessAccess>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetManagedBusinessAccessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getManagedBusinessAccess>>> = ({ signal }) => getManagedBusinessAccess({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getManagedBusinessAccess>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetManagedBusinessAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getManagedBusinessAccess>>>
+export type GetManagedBusinessAccessQueryError = ErrorType<unknown>
+
+
+
+export function useGetManagedBusinessAccess<TData = Awaited<ReturnType<typeof getManagedBusinessAccess>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagedBusinessAccess>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetManagedBusinessAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListManagedBusinessesUrl = (params?: ListManagedBusinessesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/managed-businesses?${stringifiedParams}` : `/api/v1/admin/managed-businesses`
+}
+
+export const listManagedBusinesses = async (params?: ListManagedBusinessesParams, options?: Parameters<typeof customFetch>[1]): Promise<ManagedBusinessList> => {
+
+  return customFetch<ManagedBusinessList>(getListManagedBusinessesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListManagedBusinessesQueryKey = (params?: ListManagedBusinessesParams,) => {
+    return [
+    `/api/v1/admin/managed-businesses`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListManagedBusinessesQueryOptions = <TData = Awaited<ReturnType<typeof listManagedBusinesses>>, TError = ErrorType<unknown>>(params?: ListManagedBusinessesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listManagedBusinesses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListManagedBusinessesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listManagedBusinesses>>> = ({ signal }) => listManagedBusinesses(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listManagedBusinesses>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListManagedBusinessesQueryResult = NonNullable<Awaited<ReturnType<typeof listManagedBusinesses>>>
+export type ListManagedBusinessesQueryError = ErrorType<unknown>
+
+
+
+export function useListManagedBusinesses<TData = Awaited<ReturnType<typeof listManagedBusinesses>>, TError = ErrorType<unknown>>(
+ params?: ListManagedBusinessesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listManagedBusinesses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListManagedBusinessesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateManagedBusinessUrl = () => {
+
+
+
+
+  return `/api/v1/admin/managed-businesses`
+}
+
+export const createManagedBusiness = async (managedBusinessCreateInput: ManagedBusinessCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<ManagedBusinessDetail> => {
+
+  return customFetch<ManagedBusinessDetail>(getCreateManagedBusinessUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(managedBusinessCreateInput)
+  }
+);}
+
+
+
+
+
+export const getCreateManagedBusinessMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createManagedBusiness>>, TError,{data: BodyType<ManagedBusinessCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createManagedBusiness>>, TError,{data: BodyType<ManagedBusinessCreateInput>}, TContext> => {
+
+const mutationKey = ['createManagedBusiness'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createManagedBusiness>>, {data: BodyType<ManagedBusinessCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createManagedBusiness(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateManagedBusinessMutationResult = NonNullable<Awaited<ReturnType<typeof createManagedBusiness>>>
+    export type CreateManagedBusinessMutationBody = BodyType<ManagedBusinessCreateInput>
+    export type CreateManagedBusinessMutationError = ErrorType<void>
+
+    export const useCreateManagedBusiness = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createManagedBusiness>>, TError,{data: BodyType<ManagedBusinessCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createManagedBusiness>>,
+        TError,
+        {data: BodyType<ManagedBusinessCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateManagedBusinessMutationOptions(options));
+    }
+
+export const getGetManagedBusinessUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/managed-businesses/${id}`
+}
+
+export const getManagedBusiness = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ManagedBusinessDetail> => {
+
+  return customFetch<ManagedBusinessDetail>(getGetManagedBusinessUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetManagedBusinessQueryKey = (id: string,) => {
+    return [
+    `/api/v1/admin/managed-businesses/${id}`
+    ] as const;
+    }
+
+
+export const getGetManagedBusinessQueryOptions = <TData = Awaited<ReturnType<typeof getManagedBusiness>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagedBusiness>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetManagedBusinessQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getManagedBusiness>>> = ({ signal }) => getManagedBusiness(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getManagedBusiness>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetManagedBusinessQueryResult = NonNullable<Awaited<ReturnType<typeof getManagedBusiness>>>
+export type GetManagedBusinessQueryError = ErrorType<void>
+
+
+
+export function useGetManagedBusiness<TData = Awaited<ReturnType<typeof getManagedBusiness>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagedBusiness>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetManagedBusinessQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateManagedBusinessUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/managed-businesses/${id}`
+}
+
+export const updateManagedBusiness = async (id: string,
+    managedBusinessSaveInput: ManagedBusinessSaveInput, options?: Parameters<typeof customFetch>[1]): Promise<ManagedBusinessDetail> => {
+
+  return customFetch<ManagedBusinessDetail>(getUpdateManagedBusinessUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(managedBusinessSaveInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateManagedBusinessMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateManagedBusiness>>, TError,{id: string;data: BodyType<ManagedBusinessSaveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateManagedBusiness>>, TError,{id: string;data: BodyType<ManagedBusinessSaveInput>}, TContext> => {
+
+const mutationKey = ['updateManagedBusiness'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateManagedBusiness>>, {id: string;data: BodyType<ManagedBusinessSaveInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateManagedBusiness(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateManagedBusinessMutationResult = NonNullable<Awaited<ReturnType<typeof updateManagedBusiness>>>
+    export type UpdateManagedBusinessMutationBody = BodyType<ManagedBusinessSaveInput>
+    export type UpdateManagedBusinessMutationError = ErrorType<void>
+
+    export const useUpdateManagedBusiness = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateManagedBusiness>>, TError,{id: string;data: BodyType<ManagedBusinessSaveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateManagedBusiness>>,
+        TError,
+        {id: string;data: BodyType<ManagedBusinessSaveInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateManagedBusinessMutationOptions(options));
+    }
+
+export const getDownloadManagedBusinessQrUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/managed-businesses/${id}/qr.pdf`
+}
+
+export const downloadManagedBusinessQr = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadManagedBusinessQrUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadManagedBusinessQrQueryKey = (id: string,) => {
+    return [
+    `/api/v1/admin/managed-businesses/${id}/qr.pdf`
+    ] as const;
+    }
+
+
+export const getDownloadManagedBusinessQrQueryOptions = <TData = Awaited<ReturnType<typeof downloadManagedBusinessQr>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadManagedBusinessQr>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadManagedBusinessQrQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadManagedBusinessQr>>> = ({ signal }) => downloadManagedBusinessQr(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadManagedBusinessQr>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadManagedBusinessQrQueryResult = NonNullable<Awaited<ReturnType<typeof downloadManagedBusinessQr>>>
+export type DownloadManagedBusinessQrQueryError = ErrorType<void>
+
+
+
+export function useDownloadManagedBusinessQr<TData = Awaited<ReturnType<typeof downloadManagedBusinessQr>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadManagedBusinessQr>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadManagedBusinessQrQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListPlatformBusinessStaffUrl = () => {
+
+
+
+
+  return `/api/v1/admin/platform-business-staff`
+}
+
+export const listPlatformBusinessStaff = async ( options?: Parameters<typeof customFetch>[1]): Promise<PlatformBusinessStaffList> => {
+
+  return customFetch<PlatformBusinessStaffList>(getListPlatformBusinessStaffUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlatformBusinessStaffQueryKey = () => {
+    return [
+    `/api/v1/admin/platform-business-staff`
+    ] as const;
+    }
+
+
+export const getListPlatformBusinessStaffQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformBusinessStaff>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlatformBusinessStaff>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlatformBusinessStaffQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformBusinessStaff>>> = ({ signal }) => listPlatformBusinessStaff({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlatformBusinessStaff>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPlatformBusinessStaffQueryResult = NonNullable<Awaited<ReturnType<typeof listPlatformBusinessStaff>>>
+export type ListPlatformBusinessStaffQueryError = ErrorType<unknown>
+
+
+
+export function useListPlatformBusinessStaff<TData = Awaited<ReturnType<typeof listPlatformBusinessStaff>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlatformBusinessStaff>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPlatformBusinessStaffQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGrantPlatformBusinessStaffUrl = () => {
+
+
+
+
+  return `/api/v1/admin/platform-business-staff`
+}
+
+export const grantPlatformBusinessStaff = async (platformBusinessStaffInput: PlatformBusinessStaffInput, options?: Parameters<typeof customFetch>[1]): Promise<PlatformBusinessStaffList> => {
+
+  return customFetch<PlatformBusinessStaffList>(getGrantPlatformBusinessStaffUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(platformBusinessStaffInput)
+  }
+);}
+
+
+
+
+
+export const getGrantPlatformBusinessStaffMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantPlatformBusinessStaff>>, TError,{data: BodyType<PlatformBusinessStaffInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof grantPlatformBusinessStaff>>, TError,{data: BodyType<PlatformBusinessStaffInput>}, TContext> => {
+
+const mutationKey = ['grantPlatformBusinessStaff'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantPlatformBusinessStaff>>, {data: BodyType<PlatformBusinessStaffInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  grantPlatformBusinessStaff(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GrantPlatformBusinessStaffMutationResult = NonNullable<Awaited<ReturnType<typeof grantPlatformBusinessStaff>>>
+    export type GrantPlatformBusinessStaffMutationBody = BodyType<PlatformBusinessStaffInput>
+    export type GrantPlatformBusinessStaffMutationError = ErrorType<void>
+
+    export const useGrantPlatformBusinessStaff = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantPlatformBusinessStaff>>, TError,{data: BodyType<PlatformBusinessStaffInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof grantPlatformBusinessStaff>>,
+        TError,
+        {data: BodyType<PlatformBusinessStaffInput>},
+        TContext
+      > => {
+      return useMutation(getGrantPlatformBusinessStaffMutationOptions(options));
+    }
+
+export const getRevokePlatformBusinessStaffUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/platform-business-staff/${userId}`
+}
+
+export const revokePlatformBusinessStaff = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<PlatformBusinessStaffList> => {
+
+  return customFetch<PlatformBusinessStaffList>(getRevokePlatformBusinessStaffUrl(userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokePlatformBusinessStaffMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokePlatformBusinessStaff>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokePlatformBusinessStaff>>, TError,{userId: string}, TContext> => {
+
+const mutationKey = ['revokePlatformBusinessStaff'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokePlatformBusinessStaff>>, {userId: string}> = (props) => {
+          const {userId} = props ?? {};
+
+          return  revokePlatformBusinessStaff(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokePlatformBusinessStaffMutationResult = NonNullable<Awaited<ReturnType<typeof revokePlatformBusinessStaff>>>
+
+    export type RevokePlatformBusinessStaffMutationError = ErrorType<unknown>
+
+    export const useRevokePlatformBusinessStaff = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokePlatformBusinessStaff>>, TError,{userId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokePlatformBusinessStaff>>,
+        TError,
+        {userId: string},
+        TContext
+      > => {
+      return useMutation(getRevokePlatformBusinessStaffMutationOptions(options));
+    }
 
 export const getListBusinessTeamUrl = (params: ListBusinessTeamParams,) => {
   const normalizedParams = new URLSearchParams();

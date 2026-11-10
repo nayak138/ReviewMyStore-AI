@@ -8,6 +8,524 @@
 import * as zod from 'zod';
 
 
+export const GetManagedBusinessAccessResponse = zod.object({
+  "canManageBusinesses": zod.boolean(),
+  "canManageStaff": zod.boolean()
+})
+
+
+export const listManagedBusinessesQuerySearchMax = 120;
+
+export const listManagedBusinessesQueryPageDefault = 1;
+export const listManagedBusinessesQueryPageMax = 100000;
+
+
+
+export const ListManagedBusinessesQueryParams = zod.object({
+  "search": zod.coerce.string().max(listManagedBusinessesQuerySearchMax).optional(),
+  "page": zod.coerce.number().int().min(1).max(listManagedBusinessesQueryPageMax).default(listManagedBusinessesQueryPageDefault)
+})
+
+export const listManagedBusinessesResponseBusinessesItemBusinessSubscriptionPriceCentsMin = 0;
+export const listManagedBusinessesResponseBusinessesItemBusinessSubscriptionPriceCentsMax = 2147483647;
+
+export const listManagedBusinessesResponseBusinessesItemBusinessSubscriptionCurrencyMin = 3;
+export const listManagedBusinessesResponseBusinessesItemBusinessSubscriptionCurrencyMax = 3;
+
+
+export const listManagedBusinessesResponseBusinessesItemBusinessSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const listManagedBusinessesResponseBusinessesItemBusinessAgencyNotesMax = 2000;
+
+export const listManagedBusinessesResponseBusinessesItemBusinessRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const ListManagedBusinessesResponse = zod.object({
+  "businesses": zod.array(zod.object({
+  "business": zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "googlePlaceId": zod.string().nullable(),
+  "slug": zod.string(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullish(),
+  "facebookUrl": zod.string().nullish(),
+  "whatsappNumber": zod.string().nullish(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(listManagedBusinessesResponseBusinessesItemBusinessSubscriptionPriceCentsMin).max(listManagedBusinessesResponseBusinessesItemBusinessSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(listManagedBusinessesResponseBusinessesItemBusinessSubscriptionCurrencyMin).max(listManagedBusinessesResponseBusinessesItemBusinessSubscriptionCurrencyMax).regex(listManagedBusinessesResponseBusinessesItemBusinessSubscriptionCurrencyRegExp),
+  "agencyNotes": zod.string().max(listManagedBusinessesResponseBusinessesItemBusinessAgencyNotesMax).nullish().describe('Private notes for the agency owner; omitted from team-member responses.'),
+  "renewalDate": zod.string().regex(listManagedBusinessesResponseBusinessesItemBusinessRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
+  "archivedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "campaign": zod.object({
+  "id": zod.uuid(),
+  "businessId": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "type": zod.string(),
+  "status": zod.enum(['DRAFT', 'ACTIVE', 'ARCHIVED', 'DISABLED']),
+  "archivedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "keywords": zod.array(zod.object({
+  "id": zod.uuid(),
+  "campaignId": zod.uuid(),
+  "label": zod.string(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "enabled": zod.boolean(),
+  "sortOrder": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "reviewPath": zod.string()
+})),
+  "total": zod.int(),
+  "pageSize": zod.int()
+})
+
+
+export const createManagedBusinessBodyOneBusinessNameMax = 200;
+
+export const createManagedBusinessBodyOneBusinessCategoryMax = 120;
+
+export const createManagedBusinessBodyOneBusinessPhoneMin = 7;
+export const createManagedBusinessBodyOneBusinessPhoneMax = 32;
+
+export const createManagedBusinessBodyOneBusinessGooglePlaceIdMax = 300;
+
+export const createManagedBusinessBodyOneBusinessAddressMax = 1000;
+
+export const createManagedBusinessBodyOneBusinessWebsiteMax = 2000;
+
+export const createManagedBusinessBodyOneBusinessInstagramUrlMax = 2000;
+
+export const createManagedBusinessBodyOneBusinessFacebookUrlMax = 2000;
+
+export const createManagedBusinessBodyOneBusinessWhatsappNumberMax = 32;
+
+export const createManagedBusinessBodyOneBusinessLatitudeMin = -90;
+export const createManagedBusinessBodyOneBusinessLatitudeMax = 90;
+
+export const createManagedBusinessBodyOneBusinessLongitudeMin = -180;
+export const createManagedBusinessBodyOneBusinessLongitudeMax = 180;
+
+export const createManagedBusinessBodyOneBusinessGoogleRatingMin = 0;
+export const createManagedBusinessBodyOneBusinessGoogleRatingMax = 5;
+
+export const createManagedBusinessBodyOneBusinessGoogleReviewCountMin = 0;
+export const createManagedBusinessBodyOneBusinessGoogleReviewCountMax = 2147483647;
+
+export const createManagedBusinessBodyOneCampaignNameMax = 120;
+
+export const createManagedBusinessBodyOneCampaignDescriptionMax = 2000;
+
+export const createManagedBusinessBodyOneCampaignKeywordsItemLabelMax = 80;
+
+export const createManagedBusinessBodyOneCampaignKeywordsMax = 40;
+
+
+
+export const CreateManagedBusinessBody = zod.object({
+  "business": zod.object({
+  "name": zod.string().min(1).max(createManagedBusinessBodyOneBusinessNameMax),
+  "category": zod.string().min(1).max(createManagedBusinessBodyOneBusinessCategoryMax),
+  "phone": zod.string().min(createManagedBusinessBodyOneBusinessPhoneMin).max(createManagedBusinessBodyOneBusinessPhoneMax),
+  "googlePlaceId": zod.string().max(createManagedBusinessBodyOneBusinessGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(createManagedBusinessBodyOneBusinessAddressMax).nullish(),
+  "website": zod.string().max(createManagedBusinessBodyOneBusinessWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(createManagedBusinessBodyOneBusinessInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(createManagedBusinessBodyOneBusinessFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(createManagedBusinessBodyOneBusinessWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(createManagedBusinessBodyOneBusinessLatitudeMin).max(createManagedBusinessBodyOneBusinessLatitudeMax).nullish(),
+  "longitude": zod.number().min(createManagedBusinessBodyOneBusinessLongitudeMin).max(createManagedBusinessBodyOneBusinessLongitudeMax).nullish(),
+  "googleRating": zod.number().min(createManagedBusinessBodyOneBusinessGoogleRatingMin).max(createManagedBusinessBodyOneBusinessGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(createManagedBusinessBodyOneBusinessGoogleReviewCountMin).max(createManagedBusinessBodyOneBusinessGoogleReviewCountMax).nullish(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
+}),
+  "campaign": zod.object({
+  "name": zod.string().min(1).max(createManagedBusinessBodyOneCampaignNameMax),
+  "description": zod.string().max(createManagedBusinessBodyOneCampaignDescriptionMax).nullish(),
+  "status": zod.enum(['DRAFT', 'ACTIVE', 'DISABLED']),
+  "keywords": zod.array(zod.object({
+  "label": zod.string().min(1).max(createManagedBusinessBodyOneCampaignKeywordsItemLabelMax),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE'])
+})).max(createManagedBusinessBodyOneCampaignKeywordsMax)
+})
+}).and(zod.object({
+  "requestId": zod.uuid().describe('Stable client-generated identifier for safe retries')
+}))
+
+export const createManagedBusinessResponseBusinessSubscriptionPriceCentsMin = 0;
+export const createManagedBusinessResponseBusinessSubscriptionPriceCentsMax = 2147483647;
+
+export const createManagedBusinessResponseBusinessSubscriptionCurrencyMin = 3;
+export const createManagedBusinessResponseBusinessSubscriptionCurrencyMax = 3;
+
+
+export const createManagedBusinessResponseBusinessSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const createManagedBusinessResponseBusinessAgencyNotesMax = 2000;
+
+export const createManagedBusinessResponseBusinessRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const CreateManagedBusinessResponse = zod.object({
+  "business": zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "googlePlaceId": zod.string().nullable(),
+  "slug": zod.string(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullish(),
+  "facebookUrl": zod.string().nullish(),
+  "whatsappNumber": zod.string().nullish(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(createManagedBusinessResponseBusinessSubscriptionPriceCentsMin).max(createManagedBusinessResponseBusinessSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(createManagedBusinessResponseBusinessSubscriptionCurrencyMin).max(createManagedBusinessResponseBusinessSubscriptionCurrencyMax).regex(createManagedBusinessResponseBusinessSubscriptionCurrencyRegExp),
+  "agencyNotes": zod.string().max(createManagedBusinessResponseBusinessAgencyNotesMax).nullish().describe('Private notes for the agency owner; omitted from team-member responses.'),
+  "renewalDate": zod.string().regex(createManagedBusinessResponseBusinessRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
+  "archivedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "campaign": zod.object({
+  "id": zod.uuid(),
+  "businessId": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "type": zod.string(),
+  "status": zod.enum(['DRAFT', 'ACTIVE', 'ARCHIVED', 'DISABLED']),
+  "archivedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "keywords": zod.array(zod.object({
+  "id": zod.uuid(),
+  "campaignId": zod.uuid(),
+  "label": zod.string(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "enabled": zod.boolean(),
+  "sortOrder": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "reviewPath": zod.string()
+})
+
+
+export const GetManagedBusinessParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const getManagedBusinessResponseBusinessSubscriptionPriceCentsMin = 0;
+export const getManagedBusinessResponseBusinessSubscriptionPriceCentsMax = 2147483647;
+
+export const getManagedBusinessResponseBusinessSubscriptionCurrencyMin = 3;
+export const getManagedBusinessResponseBusinessSubscriptionCurrencyMax = 3;
+
+
+export const getManagedBusinessResponseBusinessSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const getManagedBusinessResponseBusinessAgencyNotesMax = 2000;
+
+export const getManagedBusinessResponseBusinessRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const GetManagedBusinessResponse = zod.object({
+  "business": zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "googlePlaceId": zod.string().nullable(),
+  "slug": zod.string(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullish(),
+  "facebookUrl": zod.string().nullish(),
+  "whatsappNumber": zod.string().nullish(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(getManagedBusinessResponseBusinessSubscriptionPriceCentsMin).max(getManagedBusinessResponseBusinessSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(getManagedBusinessResponseBusinessSubscriptionCurrencyMin).max(getManagedBusinessResponseBusinessSubscriptionCurrencyMax).regex(getManagedBusinessResponseBusinessSubscriptionCurrencyRegExp),
+  "agencyNotes": zod.string().max(getManagedBusinessResponseBusinessAgencyNotesMax).nullish().describe('Private notes for the agency owner; omitted from team-member responses.'),
+  "renewalDate": zod.string().regex(getManagedBusinessResponseBusinessRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
+  "archivedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "campaign": zod.object({
+  "id": zod.uuid(),
+  "businessId": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "type": zod.string(),
+  "status": zod.enum(['DRAFT', 'ACTIVE', 'ARCHIVED', 'DISABLED']),
+  "archivedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "keywords": zod.array(zod.object({
+  "id": zod.uuid(),
+  "campaignId": zod.uuid(),
+  "label": zod.string(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "enabled": zod.boolean(),
+  "sortOrder": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "reviewPath": zod.string()
+})
+
+
+export const UpdateManagedBusinessParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const updateManagedBusinessBodyBusinessNameMax = 200;
+
+export const updateManagedBusinessBodyBusinessCategoryMax = 120;
+
+export const updateManagedBusinessBodyBusinessPhoneMin = 7;
+export const updateManagedBusinessBodyBusinessPhoneMax = 32;
+
+export const updateManagedBusinessBodyBusinessGooglePlaceIdMax = 300;
+
+export const updateManagedBusinessBodyBusinessAddressMax = 1000;
+
+export const updateManagedBusinessBodyBusinessWebsiteMax = 2000;
+
+export const updateManagedBusinessBodyBusinessInstagramUrlMax = 2000;
+
+export const updateManagedBusinessBodyBusinessFacebookUrlMax = 2000;
+
+export const updateManagedBusinessBodyBusinessWhatsappNumberMax = 32;
+
+export const updateManagedBusinessBodyBusinessLatitudeMin = -90;
+export const updateManagedBusinessBodyBusinessLatitudeMax = 90;
+
+export const updateManagedBusinessBodyBusinessLongitudeMin = -180;
+export const updateManagedBusinessBodyBusinessLongitudeMax = 180;
+
+export const updateManagedBusinessBodyBusinessGoogleRatingMin = 0;
+export const updateManagedBusinessBodyBusinessGoogleRatingMax = 5;
+
+export const updateManagedBusinessBodyBusinessGoogleReviewCountMin = 0;
+export const updateManagedBusinessBodyBusinessGoogleReviewCountMax = 2147483647;
+
+export const updateManagedBusinessBodyCampaignNameMax = 120;
+
+export const updateManagedBusinessBodyCampaignDescriptionMax = 2000;
+
+export const updateManagedBusinessBodyCampaignKeywordsItemLabelMax = 80;
+
+export const updateManagedBusinessBodyCampaignKeywordsMax = 40;
+
+
+
+export const UpdateManagedBusinessBody = zod.object({
+  "business": zod.object({
+  "name": zod.string().min(1).max(updateManagedBusinessBodyBusinessNameMax),
+  "category": zod.string().min(1).max(updateManagedBusinessBodyBusinessCategoryMax),
+  "phone": zod.string().min(updateManagedBusinessBodyBusinessPhoneMin).max(updateManagedBusinessBodyBusinessPhoneMax),
+  "googlePlaceId": zod.string().max(updateManagedBusinessBodyBusinessGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(updateManagedBusinessBodyBusinessAddressMax).nullish(),
+  "website": zod.string().max(updateManagedBusinessBodyBusinessWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(updateManagedBusinessBodyBusinessInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(updateManagedBusinessBodyBusinessFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(updateManagedBusinessBodyBusinessWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(updateManagedBusinessBodyBusinessLatitudeMin).max(updateManagedBusinessBodyBusinessLatitudeMax).nullish(),
+  "longitude": zod.number().min(updateManagedBusinessBodyBusinessLongitudeMin).max(updateManagedBusinessBodyBusinessLongitudeMax).nullish(),
+  "googleRating": zod.number().min(updateManagedBusinessBodyBusinessGoogleRatingMin).max(updateManagedBusinessBodyBusinessGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(updateManagedBusinessBodyBusinessGoogleReviewCountMin).max(updateManagedBusinessBodyBusinessGoogleReviewCountMax).nullish(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
+}),
+  "campaign": zod.object({
+  "name": zod.string().min(1).max(updateManagedBusinessBodyCampaignNameMax),
+  "description": zod.string().max(updateManagedBusinessBodyCampaignDescriptionMax).nullish(),
+  "status": zod.enum(['DRAFT', 'ACTIVE', 'DISABLED']),
+  "keywords": zod.array(zod.object({
+  "label": zod.string().min(1).max(updateManagedBusinessBodyCampaignKeywordsItemLabelMax),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE'])
+})).max(updateManagedBusinessBodyCampaignKeywordsMax)
+})
+})
+
+export const updateManagedBusinessResponseBusinessSubscriptionPriceCentsMin = 0;
+export const updateManagedBusinessResponseBusinessSubscriptionPriceCentsMax = 2147483647;
+
+export const updateManagedBusinessResponseBusinessSubscriptionCurrencyMin = 3;
+export const updateManagedBusinessResponseBusinessSubscriptionCurrencyMax = 3;
+
+
+export const updateManagedBusinessResponseBusinessSubscriptionCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const updateManagedBusinessResponseBusinessAgencyNotesMax = 2000;
+
+export const updateManagedBusinessResponseBusinessRenewalDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const UpdateManagedBusinessResponse = zod.object({
+  "business": zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "googlePlaceId": zod.string().nullable(),
+  "slug": zod.string(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullish(),
+  "facebookUrl": zod.string().nullish(),
+  "whatsappNumber": zod.string().nullish(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  "subscriptionPeriod": zod.enum(['MONTHLY', 'YEARLY']),
+  "subscriptionPlan": zod.enum(['BASIC', 'PRO', 'ADVANCED']),
+  "subscriptionStatus": zod.enum(['ACTIVE', 'EXPIRING_SOON', 'EXPIRED']),
+  "subscriptionPriceCents": zod.int().min(updateManagedBusinessResponseBusinessSubscriptionPriceCentsMin).max(updateManagedBusinessResponseBusinessSubscriptionPriceCentsMax).nullable(),
+  "subscriptionCurrency": zod.string().min(updateManagedBusinessResponseBusinessSubscriptionCurrencyMin).max(updateManagedBusinessResponseBusinessSubscriptionCurrencyMax).regex(updateManagedBusinessResponseBusinessSubscriptionCurrencyRegExp),
+  "agencyNotes": zod.string().max(updateManagedBusinessResponseBusinessAgencyNotesMax).nullish().describe('Private notes for the agency owner; omitted from team-member responses.'),
+  "renewalDate": zod.string().regex(updateManagedBusinessResponseBusinessRenewalDateRegExp).nullable().describe('Calendar date in UTC, formatted as YYYY-MM-DD.'),
+  "renewalReminderDays": zod.union([zod.literal(7),zod.literal(14),zod.literal(30),zod.literal(60)]).describe('Number of days before renewal to send the reminder email; defaults to 30.'),
+  "archivedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "campaign": zod.object({
+  "id": zod.uuid(),
+  "businessId": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "type": zod.string(),
+  "status": zod.enum(['DRAFT', 'ACTIVE', 'ARCHIVED', 'DISABLED']),
+  "archivedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "keywords": zod.array(zod.object({
+  "id": zod.uuid(),
+  "campaignId": zod.uuid(),
+  "label": zod.string(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "enabled": zod.boolean(),
+  "sortOrder": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "reviewPath": zod.string()
+})
+
+
+export const DownloadManagedBusinessQrParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const DownloadManagedBusinessQrResponse = zod.unknown()
+
+
+export const ListPlatformBusinessStaffResponse = zod.object({
+  "staff": zod.array(zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string(),
+  "email": zod.email(),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED']),
+  "grantedAt": zod.coerce.date()
+}))
+})
+
+
+export const grantPlatformBusinessStaffBodyEmailMax = 320;
+
+
+
+export const GrantPlatformBusinessStaffBody = zod.object({
+  "email": zod.email().max(grantPlatformBusinessStaffBodyEmailMax)
+})
+
+export const GrantPlatformBusinessStaffResponse = zod.object({
+  "staff": zod.array(zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string(),
+  "email": zod.email(),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED']),
+  "grantedAt": zod.coerce.date()
+}))
+})
+
+
+export const RevokePlatformBusinessStaffParams = zod.object({
+  "userId": zod.uuid()
+})
+
+export const RevokePlatformBusinessStaffResponse = zod.object({
+  "staff": zod.array(zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string(),
+  "email": zod.email(),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED']),
+  "grantedAt": zod.coerce.date()
+}))
+})
+
+
 /**
  * @summary List active members and pending invitations for a business
  */

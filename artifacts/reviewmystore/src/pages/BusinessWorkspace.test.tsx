@@ -197,6 +197,8 @@ vi.mock("@/components/business-search", () => ({
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
+  getGetManagedBusinessAccessQueryKey: () => ["managed-business-access"],
+  useGetManagedBusinessAccess: () => ({ data: undefined }),
   getGetDashboardSummaryQueryKey: () => ["dashboard-summary"],
   useGetDashboardSummary: () => ({
     data: { needsOnboarding: true },

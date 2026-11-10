@@ -7,6 +7,7 @@ import {
   gt,
   inArray,
   isNull,
+  notInArray,
 } from "drizzle-orm";
 import {
   accountDeactivationRequestsTable,
@@ -14,10 +15,12 @@ import {
   businessesTable,
   db,
   organizationsTable,
+  platformBusinessWorkspaceTable,
   reviewGenerationReservationsTable,
   usersTable,
 } from "@workspace/db";
 import { generateUniqueOrgSlug } from "./authService";
+import { isPlatformBusinessOrganization } from "./platformBusinessAccess";
 import { sendAgencyOwnerInvitationEmail } from "./notificationService";
 import {
   getBusinessUsageBilling,
@@ -25,6 +28,10 @@ import {
 } from "./businessUsageService";
 
 const DEFAULT_INVITATION_DAYS = 14;
+const agencyOrganizations = () => notInArray(
+  organizationsTable.id,
+  db.select({ id: platformBusinessWorkspaceTable.organizationId }).from(platformBusinessWorkspaceTable),
+);
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -118,11 +125,11 @@ export async function getAdminOverview() {
     [businessCount],
     [pendingInvitationCount],
   ] = await Promise.all([
-    db.select({ value: count() }).from(organizationsTable),
+    db.select({ value: count() }).from(organizationsTable).where(agencyOrganizations()),
     db
       .select({ value: count() })
       .from(organizationsTable)
-      .where(eq(organizationsTable.status, "SUSPENDED")),
+      .where(and(eq(organizationsTable.status, "SUSPENDED"), agencyOrganizations())),
     db
       .select({ value: count() })
       .from(usersTable)
@@ -160,6 +167,7 @@ export async function getAdminPortal() {
   const organizations = await db
     .select()
     .from(organizationsTable)
+    .where(agencyOrganizations())
     .orderBy(desc(organizationsTable.createdAt));
   const organizationIds = organizations.map((organization) => organization.id);
 
@@ -206,7 +214,7 @@ export async function getAdminPortal() {
         organizationsTable,
         eq(businessesTable.organizationId, organizationsTable.id),
       )
-      .where(isNull(businessesTable.deletedAt))
+      .where(and(isNull(businessesTable.deletedAt), inArray(businessesTable.organizationId, organizationIds)))
       .orderBy(desc(businessesTable.createdAt)),
     db
       .select()
@@ -368,20 +376,22 @@ export async function resetPlatformTenantData() {
     // calls, which PostgreSQL drivers are removing support for.
     const [organizationCount] = await tx
       .select({ value: count() })
-      .from(organizationsTable);
+      .from(organizationsTable).where(agencyOrganizations());
     const [ownerCount] = await tx
       .select({ value: count() })
       .from(usersTable)
       .where(eq(usersTable.role, "OWNER"));
     const [businessCount] = await tx
       .select({ value: count() })
-      .from(businessesTable);
+      .from(businessesTable).where(notInArray(businessesTable.organizationId,
+        tx.select({ id: platformBusinessWorkspaceTable.organizationId }).from(platformBusinessWorkspaceTable)));
 
     // Reservations intentionally have no foreign key because in-flight
     // generation must survive ordinary tenant record changes. A platform
     // reset is different: all tenant state is being deliberately removed.
-    await tx.delete(reviewGenerationReservationsTable);
-    await tx.delete(organizationsTable);
+    await tx.delete(reviewGenerationReservationsTable).where(notInArray(reviewGenerationReservationsTable.organizationId,
+      tx.select({ id: platformBusinessWorkspaceTable.organizationId }).from(platformBusinessWorkspaceTable)));
+    await tx.delete(organizationsTable).where(agencyOrganizations());
     // Remove any malformed/orphaned Owner rows that were not attached to an
     // organization. SUPER_ADMIN rows are deliberately preserved.
     await tx.delete(usersTable).where(eq(usersTable.role, "OWNER"));
@@ -611,6 +621,7 @@ export async function updateAgency(
     businessesLimit: number;
   }>,
 ) {
+  if (await isPlatformBusinessOrganization(id)) throw new AdminAgencyNotFoundError(id);
   const [organization] = await db
     .update(organizationsTable)
     .set({ ...updates, updatedAt: new Date() })
@@ -634,6 +645,8 @@ export async function createAgencyInvitation(
   expiresInDays?: number,
   publicOrigin?: string,
 ) {
+  // The ownerless platform tenant must never be claimable through agency invites.
+  if (await isPlatformBusinessOrganization(organizationId)) throw new AdminAgencyNotFoundError(organizationId);
   const [organization] = await db
     .select({
       id: organizationsTable.id,

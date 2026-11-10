@@ -29,3 +29,4 @@ export * from "./teamAuditEvents";
 export * from "./notificationDelivery";
 export * from "./sharedProviderUsage";
 export * from "./businessSubscriptionReminders";
+export * from "./platformBusinessManagement";

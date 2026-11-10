@@ -6,6 +6,7 @@ import {
   BarChart3, 
   Settings,
   ShieldCheck,
+  Building2,
   LogOut,
   Menu,
   X
@@ -20,6 +21,7 @@ import {
   useGetCurrentUser,
 } from "@workspace/api-client-react";
 import { signInRedirectFor } from "@/auth/redirect";
+import { useManagedBusinessNavAccess } from "./managed-business-nav";
 
 interface NavItem {
   name: string;
@@ -42,6 +44,7 @@ const TEAM_MEMBER_NAV_ITEMS: NavItem[] = [
 
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { name: "Admin Portal", icon: ShieldCheck, href: "/admin/portal", ready: true },
+  { name: "Managed businesses", icon: Building2, href: "/admin/businesses", ready: true },
   { name: "Settings", icon: Settings, href: "/settings", ready: true },
 ];
 
@@ -72,7 +75,7 @@ export function AppLayout({ children, title, businessName }: AppLayoutProps) {
       queryKey: getGetCurrentUserQueryKey(),
     },
   });
-  const navItems =
+  let navItems =
     session?.user.role === "SUPER_ADMIN"
       ? ADMIN_NAV_ITEMS
       : session?.user.role === "TEAM_MEMBER"
@@ -80,6 +83,15 @@ export function AppLayout({ children, title, businessName }: AppLayoutProps) {
       : session
         ? NAV_ITEMS
         : [];
+  const staffCanManage = useManagedBusinessNavAccess(
+    isLoaded && !!isSignedIn && !!session && session.user.role !== "SUPER_ADMIN",
+  );
+  if (staffCanManage) {
+    navItems = [
+      { name: "Managed businesses", icon: Building2, href: "/admin/businesses", ready: true },
+      ...navItems,
+    ];
+  }
 
   const handleSignOut = () => {
     signOut({ redirectUrl: signInRedirectFor(location) });

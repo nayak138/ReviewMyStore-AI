@@ -678,6 +678,11 @@ export const BusinessRenewalReminderDays = {
   NUMBER_60: 60,
 } as const;
 
+export interface ManagedBusinessAccess {
+  canManageBusinesses: boolean;
+  canManageStaff: boolean;
+}
+
 export type SupportedLanguage = typeof SupportedLanguage[keyof typeof SupportedLanguage];
 
 
@@ -706,6 +711,131 @@ export const SupportedLanguage = {
   sa: 'sa',
   brx: 'brx',
 } as const;
+
+export interface ManagedBusinessFields {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  category: string;
+  /**
+     * @minLength 7
+     * @maxLength 32
+     */
+  phone: string;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  googlePlaceId?: string | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  address?: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  website?: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  instagramUrl?: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  facebookUrl?: string | null;
+  /**
+     * @maxLength 32
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 5
+     * @nullable
+     */
+  googleRating?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  googleReviewCount?: number | null;
+  defaultLanguage?: SupportedLanguage;
+}
+
+export type KeywordCategory = typeof KeywordCategory[keyof typeof KeywordCategory];
+
+
+export const KeywordCategory = {
+  PRODUCT_SERVICE: 'PRODUCT_SERVICE',
+  EXPERIENCE: 'EXPERIENCE',
+} as const;
+
+export interface ManagedCampaignKeyword {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  category: KeywordCategory;
+}
+
+export type ManagedCampaignFieldsStatus = typeof ManagedCampaignFieldsStatus[keyof typeof ManagedCampaignFieldsStatus];
+
+
+export const ManagedCampaignFieldsStatus = {
+  DRAFT: 'DRAFT',
+  ACTIVE: 'ACTIVE',
+  DISABLED: 'DISABLED',
+} as const;
+
+export interface ManagedCampaignFields {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  description?: string | null;
+  status: ManagedCampaignFieldsStatus;
+  /** @maxItems 40 */
+  keywords: ManagedCampaignKeyword[];
+}
+
+export interface ManagedBusinessSaveInput {
+  business: ManagedBusinessFields;
+  campaign: ManagedCampaignFields;
+}
+
+export type ManagedBusinessCreateInput = ManagedBusinessSaveInput & {
+  /** Stable client-generated identifier for safe retries */
+  requestId: string;
+};
 
 export interface Business {
   id: string;
@@ -773,6 +903,82 @@ export interface Business {
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type CampaignStatus = typeof CampaignStatus[keyof typeof CampaignStatus];
+
+
+export const CampaignStatus = {
+  DRAFT: 'DRAFT',
+  ACTIVE: 'ACTIVE',
+  ARCHIVED: 'ARCHIVED',
+  DISABLED: 'DISABLED',
+} as const;
+
+export interface Campaign {
+  id: string;
+  businessId: string;
+  name: string;
+  slug: string;
+  /** @nullable */
+  description: string | null;
+  type: string;
+  status: CampaignStatus;
+  /** @nullable */
+  archivedAt: string | null;
+  /** @nullable */
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Keyword {
+  id: string;
+  campaignId: string;
+  label: string;
+  category: KeywordCategory;
+  enabled: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ManagedBusinessDetail {
+  business: Business;
+  campaign: Campaign;
+  keywords: Keyword[];
+  reviewPath: string;
+}
+
+export interface ManagedBusinessList {
+  businesses: ManagedBusinessDetail[];
+  total: number;
+  pageSize: number;
+}
+
+export type PlatformBusinessStaffStatus = typeof PlatformBusinessStaffStatus[keyof typeof PlatformBusinessStaffStatus];
+
+
+export const PlatformBusinessStaffStatus = {
+  ACTIVE: 'ACTIVE',
+  SUSPENDED: 'SUSPENDED',
+} as const;
+
+export interface PlatformBusinessStaff {
+  userId: string;
+  name: string;
+  email: string;
+  status: PlatformBusinessStaffStatus;
+  grantedAt: string;
+}
+
+export interface PlatformBusinessStaffList {
+  staff: PlatformBusinessStaff[];
+}
+
+export interface PlatformBusinessStaffInput {
+  /** @maxLength 320 */
+  email: string;
 }
 
 export interface BusinessListResult {
@@ -922,33 +1128,6 @@ export interface BusinessStatusInput {
   status: BusinessStatus;
 }
 
-export type CampaignStatus = typeof CampaignStatus[keyof typeof CampaignStatus];
-
-
-export const CampaignStatus = {
-  DRAFT: 'DRAFT',
-  ACTIVE: 'ACTIVE',
-  ARCHIVED: 'ARCHIVED',
-  DISABLED: 'DISABLED',
-} as const;
-
-export interface Campaign {
-  id: string;
-  businessId: string;
-  name: string;
-  slug: string;
-  /** @nullable */
-  description: string | null;
-  type: string;
-  status: CampaignStatus;
-  /** @nullable */
-  archivedAt: string | null;
-  /** @nullable */
-  deletedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface CampaignListResult {
   campaigns: Campaign[];
 }
@@ -989,14 +1168,6 @@ export interface CampaignTemplateListResult {
   templates: CampaignTemplate[];
 }
 
-export type KeywordCategory = typeof KeywordCategory[keyof typeof KeywordCategory];
-
-
-export const KeywordCategory = {
-  PRODUCT_SERVICE: 'PRODUCT_SERVICE',
-  EXPERIENCE: 'EXPERIENCE',
-} as const;
-
 export type ReviewTone = typeof ReviewTone[keyof typeof ReviewTone];
 
 
@@ -1015,17 +1186,6 @@ export const PrivateFeedbackStatus = {
   VIEWED: 'VIEWED',
   RESOLVED: 'RESOLVED',
 } as const;
-
-export interface Keyword {
-  id: string;
-  campaignId: string;
-  label: string;
-  category: KeywordCategory;
-  enabled: boolean;
-  sortOrder: number;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface KeywordListResult {
   keywords: Keyword[];
@@ -1975,6 +2135,18 @@ export interface TeamMemberActionResult {
   status: string;
   businessId?: string;
 }
+
+export type ListManagedBusinessesParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
+};
 
 export type ListBusinessTeamParams = {
 businessId: string;
