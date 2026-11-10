@@ -87,22 +87,56 @@ export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
 
   const businessName = input.businessName.trim() || "Your Business";
   doc.font(businessNameFont).fillColor("#090909");
+  const minimumNameFontSize = 5;
   let nameFontSize = 22.5;
-  while (nameFontSize > 8) {
-    doc.fontSize(nameFontSize);
-    if (doc.widthOfString(businessName) <= BUSINESS_NAME_BOX.width) break;
+  const fitsNameBox = (name: string, fontSize: number) => {
+    doc.fontSize(fontSize);
+    return (
+      doc.widthOfString(name) <= BUSINESS_NAME_BOX.width &&
+      doc.heightOfString(name, {
+        width: BUSINESS_NAME_BOX.width,
+        lineBreak: false,
+      }) <= BUSINESS_NAME_BOX.height
+    );
+  };
+  let displayBusinessName = businessName;
+
+  while (
+    nameFontSize > minimumNameFontSize &&
+    !fitsNameBox(displayBusinessName, nameFontSize)
+  ) {
     nameFontSize -= 0.5;
   }
-  doc.fontSize(nameFontSize).text(
-    businessName,
+
+  if (!fitsNameBox(displayBusinessName, nameFontSize)) {
+    nameFontSize = minimumNameFontSize;
+    doc.fontSize(nameFontSize);
+    const characters = Array.from(businessName);
+    displayBusinessName = "…";
+    while (characters.length > 0) {
+      const candidate = `${characters.join("").trimEnd()}…`;
+      if (fitsNameBox(candidate, nameFontSize)) {
+        displayBusinessName = candidate;
+        break;
+      }
+      characters.pop();
+    }
+  }
+
+  doc.fontSize(nameFontSize);
+  const nameHeight = doc.heightOfString(displayBusinessName, {
+    width: BUSINESS_NAME_BOX.width,
+    lineBreak: false,
+  });
+  doc.text(
+    displayBusinessName,
     BUSINESS_NAME_BOX.x,
-    BUSINESS_NAME_BOX.y,
+    BUSINESS_NAME_BOX.y + (BUSINESS_NAME_BOX.height - nameHeight) / 2,
     {
       width: BUSINESS_NAME_BOX.width,
       height: BUSINESS_NAME_BOX.height,
       align: "center",
       lineBreak: false,
-      ellipsis: true,
     },
   );
 
