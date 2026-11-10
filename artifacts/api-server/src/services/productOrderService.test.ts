@@ -313,7 +313,7 @@ test("campaign email uses Razorpay checkout email and can be safely retried", as
     assert.equal(deliveries[1].key, deliveries[0].key);
 
     const status = await req(`/product-orders/${pdf.order.id}/status`, { accessToken: inputs[1].accessToken });
-    assert.match((await status.json() as ProductOrderStatus).message, /emailed your campaign link/);
+    assert.match((await status.json() as ProductOrderStatus).message, /campaign link was emailed/);
   } finally {
     if (originalOrigin === undefined) delete process.env.PUBLIC_APP_ORIGIN;
     else process.env.PUBLIC_APP_ORIGIN = originalOrigin;

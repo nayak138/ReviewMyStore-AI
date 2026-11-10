@@ -20,6 +20,9 @@ describe("OrderStatusPanel", () => {
     const { unmount } = renderPanel(ready);
     const link = screen.getByRole("link", { name: "Open review page" });
     expect(link.getAttribute("href")).toContain(ready.reviewPath);
+    expect(screen.getByTestId("section-success-reference")).toBeInTheDocument();
+    expect(screen.queryByTestId("text-order-product")).toBeNull();
+    expect(screen.queryByTestId("text-save-reference")).toBeNull();
     fireEvent.click(screen.getByTestId("button-copy-review-link"));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(link.getAttribute("href")));
     unmount();
@@ -37,7 +40,7 @@ describe("OrderStatusPanel", () => {
   it("shows the exact success text once paid", () => {
     renderPanel({ ...base, paymentStatus: "PAID", message: SUCCESS_TEXT });
     expect(screen.getByTestId("text-status-message")).toHaveTextContent(SUCCESS_TEXT);
-    expect(screen.getByTestId("text-save-reference")).toBeInTheDocument();
+    expect(screen.queryByTestId("text-save-reference")).toBeNull();
   });
 
   it("lets a cancelled pending payment be reopened, with a do-not-pay-twice warning", () => {

@@ -18,6 +18,17 @@ function credentialsFrom(
  * test variables there, while allowing legacy test-only configurations.
  */
 export function getRazorpayCredentials(env: NodeJS.ProcessEnv = process.env): RazorpayCredentials | null {
+  const legacyTest = credentialsFrom(
+    env.RAZORPAY_KEY_ID,
+    env.RAZORPAY_KEY_SECRET,
+    env.RAZORPAY_WEBHOOK_SECRET,
+  );
+
+  // Tests inject their own fake credentials and must never use workspace secrets.
+  if (env.NODE_ENV === "test") {
+    return legacyTest?.keyId.startsWith("rzp_test_") ? legacyTest : null;
+  }
+
   if (env.NODE_ENV !== "production") {
     const isolatedTest = credentialsFrom(
       env.RAZORPAY_TEST_KEY_ID,
@@ -25,12 +36,6 @@ export function getRazorpayCredentials(env: NodeJS.ProcessEnv = process.env): Ra
       env.RAZORPAY_TEST_WEBHOOK_SECRET,
     );
     if (isolatedTest?.keyId.startsWith("rzp_test_")) return isolatedTest;
-
-    const legacyTest = credentialsFrom(
-      env.RAZORPAY_KEY_ID,
-      env.RAZORPAY_KEY_SECRET,
-      env.RAZORPAY_WEBHOOK_SECRET,
-    );
     return legacyTest?.keyId.startsWith("rzp_test_") ? legacyTest : null;
   }
 

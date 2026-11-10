@@ -7,7 +7,7 @@ import { formatInr } from "./offer-model";
 import { reviewUrl } from "@/components/managed-business/form-model";
 
 export const SUCCESS_TEXT =
-  "Your order has been placed successfully. Our team will contact you shortly for QR Code configuration.";
+  "Order confirmed. Our team will contact you shortly about your QR setup.";
 
 interface OrderStatusPanelProps {
   status: ProductOrderStatus | null;
@@ -103,7 +103,7 @@ export function OrderStatusPanel({
   return (
     <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-card-border bg-card shadow-[0_30px_80px_-50px_hsl(var(--primary)/0.45)]" data-testid="panel-order-status">
       <div className="google-spectrum h-1" aria-hidden="true" />
-      <div className="p-6 sm:p-9">
+      <div className="p-5 sm:p-7">
         {status.mode === "TEST" && (
           <p className="mb-5 rounded-lg border border-warning/50 bg-warning/15 px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-foreground" data-testid="banner-test-order">
             Test order. No real money was charged.
@@ -132,38 +132,46 @@ export function OrderStatusPanel({
           </div>
         </div>
 
-        <dl className="mt-7 grid gap-px overflow-hidden rounded-2xl border border-border bg-border text-sm sm:grid-cols-2">
-          <div className="bg-card p-4">
-            <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Product</dt>
-            <dd className="mt-1 font-semibold text-foreground" data-testid="text-order-product">{status.productName}</dd>
+        {tone === "success" ? (
+          <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3" data-testid="section-success-reference">
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Order reference</p>
+              <code className="mt-1 block truncate font-mono text-sm text-foreground" data-testid="text-order-reference">{status.id}</code>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => void copyRef()} data-testid="button-copy-reference">
+              {copied ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+              {copied ? "Copied" : "Copy"}
+            </Button>
           </div>
-          <div className="bg-card p-4">
-            <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Total</dt>
-            <dd className="mt-1 font-semibold tabular-nums text-foreground" data-testid="text-order-total">
-              {formatInr(total)}
-              {status.shippingAmount > 0 && <span className="ml-1 text-xs font-normal text-muted-foreground">incl. {formatInr(status.shippingAmount)} shipping</span>}
-            </dd>
-          </div>
-          <div className="bg-card p-4 sm:col-span-2">
-            <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Order reference</dt>
-            <dd className="mt-1 flex items-center justify-between gap-3">
-              <code className="truncate font-mono text-sm text-foreground" data-testid="text-order-reference">{status.id}</code>
-              <Button type="button" variant="outline" size="sm" onClick={() => void copyRef()} data-testid="button-copy-reference">
-                {copied ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
-                {copied ? "Copied" : "Copy"}
-              </Button>
-            </dd>
-          </div>
-        </dl>
-
-        <p className="mt-4 rounded-xl bg-muted/60 px-4 py-3 text-xs leading-relaxed text-foreground" data-testid="text-save-reference">
-          We do not email a confirmation for this order. Save the order reference and your review link, or take a screenshot. You can reload this browser tab to view your order for up to 30 days; closing the tab or clearing browser data can remove access.
-        </p>
+        ) : (
+          <dl className="mt-7 grid gap-px overflow-hidden rounded-2xl border border-border bg-border text-sm sm:grid-cols-2">
+            <div className="bg-card p-4">
+              <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Product</dt>
+              <dd className="mt-1 font-semibold text-foreground" data-testid="text-order-product">{status.productName}</dd>
+            </div>
+            <div className="bg-card p-4">
+              <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Total</dt>
+              <dd className="mt-1 font-semibold tabular-nums text-foreground" data-testid="text-order-total">
+                {formatInr(total)}
+                {status.shippingAmount > 0 && <span className="ml-1 text-xs font-normal text-muted-foreground">incl. {formatInr(status.shippingAmount)} shipping</span>}
+              </dd>
+            </div>
+            <div className="bg-card p-4 sm:col-span-2">
+              <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Order reference</dt>
+              <dd className="mt-1 flex items-center justify-between gap-3">
+                <code className="truncate font-mono text-sm text-foreground" data-testid="text-order-reference">{status.id}</code>
+                <Button type="button" variant="outline" size="sm" onClick={() => void copyRef()} data-testid="button-copy-reference">
+                  {copied ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+                  {copied ? "Copied" : "Copy"}
+                </Button>
+              </dd>
+            </div>
+          </dl>
+        )}
 
         {link && (
-          <section className="mt-6 rounded-2xl border border-primary/20 bg-primary/5 p-4" data-testid="panel-review-link">
+          <section className="mt-4 rounded-2xl border border-primary/20 bg-primary/5 p-4" data-testid="panel-review-link">
             <h3 className="font-semibold text-foreground">Your review page</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Save this link. It stays the same when our team configures your QR code.</p>
             <input aria-label="Your review page link" value={link} readOnly
               className="mt-3 w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
               onFocus={event => event.currentTarget.select()} />
