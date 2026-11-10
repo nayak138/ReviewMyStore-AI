@@ -67,7 +67,7 @@ function ProductGallery() {
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          className="aspect-[4/3] w-full object-cover sm:aspect-square"
+          className="aspect-square w-full object-contain"
           data-testid={`img-gallery-${activeIndex}`}
         />
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-[#171b22]/80 via-[#171b22]/35 to-transparent p-4 pt-12 text-white sm:p-5 sm:pt-16">

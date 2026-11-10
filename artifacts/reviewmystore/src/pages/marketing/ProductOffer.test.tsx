@@ -71,6 +71,11 @@ describe("product-offer funnel analytics", () => {
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
   });
 
+  it("shows the complete main image without cropping", () => {
+    render(<ProductOffer />);
+    expect(screen.getByTestId("img-gallery-0")).toHaveClass("aspect-square", "object-contain");
+  });
+
   it("tracks format changes and checkout opening with only the product ID", async () => {
     render(<ProductOffer />);
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
