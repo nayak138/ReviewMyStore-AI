@@ -87,10 +87,13 @@ function emailMarkup(
   orderId: string,
   campaignUrl: string,
   productId: ProductOrder["productId"],
+  publicOrigin: string,
 ) {
   const safeName = escapeHtml(businessName);
   const safeOrderId = escapeHtml(orderId);
   const safeUrl = escapeHtml(campaignUrl);
+  const safeLogoUrl = escapeHtml(new URL("/brand/dark-logo.png", publicOrigin).toString());
+  const safeIconUrl = escapeHtml(new URL("/brand/favicon.png", publicOrigin).toString());
   const subjectName = businessName.replace(/[\r\n]/g, " ").trim().slice(0, 80) || "your business";
   const isPdfOrder = productId === "QR_PDF";
   const whatsappUrl = `https://wa.me/918260958168?text=${encodeURIComponent(`Hi 5-STAR.AI, I need help with order ${orderId}.`)}`;
@@ -99,28 +102,31 @@ function emailMarkup(
     ? {
         subject: "Your QR PDF and campaign link are ready",
         heading: "Your QR PDF is ready",
-        html: "Your standard-layout, print-ready QR PDF is attached. It includes your business name and review link.",
-        text: `Your standard-layout QR PDF for ${subjectName} is attached and ready to print. It includes your business name and review link.`,
+        html: "Your standard-layout, print-ready QR PDF is attached.",
+        text: `Your standard-layout QR PDF for ${subjectName} is attached and ready to print.`,
       }
     : {
         subject: "Your NFC standee order is confirmed",
         heading: "Your NFC standee order is confirmed",
-        html: "Your ₹1,799 NFC standee will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached and includes your business name and review link.",
-        text: `Your ₹1,799 NFC standee order for ${subjectName} is confirmed. It will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF, with your business name and review link, is attached.`,
+        html: "Your ₹1,799 NFC standee will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached.",
+        text: `Your ₹1,799 NFC standee order for ${subjectName} is confirmed. It will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached.`,
       };
   return {
     subject: emailContent.subject,
     html: `<!doctype html>
 <html><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#172033">
   <div style="max-width:600px;margin:32px auto;padding:32px 24px;background:#fff;border:1px solid #e3e8f1;border-radius:16px">
-    <p style="margin:0 0 12px;color:#2563eb;font-weight:700">5-STAR.AI</p>
+    <p style="margin:0 0 20px"><img src="${safeLogoUrl}" alt="5-STAR.AI" width="190" style="display:block;width:190px;max-width:100%;height:auto;border:0" /></p>
     <h1 style="margin:0 0 16px;font-size:24px">${emailContent.heading}</h1>
     <p style="line-height:1.6">The campaign link for <strong>${safeName}</strong> is ready to share with customers.</p>
     <p style="margin:24px 0"><a href="${safeUrl}" style="display:inline-block;padding:13px 20px;border-radius:10px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700">Open your campaign link</a></p>
     <p style="line-height:1.6">${emailContent.html}</p>
     <p style="color:#64748b;font-size:13px">Order reference: ${safeOrderId}</p>
     <p style="color:#64748b;font-size:13px">If the button does not work, copy this link:<br><a href="${safeUrl}" style="color:#2563eb;word-break:break-all">${safeUrl}</a></p>
-    <p style="margin:24px 0 0"><a href="${safeWhatsappUrl}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#15803d;color:#fff;text-decoration:none;font-weight:700">WhatsApp support · +91 82609 58168</a></p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0"><tr>
+      <td style="padding-right:9px;vertical-align:middle"><img src="${safeIconUrl}" alt="" width="24" height="24" style="display:block;width:24px;height:24px;border:0" /></td>
+      <td style="vertical-align:middle"><a href="${safeWhatsappUrl}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#15803d;color:#fff;text-decoration:none;font-weight:700">WhatsApp support · +91 82609 58168</a></td>
+    </tr></table>
   </div>
 </body></html>`,
     text: [
@@ -238,7 +244,7 @@ export async function sendProductOrderConfirmationEmail(
     `/review/${encodeURIComponent(campaign.businessSlug)}/${encodeURIComponent(campaign.campaignSlug)}`,
     origin,
   ).toString();
-  const message = emailMarkup(campaign.businessName, order.id, campaignUrl, order.productId);
+  const message = emailMarkup(campaign.businessName, order.id, campaignUrl, order.productId, origin);
 
   try {
     const attachments = [{

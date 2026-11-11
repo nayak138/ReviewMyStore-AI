@@ -313,6 +313,8 @@ test("standard QR PDF is attached to the Razorpay-email order message and retrie
     assert.doesNotMatch(deliveries[1].payload.text, /https:\/\/5-star\.ai\/review\//);
     assert.match(deliveries[1].payload.text, /standard-layout QR PDF.*attached/i);
     assert.match(deliveries[1].payload.html, /Open your campaign link/);
+    assert.match(deliveries[1].payload.html, /src="https:\/\/reviewmystore-test\.replit\.dev\/brand\/dark-logo\.png"/);
+    assert.match(deliveries[1].payload.html, /src="https:\/\/reviewmystore-test\.replit\.dev\/brand\/favicon\.png"/);
     assert.match(deliveries[1].payload.html, /WhatsApp support · \+91 82609 58168/);
     assert.match(deliveries[1].payload.text, /WhatsApp support: https:\/\/wa\.me\/918260958168/);
     assert.doesNotMatch(deliveries[1].payload.html, /custom design|contact you/i);
