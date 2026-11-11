@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     defaultLanguage: "en",
   },
   googleReviewUrl: null as string | null,
+  keywords: [] as Array<{ id: string; label: string; category: "PRODUCT_SERVICE" | "EXPERIENCE" }>,
 }));
 
 const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
@@ -45,7 +46,7 @@ vi.mock("@workspace/api-client-react", () => ({
     data: {
       business: mocks.business,
       campaign: { id: "campaign-1", name: "Main" },
-      keywords: [],
+      keywords: mocks.keywords,
       googleReviewUrl: mocks.googleReviewUrl,
     },
     isLoading: false,
@@ -78,6 +79,7 @@ afterEach(() => {
   mocks.business.facebookUrl = null;
   mocks.business.whatsappNumber = null;
   mocks.googleReviewUrl = null;
+  mocks.keywords = [];
   sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -98,6 +100,20 @@ describe("public customer review page", () => {
       "src",
       "/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=1200",
     );
+  });
+
+  it("shows generic review prompts as optional selections", () => {
+    mocks.keywords = [
+      { id: "00000000-0000-4000-8000-000000000001", label: "Good quality", category: "PRODUCT_SERVICE" },
+      { id: "00000000-0000-4000-8000-000000000003", label: "Friendly service", category: "EXPERIENCE" },
+    ];
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+
+    const quality = screen.getByRole("button", { name: "Good quality" });
+    expect(quality).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(quality);
+    expect(quality).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows WhatsApp only for an international number with an explicit country code", () => {

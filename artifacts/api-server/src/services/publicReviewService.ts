@@ -30,6 +30,13 @@ import {
   reserveBusinessUsage,
 } from "./businessUsageService";
 
+const GENERIC_REVIEW_KEYWORDS = [
+  { id: "00000000-0000-4000-8000-000000000001", label: "Good quality", category: "PRODUCT_SERVICE" as const },
+  { id: "00000000-0000-4000-8000-000000000002", label: "Good value", category: "PRODUCT_SERVICE" as const },
+  { id: "00000000-0000-4000-8000-000000000003", label: "Friendly service", category: "EXPERIENCE" as const },
+  { id: "00000000-0000-4000-8000-000000000004", label: "Would recommend", category: "EXPERIENCE" as const },
+];
+
 export class PublicCampaignNotFoundError extends Error {
   constructor(businessSlug: string, campaignSlug: string) {
     super(`No active campaign at ${businessSlug}/${campaignSlug}`);
@@ -265,6 +272,19 @@ export async function getPublicReviewPage(
       ),
     )
     .orderBy(asc(keywordsTable.sortOrder), asc(keywordsTable.createdAt));
+  const existingKeywordLabels = new Set(
+    keywords.map((keyword) => keyword.label.trim().toLocaleLowerCase()),
+  );
+  const publicKeywords = [
+    ...keywords.map((keyword) => ({
+      id: keyword.id,
+      label: keyword.label,
+      category: keyword.category,
+    })),
+    ...GENERIC_REVIEW_KEYWORDS.filter(
+      (keyword) => !existingKeywordLabels.has(keyword.label.toLocaleLowerCase()),
+    ),
+  ];
 
   let headerImageUrl = business.placeImageUrl ?? null;
   if (!headerImageUrl && business.googlePlaceId) {
@@ -299,11 +319,7 @@ export async function getPublicReviewPage(
       defaultLanguage: business.defaultLanguage,
     },
     campaign: { id: campaign.id, name: campaign.name },
-    keywords: keywords.map((k) => ({
-      id: k.id,
-      label: k.label,
-      category: k.category,
-    })),
+    keywords: publicKeywords,
     googleReviewUrl: buildGoogleReviewUrl(business.googlePlaceId),
   };
 }
