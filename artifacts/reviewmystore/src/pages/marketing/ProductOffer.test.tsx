@@ -47,7 +47,7 @@ describe("product-offer funnel analytics", () => {
 
     expect(features.querySelectorAll("li")).toHaveLength(8);
     expect(screen.getByText("Private Feedback Management")).toBeInTheDocument();
-    expect(screen.getByText("Matching custom QR PDF included with NFC standee")).toBeInTheDocument();
+    expect(screen.getByText("Standard QR PDF included with NFC standee")).toBeInTheDocument();
     expect(screen.queryByText("Your QR, made with you.")).not.toBeInTheDocument();
     expect(screen.queryByText("QR Code PDF ₹999")).not.toBeInTheDocument();
   });
@@ -71,23 +71,25 @@ describe("product-offer funnel analytics", () => {
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
   });
 
-  it("shows the QR-only examples and clearly distinguishes standard from custom design", () => {
+  it("shows the QR-only examples and explains that both products include the standard PDF", () => {
     render(<ProductOffer />);
     expect(screen.getByTestId("qr-pdf-product-grid")).toHaveClass("grid-cols-2");
     expect(screen.getByTestId("qr-pdf-product-grid").querySelectorAll("article")).toHaveLength(4);
     expect(screen.getByTestId("qr-pdf-product-card-0")).toHaveTextContent("ICON Fitness");
     expect(screen.getByTestId("qr-pdf-product-card-0").querySelector("img")).toHaveClass("object-contain");
-    expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("Custom design is included only with the ₹1,799 NFC standee");
-    expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("Standard layout, personalized for your business");
+    expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("Both products include the same standard QR PDF");
+    expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("Automatically generated standard-layout PDF");
+    expect(screen.queryByText(/custom design|custom QR artwork/i)).not.toBeInTheDocument();
   });
 
-  it("switches to standee inspiration and custom-design fulfillment when selected", async () => {
+  it("switches to standee examples and explains the included standard PDF", async () => {
     render(<ProductOffer />);
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
 
-    expect(screen.getByTestId("img-gallery-0")).toHaveAttribute("alt", "Illustrative standee design for an Indian restaurant");
-    expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("custom design prepared by our team after purchase");
-    expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("Custom QR artwork");
+    expect(screen.getByTestId("img-gallery-0")).toHaveAttribute("alt", "Illustrative NFC standee for an Indian restaurant");
+    expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("same standard QR PDF personalized with your business name");
+    expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("NFC standee plus the same automatically generated");
+    expect(screen.queryByText(/custom design|custom QR artwork/i)).not.toBeInTheDocument();
   });
 
   it("tracks format changes and checkout opening with only the product ID", async () => {

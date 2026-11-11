@@ -40,14 +40,14 @@ const FEATURES = [
   "Lifetime hosting and customer support",
   "SEO keywords",
   "Google Search visibility support",
-  "Matching custom QR PDF included with NFC standee",
+  "Standard QR PDF included with NFC standee",
 ];
 
 const STANDEE_EXAMPLES = [
-  { src: "/api/storage/public-objects/product-offer/mirchi-masala.webp?inline=true", alt: "Illustrative standee design for an Indian restaurant", label: "Restaurant" },
-  { src: "/api/storage/public-objects/product-offer/blush-glow.webp?inline=true", alt: "Illustrative standee design for a beauty salon", label: "Beauty salon" },
-  { src: "/api/storage/public-objects/product-offer/brightsmile.webp?inline=true", alt: "Illustrative standee design for a dental practice", label: "Dental practice" },
-  { src: "/api/storage/public-objects/product-offer/fitzone.webp?inline=true", alt: "Illustrative standee design for a fitness business", label: "Fitness studio" },
+  { src: "/api/storage/public-objects/product-offer/mirchi-masala.webp?inline=true", alt: "Illustrative NFC standee for an Indian restaurant", label: "Restaurant" },
+  { src: "/api/storage/public-objects/product-offer/blush-glow.webp?inline=true", alt: "Illustrative NFC standee for a beauty salon", label: "Beauty salon" },
+  { src: "/api/storage/public-objects/product-offer/brightsmile.webp?inline=true", alt: "Illustrative NFC standee for a dental practice", label: "Dental practice" },
+  { src: "/api/storage/public-objects/product-offer/fitzone.webp?inline=true", alt: "Illustrative NFC standee for a fitness business", label: "Fitness studio" },
 ];
 
 const QR_PDF_EXAMPLES = [
@@ -95,7 +95,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           ))}
         </div>
         <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-gallery-note">
-          Examples only. The ₹999 order receives a standard QR PDF with your own business name and review link. Custom design is included only with the ₹1,799 NFC standee.
+           Examples only. Both products include the same standard QR PDF with your business name and review link. The ₹1,799 order also includes the NFC standee.
         </p>
       </div>
     );
@@ -135,7 +135,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
             <button
               type="button"
               onClick={() => go(-1)}
-              aria-label="Previous design example"
+              aria-label="Previous standee example"
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2",
                 isPdf
@@ -149,7 +149,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
             <button
               type="button"
               onClick={() => go(1)}
-              aria-label="Next design example"
+              aria-label="Next standee example"
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2",
                 isPdf
@@ -163,13 +163,13 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           </div>
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="Choose a design example">
+      <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="Choose a standee example">
         {examples.map((example, index) => (
           <button
             key={example.label}
             type="button"
             onClick={() => setActiveIndex(index)}
-            aria-label={`Show ${example.label} design example`}
+            aria-label={`Show ${example.label} standee example`}
             aria-pressed={index === activeIndex}
             className={cn("overflow-hidden rounded-xl border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", index === activeIndex ? "border-primary" : "border-transparent opacity-75 hover:opacity-100")}
             data-testid={`button-gallery-thumb-${index}`}
@@ -189,8 +189,8 @@ function ProductGallery({ productId }: { productId: ProductId }) {
       </div>
       <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-gallery-note">
         {isPdf
-          ? "Examples only. The ₹999 order receives a standard QR PDF with your own business name and review link. Custom design is included only with the ₹1,799 NFC standee."
-          : "Standee images are examples. The ₹1,799 NFC standee includes a custom design prepared by our team after purchase."}
+          ? "Examples only. Both products include the same standard QR PDF with your business name and review link. The ₹1,799 order also includes the NFC standee."
+          : "Illustrative standee examples. The ₹1,799 order includes an NFC standee and the same standard QR PDF personalized with your business name and review link."}
       </p>
     </div>
   );
@@ -289,7 +289,7 @@ export default function ProductOffer() {
               Make it easy for happy customers to find you.
             </h1>
             <p className="mt-3 hidden max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-4 sm:text-base lg:block">
-              Choose a standard QR PDF for ₹999, personalized with your business name and review link, or a custom-designed NFC standee for ₹1,799.
+              Choose the standard QR PDF for ₹999, or get the same personalized PDF with an NFC standee for ₹1,799.
             </p>
           </div>
           <div className="order-3 grid grid-cols-2 gap-2 lg:col-start-2 lg:row-start-2" data-testid="product-quick-links">
@@ -324,8 +324,8 @@ export default function ProductOffer() {
             </div>
             <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-product-delivery-copy">
               {productId === "QR_PDF"
-                ? "Standard layout, personalized for your business and emailed as a print-ready PDF. No custom design."
-                : "Custom QR artwork, NFC standee, and a matching QR PDF after our team confirms your design."}
+                ? "Automatically generated standard-layout PDF, personalized with your business name and review link."
+                : "NFC standee plus the same automatically generated, personalized standard QR PDF."}
             </p>
             <button
               type="button"

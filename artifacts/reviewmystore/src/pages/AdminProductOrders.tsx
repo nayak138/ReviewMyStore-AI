@@ -140,7 +140,7 @@ export default function AdminProductOrders() {
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Fulfilment workspace</p>
             <h2 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">QR orders, set up by hand.</h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              Nothing here is delivered automatically. Call the buyer, design the QR, configure the business, then move each order along. No emails are sent.
+              Configure each business and campaign, then update its fulfilment status. Order emails with the campaign link and standard QR PDF are sent automatically after setup.
             </p>
           </div>
           <Button asChild variant="outline"><Link href="/admin/businesses" data-testid="link-managed-businesses"><Building2 className="mr-1.5 h-4 w-4" /> Managed businesses</Link></Button>

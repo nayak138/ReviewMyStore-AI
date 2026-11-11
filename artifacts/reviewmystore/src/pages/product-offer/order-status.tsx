@@ -1,13 +1,13 @@
 import { useState } from "react";
 import type { ProductOrderStatus } from "@workspace/api-client-react";
-import { AlertTriangle, Check, CheckCircle2, Clock, Copy, CreditCard, ExternalLink, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Clock, Copy, CreditCard, ExternalLink, Loader2, MailCheck, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatInr } from "./offer-model";
 import { reviewUrl } from "@/components/managed-business/form-model";
 
 export const SUCCESS_TEXT =
-  "Order confirmed. Check the email used at checkout for your order details and next steps.";
+  "Order confirmed. Your order email includes your campaign link and QR PDF.";
 
 interface OrderStatusPanelProps {
   status: ProductOrderStatus | null;
@@ -131,6 +131,15 @@ export function OrderStatusPanel({
             {tone === "failed" && lastFailure && <p className="mt-1 text-sm text-muted-foreground" data-testid="text-last-failure">{lastFailure}</p>}
           </div>
         </div>
+
+        {tone === "success" && (
+          <div className="mt-5 flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3" role="note" data-testid="notice-email-folders">
+            <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <p className="text-sm leading-relaxed text-foreground">
+              Check the email address used at checkout. If it is not in your Inbox, look in Spam, Promotions, Updates, or Junk. It may take a few minutes to arrive.
+            </p>
+          </div>
+        )}
 
         {tone === "success" ? (
           <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3" data-testid="section-success-reference">

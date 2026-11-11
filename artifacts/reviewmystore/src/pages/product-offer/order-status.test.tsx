@@ -21,6 +21,7 @@ describe("OrderStatusPanel", () => {
     const link = screen.getByRole("link", { name: "Open review page" });
     expect(link.getAttribute("href")).toContain(ready.reviewPath);
     expect(screen.getByTestId("section-success-reference")).toBeInTheDocument();
+    expect(screen.getByTestId("notice-email-folders")).toHaveTextContent("Spam, Promotions, Updates, or Junk");
     expect(screen.queryByTestId("text-order-product")).toBeNull();
     expect(screen.queryByTestId("text-save-reference")).toBeNull();
     fireEvent.click(screen.getByTestId("button-copy-review-link"));
@@ -40,7 +41,7 @@ describe("OrderStatusPanel", () => {
   it("shows the exact success text once paid", () => {
     renderPanel({ ...base, paymentStatus: "PAID", message: SUCCESS_TEXT });
     expect(screen.getByTestId("text-status-message")).toHaveTextContent(SUCCESS_TEXT);
-    expect(screen.getByTestId("text-status-message")).toHaveTextContent("Check the email used at checkout");
+    expect(screen.getByTestId("text-status-message")).toHaveTextContent("campaign link and QR PDF");
     expect(screen.queryByTestId("text-save-reference")).toBeNull();
   });
 

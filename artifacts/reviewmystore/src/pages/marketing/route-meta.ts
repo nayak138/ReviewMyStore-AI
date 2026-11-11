@@ -55,7 +55,7 @@ export const TERMS_META: RouteMeta = {
 export const PRODUCT_OFFER_META: RouteMeta = {
   title: "Buy a Google Review QR for Your Shop — 5-STAR.AI",
   description:
-    "Choose a standard, personalized QR PDF to print yourself, or a custom-designed NFC standee. Custom design is included only with the standee.",
+    "Choose a standard, personalized QR PDF to print yourself, or get the same QR PDF with an NFC standee.",
 };
 
 export function blogPostMeta(post: {

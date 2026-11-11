@@ -268,7 +268,7 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={`notes-${order.id}`} className="text-xs">Team notes</Label>
-                <Textarea id={`notes-${order.id}`} value={notes} maxLength={2000} rows={3} onChange={(e) => setNotes(e.target.value)} className="bg-card" placeholder="Called buyer, design sent on WhatsApp, courier AWB..." data-testid={`input-notes-${order.id}`} />
+                <Textarea id={`notes-${order.id}`} value={notes} maxLength={2000} rows={3} onChange={(e) => setNotes(e.target.value)} className="bg-card" placeholder="Order update sent, courier AWB..." data-testid={`input-notes-${order.id}`} />
               </div>
               <Button type="submit" size="sm" className="w-full" disabled={!dirty || update.isPending || !canFulfil} data-testid={`button-save-fulfilment-${order.id}`}>
                 {update.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />} Save fulfilment

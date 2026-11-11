@@ -289,8 +289,8 @@ export function CheckoutDialog({
             </Button>
             <p className="mt-2 text-center text-[11px] text-muted-foreground">
               {product.id === "QR_PDF"
-                ? "Secure payment by Razorpay. Your standard, print-ready QR PDF will be emailed after setup. Custom design is not included."
-                : "Secure payment by Razorpay. Our team will confirm your custom standee design and delivery after purchase."}
+                ? "Secure payment by Razorpay. Your standard, print-ready QR PDF will be emailed after setup."
+                : "Secure payment by Razorpay. Your standard QR PDF is included, and the NFC standee will be dispatched soon after your order is confirmed."}
             </p>
           </div>
         )}
