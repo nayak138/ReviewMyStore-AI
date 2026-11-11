@@ -76,7 +76,16 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("qr-pdf-product-grid")).toHaveClass("grid-cols-2");
     expect(screen.getByTestId("qr-pdf-product-grid").querySelectorAll("article")).toHaveLength(4);
     expect(screen.getByTestId("qr-pdf-product-card-0")).toHaveTextContent("ICON Fitness");
-    expect(screen.getByTestId("qr-pdf-product-card-0").querySelector("img")).toHaveClass("object-contain");
+    const firstQrImage = screen.getByTestId("qr-pdf-product-card-0").querySelector("img");
+    expect(firstQrImage).toHaveClass("object-contain");
+    expect(firstQrImage).toHaveAttribute("src", "/product-offer/qr-pdf-examples/icon-fitness-800.webp");
+    expect(firstQrImage).toHaveAttribute(
+      "srcset",
+      "/product-offer/qr-pdf-examples/icon-fitness-400.webp 400w, /product-offer/qr-pdf-examples/icon-fitness-800.webp 800w, /product-offer/qr-pdf-examples/icon-fitness.webp 1200w",
+    );
+    expect(screen.getByTestId("qr-pdf-product-card-1")).toHaveTextContent("Mirchi Masala");
+    expect(screen.getByTestId("qr-pdf-product-card-2")).toHaveTextContent("Diva Beauty Salon");
+    expect(screen.getByTestId("qr-pdf-product-card-3")).toHaveTextContent("SmileX Dental Clinic");
     expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("Both products include the same standard QR PDF");
     expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("Automatically generated standard-layout PDF");
     expect(screen.queryByText(/custom design|custom QR artwork/i)).not.toBeInTheDocument();
@@ -86,7 +95,24 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
 
-    expect(screen.getByTestId("img-gallery-0")).toHaveAttribute("alt", "Illustrative NFC standee for an Indian restaurant");
+    const mainImage = screen.getByTestId("img-gallery-0");
+    expect(mainImage).toHaveAttribute("alt", "Illustrative NFC standee for an Indian restaurant");
+    expect(mainImage).toHaveAttribute("src", "/product-offer/standee-examples/mirchi-masala-720.webp");
+    expect(mainImage).toHaveAttribute(
+      "srcset",
+      "/product-offer/standee-examples/mirchi-masala-720.webp 720w, /product-offer/standee-examples/mirchi-masala-1200.webp 1200w",
+    );
+    const thumbnails = screen.getByRole("group", { name: "Choose a standee example" }).querySelectorAll("img");
+    expect(Array.from(thumbnails, (image) => image.getAttribute("src"))).toEqual([
+      "/product-offer/standee-examples/mirchi-masala-160.webp",
+      "/product-offer/standee-examples/blush-glow-160.webp",
+      "/product-offer/standee-examples/brightsmile-160.webp",
+      "/product-offer/standee-examples/fitzone-160.webp",
+    ]);
+    expect(screen.getByTestId("button-gallery-previous")).toBeInTheDocument();
+    expect(screen.getByTestId("button-gallery-next")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("button-gallery-next"));
+    expect(screen.getByTestId("img-gallery-1")).toHaveAttribute("alt", "Illustrative NFC standee for a beauty salon");
     expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("same standard QR PDF personalized with your business name");
     expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("NFC standee plus the same automatically generated");
     expect(screen.queryByText(/custom design|custom QR artwork/i)).not.toBeInTheDocument();

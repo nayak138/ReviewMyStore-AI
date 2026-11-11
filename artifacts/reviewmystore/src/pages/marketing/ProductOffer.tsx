@@ -43,18 +43,67 @@ const FEATURES = [
   "Standard QR PDF included with NFC standee",
 ];
 
-const STANDEE_EXAMPLES = [
-  { src: "/api/storage/public-objects/product-offer/mirchi-masala.webp?inline=true", alt: "Illustrative NFC standee for an Indian restaurant", label: "Restaurant" },
-  { src: "/api/storage/public-objects/product-offer/blush-glow.webp?inline=true", alt: "Illustrative NFC standee for a beauty salon", label: "Beauty salon" },
-  { src: "/api/storage/public-objects/product-offer/brightsmile.webp?inline=true", alt: "Illustrative NFC standee for a dental practice", label: "Dental practice" },
-  { src: "/api/storage/public-objects/product-offer/fitzone.webp?inline=true", alt: "Illustrative NFC standee for a fitness business", label: "Fitness studio" },
+type GalleryExample = {
+  src: string;
+  srcSet?: string;
+  sizes?: string;
+  thumbnailSrc?: string;
+  thumbnailSrcSet?: string;
+  thumbnailSizes?: string;
+  alt: string;
+  label: string;
+};
+
+function standeeExample(name: string, alt: string, label: string): GalleryExample {
+  const base = `/product-offer/standee-examples/${name}`;
+  return {
+    src: `${base}-720.webp`,
+    srcSet: `${base}-720.webp 720w, ${base}-1200.webp 1200w`,
+    sizes: "(min-width: 768px) 512px, 92vw",
+    thumbnailSrc: `${base}-160.webp`,
+    thumbnailSrcSet: `${base}-160.webp 160w, ${base}-320.webp 320w`,
+    thumbnailSizes: "(min-width: 640px) 118px, 22vw",
+    alt,
+    label,
+  };
+}
+
+const STANDEE_EXAMPLES: GalleryExample[] = [
+  standeeExample("mirchi-masala", "Illustrative NFC standee for an Indian restaurant", "Restaurant"),
+  standeeExample("blush-glow", "Illustrative NFC standee for a beauty salon", "Beauty salon"),
+  standeeExample("brightsmile", "Illustrative NFC standee for a dental practice", "Dental practice"),
+  standeeExample("fitzone", "Illustrative NFC standee for a fitness business", "Fitness studio"),
 ];
 
-const QR_PDF_EXAMPLES = [
-  { src: "/product-offer/qr-pdf-examples/icon-fitness.webp", alt: "Example standard QR PDF for ICON Fitness; not a buyer-specific QR", label: "ICON Fitness" },
-  { src: "/product-offer/qr-pdf-examples/mirchi-masala.webp", alt: "Example standard QR PDF for Mirchi Masala; not a buyer-specific QR", label: "Mirchi Masala" },
-  { src: "/product-offer/qr-pdf-examples/diva-beauty.webp", alt: "Example standard QR PDF for Diva Beauty Salon; not a buyer-specific QR", label: "Diva Beauty Salon" },
-  { src: "/product-offer/qr-pdf-examples/smilex-dental.webp", alt: "Example standard QR PDF for SmileX Dental Clinic; not a buyer-specific QR", label: "SmileX Dental Clinic" },
+const QR_PDF_EXAMPLES: GalleryExample[] = [
+  {
+    src: "/product-offer/qr-pdf-examples/icon-fitness-800.webp",
+    srcSet: "/product-offer/qr-pdf-examples/icon-fitness-400.webp 400w, /product-offer/qr-pdf-examples/icon-fitness-800.webp 800w, /product-offer/qr-pdf-examples/icon-fitness.webp 1200w",
+    sizes: "(min-width: 640px) 248px, 44vw",
+    alt: "Example standard QR PDF for ICON Fitness; not a buyer-specific QR",
+    label: "ICON Fitness",
+  },
+  {
+    src: "/product-offer/qr-pdf-examples/mirchi-masala-800.webp",
+    srcSet: "/product-offer/qr-pdf-examples/mirchi-masala-400.webp 400w, /product-offer/qr-pdf-examples/mirchi-masala-800.webp 800w, /product-offer/qr-pdf-examples/mirchi-masala.webp 1200w",
+    sizes: "(min-width: 640px) 248px, 44vw",
+    alt: "Example standard QR PDF for Mirchi Masala; not a buyer-specific QR",
+    label: "Mirchi Masala",
+  },
+  {
+    src: "/product-offer/qr-pdf-examples/diva-beauty-800.webp",
+    srcSet: "/product-offer/qr-pdf-examples/diva-beauty-400.webp 400w, /product-offer/qr-pdf-examples/diva-beauty-800.webp 800w, /product-offer/qr-pdf-examples/diva-beauty.webp 1200w",
+    sizes: "(min-width: 640px) 248px, 44vw",
+    alt: "Example standard QR PDF for Diva Beauty Salon; not a buyer-specific QR",
+    label: "Diva Beauty Salon",
+  },
+  {
+    src: "/product-offer/qr-pdf-examples/smilex-dental-800.webp",
+    srcSet: "/product-offer/qr-pdf-examples/smilex-dental-400.webp 400w, /product-offer/qr-pdf-examples/smilex-dental-800.webp 800w, /product-offer/qr-pdf-examples/smilex-dental.webp 1200w",
+    sizes: "(min-width: 640px) 248px, 44vw",
+    alt: "Example standard QR PDF for SmileX Dental Clinic; not a buyer-specific QR",
+    label: "SmileX Dental Clinic",
+  },
 ];
 
 const DEMO_URL = "https://5-star.ai/r/1CbS9esanN";
@@ -81,9 +130,11 @@ function ProductGallery({ productId }: { productId: ProductId }) {
               <div className="aspect-[4/5] bg-white p-2.5 sm:p-3">
                 <img
                   src={example.src}
+                  srcSet={example.srcSet}
+                  sizes={example.sizes}
                   alt={example.alt}
                   loading={index === 0 ? "eager" : "lazy"}
-                  fetchPriority={index === 0 ? "high" : "auto"}
+                  fetchPriority={index === 0 ? "high" : "low"}
                   decoding="async"
                   className="h-full w-full object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.12)]"
                 />
@@ -106,6 +157,8 @@ function ProductGallery({ productId }: { productId: ProductId }) {
       <div className="relative overflow-hidden rounded-[1.7rem] border border-card-border bg-[#e9e4d9] shadow-[0_24px_70px_-36px_hsl(var(--foreground)/0.36)]">
         <img
           src={active.src}
+          srcSet={active.srcSet}
+          sizes={active.sizes}
           alt={active.alt}
           loading="eager"
           fetchPriority="high"
@@ -175,9 +228,12 @@ function ProductGallery({ productId }: { productId: ProductId }) {
             data-testid={`button-gallery-thumb-${index}`}
           >
              <img
-               src={example.src}
+               src={example.thumbnailSrc ?? example.src}
+               srcSet={example.thumbnailSrcSet}
+               sizes={example.thumbnailSizes}
                alt=""
                loading="lazy"
+                fetchPriority="low"
                decoding="async"
                className={cn(
                  "w-full",

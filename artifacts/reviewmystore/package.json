@@ -11,6 +11,7 @@
     "verify:marketing": "node scripts/verify-marketing-build.mjs",
     "test:server": "node --test server.test.mjs",
     "test:marketing:slow-network": "pnpm run build && node scripts/marketing-slow-network-smoke.mjs",
+    "test:product-offer:slow-network": "pnpm run build && node scripts/product-offer-slow-network-smoke.mjs",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:browser:qr-review": "vitest run --config vitest.browser.config.ts src/pages/QrReviewJourney.browser.test.tsx"
