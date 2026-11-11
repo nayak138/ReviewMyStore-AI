@@ -282,7 +282,9 @@ test("authorization waits for capture, then repeated verification provisions exa
 });
 test("standard QR PDF is attached to the Razorpay-email order message and retries safely", async () => {
   const originalOrigin = process.env.PUBLIC_APP_ORIGIN;
+  const originalDevDomain = process.env.REPLIT_DEV_DOMAIN;
   process.env.PUBLIC_APP_ORIGIN = "https://5-star.ai";
+  process.env.REPLIT_DEV_DOMAIN = "reviewmystore-test.replit.dev";
   const deliveries: Array<{ payload: ProductOrderEmailPayload; key: string }> = [];
   const sender = async (
     payload: ProductOrderEmailPayload,
@@ -307,7 +309,8 @@ test("standard QR PDF is attached to the Razorpay-email order message and retrie
     assert.equal(saved.emailErrorCode, null);
     assert.equal(deliveries.length, 2);
     assert.equal(deliveries[0].payload.to, pdfPayment.email);
-    assert.match(deliveries[1].payload.text, /https:\/\/5-star\.ai\/review\//);
+    assert.match(deliveries[1].payload.text, /https:\/\/reviewmystore-test\.replit\.dev\/review\//);
+    assert.doesNotMatch(deliveries[1].payload.text, /https:\/\/5-star\.ai\/review\//);
     assert.match(deliveries[1].payload.text, /standard QR PDF.*attached/i);
     assert.match(deliveries[1].payload.html, /Open your campaign link/);
     assert.match(deliveries[1].payload.html, /Custom design is included only with the ₹1,799 NFC standee/);
@@ -326,6 +329,8 @@ test("standard QR PDF is attached to the Razorpay-email order message and retrie
   } finally {
     if (originalOrigin === undefined) delete process.env.PUBLIC_APP_ORIGIN;
     else process.env.PUBLIC_APP_ORIGIN = originalOrigin;
+    if (originalDevDomain === undefined) delete process.env.REPLIT_DEV_DOMAIN;
+    else process.env.REPLIT_DEV_DOMAIN = originalDevDomain;
   }
 });
 test("standee total and shipping persist; reconcile recovers a missed callback", async () => {

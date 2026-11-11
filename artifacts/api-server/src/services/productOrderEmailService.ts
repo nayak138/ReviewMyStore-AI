@@ -7,7 +7,7 @@ import {
   productOrdersTable,
   type ProductOrder,
 } from "@workspace/db";
-import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
+import { getProductOrderOrigin } from "../lib/publicAppOrigin";
 import { logger } from "../lib/logger";
 import { generateQrPdf } from "./qrService";
 
@@ -195,7 +195,7 @@ export async function sendProductOrderConfirmationEmail(
 
   let origin: string | undefined;
   try {
-    origin = getConfiguredPublicAppOrigin();
+    origin = getProductOrderOrigin();
   } catch {
     origin = undefined;
   }

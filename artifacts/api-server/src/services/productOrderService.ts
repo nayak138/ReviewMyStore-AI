@@ -11,7 +11,7 @@ import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { PRODUCTS, paymentMode, requireCheckout } from "./productCatalog";
 import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
-import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
+import { getProductOrderOrigin } from "../lib/publicAppOrigin";
 import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
 import { logger } from "../lib/logger";
 
@@ -183,7 +183,7 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     const existing = await razorpayRequest<{ items: RazorpayOrder[] }>(`orders?receipt=${encodeURIComponent(order.id)}&count=100`);
     const baseAmount = providerBaseAmount(order);
     const product = PRODUCTS[order.productId];
-    const origin = order.productId === "NFC_STANDEE" ? getConfiguredPublicAppOrigin() : undefined;
+    const origin = order.productId === "NFC_STANDEE" ? getProductOrderOrigin() : undefined;
     if (order.productId === "NFC_STANDEE" && !origin) {
       throw new PlatformBusinessError(503, "PUBLIC_ORIGIN_NOT_CONFIGURED", "The standee checkout is not ready. Please contact the team.");
     }
