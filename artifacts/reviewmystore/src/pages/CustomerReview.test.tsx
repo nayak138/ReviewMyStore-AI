@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   },
   googleReviewUrl: null as string | null,
   keywords: [] as Array<{ id: string; label: string; category: "PRODUCT_SERVICE" | "EXPERIENCE" }>,
+  generateRequest: vi.fn(),
 }));
 
 const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
@@ -61,11 +62,14 @@ vi.mock("@workspace/api-client-react", () => ({
       }) => void;
     };
   }) => ({
-    mutate: vi.fn(() => mutation.onSuccess({
-      reviewText: "A thoughtful, excellent visit.",
-      remainingGenerations: 2,
-      maxGenerations: 3,
-    })),
+    mutate: vi.fn((request) => {
+      mocks.generateRequest(request);
+      mutation.onSuccess({
+        reviewText: "A thoughtful, excellent visit.",
+        remainingGenerations: 2,
+        maxGenerations: 3,
+      });
+    }),
     isPending: false,
     isError: false,
   }),
@@ -80,6 +84,7 @@ afterEach(() => {
   mocks.business.whatsappNumber = null;
   mocks.googleReviewUrl = null;
   mocks.keywords = [];
+  mocks.generateRequest.mockClear();
   sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -114,6 +119,27 @@ describe("public customer review page", () => {
     expect(quality).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(quality);
     expect(quality).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps the review form focused on rating and keywords", () => {
+    mocks.keywords = [
+      { id: "00000000-0000-4000-8000-000000000001", label: "Good quality", category: "PRODUCT_SERVICE" },
+    ];
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+
+    expect(screen.getByRole("button", { name: "Good quality" })).toBeInTheDocument();
+    expect(screen.queryByText(/mention a team member, dish, or item/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Choose your review style")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Your name (optional)")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Occasion (optional)")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Instant Google Review" }));
+    const [request] = mocks.generateRequest.mock.calls[0] as [{ data: Record<string, unknown> }];
+    expect(request.data).toMatchObject({ rating: 5, tone: "WARM" });
+    expect(request.data).not.toHaveProperty("mentionDetail");
+    expect(request.data).not.toHaveProperty("customerName");
+    expect(request.data).not.toHaveProperty("occasion");
   });
 
   it("shows WhatsApp only for an international number with an explicit country code", () => {

@@ -52,12 +52,6 @@ const INSTAGRAM_ICON = `${socialAssetBase}/instagram.png`;
 const landingPageHref = import.meta.env.BASE_URL || "/";
 
 const LOW_RATING_THRESHOLD = 3; // ratings below this trigger the private-feedback modal
-const TONE_OPTIONS = [
-  { value: ReviewTone.ENTHUSIASTIC, key: "toneEnthusiastic" as const },
-  { value: ReviewTone.SHORT_DIRECT, key: "toneShort" as const },
-  { value: ReviewTone.DETAILED, key: "toneDetailed" as const },
-  { value: ReviewTone.WARM, key: "toneWarm" as const },
-];
 
 function publicReviewGenerationErrorMessage(error: unknown, fallback: string): string {
   const typedError = error as {
@@ -318,10 +312,6 @@ export default function CustomerReview() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [selectedKeywords, setSelectedKeywords] = useState<string[]>([]);
   const [customKeywordInput, setCustomKeywordInput] = useState("");
-  const [mentionDetail, setMentionDetail] = useState("");
-  const [tone, setTone] = useState<(typeof ReviewTone)[keyof typeof ReviewTone] | null>(null);
-  const [customerName, setCustomerName] = useState("");
-  const [occasion, setOccasion] = useState("");
   const [language, setLanguage] = useState<string | null>(null);
   const [languageTouched, setLanguageTouched] = useState(false);
   const [reviewText, setReviewText] = useState<string | null>(null);
@@ -415,11 +405,8 @@ export default function CustomerReview() {
           sessionId,
           keywords: selectedKeywords,
           rating,
-          tone: tone ?? ReviewTone.WARM,
+          tone: ReviewTone.WARM,
           language: effectiveLanguage as SupportedLanguage,
-          mentionDetail: mentionDetail.trim() || undefined,
-          customerName: customerName.trim() || undefined,
-          occasion: occasion.trim() || undefined,
         },
       },
       { onSuccess: () => setIsEditingKeywords(false) },
@@ -717,74 +704,6 @@ export default function CustomerReview() {
                     <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Step 2</p>
                     <h2 className="mb-4 font-display text-2xl font-semibold tracking-tight text-foreground">{strings.highlightsTitle}</h2>
                     <KeywordPicker {...pickerProps} />
-                    <div className="mt-5">
-                      <label htmlFor="mention-detail" className="mb-2 block text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                        {strings.mentionLabel}
-                      </label>
-                      <input
-                        id="mention-detail"
-                        type="text"
-                        value={mentionDetail}
-                        onChange={(event) => setMentionDetail(event.target.value)}
-                        placeholder={strings.mentionPlaceholder}
-                        maxLength={60}
-                        className="w-full rounded-xl border border-input bg-background/70 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mb-6 border-t border-border pt-6">
-                    <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Step 3</p>
-                    <h2 className="mb-4 font-display text-2xl font-semibold tracking-tight text-foreground">{strings.toneTitle}</h2>
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                      {TONE_OPTIONS.map((option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          aria-pressed={tone === option.value}
-                          onClick={() => setTone(option.value)}
-                          className={cn(
-                            "rounded-xl border px-3.5 py-3 text-left text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                            tone === option.value
-                              ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                              : "border-border bg-background/70 text-foreground hover:-translate-y-0.5 hover:border-primary/50 hover:bg-accent",
-                          )}
-                        >
-                          {strings[option.key]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mb-6 grid gap-3 border-t border-border pt-6 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="customer-review-name" className="sr-only">
-                        {strings.namePlaceholder}
-                      </label>
-                      <input
-                        id="customer-review-name"
-                        type="text"
-                        value={customerName}
-                        onChange={(event) => setCustomerName(event.target.value)}
-                        placeholder={strings.namePlaceholder}
-                        maxLength={60}
-                        className="w-full rounded-xl border border-input bg-background/70 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="customer-review-occasion" className="sr-only">
-                        {strings.occasionPlaceholder}
-                      </label>
-                      <input
-                        id="customer-review-occasion"
-                        type="text"
-                        value={occasion}
-                        onChange={(event) => setOccasion(event.target.value)}
-                        placeholder={strings.occasionPlaceholder}
-                        maxLength={60}
-                        className="w-full rounded-xl border border-input bg-background/70 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      />
-                    </div>
                   </div>
                 </>
               )}
