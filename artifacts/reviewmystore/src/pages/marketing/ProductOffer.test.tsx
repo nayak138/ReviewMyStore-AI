@@ -45,9 +45,17 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
     const features = screen.getByTestId("features-checklist");
 
-    expect(features.querySelectorAll("li")).toHaveLength(8);
-    expect(screen.getByText("Private Feedback Management")).toBeInTheDocument();
-    expect(screen.getByText("Standard QR PDF included with NFC standee")).toBeInTheDocument();
+    expect(features.querySelectorAll("li")).toHaveLength(6);
+    expect(Array.from(features.querySelectorAll("li"), (item) => item.textContent?.trim())).toEqual([
+      "Digital Business Card",
+      "Unlimited AI Google Reviews",
+      "Negative Review Blocker",
+      "One-Time Payment",
+      "Lifetime WhatsApp Support",
+      "SEO Keywords",
+    ]);
+    expect(features.querySelectorAll("svg")).toHaveLength(6);
+    expect(screen.queryByText("Google rankings and review outcomes are not guaranteed.")).not.toBeInTheDocument();
     expect(screen.queryByText("Your QR, made with you.")).not.toBeInTheDocument();
     expect(screen.queryByText("QR Code PDF ₹999")).not.toBeInTheDocument();
   });

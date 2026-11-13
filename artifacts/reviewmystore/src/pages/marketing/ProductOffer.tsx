@@ -33,14 +33,12 @@ class IslandBoundary extends Component<{ onError: () => void; children: ReactNod
 }
 
 const FEATURES = [
-  "Digital business card",
-  "Unlimited AI-assisted Google review drafts",
-  "Private Feedback Management",
-  "One-time payment",
-  "Lifetime hosting and customer support",
-  "SEO keywords",
-  "Google Search visibility support",
-  "Standard QR PDF included with NFC standee",
+  "Digital Business Card",
+  "Unlimited AI Google Reviews",
+  "Negative Review Blocker",
+  "One-Time Payment",
+  "Lifetime WhatsApp Support",
+  "SEO Keywords",
 ];
 
 type GalleryExample = {
@@ -416,7 +414,6 @@ export default function ProductOffer() {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-muted-foreground">Google rankings and review outcomes are not guaranteed.</p>
       </section>
       {island}
     </MarketingLayout>
