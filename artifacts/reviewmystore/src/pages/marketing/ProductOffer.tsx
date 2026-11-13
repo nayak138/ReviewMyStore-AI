@@ -67,9 +67,9 @@ function standeeExample(name: string, alt: string, label: string): GalleryExampl
 
 const STANDEE_EXAMPLES: GalleryExample[] = [
   standeeExample("mirchi-masala", "Illustrative NFC standee for an Indian restaurant", "Restaurant"),
-  standeeExample("blush-glow", "Illustrative NFC standee for a beauty salon", "Beauty salon"),
-  standeeExample("brightsmile", "Illustrative NFC standee for a dental practice", "Dental practice"),
-  standeeExample("fitzone", "Illustrative NFC standee for a fitness business", "Fitness studio"),
+  standeeExample("blush-glow", "Illustrative NFC standee for a beauty salon", "Beauty Salon"),
+  standeeExample("brightsmile", "Illustrative NFC standee for a dental practice", "Dental Practice"),
+  standeeExample("fitzone", "Illustrative NFC standee for a fitness business", "Fitness Studio"),
 ];
 
 const QR_PDF_EXAMPLES: GalleryExample[] = [
@@ -77,6 +77,9 @@ const QR_PDF_EXAMPLES: GalleryExample[] = [
     src: "/product-offer/qr-pdf-examples/icon-fitness-800.webp",
     srcSet: "/product-offer/qr-pdf-examples/icon-fitness-400.webp 400w, /product-offer/qr-pdf-examples/icon-fitness-800.webp 800w, /product-offer/qr-pdf-examples/icon-fitness.webp 1200w",
     sizes: "(min-width: 640px) 248px, 44vw",
+    thumbnailSrc: "/product-offer/qr-pdf-examples/icon-fitness-400.webp",
+    thumbnailSrcSet: "/product-offer/qr-pdf-examples/icon-fitness-400.webp 400w, /product-offer/qr-pdf-examples/icon-fitness-800.webp 800w",
+    thumbnailSizes: "(min-width: 640px) 118px, 22vw",
     alt: "Example standard QR PDF for ICON Fitness; not a buyer-specific QR",
     label: "ICON Fitness",
   },
@@ -84,6 +87,9 @@ const QR_PDF_EXAMPLES: GalleryExample[] = [
     src: "/product-offer/qr-pdf-examples/mirchi-masala-800.webp",
     srcSet: "/product-offer/qr-pdf-examples/mirchi-masala-400.webp 400w, /product-offer/qr-pdf-examples/mirchi-masala-800.webp 800w, /product-offer/qr-pdf-examples/mirchi-masala.webp 1200w",
     sizes: "(min-width: 640px) 248px, 44vw",
+    thumbnailSrc: "/product-offer/qr-pdf-examples/mirchi-masala-400.webp",
+    thumbnailSrcSet: "/product-offer/qr-pdf-examples/mirchi-masala-400.webp 400w, /product-offer/qr-pdf-examples/mirchi-masala-800.webp 800w",
+    thumbnailSizes: "(min-width: 640px) 118px, 22vw",
     alt: "Example standard QR PDF for Mirchi Masala; not a buyer-specific QR",
     label: "Mirchi Masala",
   },
@@ -91,6 +97,9 @@ const QR_PDF_EXAMPLES: GalleryExample[] = [
     src: "/product-offer/qr-pdf-examples/diva-beauty-800.webp",
     srcSet: "/product-offer/qr-pdf-examples/diva-beauty-400.webp 400w, /product-offer/qr-pdf-examples/diva-beauty-800.webp 800w, /product-offer/qr-pdf-examples/diva-beauty.webp 1200w",
     sizes: "(min-width: 640px) 248px, 44vw",
+    thumbnailSrc: "/product-offer/qr-pdf-examples/diva-beauty-400.webp",
+    thumbnailSrcSet: "/product-offer/qr-pdf-examples/diva-beauty-400.webp 400w, /product-offer/qr-pdf-examples/diva-beauty-800.webp 800w",
+    thumbnailSizes: "(min-width: 640px) 118px, 22vw",
     alt: "Example standard QR PDF for Diva Beauty Salon; not a buyer-specific QR",
     label: "Diva Beauty Salon",
   },
@@ -98,6 +107,9 @@ const QR_PDF_EXAMPLES: GalleryExample[] = [
     src: "/product-offer/qr-pdf-examples/smilex-dental-800.webp",
     srcSet: "/product-offer/qr-pdf-examples/smilex-dental-400.webp 400w, /product-offer/qr-pdf-examples/smilex-dental-800.webp 800w, /product-offer/qr-pdf-examples/smilex-dental.webp 1200w",
     sizes: "(min-width: 640px) 248px, 44vw",
+    thumbnailSrc: "/product-offer/qr-pdf-examples/smilex-dental-400.webp",
+    thumbnailSrcSet: "/product-offer/qr-pdf-examples/smilex-dental-400.webp 400w, /product-offer/qr-pdf-examples/smilex-dental-800.webp 800w",
+    thumbnailSizes: "(min-width: 640px) 118px, 22vw",
     alt: "Example standard QR PDF for SmileX Dental Clinic; not a buyer-specific QR",
     label: "SmileX Dental Clinic",
   },
@@ -113,38 +125,6 @@ function ProductGallery({ productId }: { productId: ProductId }) {
   const active = examples[activeIndex];
   const go = (direction: number) => setActiveIndex((index) => (index + direction + examples.length) % examples.length);
   useEffect(() => setActiveIndex(0), [productId]);
-
-  if (isPdf) {
-    return (
-      <div className="mx-auto w-[92%] max-w-[32rem]" data-testid="gallery-product">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4" data-testid="qr-pdf-product-grid">
-          {QR_PDF_EXAMPLES.map((example, index) => (
-            <article
-              key={example.label}
-              className="overflow-hidden rounded-2xl border border-card-border bg-card shadow-sm"
-              data-testid={`qr-pdf-product-card-${index}`}
-            >
-              <div className="aspect-[4/5] bg-white p-2.5 sm:p-3">
-                <img
-                  src={example.src}
-                  srcSet={example.srcSet}
-                  sizes={example.sizes}
-                  alt={example.alt}
-                  loading={index === 0 ? "eager" : "lazy"}
-                  fetchPriority={index === 0 ? "high" : "low"}
-                  decoding="async"
-                  className="h-full w-full object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.12)]"
-                />
-              </div>
-              <p className="truncate border-t border-card-border px-3 py-2 text-center text-xs font-semibold text-foreground sm:text-sm">
-                {example.label}
-              </p>
-            </article>
-          ))}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="mx-auto w-[92%] max-w-[32rem]" data-testid="gallery-product">
@@ -182,7 +162,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
             <button
               type="button"
               onClick={() => go(-1)}
-              aria-label="Previous standee example"
+              aria-label={`Previous ${isPdf ? "QR PDF" : "standee"} example`}
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2",
                 isPdf
@@ -196,7 +176,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
             <button
               type="button"
               onClick={() => go(1)}
-              aria-label="Next standee example"
+              aria-label={`Next ${isPdf ? "QR PDF" : "standee"} example`}
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2",
                 isPdf
@@ -210,13 +190,13 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           </div>
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="Choose a standee example">
+      <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label={`Choose a ${isPdf ? "QR PDF" : "standee"} example`}>
         {examples.map((example, index) => (
           <button
             key={example.label}
             type="button"
             onClick={() => setActiveIndex(index)}
-            aria-label={`Show ${example.label} standee example`}
+            aria-label={`Show ${example.label} ${isPdf ? "QR PDF" : "standee"} example`}
             aria-pressed={index === activeIndex}
             className={cn("overflow-hidden rounded-xl border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", index === activeIndex ? "border-primary" : "border-transparent opacity-75 hover:opacity-100")}
             data-testid={`button-gallery-thumb-${index}`}
@@ -373,7 +353,7 @@ export default function ProductOffer() {
               type="button"
               onClick={openCheckout}
               disabled={!checkoutReady}
-              className="mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-base font-bold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-success px-6 py-3.5 text-base font-bold text-success-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               data-testid="button-buy-now"
             >
               {buyLabel.startsWith("Loading") && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

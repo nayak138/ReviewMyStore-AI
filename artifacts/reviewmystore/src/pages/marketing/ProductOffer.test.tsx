@@ -81,23 +81,22 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveClass("text-lg", "font-extrabold");
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
+    expect(screen.getByTestId("button-buy-now")).toHaveClass("bg-success", "text-success-foreground");
   });
 
-  it("shows the QR-only product examples without the explanatory commentary", () => {
+  it("shows QR PDF examples in the carousel with title-cased business names", async () => {
     render(<ProductOffer />);
-    expect(screen.getByTestId("qr-pdf-product-grid")).toHaveClass("grid-cols-2");
-    expect(screen.getByTestId("qr-pdf-product-grid").querySelectorAll("article")).toHaveLength(4);
-    expect(screen.getByTestId("qr-pdf-product-card-0")).toHaveTextContent("ICON Fitness");
-    const firstQrImage = screen.getByTestId("qr-pdf-product-card-0").querySelector("img");
+    const firstQrImage = screen.getByTestId("img-gallery-0");
     expect(firstQrImage).toHaveClass("object-contain");
     expect(firstQrImage).toHaveAttribute("src", "/product-offer/qr-pdf-examples/icon-fitness-800.webp");
     expect(firstQrImage).toHaveAttribute(
       "srcset",
       "/product-offer/qr-pdf-examples/icon-fitness-400.webp 400w, /product-offer/qr-pdf-examples/icon-fitness-800.webp 800w, /product-offer/qr-pdf-examples/icon-fitness.webp 1200w",
     );
-    expect(screen.getByTestId("qr-pdf-product-card-1")).toHaveTextContent("Mirchi Masala");
-    expect(screen.getByTestId("qr-pdf-product-card-2")).toHaveTextContent("Diva Beauty Salon");
-    expect(screen.getByTestId("qr-pdf-product-card-3")).toHaveTextContent("SmileX Dental Clinic");
+    expect(screen.getByRole("group", { name: "Choose a QR PDF example" }).querySelectorAll("button")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Show Diva Beauty Salon QR PDF example" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next QR PDF example" }));
+    expect(screen.getByTestId("img-gallery-1")).toHaveAttribute("alt", expect.stringContaining("Mirchi Masala"));
     expect(screen.queryByTestId("text-gallery-note")).not.toBeInTheDocument();
     expect(screen.queryByTestId("text-product-delivery-copy")).not.toBeInTheDocument();
     expect(screen.queryByText(/secure payment|shipping is shown at checkout|no refund after order confirmation/i)).not.toBeInTheDocument();
@@ -124,6 +123,7 @@ describe("product-offer funnel analytics", () => {
     ]);
     expect(screen.getByTestId("button-gallery-previous")).toBeInTheDocument();
     expect(screen.getByTestId("button-gallery-next")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show Beauty Salon standee example" })).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("button-gallery-next"));
     expect(screen.getByTestId("img-gallery-1")).toHaveAttribute("alt", "Illustrative NFC standee for a beauty salon");
     expect(screen.queryByTestId("text-gallery-note")).not.toBeInTheDocument();
