@@ -65,6 +65,7 @@ describe("product-offer funnel analytics", () => {
 
     const orderedBlocks = [
       screen.getByTestId("gallery-product"),
+      screen.getByTestId("selected-product-name"),
       screen.getByTestId("product-quick-links"),
       screen.getByTestId("product-choice-group"),
       screen.getByTestId("button-buy-now"),
@@ -76,6 +77,9 @@ describe("product-offer funnel analytics", () => {
 
     expect(screen.getByTestId("product-quick-links")).toHaveClass("grid-cols-2");
     expect(screen.getByTestId("product-choice-group")).toHaveClass("grid-cols-2");
+    expect(screen.getByTestId("selected-product-name")).toHaveTextContent(
+      "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)",
+    );
     expect(screen.getByTestId("link-review-demo")).toHaveTextContent("Review Demo");
     expect(screen.getByTestId("link-whatsapp-support")).toHaveTextContent("WhatsApp Support");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
@@ -107,6 +111,9 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
 
+    expect(screen.getByTestId("selected-product-name")).toHaveTextContent(
+      "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee",
+    );
     const mainImage = screen.getByTestId("img-gallery-0");
     expect(mainImage).toHaveAttribute("alt", "Illustrative NFC standee for an Indian restaurant");
     expect(mainImage).toHaveAttribute("src", "/product-offer/standee-examples/mirchi-masala-720.webp");

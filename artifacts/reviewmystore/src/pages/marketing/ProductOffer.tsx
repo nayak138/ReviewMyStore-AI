@@ -316,6 +316,14 @@ export default function ProductOffer() {
             <p className="mt-3 hidden max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-4 sm:text-base lg:block">
               Choose the standard QR PDF for ₹999, or get the same personalized PDF with an NFC standee for ₹1,799.
             </p>
+            <h2
+              className="mx-auto mt-3 max-w-2xl text-center font-display text-lg font-semibold leading-snug text-foreground text-balance sm:mt-4 sm:text-xl lg:mx-0 lg:mt-5 lg:text-left xl:text-2xl"
+              data-testid="selected-product-name"
+            >
+              {productId === "QR_PDF"
+                ? "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)"
+                : "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee"}
+            </h2>
           </div>
           <div className="order-3 grid grid-cols-2 gap-2 lg:col-start-2 lg:row-start-2" data-testid="product-quick-links">
             <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-review-demo">
