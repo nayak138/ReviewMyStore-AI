@@ -79,7 +79,7 @@ describe("product-offer funnel analytics", () => {
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
   });
 
-  it("shows the QR-only examples and explains that both products include the standard PDF", () => {
+  it("shows the QR-only product examples without the explanatory commentary", () => {
     render(<ProductOffer />);
     expect(screen.getByTestId("qr-pdf-product-grid")).toHaveClass("grid-cols-2");
     expect(screen.getByTestId("qr-pdf-product-grid").querySelectorAll("article")).toHaveLength(4);
@@ -94,12 +94,13 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("qr-pdf-product-card-1")).toHaveTextContent("Mirchi Masala");
     expect(screen.getByTestId("qr-pdf-product-card-2")).toHaveTextContent("Diva Beauty Salon");
     expect(screen.getByTestId("qr-pdf-product-card-3")).toHaveTextContent("SmileX Dental Clinic");
-    expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("Both products include the same standard QR PDF");
-    expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("Automatically generated standard-layout PDF");
+    expect(screen.queryByTestId("text-gallery-note")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("text-product-delivery-copy")).not.toBeInTheDocument();
+    expect(screen.queryByText(/secure payment|shipping is shown at checkout|no refund after order confirmation/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/custom design|custom QR artwork/i)).not.toBeInTheDocument();
   });
 
-  it("switches to standee examples and explains the included standard PDF", async () => {
+  it("switches to standee examples without adding explanatory commentary", async () => {
     render(<ProductOffer />);
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
 
@@ -121,8 +122,8 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("button-gallery-next")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("button-gallery-next"));
     expect(screen.getByTestId("img-gallery-1")).toHaveAttribute("alt", "Illustrative NFC standee for a beauty salon");
-    expect(screen.getByTestId("text-gallery-note")).toHaveTextContent("same standard QR PDF personalized with your business name");
-    expect(screen.getByTestId("text-product-delivery-copy")).toHaveTextContent("NFC standee plus the same automatically generated");
+    expect(screen.queryByTestId("text-gallery-note")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("text-product-delivery-copy")).not.toBeInTheDocument();
     expect(screen.queryByText(/custom design|custom QR artwork/i)).not.toBeInTheDocument();
   });
 

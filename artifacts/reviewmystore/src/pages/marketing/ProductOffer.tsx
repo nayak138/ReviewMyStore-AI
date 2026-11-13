@@ -9,7 +9,6 @@ import {
   MessageSquareLock,
   Nfc,
   QrCode,
-  ShieldCheck,
 } from "lucide-react";
 import { MarketingLayout } from "./layout";
 import { usePageMeta } from "./use-page-meta";
@@ -143,9 +142,6 @@ function ProductGallery({ productId }: { productId: ProductId }) {
             </article>
           ))}
         </div>
-        <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-gallery-note">
-           Examples only. Both products include the same standard QR PDF with your business name and review link. The ₹1,799 order also includes the NFC standee.
-        </p>
       </div>
     );
   }
@@ -241,11 +237,6 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           </button>
         ))}
       </div>
-      <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-gallery-note">
-        {isPdf
-          ? "Examples only. Both products include the same standard QR PDF with your business name and review link. The ₹1,799 order also includes the NFC standee."
-          : "Illustrative standee examples. The ₹1,799 order includes an NFC standee and the same standard QR PDF personalized with your business name and review link."}
-      </p>
     </div>
   );
 }
@@ -376,11 +367,6 @@ export default function ProductOffer() {
                 );
               })}
             </div>
-            <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground" data-testid="text-product-delivery-copy">
-              {productId === "QR_PDF"
-                ? "Automatically generated standard-layout PDF, personalized with your business name and review link."
-                : "NFC standee plus the same automatically generated, personalized standard QR PDF."}
-            </p>
             <button
               type="button"
               onClick={openCheckout}
@@ -394,10 +380,6 @@ export default function ProductOffer() {
             </button>
             {catalog && !checkoutReady && <p className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="text-unavailable">{catalog.message}</p>}
             {retryPanel}
-            <div className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-              <p>Secure payment. Shipping is shown at checkout. No refund after order confirmation, subject to applicable law.</p>
-            </div>
           </div>
         </div>
       </section>
