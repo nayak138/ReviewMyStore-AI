@@ -8,12 +8,12 @@ import { CreateProductOrderBody, type ProductOrderInput, type ProductPaymentInpu
 import { normalizeBusinessUrls } from "./businessUrlValidation";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
-import { paymentMode, requireCheckout } from "./productCatalog";
+import { paymentMode, productOffer, requireCheckout } from "./productCatalog";
 import {
   getProductPrice, isMagicCheckoutOrder, isSave200Order, originalOrderTotal,
   MAGIC_CHECKOUT_TERMS_VERSION, SAVE200_TERMS_VERSION, SAVE200_AFFORDABILITY_TERMS_VERSION,
-  isRazorpayAffordabilityOrder, RAZORPAY_AFFORDABILITY_OFFER,
-  productPriceRevisionEnabled,
+  TEST_AFFORDABILITY_TERMS_VERSION, getRazorpayAffordabilityOfferId,
+  isRazorpayAffordabilityOrder, productPriceRevisionEnabled,
 } from "./productOfferPricing";
 import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
 import { getRazorpayCredentials } from "./razorpayConfig";
@@ -153,6 +153,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
       throw new PlatformBusinessError(409, "BUSINESS_REQUIRES_REVIEW", "This business needs a team check before purchase. Please request a call.");
     }
     const promotionPricing = productPriceRevisionEnabled();
+    const offerConfig = productOffer();
     const product = getProductPrice(input.productId, promotionPricing);
     const inserted = await db.insert(productOrdersTable).values({
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
@@ -160,7 +161,8 @@ export async function createProductOrder(raw: ProductOrderInput) {
       mode, buyerEmail: null, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
       termsVersion: promotionPricing
-        ? mode === "LIVE" ? SAVE200_AFFORDABILITY_TERMS_VERSION : SAVE200_TERMS_VERSION
+        ? mode === "LIVE" ? SAVE200_AFFORDABILITY_TERMS_VERSION
+          : offerConfig.affordabilityOffer ? TEST_AFFORDABILITY_TERMS_VERSION : SAVE200_TERMS_VERSION
         : input.productId === "NFC_STANDEE"
           ? MAGIC_CHECKOUT_TERMS_VERSION
           : "qr-offer-2026-11-india-7-10-days-no-email-v2",
@@ -192,6 +194,7 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     const baseAmount = providerBaseAmount(order);
     const product = getProductPrice(order.productId, isSave200Order(order));
     const origin = order.productId === "NFC_STANDEE" ? getProductOrderOrigin() : undefined;
+    const nativeOfferId = getRazorpayAffordabilityOfferId(order);
     if (order.productId === "NFC_STANDEE" && !origin) {
       throw new PlatformBusinessError(503, "PUBLIC_ORIGIN_NOT_CONFIGURED", "The standee checkout is not ready. Please contact the team.");
     }
@@ -199,7 +202,7 @@ async function ensureRazorpayOrder(order: ProductOrder) {
       await razorpayRequest<RazorpayOrder>("orders", {
         amount: baseAmount, currency: order.currency, receipt: order.id, partial_payment: false,
         notes: { product: order.productId, local_order: order.id },
-        ...(isRazorpayAffordabilityOrder(order) ? { offers: [RAZORPAY_AFFORDABILITY_OFFER.offerId] } : {}),
+        ...(nativeOfferId ? { offers: [nativeOfferId] } : {}),
         ...(isMagicCheckoutOrder(order) ? {
           line_items_total: baseAmount,
           line_items: [{
@@ -218,9 +221,9 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     if (!/^order_[A-Za-z0-9]+$/.test(remote.id) || remote.amount !== baseAmount || remote.currency !== order.currency || remote.receipt !== order.id) {
       throw new PlatformBusinessError(502, "PAYMENT_ORDER_MISMATCH", "The payment order could not be confirmed. Contact the team.");
     }
-    if (isRazorpayAffordabilityOrder(order) &&
-      !remote.offers?.includes(RAZORPAY_AFFORDABILITY_OFFER.offerId) &&
-      remote.offer_id !== RAZORPAY_AFFORDABILITY_OFFER.offerId) {
+    if (nativeOfferId &&
+      !remote.offers?.includes(nativeOfferId) &&
+      remote.offer_id !== nativeOfferId) {
       throw new PlatformBusinessError(502, "PAYMENT_OFFER_MISMATCH", "The Razorpay offer could not be confirmed. Please contact the team.");
     }
     const [saved] = await db.update(productOrdersTable).set({ razorpayOrderId: remote.id, leaseUntil: null, issue: null, updatedAt: new Date() })

@@ -26,11 +26,14 @@ import {
 import { sendProductOrderConfirmationEmail, type ProductOrderEmailPayload } from "./productOrderEmailService";
 import { productOffer } from "./productCatalog";
 import { validSignature } from "./razorpayService";
-import { RAZORPAY_AFFORDABILITY_OFFER, SAVE200_AFFORDABILITY_TERMS_VERSION } from "./productOfferPricing";
 
 const run = randomUUID();
 // Synthetic credentials exclusively inside this test process.
 process.env.NODE_ENV = "test";
+// Product-offer tests opt into pricing/offer flags explicitly below. Keep
+// development preview configuration from changing their historical defaults.
+delete process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
+delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
 process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
 process.env.RAZORPAY_KEY_SECRET = "fixture-api-secret";
 process.env.RAZORPAY_WEBHOOK_SECRET = "fixture-webhook-secret";
@@ -238,6 +241,12 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
   assert.deepEqual(promotionalOffer.products.map(p => p.total), [99900, 209900]);
   assert.equal(promotionalOffer.promotion?.code, "SAVE200");
   assert.equal(promotionalOffer.affordabilityOffer, null, "never send a live offer ID to test checkout");
+  const sandboxOffer = productOffer({
+    ...isolatedTestEnv, RAZORPAY_PRODUCT_PROMOTIONS_ENABLED: "true",
+    RAZORPAY_TEST_AFFORDABILITY_OFFER_ID: "offer_testfixture",
+  });
+  assert.equal(sandboxOffer.affordabilityOffer?.offerId, "offer_testfixture");
+  assert.equal(sandboxOffer.razorpayKeyId, "rzp_test_isolated");
   const nativeOffer = productOffer({
     ...developmentLiveEnv, NODE_ENV: "production", RAZORPAY_CHECKOUT_ENABLED: "true",
     RAZORPAY_PRODUCT_PROMOTIONS_ENABLED: "true",
@@ -734,24 +743,20 @@ test("SAVE200 is returned only for an eligible Magic order and validates the red
 
 test("native offer orders pass the offer to Razorpay and fulfil both products at the exact stacked total", async () => {
   const oldFlag = process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
+  const oldTestOfferId = process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
   process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = "true";
+  process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_testfixture";
   try {
     for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
       const data = input(productId, false);
-      const pending = await create(data);
-      // Exercise the LIVE offer's snapshot against the synthetic provider only.
-      // Real TEST checkout must never receive a LIVE offer ID.
-      orders.delete(pending.razorpayOrderId);
-      await db.update(productOrdersTable).set({
-        razorpayOrderId: null, termsVersion: SAVE200_AFFORDABILITY_TERMS_VERSION,
-      }).where(eq(productOrdersTable.id, pending.order.id));
       const checkout = await create(data);
       const remote = orders.get(checkout.razorpayOrderId)!;
-      assert.deepEqual(remote.offers, [RAZORPAY_AFFORDABILITY_OFFER.offerId]);
+      assert.equal(checkout.order.amount, productId === "QR_PDF" ? 99900 : 209900);
+      assert.deepEqual(remote.offers, ["offer_testfixture"]);
       const payment = makePayment(checkout);
       payment.amount = checkout.order.amount - 30000;
       payments.set(payment.id, {
-        ...payment, offers: { count: 1, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
+        ...payment, offers: { count: 1, items: [{ id: "offer_testfixture" }] },
       });
       const paidOrder = orders.get(checkout.razorpayOrderId)!;
       orders.set(paidOrder.id, {
@@ -772,5 +777,7 @@ test("native offer orders pass the offer to Razorpay and fulfil both products at
   } finally {
     if (oldFlag === undefined) delete process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
     else process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = oldFlag;
+    if (oldTestOfferId === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
+    else process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = oldTestOfferId;
   }
 });

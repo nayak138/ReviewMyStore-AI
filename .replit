@@ -31,6 +31,10 @@ VITE_SITE_URL = "https://5-star.ai"
 RAZORPAY_CHECKOUT_ENABLED = "true"
 RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = "true"
 
+[userenv.development]
+RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = "true"
+RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_TzqD938BC1n74A"
+
 [objectStorage]
 defaultBucketID = "replit-objstore-080439cc-c0ba-4318-831d-1f07982e68b1"
 

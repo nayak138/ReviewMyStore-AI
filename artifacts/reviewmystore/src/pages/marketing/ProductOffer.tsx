@@ -382,7 +382,7 @@ export default function ProductOffer() {
                 <span className="text-xs text-muted-foreground">Apply in Razorpay Checkout by 15 Jan 2027</span>
               </div>
             )}
-            {nativeOffer && catalog?.razorpayKeyId && catalog.mode === "LIVE" && (
+            {nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") && (
               <div className="mt-3 space-y-2 rounded-md border border-primary/20 bg-surface-tint px-3 py-3" data-testid="banner-razorpay-offer">
                 <p className="text-sm font-bold text-foreground">
                   Extra {formatInr(nativeOffer.discountAmount)} off with the Razorpay offer

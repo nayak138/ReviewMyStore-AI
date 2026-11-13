@@ -14,10 +14,26 @@ export const SAVE200_TERMS_VERSION = "qr-offer-2026-11-save200-v1";
 export const MAGIC_CHECKOUT_TERMS_VERSION = "qr-offer-2026-11-magic-v1";
 /** Orders under this version also carry the configured Razorpay ₹100 offer. */
 export const SAVE200_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-save200-affordability-v1";
+/** Separate order snapshot for the sandbox account's separately-created offer. */
+export const TEST_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-test-save200-affordability-v1";
 export const RAZORPAY_AFFORDABILITY_OFFER = {
   offerId: "offer_TzpGGJk9UroV6x",
   discountAmount: 10_000,
 } as const;
+
+export function getRazorpayAffordabilityOfferId(
+  order: { termsVersion: string; mode?: string },
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  if (order.termsVersion === SAVE200_AFFORDABILITY_TERMS_VERSION && order.mode === "LIVE") {
+    return RAZORPAY_AFFORDABILITY_OFFER.offerId;
+  }
+  if (order.termsVersion === TEST_AFFORDABILITY_TERMS_VERSION && order.mode === "TEST") {
+    const testId = env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID?.trim();
+    return testId && /^offer_[A-Za-z0-9]+$/.test(testId) ? testId : null;
+  }
+  return null;
+}
 
 const STANDARD_PRODUCTS = {
   QR_PDF: { id: "QR_PDF", name: "5-STAR.AI Standard Google Reviews QR PDF", price: 99_900, shipping: 0, total: 99_900 },
@@ -56,11 +72,12 @@ export function originalOrderTotal(order: {
 
 export function isSave200Order(order: { termsVersion: string }) {
   return order.termsVersion === SAVE200_TERMS_VERSION ||
-    order.termsVersion === SAVE200_AFFORDABILITY_TERMS_VERSION;
+    order.termsVersion === SAVE200_AFFORDABILITY_TERMS_VERSION ||
+    order.termsVersion === TEST_AFFORDABILITY_TERMS_VERSION;
 }
 
-export function isRazorpayAffordabilityOrder(order: { termsVersion: string }) {
-  return order.termsVersion === SAVE200_AFFORDABILITY_TERMS_VERSION;
+export function isRazorpayAffordabilityOrder(order: { termsVersion: string; mode?: string }) {
+  return getRazorpayAffordabilityOfferId(order) !== null;
 }
 
 export function isMagicCheckoutOrder(order: { productId: ProductId; termsVersion: string }) {

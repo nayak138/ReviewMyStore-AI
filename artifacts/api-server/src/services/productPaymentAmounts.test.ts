@@ -12,7 +12,7 @@ function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
   const shippingAmount = productId === "QR_PDF" ? 0 : 10000;
   const order = {
     id: "local-order", productId, amount, shippingAmount,
-    termsVersion: SAVE200_AFFORDABILITY_TERMS_VERSION, currency: "INR",
+    termsVersion: SAVE200_AFFORDABILITY_TERMS_VERSION, currency: "INR", mode: "LIVE" as const,
   };
   const remote: RazorpayOrder = {
     id: "order_fixture", amount: amount - 20000, currency: "INR", receipt: order.id,

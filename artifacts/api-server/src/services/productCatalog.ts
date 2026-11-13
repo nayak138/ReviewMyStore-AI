@@ -1,7 +1,8 @@
 import { PlatformBusinessError } from "./platformBusinessAccess";
 import { configuredPaymentMode, getRazorpayCredentials } from "./razorpayConfig";
 import {
-  getProductPrice, productPromotionEnabled, productPriceRevisionEnabled, RAZORPAY_AFFORDABILITY_OFFER, SAVE200,
+  getProductPrice, getRazorpayAffordabilityOfferId, productPromotionEnabled, productPriceRevisionEnabled,
+  RAZORPAY_AFFORDABILITY_OFFER, SAVE200, TEST_AFFORDABILITY_TERMS_VERSION,
 } from "./productOfferPricing";
 
 export const PRODUCTS = {
@@ -17,12 +18,16 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
   const mode = paymentMode(env);
   const promotionEnabled = productPromotionEnabled(env);
   const revisedPricing = productPriceRevisionEnabled(env);
-  const razorpayKeyId = getRazorpayCredentials(env)?.keyId ?? null;
+  const credentials = getRazorpayCredentials(env);
+  const razorpayKeyId = credentials?.keyId ?? null;
   // Test credentials must never turn a published storefront into fake sales.
   // Live enablement is a separate, explicit launch action.
   const checkoutEnabled = mode === "TEST"
     ? env.NODE_ENV !== "production"
     : mode === "LIVE" && env.RAZORPAY_CHECKOUT_ENABLED === "true";
+  const testOfferId = mode === "TEST"
+    ? getRazorpayAffordabilityOfferId({ termsVersion: TEST_AFFORDABILITY_TERMS_VERSION, mode }, env)
+    : null;
   return {
     products: [
       getProductPrice("QR_PDF", revisedPricing),
@@ -39,9 +44,13 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
       expiresAt: SAVE200.expiresAtIso,
     } : null,
     razorpayKeyId,
-    affordabilityOffer: mode === "LIVE" && checkoutEnabled && revisedPricing
-      ? RAZORPAY_AFFORDABILITY_OFFER
-      : null,
+    affordabilityOffer: !checkoutEnabled || !revisedPricing || !credentials
+      ? null
+      : mode === "LIVE"
+        ? RAZORPAY_AFFORDABILITY_OFFER
+        : testOfferId
+          ? { offerId: testOfferId, discountAmount: RAZORPAY_AFFORDABILITY_OFFER.discountAmount }
+          : null,
   };
 }
 

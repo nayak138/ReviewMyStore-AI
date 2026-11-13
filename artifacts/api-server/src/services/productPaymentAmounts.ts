@@ -1,11 +1,11 @@
 import type { ProductOrder } from "@workspace/db";
 import {
-  isMagicCheckoutOrder, isRazorpayAffordabilityOrder, isSave200Order,
+  getRazorpayAffordabilityOfferId, isMagicCheckoutOrder, isRazorpayAffordabilityOrder, isSave200Order,
   originalOrderTotal, RAZORPAY_AFFORDABILITY_OFFER, SAVE200,
 } from "./productOfferPricing";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
-type AmountOrder = Pick<ProductOrder, "productId" | "amount" | "shippingAmount" | "termsVersion" | "currency" | "id">;
+type AmountOrder = Pick<ProductOrder, "productId" | "amount" | "shippingAmount" | "termsVersion" | "currency" | "id" | "mode">;
 
 function couponDiscount(order: AmountOrder, remote: RazorpayOrder): number | null {
   const applied = remote.promotions ?? [];
@@ -22,8 +22,9 @@ export function providerOrderAmountMatches(order: AmountOrder, remote: RazorpayO
   if (discount === null) return false;
   const offerIds = new Set([...(remote.offers ?? []), ...(remote.offer_id ? [remote.offer_id] : [])]);
   const nativeOrder = isRazorpayAffordabilityOrder(order);
+  const nativeOfferId = getRazorpayAffordabilityOfferId(order);
   if (nativeOrder
-    ? offerIds.size !== 1 || !offerIds.has(RAZORPAY_AFFORDABILITY_OFFER.offerId)
+    ? !nativeOfferId || offerIds.size !== 1 || !offerIds.has(nativeOfferId)
     : offerIds.size !== 0) return false;
   const originalBase = originalOrderTotal(order) - order.shippingAmount;
   const couponBase = originalBase - discount;
@@ -49,8 +50,9 @@ export function providerPaymentAmountMatches(order: AmountOrder, remote: Razorpa
   const offers = payment.offers;
   if (offers && (offers.count !== offers.items.length || offers.items.length > 1)) return false;
   const appliedOfferId = offers?.items[0]?.id;
+  const expectedOfferId = getRazorpayAffordabilityOfferId(order);
   if (appliedOfferId && (!isRazorpayAffordabilityOrder(order) ||
-    appliedOfferId !== RAZORPAY_AFFORDABILITY_OFFER.offerId)) return false;
+    appliedOfferId !== expectedOfferId)) return false;
   const expected = originalOrderTotal(order) - discount -
     (appliedOfferId ? RAZORPAY_AFFORDABILITY_OFFER.discountAmount : 0);
   return expected > 0 && payment.amount === expected && payment.currency === order.currency;

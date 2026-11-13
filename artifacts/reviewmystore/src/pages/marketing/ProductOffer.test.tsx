@@ -72,13 +72,13 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "189900");
   });
 
-  it("never loads the live offer widget in test mode", async () => {
+  it("shows the separately configured test offer without leaving test mode", async () => {
     mockState.mode = "TEST";
     mockState.promotion = true;
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     await screen.findByTestId("banner-test-mode");
-    expect(screen.queryByTestId("native-widget")).not.toBeInTheDocument();
+    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-offer", "offer_fixture");
   });
 
   it("advertises SAVE200 against both original prices and keeps standee shipping separate", async () => {
