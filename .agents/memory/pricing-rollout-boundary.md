@@ -9,7 +9,7 @@ The general public pricing section and matching Terms copy do not authorize subs
 
 **How to apply:** Keep general marketing CTAs on “Request a Call.” Scope payment and entitlement changes to the agreed product-offer plan and do not begin implementation merely because the plan exists.
 
-The requested products are a Google Reviews QR PDF soft copy at ₹999 (print yourself) and a Google Reviews QR Code NFC Standee at ₹1799, including a free QR PDF. The user later corrected the Shiprocket Magic Checkout delivery fee to ₹100 for the standee, making its checkout total ₹1899; the PDF total is ₹999. The user specified “No tax for now” and “No Refund once the Order is Confirmed.”
+The requested products are a Google Reviews QR PDF soft copy (print yourself) and a Google Reviews QR Code NFC Standee, including a free QR PDF. The user revised the listed item prices to ₹999 and ₹1,999, with a customer-applied SAVE200 coupon for flat ₹200 off through 15 January 2027. The item prices after the coupon are ₹799 and ₹1,799. Shipping is ₹100 extra for the standee, as set in Magic Checkout, so its total after the coupon is ₹1,899. The user specified “No tax for now” and “No Refund once the Order is Confirmed.”
 
 **Why:** These are the user's stated product definitions, one-time prices and confirmed commercial terms.
 
