@@ -4283,7 +4283,7 @@ components:
         payload: { type: object, additionalProperties: true }
     ProductOffer:
       type: object
-      required: [products, currency, checkoutEnabled, mode, message, shippingArea, deliveryEstimate]
+      required: [products, currency, checkoutEnabled, mode, message, shippingArea, deliveryEstimate, razorpayKeyId, affordabilityOffer]
       properties:
         products: { type: array, items: { $ref: "#/components/schemas/ProductOfferItem" } }
         currency: { type: string, enum: [INR] }
@@ -4296,6 +4296,20 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/ProductPromotionInfo" }
             - { type: "null" }
+        razorpayKeyId:
+          anyOf:
+            - { type: string }
+            - { type: "null" }
+        affordabilityOffer:
+          anyOf:
+            - { $ref: "#/components/schemas/ProductAffordabilityOffer" }
+            - { type: "null" }
+    ProductAffordabilityOffer:
+      type: object
+      required: [offerId, discountAmount]
+      properties:
+        offerId: { type: string }
+        discountAmount: { type: integer }
     ProductPromotionInfo:
       type: object
       required: [code, discountAmount, expiresAt]
