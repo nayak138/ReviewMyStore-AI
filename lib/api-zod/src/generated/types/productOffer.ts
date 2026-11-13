@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ProductAffordabilityOffer } from './productAffordabilityOffer';
 import type { ProductOfferCurrency } from './productOfferCurrency';
 import type { ProductOfferItem } from './productOfferItem';
 import type { ProductOfferMode } from './productOfferMode';
@@ -19,4 +20,6 @@ export interface ProductOffer {
   shippingArea: string;
   deliveryEstimate: string;
   promotion?: ProductPromotionInfo | null;
+  razorpayKeyId: string | null;
+  affordabilityOffer: ProductAffordabilityOffer | null;
 }

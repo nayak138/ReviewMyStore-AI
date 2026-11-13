@@ -26,7 +26,12 @@ export const GetProductOfferResponse = zod.object({
   "code": zod.string(),
   "discountAmount": zod.int(),
   "expiresAt": zod.coerce.date()
-}),zod.null()]).optional()
+}),zod.null()]).optional(),
+  "razorpayKeyId": zod.union([zod.string(),zod.null()]),
+  "affordabilityOffer": zod.union([zod.object({
+  "offerId": zod.string(),
+  "discountAmount": zod.int()
+}),zod.null()])
 })
 
 

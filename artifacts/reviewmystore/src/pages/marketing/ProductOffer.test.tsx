@@ -8,12 +8,17 @@ import ProductOffer from "./ProductOffer";
 const mockState = vi.hoisted(() => ({
   mode: "LIVE" as "LIVE" | "TEST",
   promotion: false,
+  nativeOffer: false,
   trackEvent: vi.fn(),
 }));
 
 vi.mock("@/lib/analytics", () => ({ trackEvent: mockState.trackEvent }));
 vi.mock("./layout", () => ({ MarketingLayout: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("./use-page-meta", () => ({ usePageMeta: vi.fn() }));
+vi.mock("../product-offer/razorpay-offer-widget", () => ({
+  RazorpayOfferWidget: ({ amount, offerId }: { amount: number; offerId: string }) =>
+    <div data-testid="native-widget" data-amount={amount} data-offer={offerId} />,
+}));
 vi.mock("../product-offer/offer-island", () => ({
   default: ({ onCatalog }: { onCatalog: (catalog: unknown, failed: boolean) => void }) => {
     useEffect(() => {
@@ -33,6 +38,8 @@ vi.mock("../product-offer/offer-island", () => ({
         message: "",
         shippingArea: "India",
         deliveryEstimate: "7–10 days",
+        razorpayKeyId: "rzp_live_fixture",
+        affordabilityOffer: mockState.nativeOffer ? { offerId: "offer_fixture", discountAmount: 10000 } : null,
         promotion: mockState.promotion
           ? { code: "SAVE200", discountAmount: 20000, expiresAt: new Date("2027-01-15T23:59:59+05:30") }
           : null,
@@ -45,12 +52,35 @@ vi.mock("../product-offer/offer-island", () => ({
 beforeEach(() => {
   mockState.mode = "LIVE";
   mockState.promotion = false;
+  mockState.nativeOffer = false;
   mockState.trackEvent.mockReset();
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 afterEach(cleanup);
 
 describe("product-offer funnel analytics", () => {
+  it("shows the native offer and stacked totals for both products, keeping shipping correct", async () => {
+    mockState.promotion = true;
+    mockState.nativeOffer = true;
+    render(<ProductOffer />);
+    const banner = await screen.findByTestId("banner-razorpay-offer");
+    expect(banner).toHaveTextContent("With both discounts: ₹699 total, no shipping fee.");
+    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "79900");
+    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-offer", "offer_fixture");
+    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
+    expect(banner).toHaveTextContent("With both discounts: ₹1,799 including ₹100 shipping.");
+    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "189900");
+  });
+
+  it("never loads the live offer widget in test mode", async () => {
+    mockState.mode = "TEST";
+    mockState.promotion = true;
+    mockState.nativeOffer = true;
+    render(<ProductOffer />);
+    await screen.findByTestId("banner-test-mode");
+    expect(screen.queryByTestId("native-widget")).not.toBeInTheDocument();
+  });
+
   it("advertises SAVE200 against both original prices and keeps standee shipping separate", async () => {
     mockState.promotion = true;
     render(<ProductOffer />);

@@ -5,6 +5,7 @@ import {
   type PlaceAutocompleteSuggestion,
   type ProductOfferItem,
   type ProductPromotionInfo,
+  type ProductAffordabilityOffer,
 } from "@workspace/api-client-react";
 import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin, PencilLine } from "lucide-react";
 import { BusinessSearch } from "@/components/business-search";
@@ -29,6 +30,7 @@ interface CheckoutDialogProps {
   onOpenChange: (open: boolean) => void;
   product: ProductOfferItem;
   promotion?: ProductPromotionInfo | null;
+  affordabilityOffer?: ProductAffordabilityOffer | null;
   draft: CheckoutDraft;
   setDraft: (updater: (d: CheckoutDraft) => CheckoutDraft) => void;
   errors: FieldErrors;
@@ -77,6 +79,7 @@ export function CheckoutDialog({
   onOpenChange,
   product,
   promotion,
+  affordabilityOffer,
   draft,
   setDraft,
   errors,
@@ -289,6 +292,14 @@ export function CheckoutDialog({
                     </div>
                   )}
                 </dl>
+                {affordabilityOffer && (
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="text-native-offer-estimate">
+                    Razorpay’s additional {formatInr(affordabilityOffer.discountAmount)} offer can reduce this to{" "}
+                    <strong className="text-foreground">{formatInr(discountedTotal - affordabilityOffer.discountAmount)}</strong>
+                    {product.shipping > 0 ? " including shipping" : " total"}, when eligible.
+                    {couponDiscount > 0 ? ` Apply ${promotion?.code} in checkout as well.` : ""}
+                  </p>
+                )}
                 <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
                   <Checkbox checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" aria-invalid={!!errors.acceptedTerms} data-testid="checkbox-accept-terms" />
                   <span>

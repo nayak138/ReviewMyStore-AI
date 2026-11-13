@@ -11,6 +11,12 @@ The general public pricing section and matching Terms copy do not authorize subs
 
 The requested products are a Google Reviews QR PDF soft copy (print yourself) and a Google Reviews QR Code NFC Standee, including a free QR PDF. The user revised the listed item prices to ₹999 and ₹1,999, with a customer-applied SAVE200 coupon for flat ₹200 off through 15 January 2027. The item prices after the coupon are ₹799 and ₹1,799. Shipping is ₹100 extra for the standee, as set in Magic Checkout, so its total after the coupon is ₹1,899. The user specified “No tax for now” and “No Refund once the Order is Confirmed.”
 
+The user also created an additional flat ₹100 Razorpay Instant Offer for new purchases, chose the native Razorpay Offer Widget for trust, and explicitly confirmed that it should stack with SAVE200. With both applied, the PDF total is ₹699 and the standee item is ₹1,699 plus ₹100 shipping, ₹1,799 total. Show discount offers only in the widget, not financing promotions. Razorpay controls the Instant Offer's payment-method eligibility and validity; do not claim its account-level settings were verified just from receiving an offer ID.
+
+**Why:** The user requested keeping both offers, answered “Yes, stack both discounts,” and supplied the new offer as an Instant offer.
+
+**How to apply:** Keep SAVE200 customer-applied inside Razorpay Checkout. Advertise the additional native offer separately and distinguish combined totals from the SAVE200-only prices.
+
 **Why:** These are the user's stated product definitions, one-time prices and confirmed commercial terms.
 
 **How to apply:** Keep these offers separate from agency subscriptions. Show the shipping breakdown and refund terms before payment. Do not infer tax-exempt status from the instruction to add no tax, or treat a no-refund policy as overriding applicable consumer rights.
@@ -27,7 +33,7 @@ Standee shipping is “India Only” with a delivery estimate of “7-10 days.�
 
 **How to apply:** Use calendar days as stated; do not change the estimate to business days or add an unapproved start condition. Keep shipping details separate from the Google business address.
 
-For NFC standees, use Razorpay Magic Checkout with its direct Shiprocket integration for PIN-code serviceability and delivery details; the confirmed flat fee is ₹100 and COD is disabled in Razorpay. Use regular checkout for the digital PDF so it does not request a delivery address. Save the paid Magic order's shipping address for team fulfilment.
+For NFC standees, use Razorpay Magic Checkout with its direct Shiprocket integration for PIN-code serviceability and delivery details; the confirmed flat fee is ₹100 and COD is disabled in Razorpay. The later SAVE200 request applies to both products in Razorpay Checkout, so the digital PDF now also uses Magic Checkout when the offer integration is enabled, with zero shipping even if checkout requests an address. Save the paid standee Magic order's shipping address for team fulfilment.
 
 **Why:** The user said Magic Checkout has Shiprocket PIN checking, requested Razorpay to handle shipping, and later confirmed the Shiprocket Checkout delivery fee is ₹100 and it is connected to Magic Checkout. Razorpay documents Shiprocket serviceability and flat-charge settings in its Magic Checkout dashboard.
 

@@ -12,6 +12,8 @@ export interface RazorpayOrder {
   line_items_total?: number;
   shipping_fee?: number;
   cod_fee?: number;
+  offer_id?: string | null;
+  offers?: string[];
   promotions?: Array<{
     code?: string;
     type?: string;
@@ -36,6 +38,7 @@ export interface RazorpayOrder {
 export interface RazorpayPayment {
   id: string; order_id: string; amount: number; currency: string;
   status: string; captured: boolean; email: string | null; amount_refunded: number;
+  offers?: { count: number; items: Array<{ id: string }> };
 }
 
 export async function razorpayRequest<T>(path: string, body?: unknown): Promise<T> {

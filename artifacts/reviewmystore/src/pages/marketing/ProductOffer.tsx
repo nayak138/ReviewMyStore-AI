@@ -15,6 +15,7 @@ import { usePageMeta } from "./use-page-meta";
 import { PRODUCT_OFFER_META } from "./route-meta";
 import { FALLBACK_PRODUCTS, formatInr, loadAttempt, type ProductId } from "../product-offer/offer-model";
 import type { IslandView } from "../product-offer/offer-island";
+import { RazorpayOfferWidget } from "../product-offer/razorpay-offer-widget";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
@@ -251,6 +252,10 @@ export default function ProductOffer() {
 
   const products = catalog?.products.length ? catalog.products : FALLBACK_PRODUCTS;
   const promotion = catalog?.promotion?.code === "SAVE200" ? catalog.promotion : null;
+  const nativeOffer = catalog?.affordabilityOffer;
+  const selectedProduct = products.find(p => p.id === productId) ?? products[0];
+  const pdfPrice = products.find(p => p.id === "QR_PDF")?.price ?? 99900;
+  const standeePrice = products.find(p => p.id === "NFC_STANDEE")?.price ?? 179900;
   const checkoutReady = !!catalog && catalog.checkoutEnabled && catalog.mode !== "UNAVAILABLE";
   const buyLabel = loadFailed ? "Checkout unavailable" : !islandMounted || !catalog ? "Loading secure checkout…" : "Buy now";
   const chooseProduct = (nextProductId: ProductId) => {
@@ -317,7 +322,7 @@ export default function ProductOffer() {
             <p className="mt-3 hidden max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-4 sm:text-base lg:block">
               {promotion
                 ? "Get ₹200 off with SAVE200 at Razorpay Checkout: the QR PDF is ₹799, or the NFC standee is ₹1,799 plus ₹100 shipping."
-                : "Choose the standard QR PDF for ₹999, or get the same personalized PDF with an NFC standee for ₹1,799."}
+                : `Choose the standard QR PDF for ${formatInr(pdfPrice)}, or get the same personalized PDF with an NFC standee for ${formatInr(standeePrice)} plus ₹100 shipping.`}
             </p>
             <h2
               className="mx-auto mt-1 max-w-2xl border-l-4 border-star pl-3 text-left font-display text-[1.2rem] font-semibold leading-snug tracking-tight text-foreground text-balance sm:text-2xl lg:mx-0 lg:mt-5 xl:text-[1.7rem]"
@@ -375,6 +380,23 @@ export default function ProductOffer() {
               <div className="mt-3 flex flex-col gap-1 rounded-md border border-success/30 bg-success/10 px-3 py-2.5 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left" data-testid="banner-save200">
                 <span className="text-sm font-bold text-foreground">Flat ₹200 off · code {promotion.code}</span>
                 <span className="text-xs text-muted-foreground">Apply in Razorpay Checkout by 15 Jan 2027</span>
+              </div>
+            )}
+            {nativeOffer && catalog?.razorpayKeyId && catalog.mode === "LIVE" && (
+              <div className="mt-3 space-y-2 rounded-md border border-primary/20 bg-surface-tint px-3 py-3" data-testid="banner-razorpay-offer">
+                <p className="text-sm font-bold text-foreground">
+                  Extra {formatInr(nativeOffer.discountAmount)} off with the Razorpay offer
+                </p>
+                <RazorpayOfferWidget
+                  keyId={catalog.razorpayKeyId}
+                  offerId={nativeOffer.offerId}
+                  amount={selectedProduct.total - (promotion?.discountAmount ?? 0)}
+                />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {promotion ? `Combine with ${promotion.code} at checkout. ` : ""}
+                  Subject to Razorpay’s offer validity and payment-method eligibility.
+                  {promotion && <> With both discounts: <strong className="text-foreground">{formatInr(selectedProduct.total - promotion.discountAmount - nativeOffer.discountAmount)}</strong>{selectedProduct.shipping > 0 ? " including ₹100 shipping." : " total, no shipping fee."}</>}
+                </p>
               </div>
             )}
             <button

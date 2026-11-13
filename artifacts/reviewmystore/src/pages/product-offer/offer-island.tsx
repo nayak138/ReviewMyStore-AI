@@ -370,6 +370,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
           onOpenChange={onCheckoutOpenChange}
           product={product}
           promotion={catalog.data?.promotion}
+          affordabilityOffer={catalog.data?.affordabilityOffer}
           draft={draft}
           setDraft={setDraft}
           errors={errors}

@@ -729,6 +729,11 @@ export interface ProductPromotionInfo {
   expiresAt: string;
 }
 
+export interface ProductAffordabilityOffer {
+  offerId: string;
+  discountAmount: number;
+}
+
 export interface ProductOffer {
   products: ProductOfferItem[];
   currency: ProductOfferCurrency;
@@ -738,6 +743,8 @@ export interface ProductOffer {
   shippingArea: string;
   deliveryEstimate: string;
   promotion?: ProductPromotionInfo | null;
+  razorpayKeyId: string | null;
+  affordabilityOffer: ProductAffordabilityOffer | null;
 }
 
 export interface ProductPromotionOption {

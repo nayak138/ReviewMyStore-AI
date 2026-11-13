@@ -153,6 +153,7 @@ export * from './privateFeedbackInput';
 export * from './privateFeedbackItem';
 export * from './privateFeedbackResult';
 export * from './privateFeedbackStatus';
+export * from './productAffordabilityOffer';
 export * from './productAppliedPromotion';
 export * from './productAppliedPromotionType';
 export * from './productAppliedPromotionValueType';

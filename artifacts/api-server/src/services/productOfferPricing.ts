@@ -33,7 +33,11 @@ export function productPromotionEnabled(
   env: NodeJS.ProcessEnv = process.env,
   now = new Date(),
 ): boolean {
-  return env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED === "true" && now <= SAVE200.expiresAt;
+  return productPriceRevisionEnabled(env) && now <= SAVE200.expiresAt;
+}
+
+export function productPriceRevisionEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED === "true";
 }
 
 export function getProductPrice(productId: ProductId, promotionPricing: boolean) {

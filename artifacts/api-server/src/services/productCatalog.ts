@@ -1,7 +1,7 @@
 import { PlatformBusinessError } from "./platformBusinessAccess";
 import { configuredPaymentMode, getRazorpayCredentials } from "./razorpayConfig";
 import {
-  getProductPrice, productPromotionEnabled, RAZORPAY_AFFORDABILITY_OFFER, SAVE200,
+  getProductPrice, productPromotionEnabled, productPriceRevisionEnabled, RAZORPAY_AFFORDABILITY_OFFER, SAVE200,
 } from "./productOfferPricing";
 
 export const PRODUCTS = {
@@ -16,6 +16,7 @@ export function paymentMode(env: NodeJS.ProcessEnv = process.env): "TEST" | "LIV
 export function productOffer(env: NodeJS.ProcessEnv = process.env) {
   const mode = paymentMode(env);
   const promotionEnabled = productPromotionEnabled(env);
+  const revisedPricing = productPriceRevisionEnabled(env);
   const razorpayKeyId = getRazorpayCredentials(env)?.keyId ?? null;
   // Test credentials must never turn a published storefront into fake sales.
   // Live enablement is a separate, explicit launch action.
@@ -24,8 +25,8 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
     : mode === "LIVE" && env.RAZORPAY_CHECKOUT_ENABLED === "true";
   return {
     products: [
-      getProductPrice("QR_PDF", promotionEnabled),
-      getProductPrice("NFC_STANDEE", promotionEnabled),
+      getProductPrice("QR_PDF", revisedPricing),
+      getProductPrice("NFC_STANDEE", revisedPricing),
     ],
     currency: "INR", mode, checkoutEnabled,
     message: checkoutEnabled
@@ -38,7 +39,7 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
       expiresAt: SAVE200.expiresAtIso,
     } : null,
     razorpayKeyId,
-    affordabilityOffer: mode === "LIVE" && checkoutEnabled && promotionEnabled
+    affordabilityOffer: mode === "LIVE" && checkoutEnabled && revisedPricing
       ? RAZORPAY_AFFORDABILITY_OFFER
       : null,
   };
