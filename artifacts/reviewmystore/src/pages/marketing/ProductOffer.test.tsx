@@ -7,6 +7,7 @@ import ProductOffer from "./ProductOffer";
 
 const mockState = vi.hoisted(() => ({
   mode: "LIVE" as "LIVE" | "TEST",
+  promotion: false,
   trackEvent: vi.fn(),
 }));
 
@@ -19,7 +20,12 @@ vi.mock("../product-offer/offer-island", () => ({
       onCatalog({
         products: [
           { id: "QR_PDF", name: "QR Code PDF", price: 99900, shipping: 0, total: 99900 },
-          { id: "NFC_STANDEE", name: "NFC + QR Standee", price: 179900, shipping: 10000, total: 189900 },
+          {
+            id: "NFC_STANDEE", name: "NFC + QR Standee",
+            price: mockState.promotion ? 199900 : 179900,
+            shipping: 10000,
+            total: mockState.promotion ? 209900 : 189900,
+          },
         ],
         currency: "INR",
         checkoutEnabled: true,
@@ -27,6 +33,9 @@ vi.mock("../product-offer/offer-island", () => ({
         message: "",
         shippingArea: "India",
         deliveryEstimate: "7–10 days",
+        promotion: mockState.promotion
+          ? { code: "SAVE200", discountAmount: 20000, expiresAt: new Date("2027-01-15T23:59:59+05:30") }
+          : null,
       }, false);
     }, []);
     return null;
@@ -35,12 +44,27 @@ vi.mock("../product-offer/offer-island", () => ({
 
 beforeEach(() => {
   mockState.mode = "LIVE";
+  mockState.promotion = false;
   mockState.trackEvent.mockReset();
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 afterEach(cleanup);
 
 describe("product-offer funnel analytics", () => {
+  it("advertises SAVE200 against both original prices and keeps standee shipping separate", async () => {
+    mockState.promotion = true;
+    render(<ProductOffer />);
+
+    await waitFor(() => expect(screen.getByTestId("banner-save200")).toBeInTheDocument());
+    expect(screen.getByTestId("banner-save200")).toHaveTextContent("Flat ₹200 off");
+    expect(screen.getByTestId("banner-save200")).toHaveTextContent("Apply in Razorpay Checkout");
+    expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
+    expect(screen.getByTestId("text-product-sale-price-QR_PDF")).toHaveTextContent("₹799");
+    expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,999");
+    expect(screen.getByTestId("text-product-sale-price-NFC_STANDEE")).toHaveTextContent("₹1,799");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("+ ₹100 shipping");
+  });
+
   it("shows a compact feature checklist without the duplicate product walkthroughs", async () => {
     render(<ProductOffer />);
     const features = screen.getByTestId("features-checklist");

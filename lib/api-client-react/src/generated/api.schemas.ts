@@ -779,6 +779,28 @@ export interface ProductPromotionResult {
   failure_reason?: string;
 }
 
+export interface ProductShippingMethod {
+  id: string;
+  description: string;
+  name: string;
+  serviceable: boolean;
+  shipping_fee: number;
+  cod: boolean;
+  cod_fee: number;
+}
+
+export interface ProductShippingAddressResult {
+  id: string;
+  zipcode: string;
+  state_code?: string;
+  country: string;
+  shipping_methods: ProductShippingMethod[];
+}
+
+export interface ProductShippingInfoResponse {
+  addresses: ProductShippingAddressResult[];
+}
+
 export type ProductShippingCountry = typeof ProductShippingCountry[keyof typeof ProductShippingCountry];
 
 
@@ -1036,6 +1058,7 @@ export interface ProductCheckout {
   order: ProductOrderStatus;
   keyId: string;
   razorpayOrderId: string;
+  magicCheckout: boolean;
 }
 
 export type AdminProductOrderEmailStatus = typeof AdminProductOrderEmailStatus[keyof typeof AdminProductOrderEmailStatus];

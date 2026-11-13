@@ -1,4 +1,4 @@
-import { Router, type ErrorRequestHandler } from "express";
+import { Router, type ErrorRequestHandler, type Request } from "express";
 import {
   CreateProductOrderBody, CreateProductOrderResponse, GetProductOfferResponse,
   ReadProductOrderBody, ReadProductOrderParams, ReadProductOrderResponse,
@@ -9,6 +9,7 @@ import {
   RetryProductProvisioningBody, RetryProductProvisioningResponse,
   GetProductOfferPromotionsQueryParams, GetProductOfferPromotionsResponse,
   ApplyProductOfferPromotionQueryParams, ApplyProductOfferPromotionResponse,
+  GetProductOfferShippingInfoResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
@@ -20,6 +21,7 @@ import {
   reconcileProductOrder, listProductOrders, updateProductFulfilment, retryProductOrder,
 } from "../services/productOrderService";
 import { applyProductOrderPromotion, listProductOrderPromotions } from "../services/productOrderPromotions";
+import { getProductOrderShippingInfo, type MagicShippingRequest } from "../services/productOrderShipping";
 
 const router = Router();
 const createLimit = rateLimit({ category: "product-orders:create", windowMs: 3600000, max: 10 });
@@ -27,23 +29,71 @@ const createGlobalLimit = rateLimit({ category: "product-orders:aggregate", wind
 const readLimit = rateLimit({ category: "product-orders:status", windowMs: 60000, max: 40 });
 const verifyLimit = rateLimit({ category: "product-orders:verify", windowMs: 60000, max: 10 });
 const promotionLimit = rateLimit({ category: "product-orders:promotions", windowMs: 60000, max: 60 });
+const shippingInfoLimit = rateLimit({ category: "product-orders:shipping-info", windowMs: 60000, max: 60 });
 const id = (params: unknown) => ReadProductOrderParams.parse(params).id;
+function callbackPayload(req: Request): Record<string, unknown> {
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const payload = { ...body, ...req.query } as Record<string, unknown>;
+  if (typeof payload.addresses === "string") {
+    try { payload.addresses = JSON.parse(payload.addresses); } catch { /* validation below returns a safe error */ }
+  }
+  return payload;
+}
+function parseShippingInfoRequest(value: Record<string, unknown>): MagicShippingRequest {
+  const invalid = () => { throw new PlatformBusinessError(400, "INVALID_QUERY", "Invalid shipping request."); };
+  const orderId = value.order_id;
+  const providerOrderId = value.razorpay_order_id;
+  const contact = value.contact;
+  const email = value.email;
+  const addresses = value.addresses;
+  if (typeof orderId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId) ||
+      typeof providerOrderId !== "string" || !providerOrderId || providerOrderId.length > 100 ||
+      typeof contact !== "string" || !contact.trim() || contact.length > 30 ||
+      (email !== undefined && (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) ||
+      !Array.isArray(addresses) || addresses.length > 10) invalid();
+  const parsedAddresses = (addresses as unknown[]).map((item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) invalid();
+    const address = item as Record<string, unknown>;
+    if (typeof address.id !== "string" || !address.id || address.id.length > 100 ||
+        typeof address.zipcode !== "string" || !address.zipcode || address.zipcode.length > 20 ||
+        typeof address.country !== "string" || address.country.length !== 2 ||
+        (address.state_code !== undefined && (typeof address.state_code !== "string" || address.state_code.length > 10))) invalid();
+    return {
+      id: address.id as string,
+      zipcode: address.zipcode as string,
+      country: address.country as string,
+      ...(typeof address.state_code === "string" ? { state_code: address.state_code } : {}),
+    };
+  });
+  return {
+    order_id: orderId as string,
+    razorpay_order_id: providerOrderId as string,
+    contact: contact as string,
+    ...(typeof email === "string" ? { email } : {}),
+    addresses: parsedAddresses,
+  };
+}
 
 router.get("/product-offer", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json(GetProductOfferResponse.parse(productOffer()));
 });
 router.get("/product-offer/promotions", promotionLimit, async (req, res): Promise<void> => {
-  const query = GetProductOfferPromotionsQueryParams.parse(req.query);
+  const query = GetProductOfferPromotionsQueryParams.parse(callbackPayload(req));
   res.setHeader("Cache-Control", "no-store");
   res.json(GetProductOfferPromotionsResponse.parse(await listProductOrderPromotions(query.order_id)));
 });
 router.get("/product-offer/apply-promotion", promotionLimit, async (req, res): Promise<void> => {
-  const query = ApplyProductOfferPromotionQueryParams.parse(req.query);
+  const query = ApplyProductOfferPromotionQueryParams.parse(callbackPayload(req));
   res.setHeader("Cache-Control", "no-store");
   res.json(ApplyProductOfferPromotionResponse.parse(
     await applyProductOrderPromotion(query.order_id, query.code),
   ));
+});
+router.get("/product-offer/shipping-info", shippingInfoLimit, async (req, res): Promise<void> => {
+  const payload = parseShippingInfoRequest(callbackPayload(req));
+  res.setHeader("Cache-Control", "no-store");
+  res.json(GetProductOfferShippingInfoResponse.parse(await getProductOrderShippingInfo(payload)));
 });
 router.use("/product-orders", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 router.post("/product-orders", createLimit, createGlobalLimit, async (req, res) => {

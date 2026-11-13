@@ -117,6 +117,7 @@ import type {
   ProductPromotionList,
   ProductPromotionResult,
   ProductProvisioningInput,
+  ProductShippingInfoResponse,
   ProductWebhookEnvelope,
   PublicAgencyInvitation,
   PublicDemoGenerateReviewInput,
@@ -276,7 +277,7 @@ export const getGetProductOfferPromotionsUrl = (params: GetProductOfferPromotion
 }
 
 /**
- * Public Razorpay Magic Checkout callback. Query values follow Razorpay's custom promotions contract.
+ * Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
  */
 export const getProductOfferPromotions = async (params: GetProductOfferPromotionsParams, options?: Parameters<typeof customFetch>[1]): Promise<ProductPromotionList> => {
 
@@ -357,7 +358,7 @@ export const getApplyProductOfferPromotionUrl = (params: ApplyProductOfferPromot
 }
 
 /**
- * Public Razorpay Magic Checkout callback. Returns a fixed coupon discount or a failure response.
+ * Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
  */
 export const applyProductOfferPromotion = async (params: ApplyProductOfferPromotionParams, options?: Parameters<typeof customFetch>[1]): Promise<ProductPromotionResult> => {
 
@@ -410,6 +411,80 @@ export function useApplyProductOfferPromotion<TData = Awaited<ReturnType<typeof 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getApplyProductOfferPromotionQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetProductOfferShippingInfoUrl = () => {
+
+
+
+
+  return `/api/v1/product-offer/shipping-info`
+}
+
+/**
+ * Public Razorpay Magic Checkout shipping callback. Accepts order_id, razorpay_order_id, contact, email, and addresses in the GET body or query string.
+ */
+export const getProductOfferShippingInfo = async ( options?: Parameters<typeof customFetch>[1]): Promise<ProductShippingInfoResponse> => {
+
+  return customFetch<ProductShippingInfoResponse>(getGetProductOfferShippingInfoUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProductOfferShippingInfoQueryKey = () => {
+    return [
+    `/api/v1/product-offer/shipping-info`
+    ] as const;
+    }
+
+
+export const getGetProductOfferShippingInfoQueryOptions = <TData = Awaited<ReturnType<typeof getProductOfferShippingInfo>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProductOfferShippingInfo>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProductOfferShippingInfoQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProductOfferShippingInfo>>> = ({ signal }) => getProductOfferShippingInfo({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProductOfferShippingInfo>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProductOfferShippingInfoQueryResult = NonNullable<Awaited<ReturnType<typeof getProductOfferShippingInfo>>>
+export type GetProductOfferShippingInfoQueryError = ErrorType<unknown>
+
+
+
+export function useGetProductOfferShippingInfo<TData = Awaited<ReturnType<typeof getProductOfferShippingInfo>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProductOfferShippingInfo>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProductOfferShippingInfoQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

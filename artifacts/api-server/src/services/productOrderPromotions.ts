@@ -27,7 +27,6 @@ async function eligibleOrder(orderId: string): Promise<PromotionOrder | null> {
     personalDataScrubbedAt: productOrdersTable.personalDataScrubbedAt,
   }).from(productOrdersTable).where(eq(productOrdersTable.id, orderId)).limit(1);
   if (!order ||
-      order.productId !== "NFC_STANDEE" ||
       !isSave200Order(order) ||
       order.mode !== paymentMode() ||
       !["PENDING", "FAILED"].includes(order.paymentStatus) ||

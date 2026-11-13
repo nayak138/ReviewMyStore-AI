@@ -9,7 +9,10 @@ import { normalizeBusinessUrls } from "./businessUrlValidation";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { paymentMode, productOffer, requireCheckout } from "./productCatalog";
-import { getProductPrice, isSave200Order, originalOrderTotal, SAVE200, SAVE200_TERMS_VERSION } from "./productOfferPricing";
+import {
+  getProductPrice, isMagicCheckoutOrder, isSave200Order, originalOrderTotal,
+  MAGIC_CHECKOUT_TERMS_VERSION, SAVE200, SAVE200_TERMS_VERSION,
+} from "./productOfferPricing";
 import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
@@ -46,8 +49,10 @@ function providerOrderAmountMatches(order: ProductOrder, remote: RazorpayOrder) 
   const isUnquoted = remote.amount === expectedBase && (remote.shipping_fee ?? 0) === 0;
   const isQuoted = remote.amount === expectedBase + order.shippingAmount &&
     (remote.shipping_fee ?? 0) === order.shippingAmount && (remote.cod_fee ?? 0) === 0;
-  const lineItemsMatch = order.productId !== "NFC_STANDEE" ||
-    remote.line_items_total === expectedBase;
+  const lineItemsMatch = isMagicCheckoutOrder(order)
+    ? remote.line_items_total === originalBase ||
+      (discount > 0 && remote.line_items_total === expectedBase)
+    : remote.line_items_total === undefined;
   return (remote.status === "paid" ? isQuoted : isUnquoted || isQuoted) &&
     lineItemsMatch && remote.currency === order.currency && remote.receipt === order.id;
 }
@@ -179,13 +184,22 @@ export async function createProductOrder(raw: ProductOrderInput) {
       productId: product.id, productName: product.name, amount: product.total, shippingAmount: product.shipping,
       mode, buyerEmail: null, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
-      termsVersion: promotionPricing ? SAVE200_TERMS_VERSION : "qr-offer-2026-11-india-7-10-days-no-email-v2",
+      termsVersion: promotionPricing
+        ? SAVE200_TERMS_VERSION
+        : input.productId === "NFC_STANDEE"
+          ? MAGIC_CHECKOUT_TERMS_VERSION
+          : "qr-offer-2026-11-india-7-10-days-no-email-v2",
     }).onConflictDoNothing().returning();
     if (!inserted[0]) return createProductOrder(input);
     order = inserted[0];
   }
   order = await ensureRazorpayOrder(order);
-  return { order: await productOrderStatus(order), keyId: getRazorpayCredentials()!.keyId, razorpayOrderId: order.razorpayOrderId! };
+  return {
+    order: await productOrderStatus(order),
+    keyId: getRazorpayCredentials()!.keyId,
+    razorpayOrderId: order.razorpayOrderId!,
+    magicCheckout: isMagicCheckoutOrder(order),
+  };
 }
 
 async function ensureRazorpayOrder(order: ProductOrder) {
@@ -210,13 +224,18 @@ async function ensureRazorpayOrder(order: ProductOrder) {
       await razorpayRequest<RazorpayOrder>("orders", {
         amount: baseAmount, currency: order.currency, receipt: order.id, partial_payment: false,
         notes: { product: order.productId, local_order: order.id },
-        ...(order.productId === "NFC_STANDEE" ? {
+        ...(isMagicCheckoutOrder(order) ? {
           line_items_total: baseAmount,
           line_items: [{
             sku: product.id, variant_id: product.id, price: baseAmount, offer_price: baseAmount, quantity: 1,
-            name: product.name, description: "Custom-designed QR review standee with NFC tap support.",
-            image_url: `${origin}/api/storage/public-objects/${STANDEE_IMAGE}`,
-            product_url: `${origin}/product-offer`,
+            name: product.name,
+            description: order.productId === "NFC_STANDEE"
+              ? "QR review standee with NFC tap support."
+              : "Digital QR review setup with a print-ready PDF delivered by email.",
+            ...(order.productId === "NFC_STANDEE" ? {
+              image_url: `${origin}/api/storage/public-objects/${STANDEE_IMAGE}`,
+              product_url: `${origin}/product-offer`,
+            } : {}),
           }],
         } : {}),
       });
@@ -252,7 +271,7 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
     throw new PlatformBusinessError(400, "SHIPPING_TOTAL_MISMATCH", "The Razorpay total does not match this standee order. Contact the team; do not pay again.");
   }
   const capturedPayment = payment.status === "captured" && payment.captured === true;
-  const providerShipping = providerOrder ? shippingFromRazorpay(providerOrder) : null;
+  const providerShipping = order.productId === "NFC_STANDEE" ? shippingFromRazorpay(providerOrder) : null;
   await db.transaction(async tx => {
     const [current] = await tx.select().from(productOrdersTable).where(eq(productOrdersTable.id, orderId)).for("update");
     if (current.paymentId && current.paymentId !== paymentId && ["PAID", "REFUNDED", "REVIEW_REQUIRED"].includes(current.paymentStatus)) return;
@@ -281,7 +300,7 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
       providerAuthorizationExpiredAt: payment.captured === true ? null : current.providerAuthorizationExpiredAt,
       shipping: providerOrder ? providerShipping : current.shipping,
       issue: reversed || disputed ? "PAYMENT_REVERSAL_REQUIRES_REVIEW"
-        : providerOrder && !providerShipping ? "SHIPPING_ADDRESS_MISSING" : current.issue,
+        : order.productId === "NFC_STANDEE" && providerOrder && !providerShipping ? "SHIPPING_ADDRESS_MISSING" : current.issue,
       updatedAt: new Date(),
     }).where(eq(productOrdersTable.id, orderId));
   });

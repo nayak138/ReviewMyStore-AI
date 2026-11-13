@@ -1,4 +1,4 @@
-type ProductId = "QR_PDF" | "NFC_STANDEE";
+export type ProductId = "QR_PDF" | "NFC_STANDEE";
 
 export const SAVE200 = {
   code: "SAVE200",
@@ -10,6 +10,8 @@ export const SAVE200 = {
 
 /** Immutable snapshot identifier for orders created under this offer. */
 export const SAVE200_TERMS_VERSION = "qr-offer-2026-11-save200-v1";
+/** New orders use Magic Checkout so customers can enter SAVE200 in Razorpay. */
+export const MAGIC_CHECKOUT_TERMS_VERSION = "qr-offer-2026-11-magic-v1";
 
 const STANDARD_PRODUCTS = {
   QR_PDF: { id: "QR_PDF", name: "5-STAR.AI Standard Google Reviews QR PDF", price: 99_900, shipping: 0, total: 99_900 },
@@ -44,4 +46,10 @@ export function originalOrderTotal(order: {
 
 export function isSave200Order(order: { termsVersion: string }) {
   return order.termsVersion === SAVE200_TERMS_VERSION;
+}
+
+export function isMagicCheckoutOrder(order: { productId: ProductId; termsVersion: string }) {
+  return order.productId === "NFC_STANDEE" ||
+    order.termsVersion === MAGIC_CHECKOUT_TERMS_VERSION ||
+    isSave200Order(order);
 }

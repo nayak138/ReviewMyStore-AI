@@ -129,10 +129,12 @@ before(async () => {
       const remote = { id: `order_${randomBytes(8).toString("hex")}`, status: "created", ...body };
       assert.equal(body.partial_payment, false);
       assert.ok(!("accessToken" in body.notes));
-      if (body.notes.product === "NFC_STANDEE") {
+      if (body.line_items_total !== undefined) {
         assert.equal(body.line_items_total, body.amount);
         assert.equal(body.line_items.length, 1);
-        assert.match(body.line_items[0].image_url, /^https:\/\/.+\/api\/storage\/public-objects\/product-offer\/.+\?inline=true$/);
+        if (body.notes.product === "NFC_STANDEE") {
+          assert.match(body.line_items[0].image_url, /^https:\/\/.+\/api\/storage\/public-objects\/product-offer\/.+\?inline=true$/);
+        }
       }
       orders.set(remote.id, remote); result = remote;
       if (ambiguousCreate) {
@@ -631,6 +633,16 @@ test("SAVE200 is returned only for an eligible Magic order and validates the red
     const data = input("NFC_STANDEE", false);
     const checkout = await create(data);
     assert.equal(checkout.order.amount, 209900);
+    assert.equal(checkout.magicCheckout, true);
+    const standeeAddress = encodeURIComponent(JSON.stringify([
+      { id: "0", zipcode: "302001", country: "IN", state_code: "RJ" },
+    ]));
+    const standeeShipping = await req(
+      `/product-offer/shipping-info?order_id=${checkout.order.id}&razorpay_order_id=${checkout.razorpayOrderId.replace(/^order_/, "")}&contact=%2B919876543210&addresses=${standeeAddress}`,
+    );
+    assert.equal(standeeShipping.status, 200);
+    const standeeShippingBody = await standeeShipping.json() as { addresses: Array<{ shipping_methods: Array<{ shipping_fee: number }> }> };
+    assert.equal(standeeShippingBody.addresses[0].shipping_methods[0].shipping_fee, 10000);
     const available = await req(`/product-offer/promotions?order_id=${checkout.order.id}`);
     assert.equal(available.status, 200);
     assert.deepEqual((await available.json() as { promotions: Array<{ code: string }> }).promotions.map(p => p.code), ["SAVE200"]);
@@ -648,7 +660,7 @@ test("SAVE200 is returned only for an eligible Magic order and validates the red
     orders.set(remote.id, {
       ...remote,
       amount: 189900,
-      line_items_total: 179900,
+      line_items_total: 199900,
       shipping_fee: 10000,
       promotions: [{
         code: "SAVE200", type: "coupon", value: 20000,
@@ -666,6 +678,43 @@ test("SAVE200 is returned only for an eligible Magic order and validates the red
     const invalid = await req(`/product-offer/apply-promotion?order_id=${checkout.order.id}&code=OTHER`);
     const invalidBody = await invalid.json() as { failure_code?: string };
     assert.equal(invalidBody.failure_code, "INVALID_COUPON");
+
+    const pdfData = input("QR_PDF", false);
+    const pdfCheckout = await create(pdfData);
+    assert.equal(pdfCheckout.magicCheckout, true);
+    assert.equal(pdfCheckout.order.amount, 99900);
+    const pdfShippingAddress = encodeURIComponent(JSON.stringify([
+      { id: "0", zipcode: "302001", country: "IN" },
+    ]));
+    const pdfShipping = await req(
+      `/product-offer/shipping-info?order_id=${pdfCheckout.order.id}&razorpay_order_id=${pdfCheckout.razorpayOrderId.replace(/^order_/, "")}&contact=%2B919876543210&addresses=${pdfShippingAddress}`,
+    );
+    const pdfShippingBody = await pdfShipping.json() as { addresses: Array<{ shipping_methods: Array<{ shipping_fee: number }> }> };
+    assert.equal(pdfShippingBody.addresses[0].shipping_methods[0].shipping_fee, 0);
+    const pdfPromotions = await req(`/product-offer/promotions?order_id=${pdfCheckout.order.id}`);
+    assert.deepEqual((await pdfPromotions.json() as { promotions: Array<{ code: string }> }).promotions.map(p => p.code), ["SAVE200"]);
+
+    const pdfPayment = makePayment(pdfCheckout);
+    pdfPayment.amount = 79900;
+    payments.set(pdfPayment.id, pdfPayment);
+    const pdfRemote = orders.get(pdfCheckout.razorpayOrderId)!;
+    orders.set(pdfRemote.id, {
+      ...pdfRemote,
+      amount: 79900,
+      line_items_total: 79900,
+      shipping_fee: 0,
+      cod_fee: 0,
+      promotions: [{
+        code: "SAVE200", type: "coupon", value: 20000,
+        reference_id: "5star-save200-2027-01-15",
+      }],
+    });
+    const pdfVerified = await verify(pdfCheckout, pdfData.accessToken, pdfPayment);
+    assert.equal(pdfVerified.status, 200);
+    const pdfResult = await pdfVerified.json() as ProductOrderStatus;
+    assert.equal(pdfResult.paymentStatus, "PAID");
+    assert.equal(pdfResult.amount, 79900);
+    assert.equal(pdfResult.shippingAmount, 0);
   } finally {
     if (oldPromotionFlag === undefined) delete process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
     else process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = oldPromotionFlag;

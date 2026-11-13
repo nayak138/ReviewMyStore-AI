@@ -11,4 +11,5 @@ export interface ProductCheckout {
   order: ProductOrderStatus;
   keyId: string;
   razorpayOrderId: string;
+  magicCheckout: boolean;
 }

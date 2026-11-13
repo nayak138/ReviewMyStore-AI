@@ -51,7 +51,7 @@ paths:
     get:
       operationId: getProductOfferPromotions
       tags: [products]
-      description: Public Razorpay Magic Checkout callback. Query values follow Razorpay's custom promotions contract.
+      description: Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
       parameters:
         - { name: order_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: contact, in: query, schema: { type: string, maxLength: 30 } }
@@ -64,7 +64,7 @@ paths:
     get:
       operationId: applyProductOfferPromotion
       tags: [products]
-      description: Public Razorpay Magic Checkout callback. Returns a fixed coupon discount or a failure response.
+      description: Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
       parameters:
         - { name: order_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: code, in: query, required: true, schema: { type: string, maxLength: 40 } }
@@ -74,6 +74,15 @@ paths:
         "200":
           description: Coupon application result
           content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionResult" } } }
+  /v1/product-offer/shipping-info:
+    get:
+      operationId: getProductOfferShippingInfo
+      tags: [products]
+      description: Public Razorpay Magic Checkout shipping callback. Accepts order_id, razorpay_order_id, contact, email, and addresses in the GET body or query string.
+      responses:
+        "200":
+          description: Per-address product shipping rates
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductShippingInfoResponse" } } }
   /v1/product-orders:
     post:
       operationId: createProductOrder
@@ -4322,6 +4331,35 @@ components:
         value: { type: integer }
         value_type: { type: string, enum: [fixed_amount] }
         description: { type: string }
+    ProductShippingInfoResponse:
+      type: object
+      required: [addresses]
+      properties:
+        addresses:
+          type: array
+          items: { $ref: "#/components/schemas/ProductShippingAddressResult" }
+    ProductShippingAddressResult:
+      type: object
+      required: [id, zipcode, country, shipping_methods]
+      properties:
+        id: { type: string }
+        zipcode: { type: string }
+        state_code: { type: string }
+        country: { type: string }
+        shipping_methods:
+          type: array
+          items: { $ref: "#/components/schemas/ProductShippingMethod" }
+    ProductShippingMethod:
+      type: object
+      required: [id, description, name, serviceable, shipping_fee, cod, cod_fee]
+      properties:
+        id: { type: string }
+        description: { type: string }
+        name: { type: string }
+        serviceable: { type: boolean }
+        shipping_fee: { type: integer }
+        cod: { type: boolean }
+        cod_fee: { type: integer }
     ProductShipping:
       type: object
       required: [recipient, phone, line1, city, state, postalCode, country]
@@ -4382,11 +4420,12 @@ components:
         createdAt: { type: string, format: date-time }
     ProductCheckout:
       type: object
-      required: [order, keyId, razorpayOrderId]
+      required: [order, keyId, razorpayOrderId, magicCheckout]
       properties:
         order: { $ref: "#/components/schemas/ProductOrderStatus" }
         keyId: { type: string }
         razorpayOrderId: { type: string }
+        magicCheckout: { type: boolean }
     AdminProductOrder:
       allOf:
         - $ref: "#/components/schemas/ProductOrderStatus"

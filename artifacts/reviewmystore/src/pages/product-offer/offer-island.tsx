@@ -188,7 +188,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
       order_id: checkout.razorpayOrderId,
       name: "5-STAR.AI",
       description: checkout.order.productName,
-      ...(checkout.order.productId === "NFC_STANDEE" ? { one_click_checkout: true, show_coupons: true } : {}),
+      ...(checkout.magicCheckout ? { one_click_checkout: true, show_coupons: true } : {}),
       prefill: { contact: a.input.business.phone },
       theme: { color: "#2a62de" },
       handler: (res) => {
@@ -369,6 +369,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
           open={checkoutOpen}
           onOpenChange={onCheckoutOpenChange}
           product={product}
+          promotion={catalog.data?.promotion}
           draft={draft}
           setDraft={setDraft}
           errors={errors}

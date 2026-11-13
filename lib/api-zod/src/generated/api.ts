@@ -31,7 +31,7 @@ export const GetProductOfferResponse = zod.object({
 
 
 /**
- * Public Razorpay Magic Checkout callback. Query values follow Razorpay's custom promotions contract.
+ * Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
  */
 export const getProductOfferPromotionsQueryContactMax = 30;
 
@@ -55,7 +55,7 @@ export const GetProductOfferPromotionsResponse = zod.object({
 
 
 /**
- * Public Razorpay Magic Checkout callback. Returns a fixed coupon discount or a failure response.
+ * Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
  */
 export const applyProductOfferPromotionQueryCodeMax = 40;
 
@@ -83,6 +83,28 @@ export const ApplyProductOfferPromotionResponse = zod.object({
 }).optional(),
   "failure_code": zod.string().optional(),
   "failure_reason": zod.string().optional()
+})
+
+
+/**
+ * Public Razorpay Magic Checkout shipping callback. Accepts order_id, razorpay_order_id, contact, email, and addresses in the GET body or query string.
+ */
+export const GetProductOfferShippingInfoResponse = zod.object({
+  "addresses": zod.array(zod.object({
+  "id": zod.string(),
+  "zipcode": zod.string(),
+  "state_code": zod.string().optional(),
+  "country": zod.string(),
+  "shipping_methods": zod.array(zod.object({
+  "id": zod.string(),
+  "description": zod.string(),
+  "name": zod.string(),
+  "serviceable": zod.boolean(),
+  "shipping_fee": zod.int(),
+  "cod": zod.boolean(),
+  "cod_fee": zod.int()
+}))
+}))
 })
 
 
@@ -188,7 +210,8 @@ export const CreateProductOrderResponse = zod.object({
   "createdAt": zod.coerce.date()
 }),
   "keyId": zod.string(),
-  "razorpayOrderId": zod.string()
+  "razorpayOrderId": zod.string(),
+  "magicCheckout": zod.boolean()
 })
 
 
