@@ -61,3 +61,4 @@
 - [Temporary Python tooling](temporary-python-tooling.md) — one-off Python installs can initialize a root uv project and add native dependencies to `.replit`.
 - [Private feedback inbox-only](private-feedback-inbox-only.md) — private customer feedback belongs in the inbox; do not email owners for each submission or add resend alerts.
 - [Docs security overrides](docs-security-overrides.md) — prefer patched, parent-scoped Vite over prerelease VitePress; verify the docs production build.
+- [Vite lazy-route dependency optimization](vite-lazy-route-optimizer.md) — seed critical lazy routes in `optimizeDeps.entries` when dependency optimization causes stale chunks and preview 504s.

@@ -482,6 +482,16 @@ export default defineConfig(async ({ mode }) => {
       outDir: path.resolve(import.meta.dirname, "dist/public"),
       emptyOutDir: true,
     },
+    optimizeDeps: {
+      // Product checkout is a nested lazy route; scan it during startup so
+      // newly discovered checkout dependencies do not invalidate chunks while
+      // the preview is loading.
+      entries: [
+        "index.html",
+        "src/pages/marketing/ProductOffer.tsx",
+        "src/pages/product-offer/offer-island.tsx",
+      ],
+    },
     server: {
       port,
       strictPort: true,
