@@ -339,10 +339,10 @@ export default function ProductOffer() {
           </div>
           <div className="order-3 grid grid-cols-2 gap-2 lg:col-start-2 lg:row-start-2" data-testid="product-quick-links">
             <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-review-demo">
-              Review demo <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Review Demo <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </a>
             <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-whatsapp-support">
-              <MessageSquareLock className="h-4 w-4 shrink-0 text-success" /> WhatsApp support
+              <MessageSquareLock className="h-4 w-4 shrink-0 text-success" /> WhatsApp Support
             </a>
           </div>
           <div className="order-4 rounded-2xl border border-card-border bg-card p-3 sm:p-6 lg:col-start-2 lg:row-start-3">
@@ -357,12 +357,14 @@ export default function ProductOffer() {
                     role="radio"
                     aria-checked={active}
                     onClick={() => chooseProduct(p.id)}
-                    className={cn("flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 p-2 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-24 sm:p-3", active ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40")}
+                    className={cn("flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border-2 p-2.5 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-28 sm:gap-2.5 sm:p-3", active ? "border-primary bg-primary/10 shadow-[0_8px_24px_-16px_hsl(var(--primary)/0.8)]" : "border-border bg-background hover:border-primary/50 hover:bg-primary/5")}
                     data-testid={`pill-product-${p.id}`}
                   >
-                    <span className={cn("grid h-8 w-8 place-items-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground")}><Icon className="h-4 w-4" /></span>
+                    <span className={cn("grid h-8 w-8 place-items-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground")}><Icon className="h-4 w-4" aria-hidden="true" /></span>
                     <span className="text-xs font-bold text-foreground sm:text-sm">{p.id === "NFC_STANDEE" ? "NFC Standee" : "Standard QR PDF"}</span>
-                    <span className="text-xs font-bold tabular-nums text-foreground">{formatInr(p.price)}</span>
+                    <span className={cn("text-lg font-extrabold tabular-nums leading-none sm:text-xl", active ? "text-primary" : "text-foreground")} data-testid={`text-product-price-${p.id}`}>
+                      {formatInr(p.price)}
+                    </span>
                   </button>
                 );
               })}

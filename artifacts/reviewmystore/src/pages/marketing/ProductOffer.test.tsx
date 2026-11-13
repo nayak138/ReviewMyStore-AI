@@ -76,6 +76,10 @@ describe("product-offer funnel analytics", () => {
 
     expect(screen.getByTestId("product-quick-links")).toHaveClass("grid-cols-2");
     expect(screen.getByTestId("product-choice-group")).toHaveClass("grid-cols-2");
+    expect(screen.getByTestId("link-review-demo")).toHaveTextContent("Review Demo");
+    expect(screen.getByTestId("link-whatsapp-support")).toHaveTextContent("WhatsApp Support");
+    expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
+    expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveClass("text-lg", "font-extrabold");
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
   });
 
