@@ -127,8 +127,8 @@ function ProductGallery({ productId }: { productId: ProductId }) {
   useEffect(() => setActiveIndex(0), [productId]);
 
   return (
-    <div className="mx-auto w-[92%] max-w-[32rem]" data-testid="gallery-product">
-      <div className="relative overflow-hidden rounded-[1.7rem] border border-card-border bg-[#e9e4d9] shadow-[0_24px_70px_-36px_hsl(var(--foreground)/0.36)]">
+    <div className="mx-auto w-full max-w-[32rem] lg:sticky lg:top-24" data-testid="gallery-product">
+      <div className="relative overflow-hidden rounded-lg border border-surface-tint-border bg-surface-tint shadow-[0_18px_40px_-28px_hsl(var(--primary)/0.55)]">
         <img
           src={active.src}
           srcSet={active.srcSet}
@@ -139,7 +139,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           decoding="async"
           className={cn(
             "w-full",
-            isPdf ? "aspect-[4/5] bg-white object-contain" : "aspect-[9/8] object-fill sm:aspect-square",
+            isPdf ? "aspect-[4/5] bg-card object-contain" : "aspect-[9/8] object-fill sm:aspect-square",
           )}
           data-testid={`img-gallery-${activeIndex}`}
         />
@@ -147,13 +147,13 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           className={cn(
             "flex items-center justify-between gap-3",
             isPdf
-              ? "border-t border-card-border bg-background px-4 py-3 text-foreground"
+              ? "border-t border-surface-tint-border bg-card px-4 py-3 text-foreground"
               : "absolute inset-x-0 bottom-0 items-end bg-gradient-to-t from-[#171b22]/80 via-[#171b22]/35 to-transparent p-4 pt-12 text-white sm:p-5 sm:pt-16",
           )}
           data-testid="gallery-controls"
         >
           <div>
-            <span className={cn("text-[10px] font-bold uppercase tracking-[0.14em]", isPdf ? "text-muted-foreground" : "text-white/75")}>
+            <span className={cn("text-[10px] font-bold uppercase tracking-[0.14em]", isPdf ? "text-primary" : "text-white/80")}>
               Example {activeIndex + 1} of 4
             </span>
             <p className="mt-1 font-display text-lg font-semibold sm:text-xl">{active.label}</p>
@@ -164,9 +164,9 @@ function ProductGallery({ productId }: { productId: ProductId }) {
               onClick={() => go(-1)}
               aria-label={`Previous ${isPdf ? "QR PDF" : "standee"} example`}
               className={cn(
-                "grid h-10 w-10 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2",
+                "grid h-11 w-11 place-items-center rounded-full border transition duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2",
                 isPdf
-                  ? "border-card-border bg-background text-foreground hover:bg-muted focus-visible:ring-ring"
+                  ? "border-surface-tint-border bg-surface-tint text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-ring"
                   : "border-white/40 bg-white/15 text-white backdrop-blur hover:bg-white/30 focus-visible:ring-white",
               )}
               data-testid="button-gallery-previous"
@@ -178,9 +178,9 @@ function ProductGallery({ productId }: { productId: ProductId }) {
               onClick={() => go(1)}
               aria-label={`Next ${isPdf ? "QR PDF" : "standee"} example`}
               className={cn(
-                "grid h-10 w-10 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2",
+                "grid h-11 w-11 place-items-center rounded-full border transition duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2",
                 isPdf
-                  ? "border-card-border bg-background text-foreground hover:bg-muted focus-visible:ring-ring"
+                  ? "border-surface-tint-border bg-surface-tint text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-ring"
                   : "border-white/40 bg-white/15 text-white backdrop-blur hover:bg-white/30 focus-visible:ring-white",
               )}
               data-testid="button-gallery-next"
@@ -198,7 +198,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
             onClick={() => setActiveIndex(index)}
             aria-label={`Show ${example.label} ${isPdf ? "QR PDF" : "standee"} example`}
             aria-pressed={index === activeIndex}
-            className={cn("overflow-hidden rounded-xl border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", index === activeIndex ? "border-primary" : "border-transparent opacity-75 hover:opacity-100")}
+            className={cn("overflow-hidden rounded-md border-2 bg-surface-tint transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", index === activeIndex ? "border-primary shadow-[0_0_0_3px_hsl(var(--primary)/0.18)]" : "border-border opacity-80 hover:opacity-100 hover:border-primary/50")}
             data-testid={`button-gallery-thumb-${index}`}
           >
              <img
@@ -211,7 +211,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
                decoding="async"
                className={cn(
                  "w-full",
-                 isPdf ? "aspect-[3/4] bg-white object-contain" : "aspect-square object-cover",
+                 isPdf ? "aspect-[3/4] bg-card object-contain" : "aspect-square object-cover",
                )}
              />
           </button>
@@ -289,7 +289,7 @@ export default function ProductOffer() {
   const retryPanel = loadFailed && (
     <div className="mt-3 flex flex-col items-center gap-2 text-center" role="alert" data-testid="text-catalog-error">
       <p className="text-xs text-destructive">Checkout could not load. Check your connection and try again.</p>
-      <button type="button" onClick={retryIsland} className="min-h-10 rounded-full border border-border bg-background px-4 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-retry-checkout">Retry</button>
+      <button type="button" onClick={retryIsland} className="min-h-10 rounded-md border border-border bg-background px-4 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-retry-checkout">Retry</button>
     </div>
   );
 
@@ -304,20 +304,20 @@ export default function ProductOffer() {
           Test mode. Payments here are simulated and no real money is charged.
         </div>
       )}
-      <section className="review-noise relative overflow-hidden bg-background">
-        <div className="mx-auto grid max-w-[80rem] gap-4 px-4 py-4 sm:gap-7 sm:px-8 sm:py-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-start lg:gap-12 lg:px-10 lg:py-14">
+      <section className="relative bg-background">
+        <div className="mx-auto grid max-w-[80rem] gap-4 px-4 py-4 sm:gap-7 sm:px-8 sm:py-12 lg:grid-cols-[1.05fr_0.95fr] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-y-5 lg:gap-12 lg:px-10 lg:py-14">
           <div className="order-1 lg:col-start-1 lg:row-span-3">
             <ProductGallery productId={productId} />
           </div>
           <div className="order-2 lg:col-start-2 lg:row-start-1">
-            <h1 className="sr-only max-w-2xl font-display text-[2.35rem] font-semibold leading-[1.05] tracking-tight text-foreground text-balance lg:not-sr-only sm:text-5xl xl:text-[3.55rem]">
+            <h1 className="sr-only max-w-2xl font-display text-[2.35rem] font-semibold leading-[1.05] tracking-tight text-primary text-balance lg:not-sr-only sm:text-5xl xl:text-[3.55rem]">
               Make it easy for happy customers to find you.
             </h1>
             <p className="mt-3 hidden max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-4 sm:text-base lg:block">
               Choose the standard QR PDF for ₹999, or get the same personalized PDF with an NFC standee for ₹1,799.
             </p>
             <h2
-              className="mx-auto mt-3 max-w-2xl text-center font-display text-lg font-semibold leading-snug text-foreground text-balance sm:mt-4 sm:text-xl lg:mx-0 lg:mt-5 lg:text-left xl:text-2xl"
+              className="mx-auto mt-1 max-w-2xl border-l-4 border-star pl-3 text-left font-display text-[1.2rem] font-semibold leading-snug tracking-tight text-foreground text-balance sm:text-2xl lg:mx-0 lg:mt-5 xl:text-[1.7rem]"
               data-testid="selected-product-name"
             >
               {productId === "QR_PDF"
@@ -326,14 +326,14 @@ export default function ProductOffer() {
             </h2>
           </div>
           <div className="order-3 grid grid-cols-2 gap-2 lg:col-start-2 lg:row-start-2" data-testid="product-quick-links">
-            <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-review-demo">
+            <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-2.5 text-sm font-semibold text-primary-foreground transition duration-150 hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-review-demo">
               Review Demo <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </a>
-            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-whatsapp-support">
+            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-success/45 bg-success/10 px-2.5 text-sm font-semibold text-foreground transition duration-150 hover:bg-success/15 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-whatsapp-support">
               <MessageSquareLock className="h-4 w-4 shrink-0 text-success" /> WhatsApp Support
             </a>
           </div>
-          <div className="order-4 rounded-2xl border border-card-border bg-card p-3 sm:p-6 lg:col-start-2 lg:row-start-3">
+          <div className="order-4 rounded-lg border border-card-border bg-card p-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.06)] sm:p-5 lg:col-start-2 lg:row-start-3">
             <div role="radiogroup" aria-label="Choose PDF or NFC standee" className="grid grid-cols-2 gap-2 sm:gap-3" data-testid="product-choice-group">
               {products.map((p) => {
                 const active = p.id === productId;
@@ -345,12 +345,13 @@ export default function ProductOffer() {
                     role="radio"
                     aria-checked={active}
                     onClick={() => chooseProduct(p.id)}
-                    className={cn("flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border-2 p-2.5 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-28 sm:gap-2.5 sm:p-3", active ? "border-primary bg-primary/10 shadow-[0_8px_24px_-16px_hsl(var(--primary)/0.8)]" : "border-border bg-background hover:border-primary/50 hover:bg-primary/5")}
+                    className={cn("flex relative min-h-[112px] flex-col items-center justify-center gap-2 rounded-md border-2 p-2.5 text-center transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-28 sm:gap-2.5 sm:p-3", active ? "border-primary bg-surface-tint" : "border-border bg-background hover:border-primary/50")}
                     data-testid={`pill-product-${p.id}`}
                   >
-                    <span className={cn("grid h-8 w-8 place-items-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground")}><Icon className="h-4 w-4" aria-hidden="true" /></span>
+                    {active && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground" aria-hidden="true"><Check className="h-3 w-3" strokeWidth={3} /></span>}
+                    <span className={cn("grid h-8 w-8 place-items-center rounded-md", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}><Icon className="h-4 w-4" aria-hidden="true" /></span>
                     <span className="text-xs font-bold text-foreground sm:text-sm">{p.id === "NFC_STANDEE" ? "NFC Standee" : "Standard QR PDF"}</span>
-                    <span className={cn("text-lg font-extrabold tabular-nums leading-none sm:text-xl", active ? "text-primary" : "text-foreground")} data-testid={`text-product-price-${p.id}`}>
+                    <span className={cn("text-lg font-extrabold tabular-nums leading-none sm:text-xl", active ? "text-foreground" : "text-foreground/80")} data-testid={`text-product-price-${p.id}`}>
                       {formatInr(p.price)}
                     </span>
                   </button>
@@ -361,7 +362,7 @@ export default function ProductOffer() {
               type="button"
               onClick={openCheckout}
               disabled={!checkoutReady}
-              className="mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-success px-6 py-3.5 text-base font-bold text-success-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-md bg-success px-6 py-3.5 text-base font-bold tracking-wide text-success-foreground shadow-[0_10px_24px_-14px_hsl(var(--success))] transition duration-150 active:scale-[0.99] hover:-translate-y-0.5 hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               data-testid="button-buy-now"
             >
               {buyLabel.startsWith("Loading") && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
@@ -375,12 +376,12 @@ export default function ProductOffer() {
       </section>
 
       <section className="mx-auto max-w-[80rem] px-4 py-8 sm:px-8 sm:py-10 lg:px-10" id="features">
-        <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Features included</h2>
-        <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4" data-testid="features-checklist">
+        <h2 className="flex items-center gap-3 font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl"><span className="google-spectrum h-1 w-8 rounded-full" aria-hidden="true" />Features included</h2>
+        <ul className="mt-4 grid overflow-hidden rounded-lg border border-card-border bg-card sm:grid-cols-2 lg:grid-cols-3" data-testid="features-checklist">
           {FEATURES.map((feature) => (
-            <li key={feature} className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-medium text-foreground">
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-success/10 text-success">
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            <li key={feature} className="flex min-h-12 items-center gap-3 border-b border-border px-4 py-3 text-[0.95rem] font-medium last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0 lg:[&:nth-last-child(-n+3)]:border-b-0 text-foreground">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-success text-success-foreground">
+                <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
               </span>
               <span>{feature}</span>
             </li>
