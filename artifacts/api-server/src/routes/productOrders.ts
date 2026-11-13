@@ -7,6 +7,8 @@ import {
   ListProductOrdersQueryParams, ListProductOrdersResponse,
   UpdateProductFulfilmentBody, UpdateProductFulfilmentResponse,
   RetryProductProvisioningBody, RetryProductProvisioningResponse,
+  GetProductOfferPromotionsQueryParams, GetProductOfferPromotionsResponse,
+  ApplyProductOfferPromotionQueryParams, ApplyProductOfferPromotionResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
@@ -17,17 +19,31 @@ import {
   createProductOrder, authorizeGuestOrder, productOrderStatus, verifyProductPayment,
   reconcileProductOrder, listProductOrders, updateProductFulfilment, retryProductOrder,
 } from "../services/productOrderService";
+import { applyProductOrderPromotion, listProductOrderPromotions } from "../services/productOrderPromotions";
 
 const router = Router();
 const createLimit = rateLimit({ category: "product-orders:create", windowMs: 3600000, max: 10 });
 const createGlobalLimit = rateLimit({ category: "product-orders:aggregate", windowMs: 3600000, max: 1000, identity: () => "all" });
 const readLimit = rateLimit({ category: "product-orders:status", windowMs: 60000, max: 40 });
 const verifyLimit = rateLimit({ category: "product-orders:verify", windowMs: 60000, max: 10 });
+const promotionLimit = rateLimit({ category: "product-orders:promotions", windowMs: 60000, max: 60 });
 const id = (params: unknown) => ReadProductOrderParams.parse(params).id;
 
 router.get("/product-offer", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json(GetProductOfferResponse.parse(productOffer()));
+});
+router.get("/product-offer/promotions", promotionLimit, async (req, res): Promise<void> => {
+  const query = GetProductOfferPromotionsQueryParams.parse(req.query);
+  res.setHeader("Cache-Control", "no-store");
+  res.json(GetProductOfferPromotionsResponse.parse(await listProductOrderPromotions(query.order_id)));
+});
+router.get("/product-offer/apply-promotion", promotionLimit, async (req, res): Promise<void> => {
+  const query = ApplyProductOfferPromotionQueryParams.parse(req.query);
+  res.setHeader("Cache-Control", "no-store");
+  res.json(ApplyProductOfferPromotionResponse.parse(
+    await applyProductOrderPromotion(query.order_id, query.code),
+  ));
 });
 router.use("/product-orders", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 router.post("/product-orders", createLimit, createGlobalLimit, async (req, res) => {

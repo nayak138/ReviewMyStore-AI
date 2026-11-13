@@ -8,6 +8,7 @@
 import type { ProductOfferCurrency } from './productOfferCurrency';
 import type { ProductOfferItem } from './productOfferItem';
 import type { ProductOfferMode } from './productOfferMode';
+import type { ProductPromotionInfo } from './productPromotionInfo';
 
 export interface ProductOffer {
   products: ProductOfferItem[];
@@ -17,4 +18,5 @@ export interface ProductOffer {
   message: string;
   shippingArea: string;
   deliveryEstimate: string;
+  promotion?: ProductPromotionInfo | null;
 }

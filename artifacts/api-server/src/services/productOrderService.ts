@@ -8,7 +8,8 @@ import { CreateProductOrderBody, type ProductOrderInput, type ProductPaymentInpu
 import { normalizeBusinessUrls } from "./businessUrlValidation";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
-import { PRODUCTS, paymentMode, requireCheckout } from "./productCatalog";
+import { paymentMode, productOffer, requireCheckout } from "./productCatalog";
+import { getProductPrice, isSave200Order, originalOrderTotal, SAVE200, SAVE200_TERMS_VERSION } from "./productOfferPricing";
 import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
@@ -23,16 +24,32 @@ export const ABANDONED_PRODUCT_ORDER_RETENTION_DAYS = 30;
 export const ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE = 20;
 
 function providerBaseAmount(order: ProductOrder) {
-  return order.amount - order.shippingAmount;
+  return originalOrderTotal(order) - order.shippingAmount;
 }
 
 function providerOrderAmountMatches(order: ProductOrder, remote: RazorpayOrder) {
-  const baseAmount = providerBaseAmount(order);
-  const isUnquoted = remote.amount === baseAmount && (remote.shipping_fee ?? 0) === 0;
-  const isQuoted = remote.amount === order.amount &&
+  const originalBase = providerBaseAmount(order);
+  const applied = remote.promotions ?? [];
+  if (applied.length > 1) return false;
+  let discount = 0;
+  if (applied.length === 1) {
+    const promo = applied[0];
+    if (!isSave200Order(order) ||
+        promo.code !== SAVE200.code ||
+        promo.type !== "coupon" ||
+        promo.value !== SAVE200.discountAmount ||
+        promo.reference_id !== SAVE200.referenceId) return false;
+    discount = SAVE200.discountAmount;
+  }
+  const expectedBase = originalBase - discount;
+  if (expectedBase <= 0) return false;
+  const isUnquoted = remote.amount === expectedBase && (remote.shipping_fee ?? 0) === 0;
+  const isQuoted = remote.amount === expectedBase + order.shippingAmount &&
     (remote.shipping_fee ?? 0) === order.shippingAmount && (remote.cod_fee ?? 0) === 0;
+  const lineItemsMatch = order.productId !== "NFC_STANDEE" ||
+    remote.line_items_total === expectedBase;
   return (remote.status === "paid" ? isQuoted : isUnquoted || isQuoted) &&
-    remote.currency === order.currency && remote.receipt === order.id;
+    lineItemsMatch && remote.currency === order.currency && remote.receipt === order.id;
 }
 
 function shippingFromRazorpay(order: RazorpayOrder) {
@@ -154,13 +171,15 @@ export async function createProductOrder(raw: ProductOrderInput) {
     if (await existingPlace(business.googlePlaceId)) {
       throw new PlatformBusinessError(409, "BUSINESS_REQUIRES_REVIEW", "This business needs a team check before purchase. Please request a call.");
     }
-    const product = PRODUCTS[input.productId];
+    const offer = productOffer();
+    const promotionPricing = !!offer.promotion;
+    const product = getProductPrice(input.productId, promotionPricing);
     const inserted = await db.insert(productOrdersTable).values({
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
       productId: product.id, productName: product.name, amount: product.total, shippingAmount: product.shipping,
       mode, buyerEmail: null, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
-      termsVersion: "qr-offer-2026-11-india-7-10-days-no-email-v2",
+      termsVersion: promotionPricing ? SAVE200_TERMS_VERSION : "qr-offer-2026-11-india-7-10-days-no-email-v2",
     }).onConflictDoNothing().returning();
     if (!inserted[0]) return createProductOrder(input);
     order = inserted[0];
@@ -182,7 +201,7 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     // after a timeout/crash instead of creating a new chargeable order.
     const existing = await razorpayRequest<{ items: RazorpayOrder[] }>(`orders?receipt=${encodeURIComponent(order.id)}&count=100`);
     const baseAmount = providerBaseAmount(order);
-    const product = PRODUCTS[order.productId];
+    const product = getProductPrice(order.productId, isSave200Order(order));
     const origin = order.productId === "NFC_STANDEE" ? getProductOrderOrigin() : undefined;
     if (order.productId === "NFC_STANDEE" && !origin) {
       throw new PlatformBusinessError(503, "PUBLIC_ORIGIN_NOT_CONFIGURED", "The standee checkout is not ready. Please contact the team.");
@@ -221,22 +240,18 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
   if (!/^pay_[A-Za-z0-9]+$/.test(paymentId)) throw new PlatformBusinessError(400, "INVALID_PAYMENT", "Invalid payment reference.");
   const payment = await razorpayRequest<RazorpayPayment>(`payments/${paymentId}`);
   if (payment.id !== paymentId || payment.order_id !== order.razorpayOrderId ||
-      payment.amount !== order.amount || payment.currency !== order.currency) {
+      payment.currency !== order.currency) {
     throw new PlatformBusinessError(400, "PAYMENT_MISMATCH", "Payment details do not match this order.");
   }
-  const capturedPayment = payment.status === "captured" && payment.captured === true;
-  const providerOrder = order.productId === "NFC_STANDEE" && capturedPayment
-    ? await razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(order.razorpayOrderId!)}`)
-    : null;
-  if (providerOrder && (
-    providerOrder.id !== order.razorpayOrderId ||
-    !providerOrderAmountMatches(order, providerOrder) ||
-    (providerOrder.shipping_fee ?? 0) !== order.shippingAmount ||
-    (providerOrder.cod_fee ?? 0) !== 0 ||
-    providerOrder.line_items_total !== providerBaseAmount(order)
-  )) {
+  const providerOrder = await razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(order.razorpayOrderId!)}`);
+  if (providerOrder.id !== order.razorpayOrderId ||
+      !providerOrderAmountMatches(order, providerOrder) ||
+      payment.amount !== providerOrder.amount ||
+      (providerOrder.shipping_fee ?? 0) !== order.shippingAmount ||
+      (providerOrder.cod_fee ?? 0) !== 0) {
     throw new PlatformBusinessError(400, "SHIPPING_TOTAL_MISMATCH", "The Razorpay total does not match this standee order. Contact the team; do not pay again.");
   }
+  const capturedPayment = payment.status === "captured" && payment.captured === true;
   const providerShipping = providerOrder ? shippingFromRazorpay(providerOrder) : null;
   await db.transaction(async tx => {
     const [current] = await tx.select().from(productOrdersTable).where(eq(productOrdersTable.id, orderId)).for("update");
@@ -251,6 +266,7 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
             : payment.status === "failed" ? "FAILED" : current.paymentStatus;
     await tx.update(productOrdersTable).set({
       paymentStatus: status,
+      amount: captured || payment.status === "authorized" ? payment.amount : current.amount,
       emailStatus: captured && current.emailStatus === "WAITING_FOR_PAYMENT"
         ? "WAITING_FOR_SETUP" : current.emailStatus,
       // A failed attempt must not prevent a subsequent successful attempt on

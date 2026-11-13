@@ -47,6 +47,33 @@ paths:
         "200":
           description: Server prices and checkout availability
           content: { application/json: { schema: { $ref: "#/components/schemas/ProductOffer" } } }
+  /v1/product-offer/promotions:
+    get:
+      operationId: getProductOfferPromotions
+      tags: [products]
+      description: Public Razorpay Magic Checkout callback. Query values follow Razorpay's custom promotions contract.
+      parameters:
+        - { name: order_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: contact, in: query, schema: { type: string, maxLength: 30 } }
+        - { name: email, in: query, schema: { type: string, maxLength: 254 } }
+      responses:
+        "200":
+          description: Promotions available for this product order
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionList" } } }
+  /v1/product-offer/apply-promotion:
+    get:
+      operationId: applyProductOfferPromotion
+      tags: [products]
+      description: Public Razorpay Magic Checkout callback. Returns a fixed coupon discount or a failure response.
+      parameters:
+        - { name: order_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: code, in: query, required: true, schema: { type: string, maxLength: 40 } }
+        - { name: contact, in: query, schema: { type: string, maxLength: 30 } }
+        - { name: email, in: query, schema: { type: string, maxLength: 254 } }
+      responses:
+        "200":
+          description: Coupon application result
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionResult" } } }
   /v1/product-orders:
     post:
       operationId: createProductOrder
@@ -4256,6 +4283,45 @@ components:
         message: { type: string }
         shippingArea: { type: string }
         deliveryEstimate: { type: string }
+        promotion:
+          anyOf:
+            - { $ref: "#/components/schemas/ProductPromotionInfo" }
+            - { type: "null" }
+    ProductPromotionInfo:
+      type: object
+      required: [code, discountAmount, expiresAt]
+      properties:
+        code: { type: string }
+        discountAmount: { type: integer }
+        expiresAt: { type: string, format: date-time }
+    ProductPromotionList:
+      type: object
+      required: [promotions]
+      properties:
+        promotions: { type: array, items: { $ref: "#/components/schemas/ProductPromotionOption" } }
+    ProductPromotionOption:
+      type: object
+      required: [code, summary, description]
+      properties:
+        code: { type: string }
+        summary: { type: string }
+        description: { type: string }
+    ProductPromotionResult:
+      type: object
+      properties:
+        promotion: { $ref: "#/components/schemas/ProductAppliedPromotion" }
+        failure_code: { type: string }
+        failure_reason: { type: string }
+    ProductAppliedPromotion:
+      type: object
+      required: [reference_id, type, code, value, value_type, description]
+      properties:
+        reference_id: { type: string }
+        type: { type: string, enum: [coupon] }
+        code: { type: string }
+        value: { type: integer }
+        value_type: { type: string, enum: [fixed_amount] }
+        description: { type: string }
     ProductShipping:
       type: object
       required: [recipient, phone, line1, city, state, postalCode, country]

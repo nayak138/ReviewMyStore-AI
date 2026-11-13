@@ -3,7 +3,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { before, after, test } from "node:test";
 import express from "express";
 import type { Server } from "node:http";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import {
   db, pool, productOrdersTable, productEntitlementsTable, productPaymentEventsTable,
   businessesTable, campaignsTable, organizationsTable, usersTable,
@@ -39,6 +39,7 @@ const originalAI = openrouter.chat.completions.create;
 const orders = new Map<string, {
   id: string; amount: number; currency: string; receipt: string; status: string;
   line_items_total?: number; shipping_fee?: number; cod_fee?: number;
+  promotions?: Array<{ code?: string; type?: string; value?: number; reference_id?: string }>;
   customer_details?: { contact?: string; email?: string; shipping_address?: {
     city: string; contact: string; country: string; line1: string; line2: string;
     name: string; state: string; zipcode: string;
@@ -59,14 +60,14 @@ let ambiguousCreate = false;
 let captureOnSecondPaymentRead: { id: string; reads: number } | null = null;
 const restoreLimiter = setRateLimitStoreForTesting({ async increment(_key, ttlMs) { return { count: 1, ttlMs }; } });
 
-function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF"): ProductOrderInput {
+function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF", track = true): ProductOrderInput {
   const value: ProductOrderInput = {
     requestId: randomUUID(), accessToken: randomBytes(32).toString("hex"),
     productId, acceptedTerms: true,
     business: { name: `Checkout fixture ${randomUUID()}`, category: "Cafe", phone: "+919876543210",
       googlePlaceId: `fixture-${randomUUID()}`, website: "https://example.com" },
   };
-  inputs.push(value);
+  if (track) inputs.push(value);
   return value;
 }
 function makePayment(checkout: ProductCheckout, status = "captured") {
@@ -182,7 +183,13 @@ before(async () => {
 after(async () => {
   globalThis.fetch = originalFetch; openrouter.chat.completions.create = originalAI; restoreLimiter();
   server?.close();
-  const testRows = await db.select().from(productOrdersTable).where(inArray(productOrdersTable.requestId, inputs.map(i => i.requestId)));
+  const orderFilters = [
+    ...(inputs.length ? [inArray(productOrdersTable.requestId, inputs.map(i => i.requestId))] : []),
+    ...(localIds.length ? [inArray(productOrdersTable.id, localIds)] : []),
+  ];
+  const testRows = orderFilters.length
+    ? await db.select().from(productOrdersTable).where(or(...orderFilters))
+    : [];
   const ids = testRows.map(r => r.id), businessIds = testRows.flatMap(r => r.businessId ? [r.businessId] : []);
   if (ids.length) {
     await db.delete(productEntitlementsTable).where(inArray(productEntitlementsTable.orderId, ids));
@@ -221,7 +228,12 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
   };
   assert.equal(productOffer(isolatedTestEnv).mode, "TEST");
   assert.equal(productOffer(isolatedTestEnv).checkoutEnabled, true);
+  const promotionEnv = { ...isolatedTestEnv, RAZORPAY_PRODUCT_PROMOTIONS_ENABLED: "true" };
+  const promotionalOffer = productOffer(promotionEnv);
+  assert.deepEqual(promotionalOffer.products.map(p => p.total), [99900, 209900]);
+  assert.equal(promotionalOffer.promotion?.code, "SAVE200");
 });
+
 test("business details and consent are server enforced; Razorpay collects checkout email", async () => {
   const valid = input("NFC_STANDEE");
   for (const patch of [{ acceptedTerms: false }, { business: { ...valid.business, phone: "" } },
@@ -610,4 +622,52 @@ test("paid lifetime AI exceeds monthly allowance and leaves organization quota u
   assert.equal(org.aiQuota, 0);
   const [usage] = await db.select().from(businessUsagePeriodsTable).where(and(eq(businessUsagePeriodsTable.businessId, business.id), eq(businessUsagePeriodsTable.metric, "PUBLIC_AI_GENERATIONS")));
   assert.equal(usage.used, 601); assert.equal(usage.reserved, 0);
+});
+
+test("SAVE200 is returned only for an eligible Magic order and validates the reduced captured total", async () => {
+  const oldPromotionFlag = process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
+  process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = "true";
+  try {
+    const data = input("NFC_STANDEE", false);
+    const checkout = await create(data);
+    assert.equal(checkout.order.amount, 209900);
+    const available = await req(`/product-offer/promotions?order_id=${checkout.order.id}`);
+    assert.equal(available.status, 200);
+    assert.deepEqual((await available.json() as { promotions: Array<{ code: string }> }).promotions.map(p => p.code), ["SAVE200"]);
+
+    const applied = await req(`/product-offer/apply-promotion?order_id=${checkout.order.id}&code=SAVE200`);
+    const appliedBody = await applied.json() as { promotion?: { value: number; code: string } };
+    assert.equal(applied.status, 200);
+    assert.equal(appliedBody.promotion?.code, "SAVE200");
+    assert.equal(appliedBody.promotion?.value, 20000);
+
+    const payment = makePayment(checkout);
+    payment.amount = 189900;
+    payments.set(payment.id, payment);
+    const remote = orders.get(checkout.razorpayOrderId)!;
+    orders.set(remote.id, {
+      ...remote,
+      amount: 189900,
+      line_items_total: 179900,
+      shipping_fee: 10000,
+      promotions: [{
+        code: "SAVE200", type: "coupon", value: 20000,
+        reference_id: "5star-save200-2027-01-15",
+      }],
+    });
+
+    const verified = await verify(checkout, data.accessToken, payment);
+    assert.equal(verified.status, 200);
+    const result = await verified.json() as ProductOrderStatus;
+    assert.equal(result.paymentStatus, "PAID");
+    assert.equal(result.amount, 189900);
+    assert.equal(result.shippingAmount, 10000);
+
+    const invalid = await req(`/product-offer/apply-promotion?order_id=${checkout.order.id}&code=OTHER`);
+    const invalidBody = await invalid.json() as { failure_code?: string };
+    assert.equal(invalidBody.failure_code, "INVALID_COUPON");
+  } finally {
+    if (oldPromotionFlag === undefined) delete process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
+    else process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = oldPromotionFlag;
+  }
 });

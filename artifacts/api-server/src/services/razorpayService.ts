@@ -12,6 +12,12 @@ export interface RazorpayOrder {
   line_items_total?: number;
   shipping_fee?: number;
   cod_fee?: number;
+  promotions?: Array<{
+    code?: string;
+    type?: string;
+    value?: number;
+    reference_id?: string;
+  }>;
   customer_details?: {
     contact?: string;
     email?: string;

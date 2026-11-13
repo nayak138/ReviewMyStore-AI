@@ -723,6 +723,12 @@ export const ProductOfferMode = {
   UNAVAILABLE: 'UNAVAILABLE',
 } as const;
 
+export interface ProductPromotionInfo {
+  code: string;
+  discountAmount: number;
+  expiresAt: string;
+}
+
 export interface ProductOffer {
   products: ProductOfferItem[];
   currency: ProductOfferCurrency;
@@ -731,6 +737,46 @@ export interface ProductOffer {
   message: string;
   shippingArea: string;
   deliveryEstimate: string;
+  promotion?: ProductPromotionInfo | null;
+}
+
+export interface ProductPromotionOption {
+  code: string;
+  summary: string;
+  description: string;
+}
+
+export interface ProductPromotionList {
+  promotions: ProductPromotionOption[];
+}
+
+export type ProductAppliedPromotionType = typeof ProductAppliedPromotionType[keyof typeof ProductAppliedPromotionType];
+
+
+export const ProductAppliedPromotionType = {
+  coupon: 'coupon',
+} as const;
+
+export type ProductAppliedPromotionValueType = typeof ProductAppliedPromotionValueType[keyof typeof ProductAppliedPromotionValueType];
+
+
+export const ProductAppliedPromotionValueType = {
+  fixed_amount: 'fixed_amount',
+} as const;
+
+export interface ProductAppliedPromotion {
+  reference_id: string;
+  type: ProductAppliedPromotionType;
+  code: string;
+  value: number;
+  value_type: ProductAppliedPromotionValueType;
+  description: string;
+}
+
+export interface ProductPromotionResult {
+  promotion?: ProductAppliedPromotion;
+  failure_code?: string;
+  failure_reason?: string;
 }
 
 export type ProductShippingCountry = typeof ProductShippingCountry[keyof typeof ProductShippingCountry];
@@ -2410,6 +2456,34 @@ export interface TeamMemberActionResult {
   status: string;
   businessId?: string;
 }
+
+export type GetProductOfferPromotionsParams = {
+order_id: string;
+/**
+ * @maxLength 30
+ */
+contact?: string;
+/**
+ * @maxLength 254
+ */
+email?: string;
+};
+
+export type ApplyProductOfferPromotionParams = {
+order_id: string;
+/**
+ * @maxLength 40
+ */
+code: string;
+/**
+ * @maxLength 30
+ */
+contact?: string;
+/**
+ * @maxLength 254
+ */
+email?: string;
+};
 
 export type ListProductOrdersParams = {
 /**

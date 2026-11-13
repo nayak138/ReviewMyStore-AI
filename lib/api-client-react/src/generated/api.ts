@@ -39,6 +39,7 @@ import type {
   AdminProductOrder,
   AdminSharedReviewImportCheck,
   AdminSharedReviewImportList,
+  ApplyProductOfferPromotionParams,
   AutocompletePlacesParams,
   Business,
   BusinessAnalytics,
@@ -68,6 +69,7 @@ import type {
   FinalizeUploadRequest,
   GetBusinessAnalyticsParams,
   GetPlacePhotoParams,
+  GetProductOfferPromotionsParams,
   GetReviewDashboardParams,
   GetReviewProviderLocationsParams,
   GetSocialMediaDashboardParams,
@@ -112,6 +114,8 @@ import type {
   ProductOrderList,
   ProductOrderStatus,
   ProductPaymentInput,
+  ProductPromotionList,
+  ProductPromotionResult,
   ProductProvisioningInput,
   ProductWebhookEnvelope,
   PublicAgencyInvitation,
@@ -244,6 +248,168 @@ export function useGetProductOffer<TData = Awaited<ReturnType<typeof getProductO
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetProductOfferQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetProductOfferPromotionsUrl = (params: GetProductOfferPromotionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/product-offer/promotions?${stringifiedParams}` : `/api/v1/product-offer/promotions`
+}
+
+/**
+ * Public Razorpay Magic Checkout callback. Query values follow Razorpay's custom promotions contract.
+ */
+export const getProductOfferPromotions = async (params: GetProductOfferPromotionsParams, options?: Parameters<typeof customFetch>[1]): Promise<ProductPromotionList> => {
+
+  return customFetch<ProductPromotionList>(getGetProductOfferPromotionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProductOfferPromotionsQueryKey = (params?: GetProductOfferPromotionsParams,) => {
+    return [
+    `/api/v1/product-offer/promotions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetProductOfferPromotionsQueryOptions = <TData = Awaited<ReturnType<typeof getProductOfferPromotions>>, TError = ErrorType<unknown>>(params: GetProductOfferPromotionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProductOfferPromotions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProductOfferPromotionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProductOfferPromotions>>> = ({ signal }) => getProductOfferPromotions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProductOfferPromotions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProductOfferPromotionsQueryResult = NonNullable<Awaited<ReturnType<typeof getProductOfferPromotions>>>
+export type GetProductOfferPromotionsQueryError = ErrorType<unknown>
+
+
+
+export function useGetProductOfferPromotions<TData = Awaited<ReturnType<typeof getProductOfferPromotions>>, TError = ErrorType<unknown>>(
+ params: GetProductOfferPromotionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProductOfferPromotions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProductOfferPromotionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApplyProductOfferPromotionUrl = (params: ApplyProductOfferPromotionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/product-offer/apply-promotion?${stringifiedParams}` : `/api/v1/product-offer/apply-promotion`
+}
+
+/**
+ * Public Razorpay Magic Checkout callback. Returns a fixed coupon discount or a failure response.
+ */
+export const applyProductOfferPromotion = async (params: ApplyProductOfferPromotionParams, options?: Parameters<typeof customFetch>[1]): Promise<ProductPromotionResult> => {
+
+  return customFetch<ProductPromotionResult>(getApplyProductOfferPromotionUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getApplyProductOfferPromotionQueryKey = (params?: ApplyProductOfferPromotionParams,) => {
+    return [
+    `/api/v1/product-offer/apply-promotion`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getApplyProductOfferPromotionQueryOptions = <TData = Awaited<ReturnType<typeof applyProductOfferPromotion>>, TError = ErrorType<unknown>>(params: ApplyProductOfferPromotionParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof applyProductOfferPromotion>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApplyProductOfferPromotionQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof applyProductOfferPromotion>>> = ({ signal }) => applyProductOfferPromotion(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof applyProductOfferPromotion>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ApplyProductOfferPromotionQueryResult = NonNullable<Awaited<ReturnType<typeof applyProductOfferPromotion>>>
+export type ApplyProductOfferPromotionQueryError = ErrorType<unknown>
+
+
+
+export function useApplyProductOfferPromotion<TData = Awaited<ReturnType<typeof applyProductOfferPromotion>>, TError = ErrorType<unknown>>(
+ params: ApplyProductOfferPromotionParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof applyProductOfferPromotion>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getApplyProductOfferPromotionQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

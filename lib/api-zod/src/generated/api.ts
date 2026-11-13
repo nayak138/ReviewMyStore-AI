@@ -21,7 +21,68 @@ export const GetProductOfferResponse = zod.object({
   "mode": zod.enum(['TEST', 'LIVE', 'UNAVAILABLE']),
   "message": zod.string(),
   "shippingArea": zod.string(),
-  "deliveryEstimate": zod.string()
+  "deliveryEstimate": zod.string(),
+  "promotion": zod.union([zod.object({
+  "code": zod.string(),
+  "discountAmount": zod.int(),
+  "expiresAt": zod.coerce.date()
+}),zod.null()]).optional()
+})
+
+
+/**
+ * Public Razorpay Magic Checkout callback. Query values follow Razorpay's custom promotions contract.
+ */
+export const getProductOfferPromotionsQueryContactMax = 30;
+
+export const getProductOfferPromotionsQueryEmailMax = 254;
+
+
+
+export const GetProductOfferPromotionsQueryParams = zod.object({
+  "order_id": zod.uuid(),
+  "contact": zod.coerce.string().max(getProductOfferPromotionsQueryContactMax).optional(),
+  "email": zod.coerce.string().max(getProductOfferPromotionsQueryEmailMax).optional()
+})
+
+export const GetProductOfferPromotionsResponse = zod.object({
+  "promotions": zod.array(zod.object({
+  "code": zod.string(),
+  "summary": zod.string(),
+  "description": zod.string()
+}))
+})
+
+
+/**
+ * Public Razorpay Magic Checkout callback. Returns a fixed coupon discount or a failure response.
+ */
+export const applyProductOfferPromotionQueryCodeMax = 40;
+
+export const applyProductOfferPromotionQueryContactMax = 30;
+
+export const applyProductOfferPromotionQueryEmailMax = 254;
+
+
+
+export const ApplyProductOfferPromotionQueryParams = zod.object({
+  "order_id": zod.uuid(),
+  "code": zod.coerce.string().max(applyProductOfferPromotionQueryCodeMax),
+  "contact": zod.coerce.string().max(applyProductOfferPromotionQueryContactMax).optional(),
+  "email": zod.coerce.string().max(applyProductOfferPromotionQueryEmailMax).optional()
+})
+
+export const ApplyProductOfferPromotionResponse = zod.object({
+  "promotion": zod.object({
+  "reference_id": zod.string(),
+  "type": zod.enum(['coupon']),
+  "code": zod.string(),
+  "value": zod.int(),
+  "value_type": zod.enum(['fixed_amount']),
+  "description": zod.string()
+}).optional(),
+  "failure_code": zod.string().optional(),
+  "failure_reason": zod.string().optional()
 })
 
 
