@@ -6,9 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProductAppliedPromotion } from './productAppliedPromotion';
+import type { ProductPromotionResultFailureCode } from './productPromotionResultFailureCode';
 
 export interface ProductPromotionResult {
   promotion?: ProductAppliedPromotion;
-  failure_code?: string;
+  failure_code?: ProductPromotionResultFailureCode;
   failure_reason?: string;
 }

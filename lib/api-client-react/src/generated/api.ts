@@ -110,6 +110,8 @@ import type {
   ProductFulfilmentInput,
   ProductGuestAccess,
   ProductOffer,
+  ProductOfferPromotionInput,
+  ProductOfferPromotionsInput,
   ProductOrderInput,
   ProductOrderList,
   ProductOrderStatus,
@@ -261,6 +263,74 @@ export function useGetProductOffer<TData = Awaited<ReturnType<typeof getProductO
 
 
 
+export const getFetchProductOfferPromotionsUrl = () => {
+
+
+
+
+  return `/api/v1/product-offer/promotions`
+}
+
+/**
+ * Public Razorpay Magic Checkout callback. Accepts JSON with the Razorpay order receipt and optional customer details.
+ */
+export const fetchProductOfferPromotions = async (productOfferPromotionsInput: ProductOfferPromotionsInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductPromotionList> => {
+
+  return customFetch<ProductPromotionList>(getFetchProductOfferPromotionsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(productOfferPromotionsInput)
+  }
+);}
+
+
+
+
+
+export const getFetchProductOfferPromotionsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fetchProductOfferPromotions>>, TError,{data: BodyType<ProductOfferPromotionsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof fetchProductOfferPromotions>>, TError,{data: BodyType<ProductOfferPromotionsInput>}, TContext> => {
+
+const mutationKey = ['fetchProductOfferPromotions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof fetchProductOfferPromotions>>, {data: BodyType<ProductOfferPromotionsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  fetchProductOfferPromotions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FetchProductOfferPromotionsMutationResult = NonNullable<Awaited<ReturnType<typeof fetchProductOfferPromotions>>>
+    export type FetchProductOfferPromotionsMutationBody = BodyType<ProductOfferPromotionsInput>
+    export type FetchProductOfferPromotionsMutationError = ErrorType<unknown>
+
+    export const useFetchProductOfferPromotions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fetchProductOfferPromotions>>, TError,{data: BodyType<ProductOfferPromotionsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof fetchProductOfferPromotions>>,
+        TError,
+        {data: BodyType<ProductOfferPromotionsInput>},
+        TContext
+      > => {
+      return useMutation(getFetchProductOfferPromotionsMutationOptions(options));
+    }
+
 export const getGetProductOfferPromotionsUrl = (params: GetProductOfferPromotionsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -277,7 +347,7 @@ export const getGetProductOfferPromotionsUrl = (params: GetProductOfferPromotion
 }
 
 /**
- * Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
+ * Backward-compatible public Razorpay Magic Checkout callback.
  */
 export const getProductOfferPromotions = async (params: GetProductOfferPromotionsParams, options?: Parameters<typeof customFetch>[1]): Promise<ProductPromotionList> => {
 
@@ -342,6 +412,74 @@ export function useGetProductOfferPromotions<TData = Awaited<ReturnType<typeof g
 
 
 
+export const getValidateProductOfferPromotionUrl = () => {
+
+
+
+
+  return `/api/v1/product-offer/apply-promotion`
+}
+
+/**
+ * Public Razorpay Magic Checkout callback. Validates a coupon code and returns the discount in paise.
+ */
+export const validateProductOfferPromotion = async (productOfferPromotionInput: ProductOfferPromotionInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductPromotionResult> => {
+
+  return customFetch<ProductPromotionResult>(getValidateProductOfferPromotionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(productOfferPromotionInput)
+  }
+);}
+
+
+
+
+
+export const getValidateProductOfferPromotionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateProductOfferPromotion>>, TError,{data: BodyType<ProductOfferPromotionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof validateProductOfferPromotion>>, TError,{data: BodyType<ProductOfferPromotionInput>}, TContext> => {
+
+const mutationKey = ['validateProductOfferPromotion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateProductOfferPromotion>>, {data: BodyType<ProductOfferPromotionInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  validateProductOfferPromotion(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ValidateProductOfferPromotionMutationResult = NonNullable<Awaited<ReturnType<typeof validateProductOfferPromotion>>>
+    export type ValidateProductOfferPromotionMutationBody = BodyType<ProductOfferPromotionInput>
+    export type ValidateProductOfferPromotionMutationError = ErrorType<unknown>
+
+    export const useValidateProductOfferPromotion = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateProductOfferPromotion>>, TError,{data: BodyType<ProductOfferPromotionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof validateProductOfferPromotion>>,
+        TError,
+        {data: BodyType<ProductOfferPromotionInput>},
+        TContext
+      > => {
+      return useMutation(getValidateProductOfferPromotionMutationOptions(options));
+    }
+
 export const getApplyProductOfferPromotionUrl = (params: ApplyProductOfferPromotionParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -358,7 +496,7 @@ export const getApplyProductOfferPromotionUrl = (params: ApplyProductOfferPromot
 }
 
 /**
- * Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
+ * Backward-compatible public Razorpay Magic Checkout callback.
  */
 export const applyProductOfferPromotion = async (params: ApplyProductOfferPromotionParams, options?: Parameters<typeof customFetch>[1]): Promise<ProductPromotionResult> => {
 

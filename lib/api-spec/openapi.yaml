@@ -48,10 +48,23 @@ paths:
           description: Server prices and checkout availability
           content: { application/json: { schema: { $ref: "#/components/schemas/ProductOffer" } } }
   /v1/product-offer/promotions:
+    post:
+      operationId: fetchProductOfferPromotions
+      tags: [products]
+      description: Public Razorpay Magic Checkout callback. Accepts JSON with the Razorpay order receipt and optional customer details.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductOfferPromotionsInput" }
+      responses:
+        "200":
+          description: Promotions available for this product order
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionList" } } }
     get:
       operationId: getProductOfferPromotions
       tags: [products]
-      description: Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
+      description: Backward-compatible public Razorpay Magic Checkout callback.
       parameters:
         - { name: order_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: contact, in: query, schema: { type: string, maxLength: 30 } }
@@ -61,10 +74,23 @@ paths:
           description: Promotions available for this product order
           content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionList" } } }
   /v1/product-offer/apply-promotion:
+    post:
+      operationId: validateProductOfferPromotion
+      tags: [products]
+      description: Public Razorpay Magic Checkout callback. Validates a coupon code and returns the discount in paise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductOfferPromotionInput" }
+      responses:
+        "200":
+          description: Coupon application result
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionResult" } } }
     get:
       operationId: applyProductOfferPromotion
       tags: [products]
-      description: Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
+      description: Backward-compatible public Razorpay Magic Checkout callback.
       parameters:
         - { name: order_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: code, in: query, required: true, schema: { type: string, maxLength: 40 } }
@@ -4333,8 +4359,23 @@ components:
       type: object
       properties:
         promotion: { $ref: "#/components/schemas/ProductAppliedPromotion" }
-        failure_code: { type: string }
+        failure_code: { type: string, enum: [INVALID_PROMOTION, LOGIN_REQUIRED, REQUIREMENT_NOT_MET] }
         failure_reason: { type: string }
+    ProductOfferPromotionsInput:
+      type: object
+      required: [order_id]
+      properties:
+        order_id: { type: string, format: uuid }
+        contact: { type: string, maxLength: 30 }
+        email: { type: string, maxLength: 254 }
+    ProductOfferPromotionInput:
+      type: object
+      required: [order_id, code]
+      properties:
+        order_id: { type: string, format: uuid }
+        code: { type: string, maxLength: 40 }
+        contact: { type: string, maxLength: 30 }
+        email: { type: string, maxLength: 254 }
     ProductAppliedPromotion:
       type: object
       required: [reference_id, type, code, value, value_type, description]

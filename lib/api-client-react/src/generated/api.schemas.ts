@@ -757,6 +757,15 @@ export interface ProductPromotionList {
   promotions: ProductPromotionOption[];
 }
 
+export type ProductPromotionResultFailureCode = typeof ProductPromotionResultFailureCode[keyof typeof ProductPromotionResultFailureCode];
+
+
+export const ProductPromotionResultFailureCode = {
+  INVALID_PROMOTION: 'INVALID_PROMOTION',
+  LOGIN_REQUIRED: 'LOGIN_REQUIRED',
+  REQUIREMENT_NOT_MET: 'REQUIREMENT_NOT_MET',
+} as const;
+
 export type ProductAppliedPromotionType = typeof ProductAppliedPromotionType[keyof typeof ProductAppliedPromotionType];
 
 
@@ -782,8 +791,26 @@ export interface ProductAppliedPromotion {
 
 export interface ProductPromotionResult {
   promotion?: ProductAppliedPromotion;
-  failure_code?: string;
+  failure_code?: ProductPromotionResultFailureCode;
   failure_reason?: string;
+}
+
+export interface ProductOfferPromotionsInput {
+  order_id: string;
+  /** @maxLength 30 */
+  contact?: string;
+  /** @maxLength 254 */
+  email?: string;
+}
+
+export interface ProductOfferPromotionInput {
+  order_id: string;
+  /** @maxLength 40 */
+  code: string;
+  /** @maxLength 30 */
+  contact?: string;
+  /** @maxLength 254 */
+  email?: string;
 }
 
 export interface ProductShippingMethod {

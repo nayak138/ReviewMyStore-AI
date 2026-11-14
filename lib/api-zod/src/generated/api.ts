@@ -36,7 +36,31 @@ export const GetProductOfferResponse = zod.object({
 
 
 /**
- * Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
+ * Public Razorpay Magic Checkout callback. Accepts JSON with the Razorpay order receipt and optional customer details.
+ */
+export const fetchProductOfferPromotionsBodyContactMax = 30;
+
+export const fetchProductOfferPromotionsBodyEmailMax = 254;
+
+
+
+export const FetchProductOfferPromotionsBody = zod.object({
+  "order_id": zod.uuid(),
+  "contact": zod.string().max(fetchProductOfferPromotionsBodyContactMax).optional(),
+  "email": zod.string().max(fetchProductOfferPromotionsBodyEmailMax).optional()
+})
+
+export const FetchProductOfferPromotionsResponse = zod.object({
+  "promotions": zod.array(zod.object({
+  "code": zod.string(),
+  "summary": zod.string(),
+  "description": zod.string()
+}))
+})
+
+
+/**
+ * Backward-compatible public Razorpay Magic Checkout callback.
  */
 export const getProductOfferPromotionsQueryContactMax = 30;
 
@@ -60,7 +84,39 @@ export const GetProductOfferPromotionsResponse = zod.object({
 
 
 /**
- * Public Razorpay Magic Checkout callback. Accepts the callback JSON fields in a GET body or query string.
+ * Public Razorpay Magic Checkout callback. Validates a coupon code and returns the discount in paise.
+ */
+export const validateProductOfferPromotionBodyCodeMax = 40;
+
+export const validateProductOfferPromotionBodyContactMax = 30;
+
+export const validateProductOfferPromotionBodyEmailMax = 254;
+
+
+
+export const ValidateProductOfferPromotionBody = zod.object({
+  "order_id": zod.uuid(),
+  "code": zod.string().max(validateProductOfferPromotionBodyCodeMax),
+  "contact": zod.string().max(validateProductOfferPromotionBodyContactMax).optional(),
+  "email": zod.string().max(validateProductOfferPromotionBodyEmailMax).optional()
+})
+
+export const ValidateProductOfferPromotionResponse = zod.object({
+  "promotion": zod.object({
+  "reference_id": zod.string(),
+  "type": zod.enum(['coupon']),
+  "code": zod.string(),
+  "value": zod.int(),
+  "value_type": zod.enum(['fixed_amount']),
+  "description": zod.string()
+}).optional(),
+  "failure_code": zod.enum(['INVALID_PROMOTION', 'LOGIN_REQUIRED', 'REQUIREMENT_NOT_MET']).optional(),
+  "failure_reason": zod.string().optional()
+})
+
+
+/**
+ * Backward-compatible public Razorpay Magic Checkout callback.
  */
 export const applyProductOfferPromotionQueryCodeMax = 40;
 
@@ -86,7 +142,7 @@ export const ApplyProductOfferPromotionResponse = zod.object({
   "value_type": zod.enum(['fixed_amount']),
   "description": zod.string()
 }).optional(),
-  "failure_code": zod.string().optional(),
+  "failure_code": zod.enum(['INVALID_PROMOTION', 'LOGIN_REQUIRED', 'REQUIREMENT_NOT_MET']).optional(),
   "failure_reason": zod.string().optional()
 })
 
