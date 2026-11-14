@@ -1,20 +1,28 @@
 import type { ProductOrder } from "@workspace/db";
 import {
-  getRazorpayAffordabilityOfferId, isMagicCheckoutOrder, isRazorpayAffordabilityOrder, isSave200Order,
-  originalOrderTotal, RAZORPAY_AFFORDABILITY_OFFER, SAVE200,
+  getRazorpayAffordabilityOfferId, isLegacyCouponOrder, isMagicCheckoutOrder,
+  isRazorpayAffordabilityOrder, originalOrderTotal, RAZORPAY_AFFORDABILITY_OFFER,
 } from "./productOfferPricing";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
 type AmountOrder = Pick<ProductOrder, "productId" | "amount" | "shippingAmount" | "termsVersion" | "currency" | "id" | "mode">;
+
+// Compatibility only: a single production order remains pending on the terms
+// issued before the public coupon was retired. New orders cannot use this path.
+const LEGACY_COUPON = {
+  code: "SAVE200",
+  referenceId: "5star-save200-2027-01-15",
+  discountAmount: 20_000,
+} as const;
 
 function couponDiscount(order: AmountOrder, remote: RazorpayOrder): number | null {
   const applied = remote.promotions ?? [];
   if (applied.length === 0) return 0;
   if (applied.length !== 1) return null;
   const promo = applied[0];
-  return isSave200Order(order) && promo.code === SAVE200.code &&
-    promo.type === "coupon" && promo.value === SAVE200.discountAmount &&
-    promo.reference_id === SAVE200.referenceId ? SAVE200.discountAmount : null;
+  return isLegacyCouponOrder(order) && promo.code === LEGACY_COUPON.code &&
+    promo.type === "coupon" && promo.value === LEGACY_COUPON.discountAmount &&
+    promo.reference_id === LEGACY_COUPON.referenceId ? LEGACY_COUPON.discountAmount : null;
 }
 
 export function providerOrderAmountMatches(order: AmountOrder, remote: RazorpayOrder) {

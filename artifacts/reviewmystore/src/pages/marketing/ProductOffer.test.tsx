@@ -7,7 +7,6 @@ import ProductOffer from "./ProductOffer";
 
 const mockState = vi.hoisted(() => ({
   mode: "LIVE" as "LIVE" | "TEST",
-  promotion: false,
   nativeOffer: false,
   trackEvent: vi.fn(),
 }));
@@ -27,9 +26,9 @@ vi.mock("../product-offer/offer-island", () => ({
           { id: "QR_PDF", name: "QR Code PDF", price: 99900, shipping: 0, total: 99900 },
           {
             id: "NFC_STANDEE", name: "NFC + QR Standee",
-            price: mockState.promotion ? 199900 : 179900,
+            price: 179900,
             shipping: 10000,
-            total: mockState.promotion ? 209900 : 189900,
+            total: 189900,
           },
         ],
         currency: "INR",
@@ -40,9 +39,6 @@ vi.mock("../product-offer/offer-island", () => ({
         deliveryEstimate: "7–10 days",
         razorpayKeyId: "rzp_live_fixture",
         affordabilityOffer: mockState.nativeOffer ? { offerId: "offer_fixture", discountAmount: 10000 } : null,
-        promotion: mockState.promotion
-          ? { code: "SAVE200", discountAmount: 20000, expiresAt: new Date("2027-01-15T23:59:59+05:30") }
-          : null,
       }, false);
     }, []);
     return null;
@@ -51,7 +47,6 @@ vi.mock("../product-offer/offer-island", () => ({
 
 beforeEach(() => {
   mockState.mode = "LIVE";
-  mockState.promotion = false;
   mockState.nativeOffer = false;
   mockState.trackEvent.mockReset();
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
@@ -59,39 +54,35 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("product-offer funnel analytics", () => {
-  it("shows the native offer and stacked totals for both products, keeping shipping correct", async () => {
-    mockState.promotion = true;
+  it("shows the native offer for both products while keeping shipping separate", async () => {
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     const banner = await screen.findByTestId("banner-razorpay-offer");
-    expect(banner).toHaveTextContent("With both discounts: ₹699 total, no shipping fee.");
-    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "79900");
+    expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
+    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "99900");
     expect(screen.getByTestId("native-widget")).toHaveAttribute("data-offer", "offer_fixture");
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
-    expect(banner).toHaveTextContent("With both discounts: ₹1,799 including ₹100 shipping.");
+    expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
     expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "189900");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("₹1,799");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("+ ₹100 shipping");
   });
 
   it("shows the separately configured test offer without leaving test mode", async () => {
     mockState.mode = "TEST";
-    mockState.promotion = true;
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     await screen.findByTestId("banner-test-mode");
     expect(screen.getByTestId("native-widget")).toHaveAttribute("data-offer", "offer_fixture");
   });
 
-  it("advertises SAVE200 against both original prices and keeps standee shipping separate", async () => {
-    mockState.promotion = true;
+  it("uses standard list prices and no longer advertises the retired coupon", async () => {
     render(<ProductOffer />);
 
-    await waitFor(() => expect(screen.getByTestId("banner-save200")).toBeInTheDocument());
-    expect(screen.getByTestId("banner-save200")).toHaveTextContent("Flat ₹200 off");
-    expect(screen.getByTestId("banner-save200")).toHaveTextContent("Apply in Razorpay Checkout");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
-    expect(screen.getByTestId("text-product-sale-price-QR_PDF")).toHaveTextContent("₹799");
-    expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,999");
-    expect(screen.getByTestId("text-product-sale-price-NFC_STANDEE")).toHaveTextContent("₹1,799");
+    expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,799");
+    expect(screen.queryByText(/SAVE200/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("banner-save200")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("+ ₹100 shipping");
   });
 

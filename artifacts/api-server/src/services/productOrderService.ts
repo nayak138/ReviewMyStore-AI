@@ -10,10 +10,9 @@ import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platform
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { paymentMode, productOffer, requireCheckout } from "./productCatalog";
 import {
-  getProductPrice, isMagicCheckoutOrder, isSave200Order, originalOrderTotal,
-  MAGIC_CHECKOUT_TERMS_VERSION, SAVE200_TERMS_VERSION, SAVE200_AFFORDABILITY_TERMS_VERSION,
-  TEST_AFFORDABILITY_TERMS_VERSION, getRazorpayAffordabilityOfferId,
-  isRazorpayAffordabilityOrder, productPriceRevisionEnabled,
+  AFFORDABILITY_TERMS_VERSION, getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder,
+  originalOrderTotal, MAGIC_CHECKOUT_TERMS_VERSION, TEST_AFFORDABILITY_TERMS_VERSION,
+  getRazorpayAffordabilityOfferId, isRazorpayAffordabilityOrder,
 } from "./productOfferPricing";
 import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
 import { getRazorpayCredentials } from "./razorpayConfig";
@@ -152,17 +151,15 @@ export async function createProductOrder(raw: ProductOrderInput) {
     if (await existingPlace(business.googlePlaceId)) {
       throw new PlatformBusinessError(409, "BUSINESS_REQUIRES_REVIEW", "This business needs a team check before purchase. Please request a call.");
     }
-    const promotionPricing = productPriceRevisionEnabled();
     const offerConfig = productOffer();
-    const product = getProductPrice(input.productId, promotionPricing);
+    const product = getProductPrice(input.productId);
     const inserted = await db.insert(productOrdersTable).values({
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
       productId: product.id, productName: product.name, amount: product.total, shippingAmount: product.shipping,
       mode, buyerEmail: null, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
-      termsVersion: promotionPricing
-        ? mode === "LIVE" ? SAVE200_AFFORDABILITY_TERMS_VERSION
-          : offerConfig.affordabilityOffer ? TEST_AFFORDABILITY_TERMS_VERSION : SAVE200_TERMS_VERSION
+      termsVersion: offerConfig.affordabilityOffer
+        ? mode === "LIVE" ? AFFORDABILITY_TERMS_VERSION : TEST_AFFORDABILITY_TERMS_VERSION
         : input.productId === "NFC_STANDEE"
           ? MAGIC_CHECKOUT_TERMS_VERSION
           : "qr-offer-2026-11-india-7-10-days-no-email-v2",
@@ -192,7 +189,7 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     // after a timeout/crash instead of creating a new chargeable order.
     const existing = await razorpayRequest<{ items: RazorpayOrder[] }>(`orders?receipt=${encodeURIComponent(order.id)}&count=100`);
     const baseAmount = providerBaseAmount(order);
-    const product = getProductPrice(order.productId, isSave200Order(order));
+    const product = getProductPrice(order.productId, isLegacyCouponOrder(order));
     const origin = order.productId === "NFC_STANDEE" ? getProductOrderOrigin() : undefined;
     const nativeOfferId = getRazorpayAffordabilityOfferId(order);
     if (order.productId === "NFC_STANDEE" && !origin) {

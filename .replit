@@ -29,10 +29,8 @@ VITE_SITE_URL = "https://5-star.ai"
 
 [userenv.production]
 RAZORPAY_CHECKOUT_ENABLED = "true"
-RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = "true"
 
 [userenv.development]
-RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = "true"
 RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_TzqD938BC1n74A"
 
 [objectStorage]

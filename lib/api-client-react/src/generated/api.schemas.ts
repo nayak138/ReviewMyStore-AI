@@ -723,12 +723,6 @@ export const ProductOfferMode = {
   UNAVAILABLE: 'UNAVAILABLE',
 } as const;
 
-export interface ProductPromotionInfo {
-  code: string;
-  discountAmount: number;
-  expiresAt: string;
-}
-
 export interface ProductAffordabilityOffer {
   offerId: string;
   discountAmount: number;
@@ -742,7 +736,6 @@ export interface ProductOffer {
   message: string;
   shippingArea: string;
   deliveryEstimate: string;
-  promotion?: ProductPromotionInfo | null;
   razorpayKeyId: string | null;
   affordabilityOffer: ProductAffordabilityOffer | null;
 }
@@ -766,33 +759,9 @@ export const ProductPromotionResultFailureCode = {
   REQUIREMENT_NOT_MET: 'REQUIREMENT_NOT_MET',
 } as const;
 
-export type ProductAppliedPromotionType = typeof ProductAppliedPromotionType[keyof typeof ProductAppliedPromotionType];
-
-
-export const ProductAppliedPromotionType = {
-  coupon: 'coupon',
-} as const;
-
-export type ProductAppliedPromotionValueType = typeof ProductAppliedPromotionValueType[keyof typeof ProductAppliedPromotionValueType];
-
-
-export const ProductAppliedPromotionValueType = {
-  fixed_amount: 'fixed_amount',
-} as const;
-
-export interface ProductAppliedPromotion {
-  reference_id: string;
-  type: ProductAppliedPromotionType;
-  code: string;
-  value: number;
-  value_type: ProductAppliedPromotionValueType;
-  description: string;
-}
-
 export interface ProductPromotionResult {
-  promotion?: ProductAppliedPromotion;
-  failure_code?: ProductPromotionResultFailureCode;
-  failure_reason?: string;
+  failure_code: ProductPromotionResultFailureCode;
+  failure_reason: string;
 }
 
 export interface ProductOfferPromotionsInput {

@@ -30,9 +30,7 @@ import { validSignature } from "./razorpayService";
 const run = randomUUID();
 // Synthetic credentials exclusively inside this test process.
 process.env.NODE_ENV = "test";
-// Product-offer tests opt into pricing/offer flags explicitly below. Keep
-// development preview configuration from changing their historical defaults.
-delete process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
+// Product-offer tests must not inherit the development preview's test offer.
 delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
 process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
 process.env.RAZORPAY_KEY_SECRET = "fixture-api-secret";
@@ -236,20 +234,16 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
   };
   assert.equal(productOffer(isolatedTestEnv).mode, "TEST");
   assert.equal(productOffer(isolatedTestEnv).checkoutEnabled, true);
-  const promotionEnv = { ...isolatedTestEnv, RAZORPAY_PRODUCT_PROMOTIONS_ENABLED: "true" };
-  const promotionalOffer = productOffer(promotionEnv);
-  assert.deepEqual(promotionalOffer.products.map(p => p.total), [99900, 209900]);
-  assert.equal(promotionalOffer.promotion?.code, "SAVE200");
-  assert.equal(promotionalOffer.affordabilityOffer, null, "never send a live offer ID to test checkout");
   const sandboxOffer = productOffer({
-    ...isolatedTestEnv, RAZORPAY_PRODUCT_PROMOTIONS_ENABLED: "true",
+    ...isolatedTestEnv,
     RAZORPAY_TEST_AFFORDABILITY_OFFER_ID: "offer_testfixture",
   });
+  assert.deepEqual(sandboxOffer.products.map(p => p.total), [99900, 189900]);
+  assert.equal("promotion" in sandboxOffer, false);
   assert.equal(sandboxOffer.affordabilityOffer?.offerId, "offer_testfixture");
   assert.equal(sandboxOffer.razorpayKeyId, "rzp_test_isolated");
   const nativeOffer = productOffer({
     ...developmentLiveEnv, NODE_ENV: "production", RAZORPAY_CHECKOUT_ENABLED: "true",
-    RAZORPAY_PRODUCT_PROMOTIONS_ENABLED: "true",
   });
   assert.equal(nativeOffer.affordabilityOffer?.offerId, "offer_TzpGGJk9UroV6x");
   assert.equal(nativeOffer.affordabilityOffer?.discountAmount, 10000);
@@ -646,137 +640,45 @@ test("paid lifetime AI exceeds monthly allowance and leaves organization quota u
   assert.equal(usage.used, 601); assert.equal(usage.reserved, 0);
 });
 
-test("SAVE200 is returned only for an eligible Magic order and validates the reduced captured total", async () => {
-  const oldPromotionFlag = process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
-  process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = "true";
-  try {
-    const data = input("NFC_STANDEE", false);
-    const checkout = await create(data);
-    assert.equal(checkout.order.amount, 209900);
-    assert.equal(checkout.magicCheckout, true);
-    const standeeAddress = encodeURIComponent(JSON.stringify([
-      { id: "0", zipcode: "302001", country: "IN", state_code: "RJ" },
-    ]));
-    const standeeShipping = await req(
-      `/product-offer/shipping-info?order_id=${checkout.order.id}&razorpay_order_id=${checkout.razorpayOrderId.replace(/^order_/, "")}&contact=%2B919876543210&addresses=${standeeAddress}`,
-    );
-    assert.equal(standeeShipping.status, 200);
-    const standeeShippingBody = await standeeShipping.json() as { addresses: Array<{ shipping_methods: Array<{ shipping_fee: number }> }> };
-    assert.equal(standeeShippingBody.addresses[0].shipping_methods[0].shipping_fee, 10000);
-    const available = await req(`/product-offer/promotions?order_id=${checkout.order.id}`);
-    assert.equal(available.status, 200);
-    assert.deepEqual((await available.json() as { promotions: Array<{ code: string }> }).promotions.map(p => p.code), ["SAVE200"]);
-
-    const applied = await req(`/product-offer/apply-promotion?order_id=${checkout.order.id}&code=SAVE200`);
-    const appliedBody = await applied.json() as { promotion?: { value: number; code: string } };
-    assert.equal(applied.status, 200);
-    assert.equal(appliedBody.promotion?.code, "SAVE200");
-    assert.equal(appliedBody.promotion?.value, 20000);
-
-    const payment = makePayment(checkout);
-    payment.amount = 189900;
-    payments.set(payment.id, payment);
-    const remote = orders.get(checkout.razorpayOrderId)!;
-    orders.set(remote.id, {
-      ...remote,
-      amount: 189900,
-      line_items_total: 199900,
-      shipping_fee: 10000,
-      promotions: [{
-        code: "SAVE200", type: "coupon", value: 20000,
-        reference_id: "5star-save200-2027-01-15",
-      }],
-    });
-
-    const verified = await verify(checkout, data.accessToken, payment);
-    assert.equal(verified.status, 200);
-    const result = await verified.json() as ProductOrderStatus;
-    assert.equal(result.paymentStatus, "PAID");
-    assert.equal(result.amount, 189900);
-    assert.equal(result.shippingAmount, 10000);
-
-    const invalid = await req(`/product-offer/apply-promotion?order_id=${checkout.order.id}&code=OTHER`);
-    const invalidBody = await invalid.json() as { failure_code?: string };
-    assert.equal(invalidBody.failure_code, "INVALID_COUPON");
-
-    const pdfData = input("QR_PDF", false);
-    const pdfCheckout = await create(pdfData);
-    assert.equal(pdfCheckout.magicCheckout, true);
-    assert.equal(pdfCheckout.order.amount, 99900);
-    const pdfShippingAddress = encodeURIComponent(JSON.stringify([
-      { id: "0", zipcode: "302001", country: "IN" },
-    ]));
-    const pdfShipping = await req(
-      `/product-offer/shipping-info?order_id=${pdfCheckout.order.id}&razorpay_order_id=${pdfCheckout.razorpayOrderId.replace(/^order_/, "")}&contact=%2B919876543210&addresses=${pdfShippingAddress}`,
-    );
-    const pdfShippingBody = await pdfShipping.json() as { addresses: Array<{ shipping_methods: Array<{ shipping_fee: number }> }> };
-    assert.equal(pdfShippingBody.addresses[0].shipping_methods[0].shipping_fee, 0);
-    const pdfPromotions = await req(`/product-offer/promotions?order_id=${pdfCheckout.order.id}`);
-    assert.deepEqual((await pdfPromotions.json() as { promotions: Array<{ code: string }> }).promotions.map(p => p.code), ["SAVE200"]);
-
-    const pdfPayment = makePayment(pdfCheckout);
-    pdfPayment.amount = 79900;
-    payments.set(pdfPayment.id, pdfPayment);
-    const pdfRemote = orders.get(pdfCheckout.razorpayOrderId)!;
-    orders.set(pdfRemote.id, {
-      ...pdfRemote,
-      amount: 79900,
-      line_items_total: 79900,
-      shipping_fee: 0,
-      cod_fee: 0,
-      promotions: [{
-        code: "SAVE200", type: "coupon", value: 20000,
-        reference_id: "5star-save200-2027-01-15",
-      }],
-    });
-    const pdfVerified = await verify(pdfCheckout, pdfData.accessToken, pdfPayment);
-    assert.equal(pdfVerified.status, 200);
-    const pdfResult = await pdfVerified.json() as ProductOrderStatus;
-    assert.equal(pdfResult.paymentStatus, "PAID");
-    assert.equal(pdfResult.amount, 79900);
-    assert.equal(pdfResult.shippingAmount, 0);
-  } finally {
-    if (oldPromotionFlag === undefined) delete process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
-    else process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = oldPromotionFlag;
-  }
+test("retired coupon callbacks stay compatible but advertise and accept no coupon", async () => {
+  const checkout = await create(input("NFC_STANDEE", false));
+  assert.equal(checkout.order.amount, 189900);
+  const listed = await req("/product-offer/promotions", {
+    order_id: checkout.order.id, contact: "+919876543210",
+  });
+  assert.equal(listed.status, 200);
+  assert.deepEqual((await listed.json() as { promotions: unknown[] }).promotions, []);
+  const applied = await req("/product-offer/apply-promotion", {
+    order_id: checkout.order.id, code: "RETIRED-CODE",
+  });
+  assert.equal(applied.status, 200);
+  assert.equal((await applied.json() as { failure_code: string }).failure_code, "INVALID_PROMOTION");
 });
 
-test("native offer orders pass the offer to Razorpay and fulfil both products at the exact stacked total", async () => {
-  const oldFlag = process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
+test("native affordability offers apply to both standard-price products", async () => {
   const oldTestOfferId = process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
-  process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = "true";
   process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_testfixture";
   try {
     for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
       const data = input(productId, false);
       const checkout = await create(data);
       const remote = orders.get(checkout.razorpayOrderId)!;
-      assert.equal(checkout.order.amount, productId === "QR_PDF" ? 99900 : 209900);
+      assert.equal(checkout.order.amount, productId === "QR_PDF" ? 99900 : 189900);
       assert.deepEqual(remote.offers, ["offer_testfixture"]);
       const payment = makePayment(checkout);
-      payment.amount = checkout.order.amount - 30000;
+      payment.amount = checkout.order.amount - 10000;
       payments.set(payment.id, {
         ...payment, offers: { count: 1, items: [{ id: "offer_testfixture" }] },
-      });
-      const paidOrder = orders.get(checkout.razorpayOrderId)!;
-      orders.set(paidOrder.id, {
-        ...paidOrder, shipping_fee: checkout.order.shippingAmount, cod_fee: 0,
-        promotions: [{
-          code: "SAVE200", type: "coupon", value: 20000,
-          reference_id: "5star-save200-2027-01-15",
-        }],
       });
       const response = await verify(checkout, data.accessToken, payment);
       assert.equal(response.status, 200);
       const status = await response.json() as ProductOrderStatus;
       assert.equal(status.paymentStatus, "PAID");
       assert.equal(status.provisioningStatus, "READY");
-      assert.equal(status.amount, productId === "QR_PDF" ? 69900 : 179900);
+      assert.equal(status.amount, productId === "QR_PDF" ? 89900 : 179900);
       assert.equal(status.shippingAmount, productId === "QR_PDF" ? 0 : 10000);
     }
   } finally {
-    if (oldFlag === undefined) delete process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED;
-    else process.env.RAZORPAY_PRODUCT_PROMOTIONS_ENABLED = oldFlag;
     if (oldTestOfferId === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
     else process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = oldTestOfferId;
   }

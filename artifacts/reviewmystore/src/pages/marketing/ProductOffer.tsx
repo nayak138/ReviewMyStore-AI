@@ -251,7 +251,6 @@ export default function ProductOffer() {
   }, []);
 
   const products = catalog?.products.length ? catalog.products : FALLBACK_PRODUCTS;
-  const promotion = catalog?.promotion?.code === "SAVE200" ? catalog.promotion : null;
   const nativeOffer = catalog?.affordabilityOffer;
   const selectedProduct = products.find(p => p.id === productId) ?? products[0];
   const pdfPrice = products.find(p => p.id === "QR_PDF")?.price ?? 99900;
@@ -320,9 +319,7 @@ export default function ProductOffer() {
               Make it easy for happy customers to find you.
             </h1>
             <p className="mt-3 hidden max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-4 sm:text-base lg:block">
-              {promotion
-                ? "Get ₹200 off with SAVE200 at Razorpay Checkout: the QR PDF is ₹799, or the NFC standee is ₹1,799 plus ₹100 shipping."
-                : `Choose the standard QR PDF for ${formatInr(pdfPrice)}, or get the same personalized PDF with an NFC standee for ${formatInr(standeePrice)} plus ₹100 shipping.`}
+              {`Choose the standard QR PDF for ${formatInr(pdfPrice)}, or get the same personalized PDF with an NFC standee for ${formatInr(standeePrice)} plus ₹100 shipping.`}
             </p>
             <h2
               className="mx-auto mt-1 max-w-2xl border-l-4 border-star pl-3 text-left font-display text-[1.2rem] font-semibold leading-snug tracking-tight text-foreground text-balance sm:text-2xl lg:mx-0 lg:mt-5 xl:text-[1.7rem]"
@@ -353,21 +350,16 @@ export default function ProductOffer() {
                     role="radio"
                     aria-checked={active}
                     onClick={() => chooseProduct(p.id)}
-                    className={cn("flex relative min-h-[112px] flex-col items-center justify-center gap-2 rounded-md border-2 p-2.5 text-center transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-2.5 sm:p-3", promotion ? "min-h-[142px] sm:min-h-36" : "sm:min-h-28", active ? "border-primary bg-surface-tint" : "border-border bg-background hover:border-primary/50")}
+                    className={cn("flex relative min-h-[112px] flex-col items-center justify-center gap-2 rounded-md border-2 p-2.5 text-center transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-2.5 sm:p-3 sm:min-h-28", active ? "border-primary bg-surface-tint" : "border-border bg-background hover:border-primary/50")}
                     data-testid={`pill-product-${p.id}`}
                   >
                     {active && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground" aria-hidden="true"><Check className="h-3 w-3" strokeWidth={3} /></span>}
                     <span className={cn("grid h-8 w-8 place-items-center rounded-md", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}><Icon className="h-4 w-4" aria-hidden="true" /></span>
                     <span className="text-xs font-bold text-foreground sm:text-sm">{p.id === "NFC_STANDEE" ? "NFC Standee" : "Standard QR PDF"}</span>
-                    <span className={cn("text-lg font-extrabold tabular-nums leading-none sm:text-xl", active ? "text-foreground" : "text-foreground/80", promotion && "text-sm text-muted-foreground line-through sm:text-base")} data-testid={`text-product-price-${p.id}`}>
+                    <span className={cn("text-lg font-extrabold tabular-nums leading-none sm:text-xl", active ? "text-foreground" : "text-foreground/80")} data-testid={`text-product-price-${p.id}`}>
                       {formatInr(p.price)}
                     </span>
-                    {promotion && (
-                      <span className={cn("text-xl font-extrabold tabular-nums leading-none sm:text-2xl", active ? "text-success" : "text-foreground")} data-testid={`text-product-sale-price-${p.id}`}>
-                        {formatInr(p.price - promotion.discountAmount)}
-                      </span>
-                    )}
-                    {promotion && p.shipping > 0 && (
+                    {p.shipping > 0 && (
                       <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">
                         + {formatInr(p.shipping)} shipping
                       </span>
@@ -376,12 +368,6 @@ export default function ProductOffer() {
                 );
               })}
             </div>
-            {promotion && (
-              <div className="mt-3 flex flex-col gap-1 rounded-md border border-success/30 bg-success/10 px-3 py-2.5 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left" data-testid="banner-save200">
-                <span className="text-sm font-bold text-foreground">Flat ₹200 off · code {promotion.code}</span>
-                <span className="text-xs text-muted-foreground">Apply in Razorpay Checkout by 15 Jan 2027</span>
-              </div>
-            )}
             {nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") && (
               <div className="mt-3 space-y-2 rounded-md border border-primary/20 bg-surface-tint px-3 py-3" data-testid="banner-razorpay-offer">
                 <p className="text-sm font-bold text-foreground">
@@ -390,12 +376,10 @@ export default function ProductOffer() {
                 <RazorpayOfferWidget
                   keyId={catalog.razorpayKeyId}
                   offerId={nativeOffer.offerId}
-                  amount={selectedProduct.total - (promotion?.discountAmount ?? 0)}
+                  amount={selectedProduct.total}
                 />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  {promotion ? `Combine with ${promotion.code} at checkout. ` : ""}
                   Subject to Razorpay’s offer validity and payment-method eligibility.
-                  {promotion && <> With both discounts: <strong className="text-foreground">{formatInr(selectedProduct.total - promotion.discountAmount - nativeOffer.discountAmount)}</strong>{selectedProduct.shipping > 0 ? " including ₹100 shipping." : " total, no shipping fee."}</>}
                 </p>
               </div>
             )}

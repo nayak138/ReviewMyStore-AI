@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, productOrdersTable } from "@workspace/db";
 import { paymentMode } from "./productCatalog";
-import { getProductPrice, isMagicCheckoutOrder, isSave200Order, type ProductId } from "./productOfferPricing";
+import { getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder, type ProductId } from "./productOfferPricing";
 
 export type MagicShippingRequest = {
   order_id: string;
@@ -51,7 +51,7 @@ export async function getProductOrderShippingInfo(input: MagicShippingRequest) {
       const postalCode = address.zipcode.trim();
       const serviceable = eligible && country === "IN" && /^[1-9][0-9]{5}$/.test(postalCode);
       const shipping = eligible
-        ? getProductPrice(order!.productId as ProductId, isSave200Order(order!)).shipping
+        ? getProductPrice(order!.productId as ProductId, isLegacyCouponOrder(order!)).shipping
         : 0;
       return {
         id: address.id,

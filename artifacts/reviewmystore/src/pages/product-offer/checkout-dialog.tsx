@@ -4,7 +4,6 @@ import {
   useGetPlaceDetails,
   type PlaceAutocompleteSuggestion,
   type ProductOfferItem,
-  type ProductPromotionInfo,
   type ProductAffordabilityOffer,
 } from "@workspace/api-client-react";
 import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin, PencilLine } from "lucide-react";
@@ -29,7 +28,6 @@ interface CheckoutDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   product: ProductOfferItem;
-  promotion?: ProductPromotionInfo | null;
   affordabilityOffer?: ProductAffordabilityOffer | null;
   draft: CheckoutDraft;
   setDraft: (updater: (d: CheckoutDraft) => CheckoutDraft) => void;
@@ -78,7 +76,6 @@ export function CheckoutDialog({
   open,
   onOpenChange,
   product,
-  promotion,
   affordabilityOffer,
   draft,
   setDraft,
@@ -89,9 +86,6 @@ export function CheckoutDialog({
   checkoutEnabled,
   onSubmit,
 }: CheckoutDialogProps) {
-  const couponDiscount = promotion?.code === "SAVE200" ? promotion.discountAmount : 0;
-  const discountedItemPrice = Math.max(0, product.price - couponDiscount);
-  const discountedTotal = discountedItemPrice + product.shipping;
   const uid = useId();
   const [step, setStep] = useState<Step>(draft.business.name ? "details" : "lookup");
   const [query, setQuery] = useState("");
@@ -162,12 +156,6 @@ export function CheckoutDialog({
             {product.name} · <span className="font-semibold text-foreground">{formatInr(product.total)}</span> one-time
             {product.shipping > 0 && <span> including {formatInr(product.shipping)} shipping</span>}
           </DialogDescription>
-          {couponDiscount > 0 && (
-            <p className="mt-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs font-medium text-foreground" data-testid="text-checkout-coupon">
-              Apply <strong>{promotion?.code}</strong> in Razorpay Checkout to pay {formatInr(discountedTotal)}
-              {product.shipping > 0 ? ` (includes ${formatInr(product.shipping)} shipping)` : ""}.
-            </p>
-          )}
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
@@ -274,9 +262,7 @@ export function CheckoutDialog({
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">{product.name}</dt>
                     <dd className="text-right tabular-nums" data-testid="text-summary-price">
-                      {couponDiscount > 0 ? (
-                        <><span className="mr-2 text-muted-foreground line-through">{formatInr(product.price)}</span>{formatInr(discountedItemPrice)}</>
-                      ) : formatInr(product.price)}
+                      {formatInr(product.price)}
                     </dd>
                   </div>
                   {product.shipping > 0 && (
@@ -285,19 +271,12 @@ export function CheckoutDialog({
                       <dd className="tabular-nums">{formatInr(product.shipping)}</dd>
                     </div>
                   )}
-                  {couponDiscount > 0 && (
-                    <div className="flex justify-between border-t border-border pt-2 font-semibold">
-                      <dt>Estimated total with {promotion?.code}</dt>
-                      <dd className="tabular-nums">{formatInr(discountedTotal)}</dd>
-                    </div>
-                  )}
                 </dl>
                 {affordabilityOffer && (
                   <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="text-native-offer-estimate">
                     Razorpay’s additional {formatInr(affordabilityOffer.discountAmount)} offer can reduce this to{" "}
-                    <strong className="text-foreground">{formatInr(discountedTotal - affordabilityOffer.discountAmount)}</strong>
+                    <strong className="text-foreground">{formatInr(Math.max(0, product.total - affordabilityOffer.discountAmount))}</strong>
                     {product.shipping > 0 ? " including shipping" : " total"}, when eligible.
-                    {couponDiscount > 0 ? ` Apply ${promotion?.code} in checkout as well.` : ""}
                   </p>
                 )}
                 <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
@@ -328,14 +307,12 @@ export function CheckoutDialog({
               data-testid="button-pay"
             >
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
-              {submitting ? "Please wait..." : couponDiscount > 0 ? "Continue to Razorpay Checkout" : `${submitLabel} ${formatInr(product.price)}`}
+              {submitting ? "Please wait..." : `${submitLabel} ${formatInr(product.price)}`}
             </Button>
             <p className="mt-2 text-center text-[11px] text-muted-foreground">
-              {couponDiscount > 0
-                ? `Secure Razorpay Checkout. Enter ${promotion?.code} there to apply the ₹200 discount.${product.id === "QR_PDF" ? " No shipping fee for this digital PDF; checkout may still request an address." : " ₹100 shipping is included in the estimate."}`
-                : product.id === "QR_PDF"
-                  ? "Secure payment by Razorpay. Your standard, print-ready QR PDF will be emailed after setup."
-                  : "Secure payment by Razorpay. Your standard QR PDF is included, and the NFC standee will be dispatched soon after your order is confirmed."}
+              {product.id === "QR_PDF"
+                ? "Secure payment by Razorpay. Your standard, print-ready QR PDF will be emailed after setup."
+                : "Secure payment by Razorpay. Your standard QR PDF is included, and the NFC standee will be dispatched soon after your order is confirmed."}
             </p>
           </div>
         )}

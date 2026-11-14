@@ -1,13 +1,13 @@
 import { PlatformBusinessError } from "./platformBusinessAccess";
 import { configuredPaymentMode, getRazorpayCredentials } from "./razorpayConfig";
 import {
-  getProductPrice, getRazorpayAffordabilityOfferId, productPromotionEnabled, productPriceRevisionEnabled,
-  RAZORPAY_AFFORDABILITY_OFFER, SAVE200, TEST_AFFORDABILITY_TERMS_VERSION,
+  getProductPrice, getRazorpayAffordabilityOfferId, RAZORPAY_AFFORDABILITY_OFFER,
+  TEST_AFFORDABILITY_TERMS_VERSION,
 } from "./productOfferPricing";
 
 export const PRODUCTS = {
-  QR_PDF: getProductPrice("QR_PDF", false),
-  NFC_STANDEE: getProductPrice("NFC_STANDEE", false),
+  QR_PDF: getProductPrice("QR_PDF"),
+  NFC_STANDEE: getProductPrice("NFC_STANDEE"),
 } as const;
 
 export function paymentMode(env: NodeJS.ProcessEnv = process.env): "TEST" | "LIVE" | "UNAVAILABLE" {
@@ -16,8 +16,6 @@ export function paymentMode(env: NodeJS.ProcessEnv = process.env): "TEST" | "LIV
 
 export function productOffer(env: NodeJS.ProcessEnv = process.env) {
   const mode = paymentMode(env);
-  const promotionEnabled = productPromotionEnabled(env);
-  const revisedPricing = productPriceRevisionEnabled(env);
   const credentials = getRazorpayCredentials(env);
   const razorpayKeyId = credentials?.keyId ?? null;
   // Test credentials must never turn a published storefront into fake sales.
@@ -29,22 +27,14 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
     ? getRazorpayAffordabilityOfferId({ termsVersion: TEST_AFFORDABILITY_TERMS_VERSION, mode }, env)
     : null;
   return {
-    products: [
-      getProductPrice("QR_PDF", revisedPricing),
-      getProductPrice("NFC_STANDEE", revisedPricing),
-    ],
+    products: [getProductPrice("QR_PDF"), getProductPrice("NFC_STANDEE")],
     currency: "INR", mode, checkoutEnabled,
     message: checkoutEnabled
       ? mode === "TEST" ? "Test checkout only. No real payment or shipment." : "Secure one-time payment through Razorpay."
       : "Purchases are not open yet. Please request a call.",
     shippingArea: "India only", deliveryEstimate: "7–10 days",
-    promotion: promotionEnabled ? {
-      code: SAVE200.code,
-      discountAmount: SAVE200.discountAmount,
-      expiresAt: SAVE200.expiresAtIso,
-    } : null,
     razorpayKeyId,
-    affordabilityOffer: !checkoutEnabled || !revisedPricing || !credentials
+    affordabilityOffer: !checkoutEnabled || !credentials
       ? null
       : mode === "LIVE"
         ? RAZORPAY_AFFORDABILITY_OFFER

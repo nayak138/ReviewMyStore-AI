@@ -1,28 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  SAVE200, SAVE200_TERMS_VERSION, SAVE200_AFFORDABILITY_TERMS_VERSION,
-  RAZORPAY_AFFORDABILITY_OFFER, productPromotionEnabled, productPriceRevisionEnabled,
+  AFFORDABILITY_TERMS_VERSION,
+  RAZORPAY_AFFORDABILITY_OFFER,
 } from "./productOfferPricing";
 import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
 function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
-  const amount = productId === "QR_PDF" ? 99900 : 209900;
-  const shippingAmount = productId === "QR_PDF" ? 0 : 10000;
+  const amount = productId === "QR_PDF" ? 99_900 : 189_900;
+  const shippingAmount = productId === "QR_PDF" ? 0 : 10_000;
   const order = {
     id: "local-order", productId, amount, shippingAmount,
-    termsVersion: SAVE200_AFFORDABILITY_TERMS_VERSION, currency: "INR", mode: "LIVE" as const,
+    termsVersion: AFFORDABILITY_TERMS_VERSION, currency: "INR", mode: "LIVE" as const,
   };
   const remote: RazorpayOrder = {
-    id: "order_fixture", amount: amount - 20000, currency: "INR", receipt: order.id,
-    status: "paid", shipping_fee: shippingAmount, cod_fee: 0,
-    line_items_total: amount - shippingAmount,
+    id: "order_fixture", amount, currency: "INR", receipt: order.id, status: "paid",
+    shipping_fee: shippingAmount, cod_fee: 0,
+    ...(productId === "NFC_STANDEE" ? { line_items_total: amount - shippingAmount } : {}),
     offers: [RAZORPAY_AFFORDABILITY_OFFER.offerId],
-    promotions: [{ code: SAVE200.code, value: SAVE200.discountAmount, type: "coupon", reference_id: SAVE200.referenceId }],
   };
   const payment: RazorpayPayment = {
-    id: "pay_fixture", order_id: remote.id, amount: amount - 30000, currency: "INR",
+    id: "pay_fixture", order_id: remote.id, amount: amount - 10_000, currency: "INR",
     status: "captured", captured: true, amount_refunded: 0, email: "fixture@example.com",
     offers: { count: 1, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
   };
@@ -30,24 +29,20 @@ function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
 }
 
 for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
-  test(`${productId}: accepts SAVE200 plus the exact ₹100 Instant Offer`, () => {
+  test(`${productId}: accepts the exact native Affordability discount at the standard price`, () => {
     const { order, remote, payment } = fixture(productId);
-    assert.equal(payment.amount, productId === "QR_PDF" ? 69900 : 179900);
+    assert.equal(payment.amount, productId === "QR_PDF" ? 89_900 : 179_900);
     assert.ok(providerPaymentAmountMatches(order, remote, payment));
-    for (const amount of [order.amount, order.amount - 20000, payment.amount]) {
-      assert.ok(providerPaymentAmountMatches(order, { ...remote, amount }, payment));
-    }
   });
-  test(`${productId}: accepts coupon only if the native offer is not applied, or native only without coupon`, () => {
+
+  test(`${productId}: accepts full price when the native offer is not applied`, () => {
     const { order, remote, payment } = fixture(productId);
     assert.ok(providerPaymentAmountMatches(order, remote, {
-      ...payment, amount: order.amount - 20000, offers: { count: 0, items: [] },
-    }));
-    assert.ok(providerPaymentAmountMatches(order, { ...remote, promotions: [], amount: order.amount }, {
-      ...payment, amount: order.amount - 10000,
+      ...payment, amount: order.amount, offers: undefined,
     }));
   });
-  test(`${productId}: rejects an unexplained or wrong discount`, () => {
+
+  test(`${productId}: rejects unexpected discounts, offers, and mismatched payment details`, () => {
     const { order, remote, payment } = fixture(productId);
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: payment.amount - 1 }), false);
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, offers: undefined }), false);
@@ -57,39 +52,33 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
     assert.equal(providerPaymentAmountMatches(order, remote, {
       ...payment, offers: { count: 2, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
     }), false);
-    assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: ["offer_unexpected"] }, payment), false);
-  });
-  test(`${productId}: rejects wrong coupon, shipping, currency, and receipt`, () => {
-    const { order, remote, payment } = fixture(productId);
-    for (const patch of [
-      { promotions: [{ ...remote.promotions![0], value: 30000 }] },
-      { promotions: [...remote.promotions!, ...remote.promotions!] },
-      { shipping_fee: remote.shipping_fee! + 10000 }, { cod_fee: 100 },
-      { currency: "USD" }, { receipt: "somewhere-else" }, { line_items_total: 1 },
-    ]) assert.equal(providerPaymentAmountMatches(order, { ...remote, ...patch }, payment), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, promotions: [{
+      code: "UNAPPROVED", type: "coupon", value: 20_000, reference_id: "unknown",
+    }] }, payment), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, shipping_fee: remote.shipping_fee! + 10_000 }, payment), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, cod_fee: 100 }, payment), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, currency: "USD" }, payment), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, receipt: "somewhere-else" }, payment), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, line_items_total: 1 }, payment), false);
   });
 }
 
-test("historical SAVE200 orders still accept exactly the coupon discount", () => {
-  const { order, remote, payment } = fixture("QR_PDF");
-  order.termsVersion = SAVE200_TERMS_VERSION;
-  remote.offers = [];
-  payment.offers = undefined;
-  payment.amount = 79900;
+test("an existing pending order keeps the exact terms it was created with", () => {
+  const { order, remote, payment } = fixture("NFC_STANDEE");
+  order.amount = 209_900;
+  order.termsVersion = "qr-offer-2026-11-save200-affordability-v1";
+  remote.amount = 189_900;
+  remote.line_items_total = 199_900;
+  remote.promotions = [{
+    code: "SAVE200", type: "coupon", value: 20_000,
+    reference_id: "5star-save200-2027-01-15",
+  }];
+  payment.amount = 179_900;
   assert.ok(providerPaymentAmountMatches(order, remote, payment));
-  payment.offers = { count: 1, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] };
-  payment.amount = 69900;
-  assert.equal(providerPaymentAmountMatches(order, remote, payment), false);
 });
 
 test("provider order must retain the configured native offer association", () => {
   const { order, remote } = fixture("NFC_STANDEE");
   assert.equal(providerOrderAmountMatches(order, { ...remote, offers: [] }), false);
   assert.ok(providerOrderAmountMatches(order, { ...remote, offers: undefined, offer_id: RAZORPAY_AFFORDABILITY_OFFER.offerId }));
-});
-
-test("coupon expiry does not revert the revised list-price configuration", () => {
-  const env = { RAZORPAY_PRODUCT_PROMOTIONS_ENABLED: "true" };
-  assert.equal(productPriceRevisionEnabled(env), true);
-  assert.equal(productPromotionEnabled(env, new Date("2027-01-16T00:00:00+05:30")), false);
 });

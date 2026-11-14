@@ -4318,10 +4318,6 @@ components:
         message: { type: string }
         shippingArea: { type: string }
         deliveryEstimate: { type: string }
-        promotion:
-          anyOf:
-            - { $ref: "#/components/schemas/ProductPromotionInfo" }
-            - { type: "null" }
         razorpayKeyId:
           anyOf:
             - { type: string }
@@ -4336,13 +4332,6 @@ components:
       properties:
         offerId: { type: string }
         discountAmount: { type: integer }
-    ProductPromotionInfo:
-      type: object
-      required: [code, discountAmount, expiresAt]
-      properties:
-        code: { type: string }
-        discountAmount: { type: integer }
-        expiresAt: { type: string, format: date-time }
     ProductPromotionList:
       type: object
       required: [promotions]
@@ -4357,8 +4346,8 @@ components:
         description: { type: string }
     ProductPromotionResult:
       type: object
+      required: [failure_code, failure_reason]
       properties:
-        promotion: { $ref: "#/components/schemas/ProductAppliedPromotion" }
         failure_code: { type: string, enum: [INVALID_PROMOTION, LOGIN_REQUIRED, REQUIREMENT_NOT_MET] }
         failure_reason: { type: string }
     ProductOfferPromotionsInput:
@@ -4376,16 +4365,6 @@ components:
         code: { type: string, maxLength: 40 }
         contact: { type: string, maxLength: 30 }
         email: { type: string, maxLength: 254 }
-    ProductAppliedPromotion:
-      type: object
-      required: [reference_id, type, code, value, value_type, description]
-      properties:
-        reference_id: { type: string }
-        type: { type: string, enum: [coupon] }
-        code: { type: string }
-        value: { type: integer }
-        value_type: { type: string, enum: [fixed_amount] }
-        description: { type: string }
     ProductShippingInfoResponse:
       type: object
       required: [addresses]

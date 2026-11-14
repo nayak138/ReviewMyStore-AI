@@ -22,11 +22,6 @@ export const GetProductOfferResponse = zod.object({
   "message": zod.string(),
   "shippingArea": zod.string(),
   "deliveryEstimate": zod.string(),
-  "promotion": zod.union([zod.object({
-  "code": zod.string(),
-  "discountAmount": zod.int(),
-  "expiresAt": zod.coerce.date()
-}),zod.null()]).optional(),
   "razorpayKeyId": zod.union([zod.string(),zod.null()]),
   "affordabilityOffer": zod.union([zod.object({
   "offerId": zod.string(),
@@ -102,16 +97,8 @@ export const ValidateProductOfferPromotionBody = zod.object({
 })
 
 export const ValidateProductOfferPromotionResponse = zod.object({
-  "promotion": zod.object({
-  "reference_id": zod.string(),
-  "type": zod.enum(['coupon']),
-  "code": zod.string(),
-  "value": zod.int(),
-  "value_type": zod.enum(['fixed_amount']),
-  "description": zod.string()
-}).optional(),
-  "failure_code": zod.enum(['INVALID_PROMOTION', 'LOGIN_REQUIRED', 'REQUIREMENT_NOT_MET']).optional(),
-  "failure_reason": zod.string().optional()
+  "failure_code": zod.enum(['INVALID_PROMOTION', 'LOGIN_REQUIRED', 'REQUIREMENT_NOT_MET']),
+  "failure_reason": zod.string()
 })
 
 
@@ -134,16 +121,8 @@ export const ApplyProductOfferPromotionQueryParams = zod.object({
 })
 
 export const ApplyProductOfferPromotionResponse = zod.object({
-  "promotion": zod.object({
-  "reference_id": zod.string(),
-  "type": zod.enum(['coupon']),
-  "code": zod.string(),
-  "value": zod.int(),
-  "value_type": zod.enum(['fixed_amount']),
-  "description": zod.string()
-}).optional(),
-  "failure_code": zod.enum(['INVALID_PROMOTION', 'LOGIN_REQUIRED', 'REQUIREMENT_NOT_MET']).optional(),
-  "failure_reason": zod.string().optional()
+  "failure_code": zod.enum(['INVALID_PROMOTION', 'LOGIN_REQUIRED', 'REQUIREMENT_NOT_MET']),
+  "failure_reason": zod.string()
 })
 
 

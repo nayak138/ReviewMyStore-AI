@@ -1,6 +1,7 @@
 import { Router, type ErrorRequestHandler, type Request } from "express";
 import {
   CreateProductOrderBody, CreateProductOrderResponse, GetProductOfferResponse,
+  FetchProductOfferPromotionsBody, ValidateProductOfferPromotionBody,
   ReadProductOrderBody, ReadProductOrderParams, ReadProductOrderResponse,
   VerifyProductPaymentBody, VerifyProductPaymentResponse,
   ReconcileProductPaymentBody, ReconcileProductPaymentResponse,
@@ -81,14 +82,24 @@ router.get("/product-offer", (_req, res) => {
 router.get("/product-offer/promotions", promotionLimit, async (req, res): Promise<void> => {
   const query = GetProductOfferPromotionsQueryParams.parse(callbackPayload(req));
   res.setHeader("Cache-Control", "no-store");
-  res.json(GetProductOfferPromotionsResponse.parse(await listProductOrderPromotions(query.order_id)));
+  void query;
+  res.json(GetProductOfferPromotionsResponse.parse(listProductOrderPromotions()));
+});
+router.post("/product-offer/promotions", promotionLimit, async (req, res): Promise<void> => {
+  FetchProductOfferPromotionsBody.parse(req.body);
+  res.setHeader("Cache-Control", "no-store");
+  res.json(GetProductOfferPromotionsResponse.parse(listProductOrderPromotions()));
 });
 router.get("/product-offer/apply-promotion", promotionLimit, async (req, res): Promise<void> => {
   const query = ApplyProductOfferPromotionQueryParams.parse(callbackPayload(req));
   res.setHeader("Cache-Control", "no-store");
-  res.json(ApplyProductOfferPromotionResponse.parse(
-    await applyProductOrderPromotion(query.order_id, query.code),
-  ));
+  void query;
+  res.json(ApplyProductOfferPromotionResponse.parse(applyProductOrderPromotion()));
+});
+router.post("/product-offer/apply-promotion", promotionLimit, async (req, res): Promise<void> => {
+  ValidateProductOfferPromotionBody.parse(req.body);
+  res.setHeader("Cache-Control", "no-store");
+  res.json(ApplyProductOfferPromotionResponse.parse(applyProductOrderPromotion()));
 });
 router.get("/product-offer/shipping-info", shippingInfoLimit, async (req, res): Promise<void> => {
   const payload = parseShippingInfoRequest(callbackPayload(req));
