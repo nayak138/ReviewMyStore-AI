@@ -8,9 +8,14 @@ const base: ProductOrderStatus = {
   currency: "INR", mode: "LIVE", paymentStatus: "PENDING", provisioningStatus: "PENDING",
   fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null, message: "Waiting for the bank.", createdAt: "2025-01-01T00:00:00Z",
 };
-const handlers = () => ({ onCheck: vi.fn(), onResumePayment: vi.fn(), onStartOver: vi.fn() });
+const handlers = () => ({
+  onCheck: vi.fn(),
+  onResumePayment: vi.fn(),
+  onCancelCheckout: vi.fn().mockResolvedValue(true),
+  onStartOver: vi.fn(),
+});
 const renderPanel = (status: ProductOrderStatus | null, extra: Partial<Parameters<typeof OrderStatusPanel>[0]> = {}) =>
-  render(<OrderStatusPanel status={status} loading={false} loadError={null} paymentStarted lastFailure={null} checking={false} resuming={false} {...handlers()} {...extra} />);
+  render(<OrderStatusPanel status={status} loading={false} loadError={null} paymentStarted lastFailure={null} checking={false} resuming={false} cancelling={false} {...handlers()} {...extra} />);
 
 describe("OrderStatusPanel", () => {
   it("shows and copies the real review link on success and after reload", async () => {
@@ -52,12 +57,24 @@ describe("OrderStatusPanel", () => {
     expect(screen.getByTestId("text-pending-help")).toHaveTextContent("do not pay again");
   });
 
+  it("offers a guarded cancel action for an unpaid checkout", async () => {
+    const onCancelCheckout = vi.fn().mockResolvedValue(true);
+    renderPanel(base, { onCancelCheckout });
+    fireEvent.click(screen.getByTestId("button-cancel-checkout"));
+    expect(screen.getByTestId("dialog-cancel-checkout")).toBeInTheDocument();
+    expect(screen.getByTestId("dialog-cancel-checkout")).toHaveTextContent("cannot cancel a payment already submitted to Razorpay");
+    fireEvent.click(screen.getByTestId("button-confirm-cancel-checkout"));
+    await waitFor(() => expect(onCancelCheckout).toHaveBeenCalledOnce());
+  });
+
   it("never offers payment for authorized or paid orders", () => {
     const { unmount } = renderPanel({ ...base, paymentStatus: "AUTHORIZED" });
     expect(screen.queryByTestId("button-resume-payment")).toBeNull();
+    expect(screen.queryByTestId("button-cancel-checkout")).toBeNull();
     unmount();
     renderPanel({ ...base, paymentStatus: "PAID" });
     expect(screen.queryByTestId("button-resume-payment")).toBeNull();
+    expect(screen.queryByTestId("button-cancel-checkout")).toBeNull();
     expect(screen.getByTestId("text-provisioning-pending")).toBeInTheDocument();
   });
 

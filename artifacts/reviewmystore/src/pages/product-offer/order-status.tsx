@@ -2,6 +2,15 @@ import { useState } from "react";
 import type { ProductOrderStatus } from "@workspace/api-client-react";
 import { AlertTriangle, Check, CheckCircle2, Clock, Copy, CreditCard, ExternalLink, Loader2, MailCheck, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { formatInr } from "./offer-model";
 import { reviewUrl } from "@/components/managed-business/form-model";
@@ -18,8 +27,10 @@ interface OrderStatusPanelProps {
   lastFailure: string | null;
   checking: boolean;
   resuming: boolean;
+  cancelling: boolean;
   onCheck: () => void;
   onResumePayment: () => void;
+  onCancelCheckout: () => Promise<boolean>;
   onStartOver: () => void;
 }
 
@@ -41,13 +52,17 @@ export function OrderStatusPanel({
   lastFailure,
   checking,
   resuming,
+  cancelling,
   onCheck,
   onResumePayment,
+  onCancelCheckout,
   onStartOver,
 }: OrderStatusPanelProps) {
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   if (!status) {
     return (
@@ -79,7 +94,8 @@ export function OrderStatusPanel({
   const total = status.amount;
   const link = status.paymentStatus === "PAID" && status.provisioningStatus === "READY" && status.reviewPath
     ? reviewUrl(status.reviewPath) : null;
-  const visibleError = errorBanner ?? loadError;
+  const visibleError = cancelError ?? errorBanner ?? loadError;
+  const canCancelCheckout = status.paymentStatus === "PENDING" || status.paymentStatus === "FAILED";
   const copyLink = async () => {
     if (!link) return;
     try {
@@ -99,8 +115,19 @@ export function OrderStatusPanel({
       /* clipboard blocked: the reference stays visible to copy by hand */
     }
   };
+  const confirmCancelCheckout = async () => {
+    setCancelError(null);
+    try {
+      const cancelled = await onCancelCheckout();
+      if (!cancelled) setCancelOpen(false);
+    } catch {
+      setCancelError("We could not confirm the payment status. Keep this checkout open and check again before paying.");
+      setCancelOpen(false);
+    }
+  };
 
   return (
+    <>
     <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-card-border bg-card shadow-[0_30px_80px_-50px_hsl(var(--primary)/0.45)]" data-testid="panel-order-status">
       <div className="google-spectrum h-1" aria-hidden="true" />
       <div className="p-5 sm:p-7">
@@ -209,6 +236,21 @@ export function OrderStatusPanel({
               {tone === "failed" ? "Try payment again" : paymentStarted ? "Reopen payment window" : "Continue to payment"}
             </Button>
           )}
+          {canCancelCheckout && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setCancelError(null);
+                setCancelOpen(true);
+              }}
+              disabled={checking || resuming || cancelling}
+              data-testid="button-cancel-checkout"
+            >
+              <XCircle className="mr-1.5 h-4 w-4" />
+              Cancel checkout
+            </Button>
+          )}
           {(tone === "success" || tone === "failed") && (
             <Button variant="ghost" onClick={onStartOver} data-testid="button-new-order">Place another order</Button>
           )}
@@ -228,5 +270,29 @@ export function OrderStatusPanel({
         )}
       </div>
     </div>
+    <AlertDialog open={cancelOpen} onOpenChange={(open) => !cancelling && setCancelOpen(open)}>
+      <AlertDialogContent data-testid="dialog-cancel-checkout">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Cancel this checkout?</AlertDialogTitle>
+          <AlertDialogDescription>
+            We’ll check the payment status first. If it is still unpaid, we’ll leave this checkout and return to the products. This cannot cancel a payment already submitted to Razorpay or reverse a bank debit. If you paid or your bank app is processing, keep this order open and check its status.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={cancelling} data-testid="button-keep-checkout">Keep checkout</AlertDialogCancel>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => void confirmCancelCheckout()}
+            disabled={cancelling || checking || resuming}
+            data-testid="button-confirm-cancel-checkout"
+          >
+            {cancelling ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <XCircle className="mr-1.5 h-4 w-4" />}
+            {cancelling ? "Checking status..." : "Cancel checkout"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

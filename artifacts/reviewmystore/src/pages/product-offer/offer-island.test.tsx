@@ -72,6 +72,28 @@ describe("cancelled payment recovery", () => {
     expect(m.open).not.toHaveBeenCalled();
   });
 
+  it("returns to products and clears the attempt only after reconcile confirms unpaid", async () => {
+    m.reconcile.mockResolvedValue(order("PENDING"));
+    const onViewChange = vi.fn();
+    render(<OfferIsland {...props} onViewChange={onViewChange} />);
+    await userEvent.click(await screen.findByTestId("button-cancel-checkout"));
+    await userEvent.click(await screen.findByTestId("button-confirm-cancel-checkout"));
+    await waitFor(() => expect(onViewChange).toHaveBeenCalledWith("offer"));
+    expect(m.reconcile).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem("5star.productOrderAttempt")).toBeNull();
+  });
+
+  it("keeps the attempt when reconciliation finds an authorized payment", async () => {
+    m.reconcile.mockResolvedValue(order("AUTHORIZED"));
+    const onViewChange = vi.fn();
+    render(<OfferIsland {...props} onViewChange={onViewChange} />);
+    await userEvent.click(await screen.findByTestId("button-cancel-checkout"));
+    await userEvent.click(await screen.findByTestId("button-confirm-cancel-checkout"));
+    expect(await screen.findByTestId("text-status-error")).toHaveTextContent("payment is still being confirmed");
+    expect(onViewChange).not.toHaveBeenCalledWith("offer");
+    expect(sessionStorage.getItem("5star.productOrderAttempt")).not.toBeNull();
+  });
+
   it("refuses to pay if the server returns a different Razorpay order", async () => {
     m.reconcile.mockResolvedValue(order("PENDING"));
     m.create.mockResolvedValue({ order: order("PENDING"), keyId: "k", razorpayOrderId: "order_OTHER" });

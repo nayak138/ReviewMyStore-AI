@@ -70,6 +70,7 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
   const [statusError, setStatusError] = useState<string | null>(null);
   const [lastFailure, setLastFailure] = useState<string | null>(null);
   const [resuming, setResuming] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [conflict, setConflict] = useState<StoredAttempt | null>(null);
   const attemptRef = useRef<StoredAttempt | null>(null);
   const busyRef = useRef(false);
@@ -339,10 +340,52 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
     clearAttempt();
     attemptRef.current = null;
     setStatus(null);
+    setStatusError(null);
+    setLastFailure(null);
     setDraftState(emptyDraft());
     setErrors({});
     setSubmitError(null);
     cbRef.current.onViewChange("offer");
+  };
+
+  const cancelCheckout = async () => {
+    const attempt = attemptRef.current;
+    if (!attempt?.orderId || busyRef.current) {
+      setStatusError("We could not confirm this order. Keep this checkout open and check its status.");
+      return false;
+    }
+    busyRef.current = true;
+    setCancelling(true);
+    setStatusError(null);
+    try {
+      const latest = await reconcileFn.current({
+        id: attempt.orderId,
+        data: { accessToken: attempt.accessToken },
+      });
+      recordServerStatus(latest);
+      if (latest.paymentStatus !== "PENDING" && latest.paymentStatus !== "FAILED") {
+        setStatusError(
+          latest.paymentStatus === "AUTHORIZED"
+            ? "A payment is still being confirmed. Keep this order open and do not pay again."
+            : latest.paymentStatus === "PAID"
+              ? "A payment has been confirmed. We kept this order open."
+              : "This order needs a status check from support. We kept it open.",
+        );
+        return false;
+      }
+      startOver();
+      return true;
+    } catch (err) {
+      setStatusError(
+        isNetworkError(err)
+          ? "We could not confirm the payment status. Keep this checkout open and check again before paying."
+          : apiErrorMessage(err, "We could not confirm the payment status. Keep this checkout open and check again before paying."),
+      );
+      return false;
+    } finally {
+      busyRef.current = false;
+      setCancelling(false);
+    }
   };
 
   const product = catalog.data?.products.find((p) => p.id === productId);
@@ -359,8 +402,10 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
           lastFailure={lastFailure}
           checking={reconcile.isPending || read.isPending}
           resuming={resuming}
+          cancelling={cancelling}
           onCheck={() => void refreshStatus(status?.paymentStatus !== "PAID")}
           onResumePayment={() => void resumePayment()}
+          onCancelCheckout={cancelCheckout}
           onStartOver={startOver}
         />
       )}
