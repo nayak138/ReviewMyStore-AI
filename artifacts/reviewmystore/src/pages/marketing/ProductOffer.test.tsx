@@ -59,8 +59,11 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
     const banner = await screen.findByTestId("banner-razorpay-offer");
     expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
-    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "99900");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "189900");
     expect(screen.getByTestId("native-widget")).toHaveAttribute("data-offer", "offer_fixture");
+    await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
+    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "99900");
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
     expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
     expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "189900");
@@ -123,8 +126,9 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("product-quick-links")).toHaveClass("grid-cols-2");
     expect(screen.getByTestId("product-choice-group")).toHaveClass("grid-cols-2");
     expect(screen.getByTestId("selected-product-name")).toHaveTextContent(
-      "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)",
+      "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee",
     );
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("link-review-demo")).toHaveTextContent(/^AI Google Review Demo$/);
     expect(screen.getByTestId("link-review-demo")).toHaveClass("whitespace-normal", "sm:whitespace-nowrap");
     expect(screen.getByTestId("link-whatsapp-support")).toHaveTextContent("WhatsApp Support");
@@ -136,6 +140,7 @@ describe("product-offer funnel analytics", () => {
 
   it("shows QR PDF examples in the carousel with title-cased business names", async () => {
     render(<ProductOffer />);
+    await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     const firstQrImage = screen.getByTestId("img-gallery-0");
     expect(firstQrImage).toHaveClass("object-contain");
     expect(firstQrImage).toHaveAttribute("src", "/product-offer/qr-pdf-examples/canva-fitzone-800.webp");
@@ -155,8 +160,7 @@ describe("product-offer funnel analytics", () => {
 
   it("switches to standee examples without adding explanatory commentary", async () => {
     render(<ProductOffer />);
-    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
-
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("selected-product-name")).toHaveTextContent(
       "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee",
     );
@@ -179,6 +183,14 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByRole("button", { name: "Show Beauty Salon standee example" })).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("button-gallery-next"));
     expect(screen.getByTestId("img-gallery-1")).toHaveAttribute("alt", "Illustrative NFC standee for a beauty salon");
+    await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
+    expect(screen.getByTestId("selected-product-name")).toHaveTextContent(
+      "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)",
+    );
+    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
+    expect(screen.getByTestId("selected-product-name")).toHaveTextContent(
+      "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee",
+    );
     expect(screen.queryByTestId("text-gallery-note")).not.toBeInTheDocument();
     expect(screen.queryByTestId("text-product-delivery-copy")).not.toBeInTheDocument();
     expect(screen.queryByText(/custom design|custom QR artwork/i)).not.toBeInTheDocument();
@@ -188,25 +200,25 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
 
-    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
+    await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     await userEvent.click(screen.getByTestId("button-buy-now"));
 
-    expect(mockState.trackEvent).toHaveBeenNthCalledWith(1, "qr_product_selected", { product_id: "NFC_STANDEE" });
-    expect(mockState.trackEvent).toHaveBeenNthCalledWith(2, "qr_checkout_opened", { product_id: "NFC_STANDEE" });
+    expect(mockState.trackEvent).toHaveBeenNthCalledWith(1, "qr_product_selected", { product_id: "QR_PDF" });
+    expect(mockState.trackEvent).toHaveBeenNthCalledWith(2, "qr_checkout_opened", { product_id: "QR_PDF" });
     expect(mockState.trackEvent).toHaveBeenCalledTimes(2);
   });
 
   it("does not track repeated selections or TEST mode activity", async () => {
     const { unmount } = render(<ProductOffer />);
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
-    await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
+    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
     expect(mockState.trackEvent).not.toHaveBeenCalled();
     unmount();
 
     mockState.mode = "TEST";
     render(<ProductOffer />);
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
-    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
+    await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     await userEvent.click(screen.getByTestId("button-buy-now"));
     expect(mockState.trackEvent).not.toHaveBeenCalled();
   });

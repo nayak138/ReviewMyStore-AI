@@ -201,7 +201,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
 }
 
 export default function ProductOffer() {
-  const [productId, setProductId] = useState<ProductId>("QR_PDF");
+  const [productId, setProductId] = useState<ProductId>("NFC_STANDEE");
   const [view, setView] = useState<IslandView>("offer");
   const [islandMounted, setIslandMounted] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
