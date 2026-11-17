@@ -744,7 +744,7 @@ export default function CustomerReview() {
               )}
 
               {generateReview.isError && <p className="mt-5 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't write that review just now. Please try again.")}</p>}
-              <Button className="rv-cta mt-6 h-auto min-h-14 w-full whitespace-normal rounded-full border border-white/35 py-4 text-sm font-semibold leading-snug text-white disabled:opacity-60 sm:text-base" size="lg" disabled={!rating || generateReview.isPending} onClick={handleGenerate}>
+              <Button className="rv-cta mt-6 h-auto min-h-14 w-full whitespace-normal rounded-full border border-white/35 py-4 text-base font-semibold leading-snug text-white disabled:opacity-60 sm:text-lg" size="lg" disabled={!rating || generateReview.isPending} onClick={handleGenerate}>
                 {generateReview.isPending ? (
                   <><Loader2 className="mr-2 h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> {strings.generatingButton}</>
                 ) : (
