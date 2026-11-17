@@ -59,6 +59,7 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
     const banner = await screen.findByTestId("banner-razorpay-offer");
     expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
+    expect(screen.queryByText(/Subject to Razorpay’s offer validity/)).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "189900");
     expect(screen.getByTestId("native-widget")).toHaveAttribute("data-offer", "offer_fixture");

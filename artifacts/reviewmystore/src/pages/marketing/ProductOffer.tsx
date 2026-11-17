@@ -366,11 +366,6 @@ export default function ProductOffer() {
                     />
                   </div>
                 )}
-                {nativeOffer && (
-                  <p className="po-offer-note">
-                    Subject to Razorpay’s offer validity and payment-method eligibility.
-                  </p>
-                )}
                 <button
                   type="button"
                   onClick={openCheckout}

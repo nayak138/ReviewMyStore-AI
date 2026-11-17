@@ -494,7 +494,7 @@
     gap: 1.35rem;
     min-width: 0;
   }
-  .product-offer-page .po-info-column[data-product-type="pdf"] { justify-content: center; }
+  .product-offer-page .po-info-column[data-product-type="pdf"] { justify-content: flex-end; }
   .product-offer-page .po-selected-name { font-size: 1rem; }
   .product-offer-page .po-feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
   .product-offer-page .po-feature-card { min-height: 6.4rem; justify-content: flex-start; }
