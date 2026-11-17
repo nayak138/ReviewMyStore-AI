@@ -14,10 +14,6 @@ const mockState = vi.hoisted(() => ({
 vi.mock("@/lib/analytics", () => ({ trackEvent: mockState.trackEvent }));
 vi.mock("./layout", () => ({ MarketingLayout: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("./use-page-meta", () => ({ usePageMeta: vi.fn() }));
-vi.mock("../product-offer/razorpay-offer-widget", () => ({
-  RazorpayOfferWidget: ({ amount, offerId }: { amount: number; offerId: string }) =>
-    <div data-testid="native-widget" data-amount={amount} data-offer={offerId} />,
-}));
 vi.mock("../product-offer/offer-island", () => ({
   default: ({ onCatalog }: { onCatalog: (catalog: unknown, failed: boolean) => void }) => {
     useEffect(() => {
@@ -54,20 +50,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("product-offer funnel analytics", () => {
-  it("shows the native offer for both products while keeping shipping separate", async () => {
+  it("shows the native offer banner for both products while keeping shipping separate", async () => {
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     const banner = await screen.findByTestId("banner-razorpay-offer");
     expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
     expect(screen.queryByText(/Subject to Razorpay’s offer validity/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "189900");
-    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-offer", "offer_fixture");
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
-    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "99900");
+    expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
     expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
-    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-amount", "189900");
+    expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("₹1,799");
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("+ ₹100 shipping");
   });
@@ -77,7 +72,8 @@ describe("product-offer funnel analytics", () => {
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     await screen.findByTestId("banner-test-mode");
-    expect(screen.getByTestId("native-widget")).toHaveAttribute("data-offer", "offer_fixture");
+    expect(await screen.findByTestId("banner-razorpay-offer")).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
+    expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
   });
 
   it("uses standard list prices and no longer advertises the retired coupon", async () => {

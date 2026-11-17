@@ -22,7 +22,6 @@ import { usePageMeta } from "./use-page-meta";
 import { PRODUCT_OFFER_META } from "./route-meta";
 import { FALLBACK_PRODUCTS, formatInr, loadAttempt, type ProductId } from "../product-offer/offer-model";
 import type { IslandView } from "../product-offer/offer-island";
-import { RazorpayOfferWidget } from "../product-offer/razorpay-offer-widget";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { AiSparkle } from "@/components/customer-review/AiSparkle";
@@ -357,15 +356,6 @@ export default function ProductOffer() {
                       : `Secure Razorpay checkout · ${formatInr(selectedProduct.total)} total`}
                   </strong>
                 </div>
-                {nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") && (
-                  <div className="po-razorpay-widget mt-2" data-testid="razorpay-offer-widget-host">
-                    <RazorpayOfferWidget
-                      keyId={catalog.razorpayKeyId}
-                      offerId={nativeOffer.offerId}
-                      amount={selectedProduct.total}
-                    />
-                  </div>
-                )}
                 <button
                   type="button"
                   onClick={openCheckout}

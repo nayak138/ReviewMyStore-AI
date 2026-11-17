@@ -471,15 +471,6 @@
   background: linear-gradient(105deg, #1979ff 0 25%, #f13e4b 25% 47%, #ffc300 47% 72%, #0bd382 72% 100%);
 }
 
-.product-offer-page .po-razorpay-widget {
-  min-height: 1rem;
-  color: white;
-}
-
-.product-offer-page .po-razorpay-widget iframe {
-  max-width: 100%;
-}
-
 @media (min-width: 700px) {
   .product-offer-page .po-shell { width: min(100% - 3rem, 920px); }
   .product-offer-page .po-hero { padding: 2rem 0 2.2rem; }
