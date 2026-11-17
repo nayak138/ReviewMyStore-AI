@@ -3,7 +3,7 @@ import { Check, Loader2, MessageCircleWarning, X } from "lucide-react";
 import { useSubmitPrivateFeedback, type SupportedLanguage } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { isRtlLanguage } from "@/lib/languages";
-import type { ReviewPageStrings } from "@/lib/reviewPageTranslations";
+import type { CompleteReviewPageStrings } from "@/lib/reviewPageTranslations";
 
 interface PrivateFeedbackModalProps {
   businessSlug: string;
@@ -11,7 +11,7 @@ interface PrivateFeedbackModalProps {
   sessionId: string;
   rating: number;
   language: string;
-  strings: ReviewPageStrings;
+  strings: CompleteReviewPageStrings;
   onClose: () => void;
 }
 
@@ -66,7 +66,7 @@ export function PrivateFeedbackModal({
             </div>
             <p className="text-sm font-medium text-foreground">{strings.feedbackThanks}</p>
             <Button className="rv-cta mt-6 w-full rounded-full text-white" onClick={onClose}>
-              Close
+              {strings.feedbackClose}
             </Button>
           </div>
         ) : (
@@ -86,7 +86,7 @@ export function PrivateFeedbackModal({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close"
+                aria-label={strings.feedbackCloseDialog}
                 className="shrink-0 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -115,7 +115,7 @@ export function PrivateFeedbackModal({
 
             {submitFeedback.isError && (
               <p className="mt-3 rounded-xl bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive" role="alert">
-                We couldn't send that just now. Please try again.
+                {strings.feedbackSendError}
               </p>
             )}
 
@@ -125,7 +125,7 @@ export function PrivateFeedbackModal({
               onClick={handleSubmit}
             >
               {submitFeedback.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
               ) : null}
               {strings.feedbackSubmit}
             </Button>

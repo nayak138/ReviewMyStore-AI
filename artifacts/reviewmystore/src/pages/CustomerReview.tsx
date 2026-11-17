@@ -90,6 +90,12 @@ interface KeywordPickerProps {
   onCustomKeywordKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   offeringsLabel: string;
   experienceLabel: string;
+  noTalkingPointsLabel: string;
+  addYourOwnLabel: string;
+  addDetailLabel: string;
+  addDetailPlaceholder: string;
+  addDetailButton: string;
+  removeDetailLabel: string;
 }
 
 function KeywordPicker({
@@ -105,6 +111,12 @@ function KeywordPicker({
   onCustomKeywordKeyDown,
   offeringsLabel,
   experienceLabel,
+  noTalkingPointsLabel,
+  addYourOwnLabel,
+  addDetailLabel,
+  addDetailPlaceholder,
+  addDetailButton,
+  removeDetailLabel,
 }: KeywordPickerProps) {
   const presetLabels = new Set([...productKeywords, ...experienceKeywords].map((keyword) => keyword.label));
   const customSelected = selectedKeywords.filter((keyword) => !presetLabels.has(keyword));
@@ -147,12 +159,12 @@ function KeywordPicker({
 
       {totalKeywordCount === 0 && (
         <div className="rounded-xl border border-dashed border-border bg-background/60 px-4 py-3 text-sm text-muted-foreground">
-          No talking points were set up for this campaign. Add a detail below to make your review personal.
+          {noTalkingPointsLabel}
         </div>
       )}
 
       <fieldset>
-        <legend className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Add your own</legend>
+        <legend className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{addYourOwnLabel}</legend>
         {customSelected.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2">
             {customSelected.map((label) => (
@@ -161,7 +173,7 @@ function KeywordPicker({
                 <button
                   type="button"
                   onClick={() => removeKeyword(label)}
-                  aria-label={`Remove ${label}`}
+                  aria-label={`${removeDetailLabel} ${label}`}
                   className="rounded-full p-0.5 transition-colors hover:bg-primary-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -171,18 +183,18 @@ function KeywordPicker({
           </div>
         )}
         <div className="flex gap-2">
-          <label className="sr-only" htmlFor="custom-keyword">Add a detail</label>
+          <label className="sr-only" htmlFor="custom-keyword">{addDetailLabel}</label>
           <input
             id="custom-keyword"
             type="text"
             value={customKeywordInput}
             onChange={(event) => setCustomKeywordInput(event.target.value)}
             onKeyDown={onCustomKeywordKeyDown}
-            placeholder="A detail worth mentioning"
+            placeholder={addDetailPlaceholder}
             maxLength={40}
             className="min-w-0 flex-1 rounded-full border border-white/20 bg-[#140f33]/70 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
-          <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-full border-white/25 bg-white/10 text-white hover:bg-white/20" onClick={addCustomKeyword} disabled={!customKeywordInput.trim()} aria-label="Add detail">
+          <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-full border-white/25 bg-white/10 text-white hover:bg-white/20" onClick={addCustomKeyword} disabled={!customKeywordInput.trim()} aria-label={addDetailButton}>
             <Plus className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -205,9 +217,9 @@ function getOrCreateSessionId(businessSlug: string, campaignSlug: string): strin
   }
 }
 
-function ReviewStars() {
+function ReviewStars({ label }: { label: string }) {
   return (
-    <div className="flex gap-1" aria-label="Five star review">
+    <div className="flex gap-1" aria-label={label}>
       {Array.from({ length: 5 }).map((_, index) => (
         <Star key={index} className="h-5 w-5 fill-amber-400 text-amber-400" aria-hidden="true" />
       ))}
@@ -221,16 +233,17 @@ interface RatingInputProps {
   labels: [string, string, string, string, string];
   starsWord: string;
   question: string;
+  helper: string;
 }
 
-function RatingInput({ value, onChange, labels, starsWord, question }: RatingInputProps) {
+function RatingInput({ value, onChange, labels, starsWord, question, helper }: RatingInputProps) {
   const [hovered, setHovered] = useState<number | null>(null);
   const displayed = hovered ?? value;
 
   return (
     <div className="text-center">
       <h2 className="text-[clamp(1.4rem,5vw,2rem)] font-bold leading-tight text-white">{question}</h2>
-      <p className="mt-2 text-sm text-white/75 sm:text-base">Share your feedback and help us serve you better!</p>
+      <p className="mt-2 text-sm text-white/75 sm:text-base">{helper}</p>
       <div className="mt-6 flex items-center justify-center gap-1 sm:gap-3" role="radiogroup" aria-label={question}>
         {[1, 2, 3, 4, 5].map((star) => (
           <button
@@ -562,6 +575,12 @@ export default function CustomerReview() {
     onCustomKeywordKeyDown: handleCustomKeywordKeyDown,
     offeringsLabel: strings.offeringsGroup,
     experienceLabel: strings.experienceGroup,
+    noTalkingPointsLabel: strings.noTalkingPoints,
+    addYourOwnLabel: strings.addYourOwn,
+    addDetailLabel: strings.addDetailLabel,
+    addDetailPlaceholder: strings.addDetailPlaceholder,
+    addDetailButton: strings.addDetailButton,
+    removeDetailLabel: strings.removeDetail,
   };
 
   const handleWriteOwnReview = () => {
@@ -570,10 +589,10 @@ export default function CustomerReview() {
     trackGoogleRedirect();
   };
 
-  const tileClass = "flex h-[74px] min-w-[84px] shrink-0 snap-center flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.08] px-2 py-2.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 sm:min-w-[100px] sm:text-xs";
+  const tileClass = "flex min-h-[74px] min-w-[84px] shrink-0 snap-center flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.08] px-2 py-2.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 sm:min-w-[100px] sm:text-xs";
 
   return (
-    <div className="rv-purple min-h-[100dvh] overflow-hidden font-sans">
+    <div className="rv-purple min-h-[100dvh] overflow-hidden font-sans" dir={rtl ? "rtl" : "ltr"}>
       {showFeedbackModal && rating !== null && (
         <PrivateFeedbackModal
           businessSlug={businessSlug}
@@ -607,6 +626,7 @@ export default function CustomerReview() {
             ) : <span />}
             <LanguageSelector
               value={effectiveLanguage}
+              strings={strings}
               onChange={(code) => {
                 setLanguage(code);
                 setLanguageTouched(true);
@@ -627,7 +647,7 @@ export default function CustomerReview() {
               <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/35 bg-white/10 px-4 py-1.5 backdrop-blur-md">
                 <Star className="h-5 w-5 fill-amber-400 text-amber-400" aria-hidden="true" />
                 <strong className="text-lg">{business.googleRating.toFixed(1)}</strong>
-                {business.googleReviewCount !== null && <span className="text-sm text-white/85">({business.googleReviewCount.toLocaleString()} Reviews)</span>}
+                {business.googleReviewCount !== null && <span className="text-sm text-white/85">({business.googleReviewCount.toLocaleString()} {strings.reviewsCountSuffix})</span>}
               </div>
             )}
             {business.address && (
@@ -639,17 +659,17 @@ export default function CustomerReview() {
           </div>
         </header>
 
-        <section className="px-3 sm:px-6" aria-label="Business contact links">
+        <section className="px-3 sm:px-6" aria-label={strings.businessContactLinks} dir={rtl ? "rtl" : "ltr"}>
           <div className="max-w-full overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="mx-auto flex w-max min-w-full snap-x snap-mandatory items-center justify-center gap-2 sm:gap-3" dir="ltr">
+            <div className="mx-auto flex w-max min-w-full snap-x snap-mandatory items-center justify-center gap-2 sm:gap-3">
             {phoneHref && (
-              <a href={phoneHref} onClick={() => trackCustomerAction("CALL_CLICK")} className={tileClass}>
-                <Phone className="h-6 w-6 text-emerald-400" aria-hidden="true" /><span>Call</span>
+              <a href={phoneHref} onClick={() => trackCustomerAction("CALL_CLICK")} aria-label={strings.call} title={strings.call} className={tileClass}>
+                <Phone className="h-6 w-6 text-emerald-400" aria-hidden="true" /><span className="min-w-0 break-words text-center leading-tight">{strings.call}</span>
               </a>
             )}
             {directionsHref && (
-              <a href={directionsHref} target="_blank" rel="noopener noreferrer" aria-label="Directions" title="Directions" className={tileClass}>
-                <Navigation className="h-6 w-6 text-sky-400" aria-hidden="true" /><span aria-hidden="true">Directions</span>
+              <a href={directionsHref} target="_blank" rel="noopener noreferrer" aria-label={strings.directions} title={strings.directions} className={tileClass}>
+                <Navigation className="h-6 w-6 text-sky-400" aria-hidden="true" /><span aria-hidden="true" className="min-w-0 break-words text-center leading-tight">{strings.directions}</span>
               </a>
             )}
             {socialLinks.filter((link) => link.key !== "call").map((link) => (
@@ -663,13 +683,13 @@ export default function CustomerReview() {
               </a>
             ))}
             {(phoneHref || business.address || websiteHref) && (
-              <button type="button" className={tileClass} onClick={() => { trackCustomerAction("CONTACT_SAVED"); downloadVCard({ name: business.name, phone: phoneNumber, address: business.address, website: websiteHref }); }}>
-                <IdCard className="h-6 w-6 text-fuchsia-300" aria-hidden="true" /><span>Save Contact</span>
+              <button type="button" className={tileClass} aria-label={strings.saveContact} title={strings.saveContact} onClick={() => { trackCustomerAction("CONTACT_SAVED"); downloadVCard({ name: business.name, phone: phoneNumber, address: business.address, website: websiteHref }); }}>
+                <IdCard className="h-6 w-6 text-fuchsia-300" aria-hidden="true" /><span className="min-w-0 break-words text-center leading-tight">{strings.saveContact}</span>
               </button>
             )}
-            <button type="button" aria-label={shareCopied ? "Link copied" : "Share"} title={shareCopied ? "Link copied" : "Share"} className={tileClass} onClick={() => void handleShare()}>
+            <button type="button" aria-label={shareCopied ? strings.linkCopied : strings.share} title={shareCopied ? strings.linkCopied : strings.share} className={tileClass} onClick={() => void handleShare()}>
               {shareCopied ? <Check className="h-6 w-6 text-emerald-400" aria-hidden="true" /> : <Share2 className="h-6 w-6 text-violet-300" aria-hidden="true" />}
-              <span aria-hidden="true">{shareCopied ? "Copied" : "Share"}</span>
+              <span aria-hidden="true" className="min-w-0 break-words text-center leading-tight">{shareCopied ? strings.copiedLabel : strings.share}</span>
             </button>
           </div>
           </div>
@@ -684,6 +704,7 @@ export default function CustomerReview() {
                 labels={[strings.ratingLabel1, strings.ratingLabel2, strings.ratingLabel3, strings.ratingLabel4, strings.ratingLabel5]}
                 starsWord={strings.starsWord}
                 question={strings.ratingQuestion}
+                helper={strings.ratingHelper}
               />
 
               {rating !== null && (
@@ -709,24 +730,24 @@ export default function CustomerReview() {
                   <button
                     type="button"
                     onClick={handleWriteOwnReview}
-                    className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-violet-300/80 px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 sm:text-base"
+                    className="flex h-auto min-h-12 w-full items-center justify-center gap-2 whitespace-normal rounded-full border border-violet-300/80 px-4 py-3 text-sm font-semibold leading-snug text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 sm:text-base"
                   >
-                    <Pencil className="h-5 w-5" aria-hidden="true" /> Write Your Own Review
+                    <Pencil className="h-5 w-5 shrink-0" aria-hidden="true" /> {strings.writeYourOwnReview}
                   </button>
                 </>
               )}
-              <p className="mt-4 text-xs text-white/55">You can read and edit your review before posting.</p>
+              <p className="mt-4 text-xs text-white/55">{strings.preReviewHelper}</p>
             </div>
           ) : (
             <div className="rv-glass rounded-[30px] p-5 sm:p-8">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-violet-300">Ready when you are</p>
-                  <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Your review is ready.</h2>
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-violet-300">{strings.reviewReadyEyebrow}</p>
+                  <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{strings.reviewReadyTitle}</h2>
                 </div>
-                <ReviewStars />
+                <ReviewStars label={strings.fiveStarReview} />
               </div>
-              <label htmlFor="review-text" className="sr-only">Your generated review</label>
+              <label htmlFor="review-text" className="sr-only">{strings.generatedReviewLabel}</label>
               <textarea
                 id="review-text"
                 ref={reviewTextRef}
@@ -736,12 +757,12 @@ export default function CustomerReview() {
                 className="mt-6 min-h-44 w-full resize-y rounded-2xl border border-white/20 bg-[#140f33]/70 p-4 text-[15px] leading-7 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
                 aria-describedby="review-edit-hint"
               />
-              <p id="review-edit-hint" className="mt-2 text-xs text-muted-foreground">Make it sound like you. A specific, honest detail is always best.</p>
+              <p id="review-edit-hint" className="mt-2 text-xs text-muted-foreground">{strings.editReviewHelper}</p>
 
               <div className="mt-6">
-                <Button className="rv-cta h-14 w-full rounded-full border border-white/35 text-sm font-semibold text-white sm:text-base" onClick={handleCopyAndOpen}>
-                  {copied ? <Check className="mr-2 h-4 w-4" aria-hidden="true" /> : <Copy className="mr-2 h-4 w-4" aria-hidden="true" />}
-                  {copied ? strings.copiedLabel : "Copy and Review on Google"}
+                <Button className="rv-cta h-auto min-h-14 w-full whitespace-normal rounded-full border border-white/35 py-3 text-sm font-semibold leading-snug text-white sm:text-base" onClick={handleCopyAndOpen}>
+                  {copied ? <Check className="me-2 h-4 w-4" aria-hidden="true" /> : <Copy className="me-2 h-4 w-4" aria-hidden="true" />}
+                  {copied ? strings.copiedLabel : strings.copyAndReviewButton}
                 </Button>
               </div>
               {copied && <p role="status" aria-live="polite" className="mt-3 text-center text-sm text-emerald-300">{strings.copiedLabel}</p>}
@@ -750,16 +771,16 @@ export default function CustomerReview() {
                   {strings.clipboardFailureMessage} {strings.clipboardRecoveryInstructions}
                 </p>
               )}
-              {!googleReviewUrl && <p className="mt-3 text-center text-xs text-muted-foreground">After copying, paste your review into Google to share it.</p>}
+              {!googleReviewUrl && <p className="mt-3 text-center text-xs text-muted-foreground">{strings.afterCopyHelper}</p>}
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 <p className="text-xs text-muted-foreground">
-                  {remaining !== null && maxGenerations !== null ? `${remaining} ${strings.rewritesLeftWord}` : "You can refine this once it's written."}
+                  {remaining !== null && maxGenerations !== null ? `${remaining} ${strings.rewritesLeftWord}` : strings.refineReviewHelper}
                 </p>
                 {canGenerateMore && (
                   <Button variant="ghost" size="sm" className="rounded-full text-violet-200 hover:bg-white/10 hover:text-white" disabled={generateReview.isPending} onClick={() => setIsEditingKeywords((current) => !current)}>
-                    <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    {isEditingKeywords ? "Hide details" : "Change details"}
+                    <Pencil className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    {isEditingKeywords ? strings.hideDetails : strings.changeDetails}
                   </Button>
                 )}
               </div>
@@ -773,7 +794,7 @@ export default function CustomerReview() {
                   </Button>
                 </div>
               )}
-              {!canGenerateMore && <p className="mt-5 border-t border-border pt-4 text-center text-xs leading-5 text-muted-foreground">You've used all available rewrites. You can still edit the review above before posting.</p>}
+              {!canGenerateMore && <p className="mt-5 border-t border-border pt-4 text-center text-xs leading-5 text-muted-foreground">{strings.rewritesExhausted}</p>}
             </div>
           )}
         </section>

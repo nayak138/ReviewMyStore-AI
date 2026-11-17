@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CustomerReview from "./CustomerReview";
 import { storeReviewTrackingTokenFromRedirect } from "@/lib/public-review-tracking";
+import { getReviewPageStrings } from "@/lib/reviewPageTranslations";
 
 const mocks = vi.hoisted(() => ({
   business: {
@@ -195,6 +196,46 @@ describe("public customer review page", () => {
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/track-action"), expect.objectContaining({
       body: JSON.stringify({ action: "CALL_CLICK" }),
     }));
+  });
+
+  it("localizes contact actions, review helpers, and long draft labels", async () => {
+    const strings = getReviewPageStrings("hi");
+    mocks.business.defaultLanguage = "hi";
+    mocks.business.phone = "+919876543210";
+    render(<CustomerReview />);
+
+    expect(screen.getByRole("link", { name: strings.call })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: strings.directions })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.saveContact })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.share })).toBeInTheDocument();
+    expect(screen.getByText((text) => text.includes(strings.reviewsCountSuffix))).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+    expect(screen.getByText(strings.ratingHelper)).toBeInTheDocument();
+    expect(screen.getByText(strings.noTalkingPoints)).toBeInTheDocument();
+    expect(screen.getByText(strings.addYourOwn)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(strings.addDetailPlaceholder)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: strings.generateButton }));
+    expect(await screen.findByRole("heading", { name: strings.reviewReadyTitle })).toBeInTheDocument();
+    expect(screen.getByLabelText(strings.generatedReviewLabel)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.copyAndReviewButton })).toHaveClass("whitespace-normal");
+  });
+
+  it("applies Urdu RTL to the review actions and private-feedback modal", () => {
+    const strings = getReviewPageStrings("ur");
+    render(<CustomerReview />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose language" }));
+    fireEvent.click(screen.getByRole("option", { name: /Urdu/i }));
+
+    expect(screen.getByRole("button", { name: strings.chooseLanguage })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: strings.businessContactLinks })).toHaveAttribute("dir", "rtl");
+    fireEvent.click(screen.getAllByRole("radio")[0]);
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("[dir='rtl']")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: strings.feedbackCloseDialog })).toBeInTheDocument();
   });
 
   it("continues to render the Google Places photo from the public response", () => {
@@ -423,9 +464,9 @@ describe("public customer review page", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "तुरंत गूगल समीक्षा बनाएं" }),
     );
-    await screen.findByLabelText("Your generated review");
+    await screen.findByLabelText(getReviewPageStrings("hi").generatedReviewLabel);
     fireEvent.click(
-      screen.getByRole("button", { name: "Copy and Review on Google" }),
+      screen.getByRole("button", { name: getReviewPageStrings("hi").copyAndReviewButton }),
     );
 
     const alert = await screen.findByRole("alert");
