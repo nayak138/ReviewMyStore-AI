@@ -64,3 +64,4 @@
 - [Vite lazy-route dependency optimization](vite-lazy-route-optimizer.md) — seed critical lazy routes in `optimizeDeps.entries` when dependency optimization causes stale chunks and preview 504s.
 - [QR template personalization](qr-template-personalization.md) — only the name and QR may change; keep both inside the supplied Canva template frame.
 - [Gradient button edge patches](gradient-button-borders.md) — opposite-color slivers at pill edges come from background tiling beneath borders, not shadows or overlays.
+- [Customer review design](customer-review-design.md) — navy background, Google-inspired accents, multicolour card frame, and white AI button are the requested visual direction.

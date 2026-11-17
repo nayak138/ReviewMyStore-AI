@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useParams } from "wouter";
 import {
   AlertTriangle,
-  BadgeCheck,
   Check,
   Copy,
   Facebook,
@@ -16,7 +15,6 @@ import {
   Plus,
   RefreshCw,
   Share2,
-  Sparkles,
   Star,
   X,
 } from "lucide-react";
@@ -46,6 +44,8 @@ import { LanguageSelector } from "@/components/customer-review/LanguageSelector"
 import { PrivateFeedbackModal } from "@/components/customer-review/PrivateFeedbackModal";
 import { BRAND_LOGO_DARK } from "@/components/brand-logo";
 import { takeReviewTrackingToken } from "@/lib/public-review-tracking";
+import { AiSparkle } from "@/components/customer-review/AiSparkle";
+import "@/components/customer-review/customer-review.css";
 
 const socialAssetBase = `${import.meta.env.BASE_URL}social`;
 const WHATSAPP_ICON = `${socialAssetBase}/whatsapp.png`;
@@ -155,8 +155,8 @@ function KeywordPicker({
   const renderGroup = (title: string, options: KeywordOption[], accent: "primary" | "accent") =>
     options.length > 0 ? (
       <fieldset>
-        <legend className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-          <span className={cn("h-1.5 w-1.5 rounded-full", accent === "primary" ? "bg-primary" : "bg-accent-foreground/60")} />
+        <legend className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-100/70">
+          <span className={cn("h-1.5 w-1.5 rounded-full", accent === "primary" ? "bg-[#4285f4]" : "bg-[#34a853]")} />
           {title}
         </legend>
         <div className="flex flex-wrap gap-2">
@@ -171,8 +171,8 @@ function KeywordPicker({
                 className={cn(
                   "rounded-full border px-3.5 py-2 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   isSelected
-                    ? "border-transparent rv-cta text-white"
-                    : "border-white/20 bg-white/[0.08] text-white hover:-translate-y-0.5 hover:border-violet-300/60 hover:bg-white/15",
+                    ? "border-transparent rv-cta rv-chip-on"
+                    : "border-sky-200/25 bg-white/[0.06] text-white hover:-translate-y-0.5 hover:border-sky-300/70 hover:bg-white/[0.12]",
                 )}
               >
                 {keyword.label}
@@ -199,13 +199,13 @@ function KeywordPicker({
         {customSelected.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2">
             {customSelected.map((label) => (
-              <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">
+              <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-white bg-white px-3 py-1.5 text-sm font-semibold text-[#071d45]">
                 {label}
                 <button
                   type="button"
                   onClick={() => removeKeyword(label)}
                   aria-label={`${removeDetailLabel} ${label}`}
-                  className="rounded-full p-0.5 transition-colors hover:bg-primary-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
+                  className="rounded-full p-0.5 transition-colors hover:bg-[#071d45]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a73e8]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -223,7 +223,7 @@ function KeywordPicker({
             onKeyDown={onCustomKeywordKeyDown}
             placeholder={addDetailPlaceholder}
             maxLength={40}
-            className="min-w-0 flex-1 rounded-full border border-white/20 bg-[#140f33]/70 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="min-w-0 flex-1 rounded-full border border-white/20 bg-[#061a3a]/80 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
           <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-full border-white/25 bg-white/10 text-white hover:bg-white/20" onClick={addCustomKeyword} disabled={!customKeywordInput.trim()} aria-label={addDetailButton}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -299,12 +299,12 @@ function RatingInput({ value, onChange, labels, starsWord, question, helper }: R
               const radios = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
               radios?.[next - 1]?.focus();
             }}
-            className="rounded-lg p-1 transition-transform hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
+            className="rv-star rounded-lg p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <Star
               className={cn(
-                "h-10 w-10 transition-colors sm:h-12 sm:w-12",
-                displayed !== null && star <= displayed ? "fill-amber-400 text-amber-400 drop-shadow-[0_4px_12px_rgba(251,191,36,0.35)]" : "fill-transparent text-amber-300/80",
+                "h-11 w-11 transition-colors sm:h-14 sm:w-14",
+                displayed !== null && star <= displayed ? "fill-[#ffca28] text-[#ffca28] drop-shadow-[0_4px_10px_rgba(255,202,40,0.35)]" : "fill-transparent text-[#8ca9d6]",
               )}
               aria-hidden="true"
             />
@@ -322,7 +322,7 @@ function RatingInput({ value, onChange, labels, starsWord, question, helper }: R
 
 function LoadingReviewPage() {
   return (
-    <div className="rv-purple min-h-[100dvh] px-4 py-8 sm:px-6">
+    <div className="rv-navy min-h-[100dvh] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <Skeleton className="h-52 w-full rounded-[2rem] bg-muted/70 sm:h-64" />
         <div className="mx-auto -mt-10 grid max-w-5xl gap-6 lg:grid-cols-[280px_1fr]">
@@ -345,7 +345,7 @@ function LoadingReviewPage() {
 
 function UnavailableReviewPage() {
   return (
-    <div className="rv-purple flex min-h-[100dvh] items-center justify-center px-5 py-10">
+    <div className="rv-navy flex min-h-[100dvh] items-center justify-center px-5 py-10">
       <div className="w-full max-w-md rv-glass rounded-[2rem] p-8 text-center sm:p-10">
         <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
           <AlertTriangle className="h-6 w-6" aria-hidden="true" />
@@ -618,10 +618,10 @@ export default function CustomerReview() {
     trackGoogleRedirect();
   };
 
-  const tileClass = "flex min-h-[74px] min-w-[84px] shrink-0 snap-center flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.08] px-2 py-2.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 sm:min-w-[100px] sm:text-xs";
+  const tileClass = "flex min-h-[74px] min-w-[84px] shrink-0 snap-center flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.08] px-2 py-2.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-w-[100px] sm:text-xs";
 
   return (
-    <div className="rv-purple min-h-[100dvh] overflow-hidden font-sans" dir={rtl ? "rtl" : "ltr"}>
+    <div className="rv-navy min-h-[100dvh] overflow-hidden font-sans" dir={rtl ? "rtl" : "ltr"}>
       {showFeedbackModal && rating !== null && (
         <PrivateFeedbackModal
           businessSlug={businessSlug}
@@ -634,25 +634,20 @@ export default function CustomerReview() {
         />
       )}
 
-      <main className="mx-auto w-full max-w-[640px] overflow-hidden bg-[#100c29]/90 shadow-2xl sm:my-6 sm:rounded-[2rem] sm:border sm:border-white/10">
+      <main className="mx-auto w-full max-w-[640px] overflow-hidden rv-shell sm:my-6 sm:rounded-[2rem] sm:border sm:border-white/10">
         <header className="relative min-h-[430px] sm:min-h-[490px]">
           {(!headerImage || headerImageFailed) && <div className="rv-hero-fallback absolute inset-0" data-testid="review-cover-fallback" />}
           {headerImage && !headerImageFailed && (
             <img
               src={headerImage}
               alt={`${business.name} Google Places photo`}
-              className="absolute inset-0 h-full w-full object-cover"
+              className="rv-cover absolute inset-0 h-full w-full object-cover"
               onError={() => setHeaderImageFailed(true)}
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-[#100b25]/25 via-40% to-[#100c29]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 from-[#021229]/10 via-[#021936]/20 via-40% to-[#031c3c]" />
           <div className="absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
-            {business.googleVerified ? (
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#140f33]/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md sm:text-sm">
-                <BadgeCheck className="h-4 w-4 text-emerald-300" aria-hidden="true" />
-                Google Verified
-              </div>
-            ) : <span />}
+            <span />
             <LanguageSelector
               value={effectiveLanguage}
               strings={strings}
@@ -665,15 +660,10 @@ export default function CustomerReview() {
           <div className="relative px-5 pb-6 pt-60 text-center text-white sm:px-8 sm:pt-72" dir={rtl ? "rtl" : "ltr"}>
             <h1 className="break-words text-[clamp(1.9rem,7vw,2.7rem)] font-bold leading-tight tracking-tight drop-shadow-md">
               {business.name}
-              {business.googleVerified && (
-                <span title="Verified business" aria-hidden="true" className="ms-2 inline-flex align-middle">
-                  <BadgeCheck className="h-7 w-7 fill-violet-500 text-white" aria-hidden="true" />
-                </span>
-              )}
             </h1>
-            {business.category && <p className="mt-1 text-lg text-white/80">{business.category}</p>}
+            {business.category && <p className="mt-1 text-lg text-[#c0d4f8]">{business.category}</p>}
             {business.googleRating !== null && (
-              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/35 bg-white/10 px-4 py-1.5 backdrop-blur-md">
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#9ac9ff] bg-white/[0.08] px-4 py-1.5 shadow-[inset_0_0_15px_rgba(255,255,255,0.07)] backdrop-blur-md">
                 <Star className="h-5 w-5 fill-amber-400 text-amber-400" aria-hidden="true" />
                 <strong className="text-lg">{business.googleRating.toFixed(1)}</strong>
                 {business.googleReviewCount !== null && <span className="text-sm text-white/85">({business.googleReviewCount.toLocaleString()} {strings.reviewsCountSuffix})</span>}
@@ -689,8 +679,8 @@ export default function CustomerReview() {
         </header>
 
         <section className="px-3 sm:px-6" aria-label={strings.businessContactLinks} dir={rtl ? "rtl" : "ltr"}>
-          <div className="max-w-full overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="mx-auto flex w-max min-w-full snap-x snap-mandatory items-center justify-center gap-2 sm:gap-3">
+          <div dir="ltr" className="max-w-full overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div dir={rtl ? "rtl" : "ltr"} className="mx-auto flex w-max min-w-full snap-x snap-mandatory items-center justify-center gap-2 sm:gap-3">
             {phoneHref && (
               <a href={phoneHref} onClick={() => trackCustomerAction("CALL_CLICK")} aria-label={strings.call} title={strings.call} className={tileClass}>
                 <Phone className="h-6 w-6 text-emerald-400" aria-hidden="true" /><span className="min-w-0 break-words text-center leading-tight">{strings.call}</span>
@@ -706,18 +696,18 @@ export default function CustomerReview() {
                 {link.kind === "image" ? (
                   <img src={link.image} alt="" className="h-6 w-6 rounded-md object-cover" />
                 ) : (
-                  <link.icon className={cn("h-6 w-6", link.key === "website" ? "text-violet-400" : "text-sky-400")} aria-hidden="true" />
+                  <link.icon className={cn("h-6 w-6", link.key === "website" ? "text-[#f6bf19]" : "text-[#4c9dff]")} aria-hidden="true" />
                 )}
                 <span aria-hidden="true">{link.label}</span>
               </a>
             ))}
             {(phoneHref || business.address || websiteHref) && (
               <button type="button" className={tileClass} aria-label={strings.saveContact} title={strings.saveContact} onClick={() => { trackCustomerAction("CONTACT_SAVED"); downloadVCard({ name: business.name, phone: phoneNumber, address: business.address, website: websiteHref }); }}>
-                <IdCard className="h-6 w-6 text-fuchsia-300" aria-hidden="true" /><span className="min-w-0 break-words text-center leading-tight">{strings.saveContact}</span>
+                <IdCard className="h-6 w-6 text-[#f6bf19]" aria-hidden="true" /><span className="min-w-0 break-words text-center leading-tight">{strings.saveContact}</span>
               </button>
             )}
             <button type="button" aria-label={shareCopied ? strings.linkCopied : strings.share} title={shareCopied ? strings.linkCopied : strings.share} className={tileClass} onClick={() => void handleShare()}>
-              {shareCopied ? <Check className="h-6 w-6 text-emerald-400" aria-hidden="true" /> : <Share2 className="h-6 w-6 text-violet-300" aria-hidden="true" />}
+              {shareCopied ? <Check className="h-6 w-6 text-emerald-400" aria-hidden="true" /> : <Share2 className="h-6 w-6 text-[#8ab4f8]" aria-hidden="true" />}
               <span aria-hidden="true" className="min-w-0 break-words text-center leading-tight">{shareCopied ? strings.copiedLabel : strings.share}</span>
             </button>
           </div>
@@ -726,7 +716,7 @@ export default function CustomerReview() {
 
         <section className="mx-auto w-full space-y-4 px-3 pb-8 pt-6 sm:px-6" dir={rtl ? "rtl" : "ltr"}>
           {!hasGenerated ? (
-            <div className="rv-glass rounded-[30px] px-5 py-7 text-center sm:px-8 sm:py-8">
+            <div className="rv-frame"><div className="rv-panel px-5 py-7 text-center sm:px-9 sm:py-9">
               <RatingInput
                 value={rating}
                 onChange={handleRatingChange}
@@ -744,11 +734,11 @@ export default function CustomerReview() {
               )}
 
               {generateReview.isError && <p className="mt-5 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't write that review just now. Please try again.")}</p>}
-              <Button className="rv-cta mt-6 h-auto min-h-14 w-full whitespace-normal rounded-full border border-white/35 py-4 text-base font-semibold leading-snug text-white disabled:opacity-60 sm:text-lg" size="lg" disabled={!rating || generateReview.isPending} onClick={handleGenerate}>
+              <Button className="rv-cta mt-6 h-auto min-h-[60px] w-full gap-2 whitespace-normal rounded-full py-4 text-[1.0625rem] font-bold leading-snug disabled:opacity-60 sm:min-h-[68px] sm:text-xl" size="lg" disabled={!rating || generateReview.isPending} onClick={handleGenerate}>
                 {generateReview.isPending ? (
                   <><Loader2 className="mr-2 h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> {strings.generatingButton}</>
                 ) : (
-                  <><Sparkles className="mr-2 h-5 w-5 shrink-0" aria-hidden="true" /> {strings.generateButton}</>
+                  <><AiSparkle /> {strings.generateButton}</>
                 )}
               </Button>
               {googleReviewUrl && (
@@ -759,19 +749,19 @@ export default function CustomerReview() {
                   <button
                     type="button"
                     onClick={handleWriteOwnReview}
-                    className="flex h-auto min-h-12 w-full items-center justify-center gap-2 whitespace-normal rounded-full border border-violet-300/80 px-4 py-3 text-sm font-semibold leading-snug text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 sm:text-base"
+                    className="flex h-auto min-h-12 w-full items-center justify-center gap-2 whitespace-normal rounded-full border border-[#d7e8ff] bg-white/[0.03] px-4 py-3 text-sm font-semibold leading-snug text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-base"
                   >
                     <Pencil className="h-5 w-5 shrink-0" aria-hidden="true" /> {strings.writeYourOwnReview}
                   </button>
                 </>
               )}
-              <p className="mt-4 text-xs text-white/55">{strings.preReviewHelper}</p>
-            </div>
+              <p className="mt-4 text-xs text-white/60">{strings.preReviewHelper}</p>
+            </div></div>
           ) : (
-            <div className="rv-glass rounded-[30px] p-5 sm:p-8">
+            <div className="rv-frame"><div className="rv-panel p-5 text-start sm:p-8">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-violet-300">{strings.reviewReadyEyebrow}</p>
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#8ab4f8]">{strings.reviewReadyEyebrow}</p>
                   <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{strings.reviewReadyTitle}</h2>
                 </div>
                 <ReviewStars label={strings.fiveStarReview} />
@@ -783,13 +773,13 @@ export default function CustomerReview() {
                 value={reviewText}
                 onChange={(event) => setReviewText(event.target.value)}
                 dir={rtl ? "rtl" : "ltr"}
-                className="mt-6 min-h-44 w-full resize-y rounded-2xl border border-white/20 bg-[#140f33]/70 p-4 text-[15px] leading-7 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
+                className="mt-6 min-h-44 w-full resize-y rounded-2xl border border-white/20 bg-[#061a3a]/80 p-4 text-[15px] leading-7 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
                 aria-describedby="review-edit-hint"
               />
               <p id="review-edit-hint" className="mt-2 text-xs text-muted-foreground">{strings.editReviewHelper}</p>
 
               <div className="mt-6">
-                <Button className="rv-cta h-auto min-h-14 w-full whitespace-normal rounded-full border border-white/35 py-3 text-sm font-semibold leading-snug text-white sm:text-base" onClick={handleCopyAndOpen}>
+                <Button className="rv-cta h-auto min-h-[58px] w-full whitespace-normal rounded-full py-3 text-base font-bold leading-snug sm:text-lg" onClick={handleCopyAndOpen}>
                   {copied ? <Check className="me-2 h-4 w-4" aria-hidden="true" /> : <Copy className="me-2 h-4 w-4" aria-hidden="true" />}
                   {copied ? strings.copiedLabel : strings.copyAndReviewButton}
                 </Button>
@@ -807,7 +797,7 @@ export default function CustomerReview() {
                   {remaining !== null && maxGenerations !== null ? `${remaining} ${strings.rewritesLeftWord}` : strings.refineReviewHelper}
                 </p>
                 {canGenerateMore && (
-                  <Button variant="ghost" size="sm" className="rounded-full text-violet-200 hover:bg-white/10 hover:text-white" disabled={generateReview.isPending} onClick={() => setIsEditingKeywords((current) => !current)}>
+                  <Button variant="ghost" size="sm" className="rounded-full text-sky-100 hover:bg-white/10 hover:text-white" disabled={generateReview.isPending} onClick={() => setIsEditingKeywords((current) => !current)}>
                     <Pencil className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     {isEditingKeywords ? strings.hideDetails : strings.changeDetails}
                   </Button>
@@ -818,16 +808,17 @@ export default function CustomerReview() {
                 <div className="mt-5 border-t border-border pt-5">
                   <KeywordPicker {...pickerProps} />
                    {generateReview.isError && <p className="mt-4 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't rewrite that just now. Please try again.")}</p>}
-                  <Button className="rv-cta mt-6 h-12 w-full rounded-full border border-white/35 text-white" disabled={generateReview.isPending} onClick={handleGenerate}>
+                  <Button className="rv-cta mt-6 h-auto min-h-[54px] w-full whitespace-normal rounded-full py-3 text-base font-bold" disabled={generateReview.isPending} onClick={handleGenerate}>
                     {generateReview.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> {strings.generatingButton}</> : <><RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" /> {strings.regenerateButton}</>}
                   </Button>
                 </div>
               )}
               {!canGenerateMore && <p className="mt-5 border-t border-border pt-4 text-center text-xs leading-5 text-muted-foreground">{strings.rewritesExhausted}</p>}
-            </div>
+            </div></div>
           )}
         </section>
-        <footer className="flex items-center justify-center border-t border-white/10 px-4 py-5 text-xs text-white/60">
+        <div className="rv-waves" aria-hidden="true"><i /><i /><i /><i /></div>
+        <footer className="relative z-[1] flex items-center justify-center border-t border-white/10 px-4 py-5 text-xs text-white/60">
           <a
             href={landingPageHref}
             aria-label="Visit 5-Star.AI"

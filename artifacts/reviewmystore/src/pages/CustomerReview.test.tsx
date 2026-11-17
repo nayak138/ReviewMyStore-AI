@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   keywords: [] as Array<{ id: string; label: string; category: "PRODUCT_SERVICE" | "EXPERIENCE" }>,
   generateRequest: vi.fn(),
   feedbackRequest: vi.fn(),
+  remainingGenerations: 2,
 }));
 
 const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
@@ -64,13 +65,14 @@ vi.mock("@workspace/api-client-react", () => ({
       }) => void;
     };
   }) => ({
-    mutate: vi.fn((request) => {
+    mutate: vi.fn((request, options?: { onSuccess?: () => void }) => {
       mocks.generateRequest(request);
       mutation.onSuccess({
         reviewText: "A thoughtful, excellent visit.",
-        remainingGenerations: 2,
+        remainingGenerations: mocks.remainingGenerations,
         maxGenerations: 3,
       });
+      options?.onSuccess?.();
     }),
     isPending: false,
     isError: false,
@@ -100,6 +102,7 @@ afterEach(() => {
   mocks.keywords = [];
   mocks.generateRequest.mockClear();
   mocks.feedbackRequest.mockClear();
+  mocks.remainingGenerations = 2;
   sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -111,6 +114,70 @@ afterEach(() => {
 });
 
 describe("public customer review page", () => {
+  it("preserves keyword details and language through generation and rewrites", async () => {
+    mocks.keywords = [
+      { id: "quality", label: "Good quality", category: "PRODUCT_SERVICE" },
+    ];
+    mocks.business.defaultLanguage = "hi";
+    const strings = getReviewPageStrings("hi");
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[3]);
+    fireEvent.click(screen.getByRole("button", { name: "Good quality" }));
+    fireEvent.change(screen.getByLabelText(strings.addDetailLabel), {
+      target: { value: "Fresh food" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: strings.addDetailButton }));
+    fireEvent.click(screen.getByRole("button", { name: strings.generateButton }));
+    await screen.findByLabelText(strings.generatedReviewLabel);
+    expect(mocks.generateRequest).toHaveBeenLastCalledWith(expect.objectContaining({
+      businessSlug: "northstar-coffee",
+      campaignSlug: "main",
+      data: expect.objectContaining({
+        rating: 4, language: "hi", keywords: ["Good quality", "Fresh food"],
+      }),
+    }));
+    fireEvent.click(screen.getByRole("button", { name: strings.changeDetails }));
+    fireEvent.click(screen.getByRole("button", { name: "Good quality" }));
+    fireEvent.click(screen.getByRole("button", { name: strings.regenerateButton }));
+    expect(mocks.generateRequest).toHaveBeenCalledTimes(2);
+    expect(mocks.generateRequest).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ rating: 4, language: "hi", keywords: ["Fresh food"] }),
+    }));
+    expect(screen.queryByRole("button", { name: strings.regenerateButton })).not.toBeInTheDocument();
+  });
+
+  it("keeps exhausted drafts editable and copyable without offering more rewrites", async () => {
+    mocks.remainingGenerations = 0;
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[4]);
+    fireEvent.click(screen.getByRole("button", { name: "Generate Instant Google Review" }));
+    const draft = await screen.findByLabelText("Your generated review");
+    fireEvent.change(draft, { target: { value: "My own final wording." } });
+    expect(draft).toHaveValue("My own final wording.");
+    const strings = getReviewPageStrings("en");
+    expect(screen.getByText(strings.rewritesExhausted)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.changeDetails })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.copyAndReviewButton })).toBeEnabled();
+  });
+
+  it("submits optional private feedback without blocking a public draft afterward", async () => {
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[0]);
+    const strings = getReviewPageStrings("en");
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(strings.feedbackPlaceholder), {
+      target: { value: "Test feedback: service could improve." },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: strings.feedbackSubmit }));
+    expect(mocks.feedbackRequest).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ rating: 1, language: "en", message: "Test feedback: service could improve." }),
+    }));
+    fireEvent.click(within(dialog).getByRole("button", { name: strings.feedbackClose }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: strings.generateButton }));
+    expect(await screen.findByLabelText(strings.generatedReviewLabel)).toBeInTheDocument();
+  });
+
   it("uses a gradient after an unavailable Google photo without retrying the provider", () => {
     const { rerender } = render(<CustomerReview />);
     expect(screen.queryByTestId("review-cover-fallback")).not.toBeInTheDocument();

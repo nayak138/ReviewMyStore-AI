@@ -1,0 +1,115 @@
+/* 5-STAR.AI customer review page: isolated navy theme (scoped to .rv-navy). */
+.rv-navy {
+  --background: 216 88% 9%;
+  --foreground: 214 100% 98%;
+  --card: 214 82% 15%;
+  --card-foreground: 214 100% 98%;
+  --card-border: 212 100% 80%;
+  --popover: 214 84% 14%;
+  --popover-foreground: 214 100% 98%;
+  --popover-border: 212 60% 32%;
+  --primary: 217 89% 61%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 214 60% 20%;
+  --secondary-foreground: 214 100% 98%;
+  --muted: 214 55% 19%;
+  --muted-foreground: 214 52% 82%;
+  --accent: 214 60% 24%;
+  --accent-foreground: 214 100% 98%;
+  --destructive: 5 85% 68%;
+  --destructive-foreground: 216 88% 9%;
+  --success: 140 55% 58%;
+  --warning: 45 100% 58%;
+  --border: 213 45% 30%;
+  --input: 213 45% 34%;
+  --ring: 214 100% 78%;
+  color-scheme: dark;
+  color: hsl(var(--foreground));
+  background-color: #021229;
+  background-image: radial-gradient(ellipse at 50% 55%, #07346c 0%, #041e43 52%, #021229 100%);
+  background-attachment: fixed;
+}
+.rv-navy ::selection { background: rgb(66 133 244 / 0.4); }
+
+.rv-shell { position: relative; background: rgb(3 21 47 / 0.88); box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.6); }
+.rv-cover { animation: rv-cover-in 1.1s cubic-bezier(.2,.7,.2,1) both; }
+.rv-hero-fallback {
+  background:
+    radial-gradient(circle at 22% 18%, rgb(66 133 244 / 0.45), transparent 45%),
+    radial-gradient(circle at 82% 30%, rgb(52 168 83 / 0.22), transparent 42%),
+    linear-gradient(160deg, #0a3a78, #041e43 55%, #021229);
+}
+
+.rv-glass {
+  background: radial-gradient(ellipse at 50% 0%, #123d76, #062956 70%, #09224a);
+  border: 1px solid rgb(154 201 255 / 0.4);
+  box-shadow: 0 20px 60px rgb(0 10 30 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* Glowing multicolour frame */
+.rv-frame {
+  position: relative;
+  padding: 2px;
+  border-radius: 32px;
+  background-image: linear-gradient(115deg, #ea4335, #0bcfff 27%, #1a73e8 49%, #34a853 74%, #fbbc05);
+  background-origin: border-box;
+  background-repeat: no-repeat;
+  box-shadow: 0 0 18px rgb(42 171 255 / 0.28), 0 0 42px -10px rgb(234 67 53 / 0.25);
+  animation: rv-rise .6s cubic-bezier(.2,.7,.2,1) .1s both;
+}
+.rv-panel {
+  border-radius: 30px;
+  background-image: radial-gradient(ellipse at 50% 0%, #123d76, #062956 70%, #09224a);
+  background-origin: border-box;
+  background-repeat: no-repeat;
+}
+
+/* Primary button: white with navy text, everywhere (incl. modal + chips). */
+.rv-cta,
+.rv-cta:hover {
+  background-color: #fff;
+  background-image: linear-gradient(#ffffff, #eef3fb);
+  background-origin: border-box;
+  background-repeat: no-repeat;
+  border: 1px solid #dce6f4;
+  color: #071d45 !important;
+  box-shadow: 0 7px 22px rgb(0 0 0 / 0.25);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.rv-cta svg { color: #1a73e8; }
+.rv-cta:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 28px rgb(0 0 0 / 0.32); }
+.rv-cta:active:not(:disabled) { transform: translateY(0) scale(.99); }
+.rv-cta:disabled { opacity: .6; }
+.rv-cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.rv-chip-on { font-weight: 600; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); }
+
+.rv-sparkles { position: relative; display: inline-block; width: 30px; height: 32px; flex-shrink: 0; }
+.rv-sparkles i { position: absolute; display: block; clip-path: polygon(50% 0,65% 34%,100% 50%,65% 66%,50% 100%,35% 66%,0 50%,35% 34%); }
+.rv-sparkles i:nth-child(1) { width: 22px; height: 26px; left: 0; top: 4px; background: #1a73e8; animation: rv-twinkle 2.8s ease-in-out infinite; }
+.rv-sparkles i:nth-child(2) { width: 14px; height: 17px; right: 0; top: 0; background: #ea4335; animation: rv-twinkle 2.8s ease-in-out .5s infinite; }
+.rv-sparkles i:nth-child(3) { width: 11px; height: 13px; right: 2px; bottom: 0; background: #34a853; animation: rv-twinkle 2.8s ease-in-out 1s infinite; }
+
+.rv-star { transition: transform .18s cubic-bezier(.3,1.6,.5,1); }
+.rv-star:hover { transform: scale(1.12); }
+.rv-star:active { transform: scale(.94); }
+
+.rv-waves { position: relative; height: 70px; overflow: hidden; pointer-events: none; margin-top: -20px; }
+.rv-waves i { position: absolute; bottom: -62px; width: 46%; height: 100px; border-radius: 50% 50% 0 0; opacity: .9; }
+.rv-waves i:nth-child(1) { background: #1a73e8; left: -10%; transform: rotate(10deg); }
+.rv-waves i:nth-child(2) { background: #ea4335; left: 14%; transform: rotate(-7deg); }
+.rv-waves i:nth-child(3) { background: #fbbc05; right: 14%; transform: rotate(7deg); }
+.rv-waves i:nth-child(4) { background: #34a853; right: -10%; transform: rotate(-10deg); }
+
+.rv-sheet { animation: rv-sheet-in .35s cubic-bezier(.2,.8,.2,1) both; }
+.rv-overlay { animation: rv-fade .25s ease both; }
+
+@keyframes rv-cover-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+@keyframes rv-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes rv-twinkle { 0%,100% { transform: scale(1); } 50% { transform: scale(.82) rotate(12deg); } }
+@keyframes rv-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes rv-fade { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-navy *, .rv-navy *::before, .rv-navy *::after { animation: none !important; transition: none !important; }
+  .rv-cta:hover:not(:disabled), .rv-star:hover { transform: none; }
+}
