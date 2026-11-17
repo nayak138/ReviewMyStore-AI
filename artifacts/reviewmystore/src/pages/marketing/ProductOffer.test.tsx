@@ -94,7 +94,7 @@ describe("product-offer funnel analytics", () => {
     const features = screen.getByTestId("features-checklist");
 
     expect(features.querySelectorAll("li")).toHaveLength(6);
-    expect(Array.from(features.querySelectorAll("li"), (item) => item.textContent?.trim())).toEqual([
+    expect(Array.from(features.querySelectorAll("li strong"), (item) => item.textContent?.trim())).toEqual([
       "Digital Business Card",
       "Unlimited AI Google Reviews",
       "Negative Review Blocker",
@@ -102,6 +102,7 @@ describe("product-offer funnel analytics", () => {
       "Lifetime WhatsApp Support",
       "SEO Keywords",
     ]);
+    expect(Array.from(features.querySelectorAll("li .po-feature-copy > span"), (item) => item.textContent?.trim())).toHaveLength(6);
     expect(features.querySelectorAll("svg")).toHaveLength(6);
     expect(screen.queryByText("Google rankings and review outcomes are not guaranteed.")).not.toBeInTheDocument();
     expect(screen.queryByText("Your QR, made with you.")).not.toBeInTheDocument();

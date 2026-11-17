@@ -1,0 +1,460 @@
+[data-testid="marketing-root"]:has(.product-offer-page) {
+  --background: 228 44% 6%;
+  --foreground: 222 30% 94%;
+  --card: 227 38% 9.5%;
+  --card-foreground: 222 30% 94%;
+  --card-border: 226 26% 17%;
+  --popover: 227 38% 10%;
+  --popover-foreground: 222 30% 94%;
+  --popover-border: 226 26% 19%;
+  --primary: 222 92% 70%;
+  --primary-foreground: 228 44% 7%;
+  --secondary: 226 30% 13%;
+  --secondary-foreground: 222 30% 94%;
+  --muted: 226 28% 13%;
+  --muted-foreground: 223 15% 67%;
+  --accent: 258 72% 74%;
+  --accent-foreground: 228 44% 7%;
+  --destructive: 5 70% 63%;
+  --destructive-foreground: 228 44% 7%;
+  --success: 157 36% 53%;
+  --success-foreground: 228 44% 7%;
+  --warning: 37 81% 61%;
+  --warning-foreground: 228 44% 7%;
+  --border: 226 26% 17%;
+  --input: 226 22% 24%;
+  --ring: 222 92% 70%;
+  --star: 43 96% 60%;
+  --star-foreground: 228 44% 7%;
+  --surface-tint: 220 48% 19%;
+  --surface-tint-border: 218 50% 32%;
+  background-color: #00132e;
+  background-image:
+    radial-gradient(60rem 36rem at 85% -8%, hsl(var(--primary) / 0.13), transparent 70%),
+    radial-gradient(40rem 30rem at -5% 22%, hsl(258 72% 74% / 0.09), transparent 70%);
+  background-repeat: no-repeat;
+  color: hsl(var(--foreground));
+  color-scheme: dark;
+}
+
+/* Use the existing light-lettered lockup on this dark route without changing
+   how the shared BrandLogo chooses assets on any other page. */
+[data-testid="marketing-root"]:has(.product-offer-page) img[src*="/brand/dark-logo.png"] {
+  display: none;
+}
+
+[data-testid="marketing-root"]:has(.product-offer-page) img[src*="/brand/light-logo.png"] {
+  display: block;
+}
+
+.product-offer-page {
+  --po-ink: #f5f8ff;
+  --po-muted: #c4cee0;
+  --po-line: #334968;
+  --po-card: #0c2342;
+  --po-cyan: #35c7ff;
+  --po-navy: #00132e;
+  overflow-x: clip;
+  color: var(--po-ink);
+  background:
+    radial-gradient(ellipse at 50% 12%, #0a2a52 0%, #052044 34%, #001832 72%, #001229 100%);
+}
+
+.product-offer-page .po-shell {
+  width: min(100% - 2rem, 920px);
+  margin-inline: auto;
+}
+
+.product-offer-page .po-hero {
+  padding: 1.15rem 0 2rem;
+}
+
+.product-offer-page .po-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.45rem;
+  align-items: start;
+}
+
+.product-offer-page .po-gallery {
+  width: 100%;
+  max-width: none;
+}
+
+.product-offer-page .po-main-image {
+  aspect-ratio: 1.28;
+  border-color: #38516f;
+  border-radius: 1.25rem;
+  background: #0a213f;
+  box-shadow: 0 20px 55px -38px #35aaff99;
+}
+
+.product-offer-page .po-main-image > img {
+  height: 100%;
+  object-fit: cover;
+}
+
+.product-offer-page .po-image-caption {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: 2.6rem 1rem .8rem;
+  color: white;
+  background: linear-gradient(0deg, rgb(0 13 31 / .9), transparent);
+}
+
+.product-offer-page .po-thumbnails {
+  gap: .65rem;
+  margin-top: .8rem;
+}
+
+.product-offer-page .po-thumbnails button {
+  aspect-ratio: 1.35;
+  padding: 2px;
+  border-radius: .8rem;
+  border-color: #445a78;
+  background: #102542;
+}
+
+.product-offer-page .po-thumbnails button[aria-pressed="true"] {
+  border-color: #37baff;
+  box-shadow: 0 0 0 2px rgb(23 134 243 / .28), 0 0 16px rgb(0 138 255 / .35);
+}
+
+.product-offer-page .po-thumbnails img {
+  height: 100%;
+  object-fit: cover;
+  border-radius: .55rem;
+}
+
+.product-offer-page .po-intro h1 {
+  margin: 0;
+  border-left: 5px solid hsl(var(--star));
+  padding-left: 1rem;
+  color: #f7f9ff;
+  font-size: clamp(1.65rem, 4.5vw, 2.45rem);
+  line-height: 1.12;
+  letter-spacing: -.04em;
+}
+
+.product-offer-page .po-intro p {
+  margin: .75rem 0 0 1rem;
+  color: var(--po-muted);
+  font-size: .98rem;
+  line-height: 1.5;
+}
+
+.product-offer-page .po-selected-name {
+  margin: 1rem 0 0;
+  border: 0;
+  padding: 0;
+  color: #f7f9ff;
+  font-size: .88rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.product-offer-page .po-links {
+  margin-top: 1rem;
+}
+
+.product-offer-page .po-links > a {
+  min-height: 3.15rem;
+  border-radius: .75rem;
+  font-size: .83rem;
+}
+
+.product-offer-page .po-purchase {
+  border: 1px solid #304667;
+  border-radius: 1.1rem;
+  background: linear-gradient(145deg, rgb(16 38 68 / .96), rgb(5 25 50 / .98));
+  padding: .8rem;
+  box-shadow: 0 18px 44px -35px #000;
+}
+
+.product-offer-page .po-product-options {
+  gap: .75rem;
+}
+
+.product-offer-page .po-product-option {
+  min-height: 9rem;
+  gap: .4rem;
+  border: 1px solid #51617a;
+  border-radius: .95rem;
+  background: linear-gradient(145deg, #172941, #0a1b34);
+  color: #fff;
+}
+
+.product-offer-page .po-product-option[aria-checked="true"] {
+  border: 2px solid #39b9ff;
+  background: linear-gradient(145deg, #112a55, #031c42);
+  box-shadow: 0 0 0 2px rgb(38 142 255 / .24), 0 0 16px rgb(21 139 255 / .42);
+}
+
+.product-offer-page .po-product-option strong {
+  font-size: 1.65rem;
+}
+
+.product-offer-page .po-product-option .po-option-icon {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: .6rem;
+  background: #324662;
+  color: #e3edff;
+}
+
+.product-offer-page .po-product-option[aria-checked="true"] .po-option-icon {
+  background: #55c7ff;
+  color: #04254a;
+}
+
+.product-offer-page .po-product-option .po-selected-check {
+  background: #54d2ff;
+  color: #00315d;
+}
+
+.product-offer-page .po-offer-panel {
+  margin-top: .85rem;
+  border: 1px solid #975be8;
+  border-radius: .95rem;
+  background: linear-gradient(115deg, #281747, #1c225b 70%, #2b1460);
+  padding: .8rem .85rem;
+  box-shadow: inset 0 0 22px rgb(139 66 232 / .12);
+}
+
+.product-offer-page .po-offer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  text-align: center;
+  font-size: .9rem;
+}
+
+.product-offer-page .po-buy {
+  min-height: 3.2rem;
+  margin-top: .8rem;
+  border-radius: .75rem;
+  background: #32d59b;
+  color: #032139;
+  font-weight: 800;
+  box-shadow: 0 7px 18px -12px #40f2b6;
+}
+
+.product-offer-page .po-buy:hover {
+  background: #56e8b2;
+}
+
+.product-offer-page .po-offer-note {
+  margin: .5rem 0 0;
+  text-align: center;
+  color: #c4c8dc;
+  font-size: .64rem;
+  line-height: 1.4;
+}
+
+.product-offer-page .po-no-offer {
+  margin: .8rem 0 0;
+  border: 1px solid #3c526f;
+  border-radius: .75rem;
+  background: rgb(3 19 43 / .66);
+  padding: .75rem;
+  color: #d7e2f2;
+  font-size: .78rem;
+  text-align: center;
+}
+
+.product-offer-page .po-features {
+  padding-top: 1rem;
+  padding-bottom: 1.4rem;
+}
+
+.product-offer-page .po-features-heading {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+
+.product-offer-page .po-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+  margin-top: 1rem;
+}
+
+.product-offer-page .po-feature-card {
+  display: flex;
+  min-height: 6.15rem;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  border: 1px solid #34465e;
+  border-radius: .9rem;
+  background: linear-gradient(150deg, #162b47, #0c1d35);
+  padding: .8rem;
+  box-shadow: inset 0 1px rgb(255 255 255 / .025);
+}
+
+.product-offer-page .po-feature-icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: .55rem;
+  background: rgb(3 14 38 / .48);
+}
+
+.product-offer-page .po-feature-copy {
+  display: grid;
+  min-width: 0;
+  gap: .28rem;
+  text-align: left;
+}
+
+.product-offer-page .po-feature-copy strong {
+  font-size: .72rem;
+  line-height: 1.2;
+}
+
+.product-offer-page .po-feature-copy > span {
+  color: #c4cee0;
+  font-size: .6rem;
+  line-height: 1.3;
+}
+
+.product-offer-page .po-feature-card svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.product-offer-page .po-feature-card:nth-child(6n + 1) { border-color: #4149b0; background: linear-gradient(145deg, #171e54, #0b1b3d); }
+.product-offer-page .po-feature-card:nth-child(6n + 2) { border-color: #8c771f; background: linear-gradient(145deg, #342c18, #142036); }
+.product-offer-page .po-feature-card:nth-child(6n + 3) { border-color: #823657; background: linear-gradient(145deg, #381b35, #142038); }
+.product-offer-page .po-feature-card:nth-child(6n + 4) { border-color: #166493; background: linear-gradient(145deg, #103c5d, #102039); }
+.product-offer-page .po-feature-card:nth-child(6n + 5) { border-color: #147557; background: linear-gradient(145deg, #0d473c, #10213a); }
+.product-offer-page .po-feature-card:nth-child(6n) { border-color: #6440a1; background: linear-gradient(145deg, #30204c, #102039); }
+.product-offer-page .po-feature-card:nth-child(6n + 1) svg { color: #8291ff; }
+.product-offer-page .po-feature-card:nth-child(6n + 2) svg { color: #ffd12f; }
+.product-offer-page .po-feature-card:nth-child(6n + 3) svg { color: #ff5970; }
+.product-offer-page .po-feature-card:nth-child(6n + 4) svg { color: #4ac6ff; }
+.product-offer-page .po-feature-card:nth-child(6n + 5) svg { color: #26e4a2; }
+.product-offer-page .po-feature-card:nth-child(6n) svg { color: #b18cff; }
+
+.product-offer-page .po-promo {
+  position: relative;
+  overflow: hidden;
+  margin: .35rem auto 2rem;
+  border: 1px solid #6070f7;
+  border-radius: 1.1rem;
+  background: linear-gradient(110deg, #074a9c, #1b2164 57%, #6328a1);
+  box-shadow: 0 16px 45px -34px #4d83ff;
+}
+
+.product-offer-page .po-promo-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: 1rem .85rem 1.55rem;
+}
+
+.product-offer-page .po-promo-mark {
+  display: grid;
+  width: 2.7rem;
+  height: 2.7rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #5bc7ff;
+  border-radius: .75rem;
+  background: linear-gradient(140deg, #0c75ff, #1c388d);
+  color: #ffdc35;
+}
+
+.product-offer-page .po-promo h2 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.15;
+}
+
+.product-offer-page .po-promo p {
+  margin: .35rem 0 0;
+  color: #e0e7fb;
+  font-size: .68rem;
+  line-height: 1.35;
+}
+
+.product-offer-page .po-promo button {
+  display: inline-flex;
+  min-height: 2.6rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  margin-left: auto;
+  border-radius: .7rem;
+  background: #f9fbff;
+  padding: .5rem .7rem;
+  color: #081733;
+  font-size: .75rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.product-offer-page .po-promo-waves {
+  position: absolute;
+  right: -4%;
+  bottom: -1.1rem;
+  left: -4%;
+  height: 2rem;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(105deg, #1979ff 0 25%, #f13e4b 25% 47%, #ffc300 47% 72%, #0bd382 72% 100%);
+}
+
+.product-offer-page .po-razorpay-widget {
+  min-height: 1rem;
+  color: white;
+}
+
+.product-offer-page .po-razorpay-widget iframe {
+  max-width: 100%;
+}
+
+@media (min-width: 700px) {
+  .product-offer-page .po-shell { width: min(100% - 3rem, 920px); }
+  .product-offer-page .po-hero { padding: 2rem 0 2.2rem; }
+  .product-offer-page .po-layout { grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 1.35rem; }
+  .product-offer-page .po-gallery { position: sticky; top: 6.5rem; grid-row: span 2; }
+  .product-offer-page .po-intro { grid-column: 2; }
+  .product-offer-page .po-purchase { grid-column: 2; }
+  .product-offer-page .po-selected-name { font-size: 1rem; }
+  .product-offer-page .po-feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+  .product-offer-page .po-feature-card { min-height: 6.4rem; justify-content: flex-start; }
+  .product-offer-page .po-feature-copy strong { font-size: .8rem; }
+  .product-offer-page .po-feature-copy > span { font-size: .68rem; }
+  .product-offer-page .po-promo-content { gap: 1rem; padding: 1.35rem 1.5rem 1.8rem; }
+  .product-offer-page .po-promo h2 { font-size: 1.25rem; }
+  .product-offer-page .po-promo p { font-size: .8rem; }
+}
+
+@media (max-width: 370px) {
+  .product-offer-page .po-shell { width: min(100% - 1.35rem, 920px); }
+  .product-offer-page .po-promo-mark { display: none; }
+  .product-offer-page .po-promo button { padding-inline: .55rem; font-size: .68rem; }
+  .product-offer-page .po-feature-card { padding: .65rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-offer-page .po-feature-card,
+  .product-offer-page .po-product-option,
+  .product-offer-page .po-buy,
+  .product-offer-page .po-promo button { transition: transform 160ms ease, opacity 160ms ease; }
+  .product-offer-page .po-feature-card:hover,
+  .product-offer-page .po-promo button:hover { transform: translateY(-2px); }
+}

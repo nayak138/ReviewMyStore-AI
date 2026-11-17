@@ -5,10 +5,17 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CreditCard,
+  Infinity as InfinityIcon,
   Loader2,
+  MessageCircle,
   MessageSquareLock,
   Nfc,
   QrCode,
+  Search,
+  ShieldCheck,
+  Star,
+  Tag,
 } from "lucide-react";
 import { MarketingLayout } from "./layout";
 import { usePageMeta } from "./use-page-meta";
@@ -18,6 +25,7 @@ import type { IslandView } from "../product-offer/offer-island";
 import { RazorpayOfferWidget } from "../product-offer/razorpay-offer-widget";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
+import "./ProductOffer.css";
 
 class IslandBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -33,12 +41,36 @@ class IslandBoundary extends Component<{ onError: () => void; children: ReactNod
 }
 
 const FEATURES = [
-  "Digital Business Card",
-  "Unlimited AI Google Reviews",
-  "Negative Review Blocker",
-  "One-Time Payment",
-  "Lifetime WhatsApp Support",
-  "SEO Keywords",
+  {
+    title: "Digital Business Card",
+    description: "Share your business instantly with a single scan.",
+    Icon: CreditCard,
+  },
+  {
+    title: "Unlimited AI Google Reviews",
+    description: "Get more 5-star reviews with AI-powered requests.",
+    Icon: Star,
+  },
+  {
+    title: "Negative Review Blocker",
+    description: "Protect your brand and manage bad reviews.",
+    Icon: ShieldCheck,
+  },
+  {
+    title: "One-Time Payment",
+    description: "Pay once, get lifetime value.",
+    Icon: InfinityIcon,
+  },
+  {
+    title: "Lifetime WhatsApp Support",
+    description: "We’re always here to help.",
+    Icon: MessageCircle,
+  },
+  {
+    title: "SEO Keywords",
+    description: "Improve your online visibility and get found faster.",
+    Icon: Search,
+  },
 ];
 
 type GalleryExample = {
@@ -106,8 +138,8 @@ function ProductGallery({ productId }: { productId: ProductId }) {
   useEffect(() => setActiveIndex(0), [productId]);
 
   return (
-    <div className="mx-auto w-full max-w-[32rem] lg:sticky lg:top-24" data-testid="gallery-product">
-      <div className="relative overflow-hidden rounded-lg border border-surface-tint-border bg-surface-tint shadow-[0_18px_40px_-28px_hsl(var(--primary)/0.55)]">
+    <div className="po-gallery" data-testid="gallery-product">
+      <div className="po-main-image relative overflow-hidden rounded-lg border border-surface-tint-border bg-surface-tint shadow-[0_18px_40px_-28px_hsl(var(--primary)/0.55)]">
         <img
           src={active.src}
           srcSet={active.srcSet}
@@ -116,23 +148,12 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          className={cn(
-            "w-full",
-            isPdf ? "aspect-[4/5] bg-card object-contain" : "aspect-[9/8] object-fill sm:aspect-square",
-          )}
+          className={cn("block w-full", isPdf ? "bg-card object-contain" : "object-cover")}
           data-testid={`img-gallery-${activeIndex}`}
         />
-        <div
-          className={cn(
-            "flex items-center justify-between gap-3",
-            isPdf
-              ? "border-t border-surface-tint-border bg-card px-4 py-3 text-foreground"
-              : "absolute inset-x-0 bottom-0 items-end bg-gradient-to-t from-[#171b22]/80 via-[#171b22]/35 to-transparent p-4 pt-12 text-white sm:p-5 sm:pt-16",
-          )}
-          data-testid="gallery-controls"
-        >
+        <div className="po-image-caption" data-testid="gallery-controls">
           <div>
-            <span className={cn("text-[10px] font-bold uppercase tracking-[0.14em]", isPdf ? "text-primary" : "text-white/80")}>
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">
               Example {activeIndex + 1} of 4
             </span>
             <p className="mt-1 font-display text-lg font-semibold sm:text-xl">{active.label}</p>
@@ -142,12 +163,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
               type="button"
               onClick={() => go(-1)}
               aria-label={`Previous ${isPdf ? "QR PDF" : "standee"} example`}
-              className={cn(
-                "grid h-11 w-11 place-items-center rounded-full border transition duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2",
-                isPdf
-                  ? "border-surface-tint-border bg-surface-tint text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-ring"
-                  : "border-white/40 bg-white/15 text-white backdrop-blur hover:bg-white/30 focus-visible:ring-white",
-              )}
+              className="grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/15 text-white backdrop-blur transition duration-150 hover:bg-white/30 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               data-testid="button-gallery-previous"
             >
               <ChevronLeft className="h-5 w-5" />
@@ -156,12 +172,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
               type="button"
               onClick={() => go(1)}
               aria-label={`Next ${isPdf ? "QR PDF" : "standee"} example`}
-              className={cn(
-                "grid h-11 w-11 place-items-center rounded-full border transition duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2",
-                isPdf
-                  ? "border-surface-tint-border bg-surface-tint text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-ring"
-                  : "border-white/40 bg-white/15 text-white backdrop-blur hover:bg-white/30 focus-visible:ring-white",
-              )}
+              className="grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-white/15 text-white backdrop-blur transition duration-150 hover:bg-white/30 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               data-testid="button-gallery-next"
             >
               <ChevronRight className="h-5 w-5" />
@@ -169,7 +180,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
           </div>
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label={`Choose a ${isPdf ? "QR PDF" : "standee"} example`}>
+      <div className="po-thumbnails mt-3 grid grid-cols-4 gap-2" role="group" aria-label={`Choose a ${isPdf ? "QR PDF" : "standee"} example`}>
         {examples.map((example, index) => (
           <button
             key={example.label}
@@ -177,7 +188,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
             onClick={() => setActiveIndex(index)}
             aria-label={`Show ${example.label} ${isPdf ? "QR PDF" : "standee"} example`}
             aria-pressed={index === activeIndex}
-            className={cn("overflow-hidden rounded-md border-2 bg-surface-tint transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", index === activeIndex ? "border-primary shadow-[0_0_0_3px_hsl(var(--primary)/0.18)]" : "border-border opacity-80 hover:opacity-100 hover:border-primary/50")}
+            className={cn("overflow-hidden rounded-md border-2 bg-surface-tint transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", index === activeIndex ? "border-primary" : "border-border opacity-80 hover:opacity-100 hover:border-primary/50")}
             data-testid={`button-gallery-thumb-${index}`}
           >
              <img
@@ -188,10 +199,7 @@ function ProductGallery({ productId }: { productId: ProductId }) {
                loading="lazy"
                 fetchPriority="low"
                decoding="async"
-               className={cn(
-                 "w-full",
-                 isPdf ? "aspect-[3/4] bg-card object-contain" : "aspect-square object-cover",
-               )}
+                className={cn("w-full", isPdf ? "bg-card object-contain" : "object-cover")}
              />
           </button>
         ))}
@@ -231,8 +239,6 @@ export default function ProductOffer() {
   const products = catalog?.products.length ? catalog.products : FALLBACK_PRODUCTS;
   const nativeOffer = catalog?.affordabilityOffer;
   const selectedProduct = products.find(p => p.id === productId) ?? products[0];
-  const pdfPrice = products.find(p => p.id === "QR_PDF")?.price ?? 99900;
-  const standeePrice = products.find(p => p.id === "NFC_STANDEE")?.price ?? 179900;
   const checkoutReady = !!catalog && catalog.checkoutEnabled && catalog.mode !== "UNAVAILABLE";
   const buyLabel = loadFailed ? "Checkout unavailable" : !islandMounted || !catalog ? "Loading secure checkout…" : "Buy now";
   const chooseProduct = (nextProductId: ProductId) => {
@@ -277,121 +283,143 @@ export default function ProductOffer() {
   );
 
   if (view === "status") {
-    return <MarketingLayout><section className="review-noise relative min-h-[70dvh] px-5 py-14 sm:py-20"><h1 className="sr-only">Your 5-STAR.AI QR order</h1>{island}{islandFailed && <div className="mx-auto max-w-md">{retryPanel}</div>}</section></MarketingLayout>;
+    return <MarketingLayout><section className="product-offer-page review-noise relative min-h-[70dvh] px-5 py-14 sm:py-20"><h1 className="sr-only">Your 5-STAR.AI QR order</h1>{island}{islandFailed && <div className="mx-auto max-w-md">{retryPanel}</div>}</section></MarketingLayout>;
   }
 
   return (
     <MarketingLayout>
-      {catalog?.mode === "TEST" && (
-        <div className="border-b border-warning/40 bg-warning/15 px-5 py-2 text-center text-xs font-semibold uppercase tracking-[0.12em] text-foreground" role="status" data-testid="banner-test-mode">
-          Test mode. Payments here are simulated and no real money is charged.
-        </div>
-      )}
-      <section className="relative bg-background">
-        <div className="mx-auto grid max-w-[80rem] gap-4 px-4 py-4 sm:gap-7 sm:px-8 sm:py-12 lg:grid-cols-[1.05fr_0.95fr] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-y-5 lg:gap-12 lg:px-10 lg:py-14">
-          <div className="order-1 lg:col-start-1 lg:row-span-3">
+      <div className="product-offer-page">
+        {catalog?.mode === "TEST" && (
+          <div className="border-b border-warning/40 bg-warning/15 px-5 py-2 text-center text-xs font-semibold uppercase tracking-[0.12em] text-foreground" role="status" data-testid="banner-test-mode">
+            Test mode. Payments here are simulated and no real money is charged.
+          </div>
+        )}
+        <section className="po-hero">
+          <div className="po-shell po-layout">
             <ProductGallery productId={productId} />
-          </div>
-          <div className="order-2 lg:col-start-2 lg:row-start-1">
-            <h1 className="sr-only max-w-2xl font-display text-[2.35rem] font-semibold leading-[1.05] tracking-tight text-primary text-balance lg:not-sr-only sm:text-5xl xl:text-[3.55rem]">
-              Make it easy for happy customers to find you.
-            </h1>
-            <p className="mt-3 hidden max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-4 sm:text-base lg:block">
-              {`Choose the standard QR PDF for ${formatInr(pdfPrice)}, or get the same personalized PDF with an NFC standee for ${formatInr(standeePrice)} plus ₹100 shipping.`}
-            </p>
-            <h2
-              className="mx-auto mt-1 max-w-2xl border-l-4 border-star pl-3 text-left font-display text-[1.2rem] font-semibold leading-snug tracking-tight text-foreground text-balance sm:text-2xl lg:mx-0 lg:mt-5 xl:text-[1.7rem]"
-              data-testid="selected-product-name"
-            >
-              {productId === "QR_PDF"
-                ? "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)"
-                : "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee"}
-            </h2>
-          </div>
-          <div className="order-3 grid grid-cols-2 gap-2 lg:col-start-2 lg:row-start-2" data-testid="product-quick-links">
-            <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center leading-tight rounded-md bg-primary px-2.5 text-sm font-semibold text-primary-foreground transition duration-150 hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm sm:whitespace-nowrap" data-testid="link-review-demo">
-              <span>AI Google Review Demo</span> <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </a>
-            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-success/45 bg-success/10 px-2.5 text-sm font-semibold text-foreground transition duration-150 hover:bg-success/15 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-whatsapp-support">
-              <MessageSquareLock className="h-4 w-4 shrink-0 text-success" /> WhatsApp Support
-            </a>
-          </div>
-          <div className="order-4 rounded-lg border border-card-border bg-card p-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.06)] sm:p-5 lg:col-start-2 lg:row-start-3">
-            <div role="radiogroup" aria-label="Choose PDF or NFC standee" className="grid grid-cols-2 gap-2 sm:gap-3" data-testid="product-choice-group">
-              {products.map((p) => {
-                const active = p.id === productId;
-                const Icon = p.id === "NFC_STANDEE" ? Nfc : QrCode;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => chooseProduct(p.id)}
-                    className={cn("flex relative min-h-[112px] flex-col items-center justify-center gap-2 rounded-md border-2 p-2.5 text-center transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-2.5 sm:p-3 sm:min-h-28", active ? "border-primary bg-surface-tint" : "border-border bg-background hover:border-primary/50")}
-                    data-testid={`pill-product-${p.id}`}
-                  >
-                    {active && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground" aria-hidden="true"><Check className="h-3 w-3" strokeWidth={3} /></span>}
-                    <span className={cn("grid h-8 w-8 place-items-center rounded-md", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}><Icon className="h-4 w-4" aria-hidden="true" /></span>
-                    <span className="text-xs font-bold text-foreground sm:text-sm">{p.id === "NFC_STANDEE" ? "NFC Standee" : "Standard QR PDF"}</span>
-                    <span className={cn("text-lg font-extrabold tabular-nums leading-none sm:text-xl", active ? "text-foreground" : "text-foreground/80")} data-testid={`text-product-price-${p.id}`}>
-                      {formatInr(p.price)}
-                    </span>
-                    {p.shipping > 0 && (
-                      <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">
-                        + {formatInr(p.shipping)} shipping
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            <div className="po-intro">
+              <h1>Unlimited AI Google Reviews QR &amp; NFC Standee</h1>
+              <p>Get more 5-star reviews, automatic replies and a digital business card — all in one.</p>
+              <h2 className="po-selected-name" data-testid="selected-product-name">
+                {productId === "QR_PDF"
+                  ? "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)"
+                  : "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee"}
+              </h2>
             </div>
-            {nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") && (
-              <div className="mt-3 space-y-2 rounded-md border border-primary/20 bg-surface-tint px-3 py-3" data-testid="banner-razorpay-offer">
-                <p className="text-sm font-bold text-foreground">
-                  Extra {formatInr(nativeOffer.discountAmount)} off with the Razorpay offer
-                </p>
-                <RazorpayOfferWidget
-                  keyId={catalog.razorpayKeyId}
-                  offerId={nativeOffer.offerId}
-                  amount={selectedProduct.total}
-                />
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Subject to Razorpay’s offer validity and payment-method eligibility.
-                </p>
+            <div className="po-purchase">
+              <div className="po-links grid grid-cols-2 gap-2" data-testid="product-quick-links">
+                <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center leading-tight rounded-md bg-primary px-2.5 text-sm font-semibold text-primary-foreground transition duration-150 hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm sm:whitespace-nowrap" data-testid="link-review-demo">
+                  <span>AI Google Review Demo</span> <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </a>
+                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-success/45 bg-success/10 px-2.5 text-sm font-semibold text-foreground transition duration-150 hover:bg-success/15 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-whatsapp-support">
+                  <MessageSquareLock className="h-4 w-4 shrink-0 text-success" /> WhatsApp Support
+                </a>
               </div>
-            )}
-            <button
-              type="button"
-              onClick={openCheckout}
-              disabled={!checkoutReady}
-              className="mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-md bg-success px-6 py-3.5 text-base font-bold tracking-wide text-success-foreground shadow-[0_10px_24px_-14px_hsl(var(--success))] transition duration-150 active:scale-[0.99] hover:-translate-y-0.5 hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              data-testid="button-buy-now"
-            >
-              {buyLabel.startsWith("Loading") && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {buyLabel}
-              {checkoutReady && <ArrowUpRight className="h-4 w-4" aria-hidden="true" />}
-            </button>
-            {catalog && !checkoutReady && <p className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="text-unavailable">{catalog.message}</p>}
-            {retryPanel}
+              <div role="radiogroup" aria-label="Choose PDF or NFC standee" className="po-product-options mt-3 grid grid-cols-2" data-testid="product-choice-group">
+                {products.map((p) => {
+                  const active = p.id === productId;
+                  const Icon = p.id === "NFC_STANDEE" ? Nfc : QrCode;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => chooseProduct(p.id)}
+                      className="po-product-option relative flex flex-col items-center justify-center rounded-md border-2 p-2.5 text-center transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      data-testid={`pill-product-${p.id}`}
+                    >
+                      {active && <span className="po-selected-check absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full" aria-hidden="true"><Check className="h-3 w-3" strokeWidth={3} /></span>}
+                      <span className="po-option-icon grid place-items-center"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                      <span className="text-xs font-bold text-foreground sm:text-sm">{p.id === "NFC_STANDEE" ? "NFC Standee" : "Standard QR PDF"}</span>
+                      <strong className="text-lg font-extrabold tabular-nums leading-none sm:text-xl" data-testid={`text-product-price-${p.id}`}>
+                        {formatInr(p.price)}
+                      </strong>
+                      {p.shipping > 0 && (
+                        <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">
+                          + {formatInr(p.shipping)} shipping
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="po-offer-panel" data-testid={nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") ? "banner-razorpay-offer" : "panel-payment-offer"}>
+                <div className="po-offer-heading">
+                  <Tag className="h-5 w-5 shrink-0 text-yellow-300" aria-hidden="true" />
+                  <strong>
+                    {nativeOffer
+                      ? `Extra ${formatInr(nativeOffer.discountAmount)} off with the Razorpay offer`
+                      : `Secure Razorpay checkout · ${formatInr(selectedProduct.total)} total`}
+                  </strong>
+                </div>
+                {nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") && (
+                  <div className="po-razorpay-widget mt-2" data-testid="razorpay-offer-widget-host">
+                    <RazorpayOfferWidget
+                      keyId={catalog.razorpayKeyId}
+                      offerId={nativeOffer.offerId}
+                      amount={selectedProduct.total}
+                    />
+                  </div>
+                )}
+                {nativeOffer && (
+                  <p className="po-offer-note">
+                    Subject to Razorpay’s offer validity and payment-method eligibility.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={openCheckout}
+                  disabled={!checkoutReady}
+                  className="po-buy mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-md bg-success px-6 py-3.5 text-base font-bold tracking-wide text-success-foreground transition duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  data-testid="button-buy-now"
+                >
+                  {buyLabel.startsWith("Loading") && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  {buyLabel}
+                  {checkoutReady && <ArrowUpRight className="h-4 w-4" aria-hidden="true" />}
+                </button>
+                {catalog && !checkoutReady && <p className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="text-unavailable">{catalog.message}</p>}
+                {retryPanel}
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="mx-auto max-w-[80rem] px-4 py-8 sm:px-8 sm:py-10 lg:px-10" id="features">
-        <h2 className="flex items-center gap-3 font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl"><span className="google-spectrum h-1 w-8 rounded-full" aria-hidden="true" />Features included</h2>
-        <ul className="mt-4 grid overflow-hidden rounded-lg border border-card-border bg-card sm:grid-cols-2 lg:grid-cols-3" data-testid="features-checklist">
-          {FEATURES.map((feature) => (
-            <li key={feature} className="flex min-h-12 items-center gap-3 border-b border-border px-4 py-3 text-[0.95rem] font-medium last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0 lg:[&:nth-last-child(-n+3)]:border-b-0 text-foreground">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-success text-success-foreground">
-                <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
-              </span>
-              <span>{feature}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {island}
+        <section className="po-shell po-features" id="features">
+          <h2 className="po-features-heading flex items-center gap-3">
+            <span className="google-spectrum h-1 w-8 rounded-full" aria-hidden="true" />
+            Why choose 5-STAR.AI?
+          </h2>
+          <ul className="po-feature-grid" data-testid="features-checklist">
+            {FEATURES.map(({ title, description, Icon }) => (
+              <li key={title} className="po-feature-card">
+                <span className="po-feature-icon">
+                  <Icon aria-hidden="true" strokeWidth={2.5} />
+                </span>
+                <span className="po-feature-copy">
+                  <strong>{title}</strong>
+                  <span>{description}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="po-shell po-promo" aria-label="Grow your business with 5-STAR.AI">
+          <div className="po-promo-content">
+            <div className="po-promo-mark" aria-hidden="true"><Star className="h-6 w-6" fill="currentColor" /></div>
+            <div>
+              <h2>Grow your business<br />with 5-STAR.AI</h2>
+              <p>Get more reviews, build trust and attract more customers.</p>
+            </div>
+            <button type="button" onClick={openCheckout} disabled={!checkoutReady} data-testid="button-banner-buy">
+              Buy now <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="po-promo-waves" aria-hidden="true" />
+        </section>
+        {island}
+      </div>
     </MarketingLayout>
   );
 }
