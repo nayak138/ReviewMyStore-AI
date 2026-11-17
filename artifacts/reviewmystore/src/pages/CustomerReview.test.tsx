@@ -184,6 +184,10 @@ describe("public customer review page", () => {
     const fetchMock = vi.fn().mockResolvedValue({});
     vi.stubGlobal("fetch", fetchMock);
     render(<CustomerReview />);
+    const contactTiles = screen.getByRole("region", { name: "Business contact links" }).firstElementChild?.firstElementChild;
+    expect(contactTiles).toHaveClass("flex", "min-w-full", "justify-center", "snap-x");
+    expect(contactTiles).not.toHaveClass("grid", "grid-cols-3");
+    expect(Array.from(contactTiles?.children ?? []).every((tile) => tile.classList.contains("shrink-0"))).toBe(true);
     expect(screen.getByRole("link", { name: "Website" })).toHaveAttribute("href", "https://example.com/");
     expect(screen.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", mocks.business.instagramUrl);
     expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute("href", mocks.business.facebookUrl);

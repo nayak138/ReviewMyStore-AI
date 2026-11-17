@@ -570,7 +570,7 @@ export default function CustomerReview() {
     trackGoogleRedirect();
   };
 
-  const tileClass = "flex min-h-[74px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.08] px-1 py-2.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 sm:text-xs";
+  const tileClass = "flex h-[74px] min-w-[84px] shrink-0 snap-center flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.08] px-2 py-2.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 sm:min-w-[100px] sm:text-xs";
 
   return (
     <div className="rv-purple min-h-[100dvh] overflow-hidden font-sans">
@@ -640,7 +640,8 @@ export default function CustomerReview() {
         </header>
 
         <section className="px-3 sm:px-6" aria-label="Business contact links">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="max-w-full overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mx-auto flex w-max min-w-full snap-x snap-mandatory items-center justify-center gap-2 sm:gap-3" dir="ltr">
             {phoneHref && (
               <a href={phoneHref} onClick={() => trackCustomerAction("CALL_CLICK")} className={tileClass}>
                 <Phone className="h-6 w-6 text-emerald-400" aria-hidden="true" /><span>Call</span>
@@ -670,6 +671,7 @@ export default function CustomerReview() {
               {shareCopied ? <Check className="h-6 w-6 text-emerald-400" aria-hidden="true" /> : <Share2 className="h-6 w-6 text-violet-300" aria-hidden="true" />}
               <span aria-hidden="true">{shareCopied ? "Copied" : "Share"}</span>
             </button>
+          </div>
           </div>
         </section>
 
