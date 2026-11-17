@@ -54,6 +54,37 @@ const landingPageHref = import.meta.env.BASE_URL || "/";
 
 const LOW_RATING_THRESHOLD = 3; // ratings below this trigger the private-feedback modal
 
+function googleMapsDirectionsHref(
+  businessName: string,
+  address: string | null,
+  googleReviewUrl: string | null,
+): string | null {
+  let placeId: string | null = null;
+  if (googleReviewUrl) {
+    try {
+      const reviewUrl = new URL(googleReviewUrl);
+      if (
+        reviewUrl.protocol === "https:" &&
+        reviewUrl.hostname === "search.google.com" &&
+        reviewUrl.pathname === "/local/writereview"
+      ) {
+        placeId = reviewUrl.searchParams.get("placeid");
+      }
+    } catch {
+      // Fall back to an address-based destination if the existing URL is invalid.
+    }
+  }
+
+  const destination = address?.trim() || (placeId ? businessName.trim() : "");
+  if (!destination) return null;
+
+  const directionsUrl = new URL("https://www.google.com/maps/dir/");
+  directionsUrl.searchParams.set("api", "1");
+  directionsUrl.searchParams.set("destination", destination);
+  if (placeId) directionsUrl.searchParams.set("destination_place_id", placeId);
+  return directionsUrl.toString();
+}
+
 function publicReviewGenerationErrorMessage(error: unknown, fallback: string): string {
   const typedError = error as {
     status?: number;
@@ -385,9 +416,7 @@ export default function CustomerReview() {
   const hasGenerated = reviewText !== null;
   const canGenerateMore = remaining === null || remaining > 0;
   const whatsappHref = safeWhatsappHref(business.whatsappNumber);
-  const directionsHref = business.address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.address)}`
-    : null;
+  const directionsHref = googleMapsDirectionsHref(business.name, business.address, googleReviewUrl);
   const websiteHref = safeHttpsUrl(business.website);
   const instagramHref = safeSocialUrl(business.instagramUrl, "instagram");
   const facebookHref = safeSocialUrl(business.facebookUrl, "facebook");

@@ -198,6 +198,28 @@ describe("public customer review page", () => {
     }));
   });
 
+  it("opens business-specific Google Maps directions using the existing Place ID", () => {
+    mocks.googleReviewUrl = "https://search.google.com/local/writereview?placeid=ChIJ123Example";
+    render(<CustomerReview />);
+
+    const directions = screen.getByRole("link", { name: "Directions" });
+    const destination = new URL(directions.getAttribute("href")!);
+    expect(destination.origin).toBe("https://www.google.com");
+    expect(destination.pathname).toBe("/maps/dir/");
+    expect(destination.searchParams.get("api")).toBe("1");
+    expect(destination.searchParams.get("destination")).toBe(mocks.business.address);
+    expect(destination.searchParams.get("destination_place_id")).toBe("ChIJ123Example");
+  });
+
+  it("keeps address-based directions when no Google Place ID is available", () => {
+    render(<CustomerReview />);
+
+    const directions = new URL(screen.getByRole("link", { name: "Directions" }).getAttribute("href")!);
+    expect(directions.pathname).toBe("/maps/dir/");
+    expect(directions.searchParams.get("destination")).toBe(mocks.business.address);
+    expect(directions.searchParams.has("destination_place_id")).toBe(false);
+  });
+
   it("localizes contact actions, review helpers, and long draft labels", async () => {
     const strings = getReviewPageStrings("hi");
     mocks.business.defaultLanguage = "hi";
