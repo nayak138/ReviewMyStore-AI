@@ -690,7 +690,7 @@ export default function CustomerReview() {
         </header>
 
         <section className="px-3 sm:px-6" aria-label={strings.businessContactLinks} dir={rtl ? "rtl" : "ltr"}>
-          <div dir="ltr" className="max-w-full overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div dir="ltr" className="-mt-2 max-w-full overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-2 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div dir={rtl ? "rtl" : "ltr"} className="mx-auto flex w-max min-w-full snap-x snap-mandatory items-center justify-center gap-2 sm:gap-3">
             {phoneHref && (
               <a href={phoneHref} onClick={() => trackCustomerAction("CALL_CLICK")} aria-label={strings.call} title={strings.call} className={tileClass}>
