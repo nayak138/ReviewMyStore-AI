@@ -664,7 +664,7 @@
   backdrop-filter: blur(14px);
 }
 .rv-cta {
-  background-image: linear-gradient(90deg, #603bff, #7040ef 55%, #8054e8);
+  background-image: linear-gradient(90deg, #603bff, #a01be7 55%, #f02cb5);
   box-shadow: 0 10px 25px rgb(141 55 243 / 0.35);
 }
 .rv-cta:hover:not(:disabled) { filter: brightness(1.1); }
