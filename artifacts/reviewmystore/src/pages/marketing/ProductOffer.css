@@ -170,6 +170,52 @@
   margin-top: 1rem;
 }
 
+.product-offer-page .po-links .rv-sparkles {
+  position: relative;
+  display: inline-block;
+  width: 30px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.product-offer-page .po-links .rv-sparkles i {
+  position: absolute;
+  display: block;
+  clip-path: polygon(50% 0, 65% 34%, 100% 50%, 65% 66%, 50% 100%, 35% 66%, 0 50%, 35% 34%);
+}
+
+.product-offer-page .po-links .rv-sparkles i:nth-child(1) {
+  width: 22px;
+  height: 26px;
+  left: 0;
+  top: 4px;
+  background: #1a73e8;
+  animation: rv-twinkle 2.8s ease-in-out infinite;
+}
+
+.product-offer-page .po-links .rv-sparkles i:nth-child(2) {
+  width: 14px;
+  height: 17px;
+  right: 0;
+  top: 0;
+  background: #ea4335;
+  animation: rv-twinkle 2.8s ease-in-out .5s infinite;
+}
+
+.product-offer-page .po-links .rv-sparkles i:nth-child(3) {
+  width: 11px;
+  height: 13px;
+  right: 2px;
+  bottom: 0;
+  background: #34a853;
+  animation: rv-twinkle 2.8s ease-in-out 1s infinite;
+}
+
+@keyframes rv-twinkle {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(.82) rotate(12deg); }
+}
+
 .product-offer-page .po-links > a {
   min-height: 3.15rem;
   border-radius: .75rem;
@@ -465,4 +511,8 @@
   .product-offer-page .po-promo button { transition: transform 160ms ease, opacity 160ms ease; }
   .product-offer-page .po-feature-card:hover,
   .product-offer-page .po-promo button:hover { transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-offer-page .po-links .rv-sparkles i { animation: none; }
 }

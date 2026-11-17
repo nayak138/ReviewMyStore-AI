@@ -25,6 +25,7 @@ import type { IslandView } from "../product-offer/offer-island";
 import { RazorpayOfferWidget } from "../product-offer/razorpay-offer-widget";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
+import { AiSparkle } from "@/components/customer-review/AiSparkle";
 import "./ProductOffer.css";
 
 class IslandBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
@@ -311,7 +312,7 @@ export default function ProductOffer() {
             <div className="po-purchase">
               <div className="po-links grid grid-cols-2 gap-2" data-testid="product-quick-links">
                 <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-md px-2.5 text-sm font-semibold text-primary-foreground transition duration-150 hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm sm:whitespace-nowrap bg-[#ffffffe6]" data-testid="link-review-demo">
-                  <span>AI Review Demo</span> <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <AiSparkle /> <span>AI Review Demo</span> <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </a>
                 <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-success/45 bg-success/10 px-2.5 text-sm font-semibold text-foreground transition duration-150 hover:bg-success/15 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-whatsapp-support">
                   <MessageSquareLock className="h-4 w-4 shrink-0 text-success" /> WhatsApp Support
