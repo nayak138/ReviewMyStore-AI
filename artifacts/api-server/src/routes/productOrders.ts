@@ -25,7 +25,6 @@ import { applyProductOrderPromotion, listProductOrderPromotions } from "../servi
 import { getProductOrderShippingInfo, type MagicShippingRequest } from "../services/productOrderShipping";
 
 const router = Router();
-const createLimit = rateLimit({ category: "product-orders:create", windowMs: 3600000, max: 10 });
 const createGlobalLimit = rateLimit({ category: "product-orders:aggregate", windowMs: 3600000, max: 1000, identity: () => "all" });
 const readLimit = rateLimit({ category: "product-orders:status", windowMs: 60000, max: 40 });
 const verifyLimit = rateLimit({ category: "product-orders:verify", windowMs: 60000, max: 10 });
@@ -107,7 +106,8 @@ router.get("/product-offer/shipping-info", shippingInfoLimit, async (req, res): 
   res.json(GetProductOfferShippingInfoResponse.parse(await getProductOrderShippingInfo(payload)));
 });
 router.use("/product-orders", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
-router.post("/product-orders", createLimit, createGlobalLimit, async (req, res) => {
+// Repeat purchases are allowed per client IP; the aggregate abuse ceiling remains in place.
+router.post("/product-orders", createGlobalLimit, async (req, res) => {
   res.json(CreateProductOrderResponse.parse(await createProductOrder(CreateProductOrderBody.parse(req.body))));
 });
 router.post("/product-orders/:id/status", readLimit, async (req, res) => {
