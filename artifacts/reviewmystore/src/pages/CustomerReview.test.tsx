@@ -92,6 +92,7 @@ vi.mock("@workspace/api-client-react", () => ({
 afterEach(() => {
   cleanup();
   mocks.business.defaultLanguage = "en";
+  mocks.business.googleVerified = true;
   mocks.business.phone = null;
   mocks.business.headerImageUrl = "/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=1200";
   mocks.business.website = null;
@@ -114,6 +115,19 @@ afterEach(() => {
 });
 
 describe("public customer review page", () => {
+  it("shows both existing verification indicators when the API marks the business verified", () => {
+    render(<CustomerReview />);
+    expect(screen.getByText("Google Verified")).toBeInTheDocument();
+    expect(within(screen.getByRole("heading", { level: 1 })).getByTitle("Verified business")).toBeInTheDocument();
+  });
+
+  it("hides both verification indicators when the API does not mark the business verified", () => {
+    mocks.business.googleVerified = false;
+    render(<CustomerReview />);
+    expect(screen.queryByText("Google Verified")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Verified business")).not.toBeInTheDocument();
+  });
+
   it("preserves keyword details and language through generation and rewrites", async () => {
     mocks.keywords = [
       { id: "quality", label: "Good quality", category: "PRODUCT_SERVICE" },

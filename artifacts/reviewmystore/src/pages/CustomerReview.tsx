@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useParams } from "wouter";
 import {
   AlertTriangle,
+  BadgeCheck,
   Check,
   Copy,
   Facebook,
@@ -647,7 +648,12 @@ export default function CustomerReview() {
           )}
           <div className="absolute inset-0 bg-gradient-to-b from-black/30 from-[#021229]/10 via-[#021936]/20 via-40% to-[#031c3c]" />
           <div className="absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
-            <span />
+            {business.googleVerified ? (
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#9ac9ff]/40 bg-[#041e43]/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md sm:text-sm">
+                <BadgeCheck className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                Google Verified
+              </div>
+            ) : <span />}
             <LanguageSelector
               value={effectiveLanguage}
               strings={strings}
@@ -660,6 +666,11 @@ export default function CustomerReview() {
           <div className="relative px-5 pb-6 pt-60 text-center text-white sm:px-8 sm:pt-72" dir={rtl ? "rtl" : "ltr"}>
             <h1 className="break-words text-[clamp(1.9rem,7vw,2.7rem)] font-bold leading-tight tracking-tight drop-shadow-md">
               {business.name}
+              {business.googleVerified && (
+                <span title="Verified business" aria-hidden="true" className="ms-2 inline-flex align-middle">
+                  <BadgeCheck className="h-7 w-7 fill-[#1a73e8] text-white" aria-hidden="true" />
+                </span>
+              )}
             </h1>
             {business.category && <p className="mt-1 text-lg text-[#c0d4f8]">{business.category}</p>}
             {business.googleRating !== null && (
