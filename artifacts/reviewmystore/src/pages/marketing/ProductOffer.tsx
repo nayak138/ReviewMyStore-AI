@@ -298,7 +298,7 @@ export default function ProductOffer() {
           <div className="po-shell po-layout">
             <ProductGallery productId={productId} />
             <div className="po-intro">
-              <h1>Unlimited AI Google Reviews QR &amp; NFC Standee</h1>
+              <h1>Unlimited AI Google reviews</h1>
               <h2 className="po-selected-name" data-testid="selected-product-name">
                 {productId === "QR_PDF"
                   ? "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)"
