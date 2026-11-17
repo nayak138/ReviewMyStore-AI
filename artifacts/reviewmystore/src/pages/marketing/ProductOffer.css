@@ -82,16 +82,20 @@
 }
 
 .product-offer-page .po-main-image {
-  aspect-ratio: 1.28;
+  aspect-ratio: 1.05;
   border-color: #38516f;
   border-radius: 1.25rem;
   background: #0a213f;
   box-shadow: 0 20px 55px -38px #35aaff99;
 }
 
+.product-offer-page .po-main-image[data-product-type="pdf"] {
+  aspect-ratio: .74;
+}
+
 .product-offer-page .po-main-image > img {
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .product-offer-page .po-image-caption {
@@ -113,11 +117,15 @@
 }
 
 .product-offer-page .po-thumbnails button {
-  aspect-ratio: 1.35;
+  aspect-ratio: 1.05;
   padding: 2px;
   border-radius: .8rem;
   border-color: #445a78;
   background: #102542;
+}
+
+.product-offer-page .po-thumbnails[data-product-type="pdf"] button {
+  aspect-ratio: .74;
 }
 
 .product-offer-page .po-thumbnails button[aria-pressed="true"] {
@@ -127,7 +135,7 @@
 
 .product-offer-page .po-thumbnails img {
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: .55rem;
 }
 

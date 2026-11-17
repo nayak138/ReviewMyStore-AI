@@ -130,7 +130,7 @@ describe("product-offer funnel analytics", () => {
       "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee",
     );
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByTestId("link-review-demo")).toHaveTextContent(/^AI Google Review Demo$/);
+    expect(screen.getByTestId("link-review-demo")).toHaveTextContent(/^AI Review Demo$/);
     expect(screen.getByTestId("link-review-demo")).toHaveClass("whitespace-normal", "sm:whitespace-nowrap");
     expect(screen.getByTestId("link-whatsapp-support")).toHaveTextContent("WhatsApp Support");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
@@ -143,6 +143,8 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     const firstQrImage = screen.getByTestId("img-gallery-0");
+    expect(firstQrImage.closest(".po-main-image")).toHaveAttribute("data-product-type", "pdf");
+    expect(screen.getByRole("group", { name: "Choose a QR PDF example" })).toHaveAttribute("data-product-type", "pdf");
     expect(firstQrImage).toHaveClass("object-contain");
     expect(firstQrImage).toHaveAttribute("src", "/product-offer/qr-pdf-examples/canva-fitzone-800.webp");
     expect(firstQrImage).toHaveAttribute(
@@ -172,7 +174,10 @@ describe("product-offer funnel analytics", () => {
       "srcset",
       "/product-offer/standee-examples/mirchi-masala-720.webp 720w, /product-offer/standee-examples/mirchi-masala-1200.webp 1200w",
     );
-    const thumbnails = screen.getByRole("group", { name: "Choose a standee example" }).querySelectorAll("img");
+    const thumbnailGroup = screen.getByRole("group", { name: "Choose a standee example" });
+    expect(mainImage.closest(".po-main-image")).toHaveAttribute("data-product-type", "standee");
+    expect(thumbnailGroup).toHaveAttribute("data-product-type", "standee");
+    const thumbnails = thumbnailGroup.querySelectorAll("img");
     expect(Array.from(thumbnails, (image) => image.getAttribute("src"))).toEqual([
       "/product-offer/standee-examples/mirchi-masala-160.webp",
       "/product-offer/standee-examples/blush-glow-160.webp",
