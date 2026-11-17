@@ -138,13 +138,13 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
     const firstQrImage = screen.getByTestId("img-gallery-0");
     expect(firstQrImage).toHaveClass("object-contain");
-    expect(firstQrImage).toHaveAttribute("src", "/product-offer/qr-pdf-examples/icon-fitness-800.webp");
+    expect(firstQrImage).toHaveAttribute("src", "/product-offer/qr-pdf-examples/canva-fitzone-800.webp");
     expect(firstQrImage).toHaveAttribute(
       "srcset",
-      "/product-offer/qr-pdf-examples/icon-fitness-400.webp 400w, /product-offer/qr-pdf-examples/icon-fitness-800.webp 800w, /product-offer/qr-pdf-examples/icon-fitness.webp 1200w",
+      "/product-offer/qr-pdf-examples/canva-fitzone-400.webp 400w, /product-offer/qr-pdf-examples/canva-fitzone-800.webp 800w, /product-offer/qr-pdf-examples/canva-fitzone.webp 1200w",
     );
     expect(screen.getByRole("group", { name: "Choose a QR PDF example" }).querySelectorAll("button")).toHaveLength(4);
-    expect(screen.getByRole("button", { name: "Show Diva Beauty Salon QR PDF example" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show Blush & Glow QR PDF example" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next QR PDF example" }));
     expect(screen.getByTestId("img-gallery-1")).toHaveAttribute("alt", expect.stringContaining("Mirchi Masala"));
     expect(screen.queryByTestId("text-gallery-note")).not.toBeInTheDocument();

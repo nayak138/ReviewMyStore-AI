@@ -35,10 +35,12 @@ const INCH = 72; // PDF points per inch
 
 const TEMPLATE_WIDTH = 4 * INCH;
 const TEMPLATE_HEIGHT = 6 * INCH;
-const QR_X = 75.25885;
-const QR_Y = 157.3901;
-const QR_SIZE = 137.48229;
-const BUSINESS_NAME_BOX = { x: 24, y: 296.5, width: 240, height: 29 };
+// Coordinates are scaled from the supplied 1200 x 1800 Canva artwork.
+// Keep the QR, including its quiet zone, entirely inside the blue corner frame.
+const QR_X = 84;
+const QR_Y = 158.88;
+const QR_SIZE = 120;
+const BUSINESS_NAME_BOX = { x: 28.8, y: 298.56, width: 230.4, height: 23.52 };
 
 function readPdfAsset(name: string): Buffer {
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -52,19 +54,18 @@ function readPdfAsset(name: string): Buffer {
 }
 
 let templateBackground: Buffer | undefined;
-let businessNameFont: Buffer | undefined;
 
 /** Print-ready 4in x 6in card following the latest Canva layout. */
 export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
   // Rasterize the QR at high resolution so the embedded image prints crisply.
   const qrPng = await QRCode.toBuffer(input.url, {
     ...QR_OPTIONS,
+    margin: 4,
     type: "png",
     width: 1200,
   });
 
   templateBackground ??= readPdfAsset("qr-card-template-background.png");
-  businessNameFont ??= readPdfAsset("FredokaOne-Regular.ttf");
 
   const doc = new PDFDocument({
     size: [TEMPLATE_WIDTH, TEMPLATE_HEIGHT],
@@ -85,10 +86,16 @@ export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
   });
   doc.image(qrPng, QR_X, QR_Y, { width: QR_SIZE, height: QR_SIZE });
 
-  const businessName = input.businessName.trim() || "Your Business";
-  doc.font(businessNameFont).fillColor("#090909");
+  const businessName = input.businessName.replace(/\s+/g, " ").trim().toUpperCase() || "YOUR BUSINESS";
+  doc.save().rect(
+    BUSINESS_NAME_BOX.x,
+    BUSINESS_NAME_BOX.y,
+    BUSINESS_NAME_BOX.width,
+    BUSINESS_NAME_BOX.height,
+  ).clip();
+  doc.font("Helvetica-Bold").fillColor("#090909");
   const minimumNameFontSize = 5;
-  let nameFontSize = 22.5;
+  let nameFontSize = 18.5;
   const fitsNameBox = (name: string, fontSize: number) => {
     doc.fontSize(fontSize);
     return (
@@ -131,7 +138,9 @@ export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
   doc.text(
     displayBusinessName,
     BUSINESS_NAME_BOX.x,
-    BUSINESS_NAME_BOX.y + (BUSINESS_NAME_BOX.height - nameHeight) / 2,
+    // Helvetica's line box includes descender/leading space below the capitals.
+    // Compensate so the visible uppercase name is centered in the nameplate.
+    BUSINESS_NAME_BOX.y + (BUSINESS_NAME_BOX.height - nameHeight) / 2 + nameFontSize * 0.2,
     {
       width: BUSINESS_NAME_BOX.width,
       height: BUSINESS_NAME_BOX.height,
@@ -139,6 +148,7 @@ export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
       lineBreak: false,
     },
   );
+  doc.restore();
 
   doc.end();
   return done;

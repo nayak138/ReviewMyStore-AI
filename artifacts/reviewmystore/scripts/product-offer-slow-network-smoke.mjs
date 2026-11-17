@@ -136,7 +136,7 @@ try {
       transferSize: resource?.transferSize ?? Number.POSITIVE_INFINITY,
     };
   });
-  assert.match(firstQrLoad.path, /\/product-offer\/qr-pdf-examples\/icon-fitness-400\.webp$/);
+  assert.match(firstQrLoad.path, /\/product-offer\/qr-pdf-examples\/canva-fitzone-400\.webp$/);
   assert.ok(firstQrLoad.duration < 5_000, `the first QR image took ${firstQrLoad.duration}ms to load`);
   assert.ok(firstQrLoad.transferSize < 35_000, `the first QR image transferred ${firstQrLoad.transferSize} bytes`);
 
