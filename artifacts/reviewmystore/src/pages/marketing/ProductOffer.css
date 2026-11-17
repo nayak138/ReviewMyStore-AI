@@ -484,9 +484,17 @@
   .product-offer-page .po-shell { width: min(100% - 3rem, 920px); }
   .product-offer-page .po-hero { padding: 2rem 0 2.2rem; }
   .product-offer-page .po-layout { grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 1.35rem; }
-  .product-offer-page .po-gallery { position: sticky; top: 6.5rem; grid-row: span 2; }
-  .product-offer-page .po-intro { grid-column: 2; }
-  .product-offer-page .po-purchase { grid-column: 2; }
+  .product-offer-page .po-gallery { position: sticky; top: 6.5rem; }
+  .product-offer-page .po-info-column {
+    grid-column: 2;
+    display: flex;
+    align-self: stretch;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 1.35rem;
+    min-width: 0;
+  }
+  .product-offer-page .po-info-column[data-product-type="pdf"] { justify-content: center; }
   .product-offer-page .po-selected-name { font-size: 1rem; }
   .product-offer-page .po-feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
   .product-offer-page .po-feature-card { min-height: 6.4rem; justify-content: flex-start; }

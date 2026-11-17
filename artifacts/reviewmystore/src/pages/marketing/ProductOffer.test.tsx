@@ -144,6 +144,7 @@ describe("product-offer funnel analytics", () => {
   it("shows QR PDF examples in the carousel with title-cased business names", async () => {
     render(<ProductOffer />);
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
+    expect(screen.getByTestId("product-info-column")).toHaveAttribute("data-product-type", "pdf");
     const firstQrImage = screen.getByTestId("img-gallery-0");
     expect(firstQrImage.closest(".po-main-image")).toHaveAttribute("data-product-type", "pdf");
     expect(screen.getByRole("group", { name: "Choose a QR PDF example" })).toHaveAttribute("data-product-type", "pdf");
@@ -166,6 +167,7 @@ describe("product-offer funnel analytics", () => {
   it("switches to standee examples without adding explanatory commentary", async () => {
     render(<ProductOffer />);
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("product-info-column")).toHaveAttribute("data-product-type", "standee");
     expect(screen.getByTestId("selected-product-name")).toHaveTextContent(
       "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee",
     );

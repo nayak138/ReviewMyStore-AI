@@ -301,15 +301,16 @@ export default function ProductOffer() {
         <section className="po-hero">
           <div className="po-shell po-layout">
             <ProductGallery productId={productId} />
-            <div className="po-intro">
-              <h1>Unlimited AI Google Reviews</h1>
-              <h2 className="po-selected-name" data-testid="selected-product-name">
-                {productId === "QR_PDF"
-                  ? "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)"
-                  : "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee"}
-              </h2>
-            </div>
-            <div className="po-purchase">
+            <div className="po-info-column" data-product-type={productId === "QR_PDF" ? "pdf" : "standee"} data-testid="product-info-column">
+              <div className="po-intro">
+                <h1>Unlimited AI Google Reviews</h1>
+                <h2 className="po-selected-name" data-testid="selected-product-name">
+                  {productId === "QR_PDF"
+                    ? "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)"
+                    : "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee"}
+                </h2>
+              </div>
+              <div className="po-purchase">
               <div className="po-links grid grid-cols-2 gap-2" data-testid="product-quick-links">
                 <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-md px-2.5 text-sm font-semibold text-primary-foreground transition duration-150 hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm sm:whitespace-nowrap bg-[#ffffffe6]" data-testid="link-review-demo">
                   <AiSparkle /> <span>AI Review Demo</span> <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -383,6 +384,7 @@ export default function ProductOffer() {
                 </button>
                 {catalog && !checkoutReady && <p className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="text-unavailable">{catalog.message}</p>}
                 {retryPanel}
+              </div>
               </div>
             </div>
           </div>
