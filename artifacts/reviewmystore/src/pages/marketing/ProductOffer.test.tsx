@@ -22,9 +22,9 @@ vi.mock("../product-offer/offer-island", () => ({
           { id: "QR_PDF", name: "QR Code PDF", price: 99900, shipping: 0, total: 99900 },
           {
             id: "NFC_STANDEE", name: "NFC + QR Standee",
-            price: 179900,
-            shipping: 10000,
-            total: 189900,
+            price: 199900,
+            shipping: 0,
+            total: 199900,
           },
         ],
         currency: "INR",
@@ -34,7 +34,7 @@ vi.mock("../product-offer/offer-island", () => ({
         shippingArea: "India",
         deliveryEstimate: "7–10 days",
         razorpayKeyId: "rzp_live_fixture",
-        affordabilityOffer: mockState.nativeOffer ? { offerId: "offer_fixture", discountAmount: 10000 } : null,
+        affordabilityOffer: mockState.nativeOffer ? { offerId: "offer_fixture", discountAmount: 20000 } : null,
       }, false);
     }, []);
     return null;
@@ -50,21 +50,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("product-offer funnel analytics", () => {
-  it("shows the native offer banner for both products while keeping shipping separate", async () => {
+  it("shows the native ₹200 offer and free standee shipping", async () => {
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     const banner = await screen.findByTestId("banner-razorpay-offer");
-    expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
+    expect(banner).toHaveTextContent("Extra ₹200 OFF at Checkout");
     expect(screen.queryByText(/Subject to Razorpay’s offer validity/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
-    expect(banner).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
+    expect(banner).toHaveTextContent("Extra ₹200 OFF at Checkout");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
-    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("₹1,799");
-    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("+ ₹100 shipping");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("₹1,999");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Shipping");
   });
 
   it("shows the separately configured test offer without leaving test mode", async () => {
@@ -72,7 +72,7 @@ describe("product-offer funnel analytics", () => {
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     await screen.findByTestId("banner-test-mode");
-    expect(await screen.findByTestId("banner-razorpay-offer")).toHaveTextContent("Extra ₹100 off with the Razorpay offer");
+    expect(await screen.findByTestId("banner-razorpay-offer")).toHaveTextContent("Extra ₹200 OFF at Checkout");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
   });
 
@@ -80,10 +80,10 @@ describe("product-offer funnel analytics", () => {
     render(<ProductOffer />);
 
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
-    expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,799");
+    expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,999");
     expect(screen.queryByText(/SAVE200/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("banner-save200")).not.toBeInTheDocument();
-    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("+ ₹100 shipping");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Shipping");
   });
 
   it("shows a compact feature checklist without the duplicate product walkthroughs", async () => {

@@ -219,7 +219,7 @@ after(async () => {
 
 test("catalog exact totals and no unapproved live/test production checkout", () => {
   const testEnv = { ...process.env, NODE_ENV: "test", RAZORPAY_KEY_ID: "rzp_test_fixture" };
-  assert.deepEqual(productOffer(testEnv).products.map(p => p.total), [99900, 189900]);
+  assert.deepEqual(productOffer(testEnv).products.map(p => p.total), [99900, 199900]);
   assert.equal(productOffer(testEnv).shippingArea, "India only");
   const productionEnv = { ...testEnv, NODE_ENV: "production", RAZORPAY_KEY_ID: "rzp_live_fixture" };
   assert.equal(productOffer(productionEnv).checkoutEnabled, false);
@@ -238,15 +238,16 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
     ...isolatedTestEnv,
     RAZORPAY_TEST_AFFORDABILITY_OFFER_ID: "offer_testfixture",
   });
-  assert.deepEqual(sandboxOffer.products.map(p => p.total), [99900, 189900]);
+  assert.deepEqual(sandboxOffer.products.map(p => p.total), [99900, 199900]);
   assert.equal("promotion" in sandboxOffer, false);
   assert.equal(sandboxOffer.affordabilityOffer?.offerId, "offer_testfixture");
+  assert.equal(sandboxOffer.affordabilityOffer?.discountAmount, 20000);
   assert.equal(sandboxOffer.razorpayKeyId, "rzp_test_isolated");
   const nativeOffer = productOffer({
     ...developmentLiveEnv, NODE_ENV: "production", RAZORPAY_CHECKOUT_ENABLED: "true",
   });
-  assert.equal(nativeOffer.affordabilityOffer?.offerId, "offer_TzpGGJk9UroV6x");
-  assert.equal(nativeOffer.affordabilityOffer?.discountAmount, 10000);
+  assert.equal(nativeOffer.affordabilityOffer?.offerId, "offer_U1PFuMK3lGkSE9");
+  assert.equal(nativeOffer.affordabilityOffer?.discountAmount, 20000);
   assert.equal(nativeOffer.razorpayKeyId, developmentLiveEnv.RAZORPAY_KEY_ID);
 });
 
@@ -365,9 +366,24 @@ test("standard QR PDF is attached to the Razorpay-email order message and retrie
     else process.env.REPLIT_DEV_DOMAIN = originalDevDomain;
   }
 });
-test("standee total and shipping persist; reconcile recovers a missed callback", async () => {
+test("standee total and free shipping persist; reconcile recovers a missed callback", async () => {
   const data = input("NFC_STANDEE"); standee = await create(data);
-  assert.equal(standee.order.amount, 189900); assert.equal(standee.order.shippingAmount, 10000);
+  assert.equal(standee.order.amount, 199900); assert.equal(standee.order.shippingAmount, 0);
+  const shippingQuery = new URLSearchParams({
+    order_id: standee.order.id,
+    razorpay_order_id: standee.razorpayOrderId,
+    contact: "+919876543210",
+    addresses: JSON.stringify([
+      { id: "address_free_shipping", zipcode: "302001", country: "IN", state_code: "RJ" },
+    ]),
+  });
+  const shippingResponse = await req(`/product-offer/shipping-info?${shippingQuery}`);
+  assert.equal(shippingResponse.status, 200);
+  const shippingInfo = await shippingResponse.json() as {
+    addresses: Array<{ shipping_methods: Array<{ description: string; shipping_fee: number }> }>;
+  };
+  assert.equal(shippingInfo.addresses[0].shipping_methods[0].description, "Free shipping");
+  assert.equal(shippingInfo.addresses[0].shipping_methods[0].shipping_fee, 0);
   makePayment(standee);
   const response = await req(`/product-orders/${standee.order.id}/reconcile`, { accessToken: data.accessToken });
   assert.equal((await response.json() as ProductOrderStatus).provisioningStatus, "READY");
@@ -642,7 +658,7 @@ test("paid lifetime AI exceeds monthly allowance and leaves organization quota u
 
 test("retired coupon callbacks stay compatible but advertise and accept no coupon", async () => {
   const checkout = await create(input("NFC_STANDEE", false));
-  assert.equal(checkout.order.amount, 189900);
+  assert.equal(checkout.order.amount, 199900);
   const listed = await req("/product-offer/promotions", {
     order_id: checkout.order.id, contact: "+919876543210",
   });
@@ -663,10 +679,10 @@ test("native affordability offers apply to both standard-price products", async 
       const data = input(productId, false);
       const checkout = await create(data);
       const remote = orders.get(checkout.razorpayOrderId)!;
-      assert.equal(checkout.order.amount, productId === "QR_PDF" ? 99900 : 189900);
+      assert.equal(checkout.order.amount, productId === "QR_PDF" ? 99900 : 199900);
       assert.deepEqual(remote.offers, ["offer_testfixture"]);
       const payment = makePayment(checkout);
-      payment.amount = checkout.order.amount - 10000;
+      payment.amount = checkout.order.amount - 20000;
       payments.set(payment.id, {
         ...payment, offers: { count: 1, items: [{ id: "offer_testfixture" }] },
       });
@@ -675,8 +691,8 @@ test("native affordability offers apply to both standard-price products", async 
       const status = await response.json() as ProductOrderStatus;
       assert.equal(status.paymentStatus, "PAID");
       assert.equal(status.provisioningStatus, "READY");
-      assert.equal(status.amount, productId === "QR_PDF" ? 89900 : 179900);
-      assert.equal(status.shippingAmount, productId === "QR_PDF" ? 0 : 10000);
+      assert.equal(status.amount, productId === "QR_PDF" ? 79900 : 179900);
+      assert.equal(status.shippingAmount, 0);
     }
   } finally {
     if (oldTestOfferId === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;

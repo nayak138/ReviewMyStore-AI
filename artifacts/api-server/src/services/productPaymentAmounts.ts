@@ -1,7 +1,7 @@
 import type { ProductOrder } from "@workspace/db";
 import {
-  getRazorpayAffordabilityOfferId, isLegacyCouponOrder, isMagicCheckoutOrder,
-  isRazorpayAffordabilityOrder, originalOrderTotal, RAZORPAY_AFFORDABILITY_OFFER,
+  getRazorpayAffordabilityOffer, isLegacyCouponOrder, isMagicCheckoutOrder,
+  isRazorpayAffordabilityOrder, originalOrderTotal,
 } from "./productOfferPricing";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
@@ -29,8 +29,9 @@ export function providerOrderAmountMatches(order: AmountOrder, remote: RazorpayO
   const discount = couponDiscount(order, remote);
   if (discount === null) return false;
   const offerIds = new Set([...(remote.offers ?? []), ...(remote.offer_id ? [remote.offer_id] : [])]);
-  const nativeOrder = isRazorpayAffordabilityOrder(order);
-  const nativeOfferId = getRazorpayAffordabilityOfferId(order);
+  const nativeOffer = getRazorpayAffordabilityOffer(order);
+  const nativeOrder = nativeOffer !== null;
+  const nativeOfferId = nativeOffer?.offerId;
   if (nativeOrder
     ? !nativeOfferId || offerIds.size !== 1 || !offerIds.has(nativeOfferId)
     : offerIds.size !== 0) return false;
@@ -39,7 +40,7 @@ export function providerOrderAmountMatches(order: AmountOrder, remote: RazorpayO
   // Magic Checkout may retain the gross order amount while the payment records
   // an Instant Offer discount. The actual payment must still match exactly below.
   const bases = nativeOrder
-    ? [originalBase, couponBase, couponBase - RAZORPAY_AFFORDABILITY_OFFER.discountAmount]
+    ? [originalBase, couponBase, couponBase - nativeOffer!.discountAmount]
     : [couponBase];
   const quoted = bases.some(base => base > 0 && remote.amount === base + order.shippingAmount) &&
     (remote.shipping_fee ?? 0) === order.shippingAmount && (remote.cod_fee ?? 0) === 0;
@@ -58,10 +59,11 @@ export function providerPaymentAmountMatches(order: AmountOrder, remote: Razorpa
   const offers = payment.offers;
   if (offers && (offers.count !== offers.items.length || offers.items.length > 1)) return false;
   const appliedOfferId = offers?.items[0]?.id;
-  const expectedOfferId = getRazorpayAffordabilityOfferId(order);
+  const nativeOffer = getRazorpayAffordabilityOffer(order);
+  const expectedOfferId = nativeOffer?.offerId;
   if (appliedOfferId && (!isRazorpayAffordabilityOrder(order) ||
     appliedOfferId !== expectedOfferId)) return false;
   const expected = originalOrderTotal(order) - discount -
-    (appliedOfferId ? RAZORPAY_AFFORDABILITY_OFFER.discountAmount : 0);
+    (appliedOfferId ? nativeOffer!.discountAmount : 0);
   return expected > 0 && payment.amount === expected && payment.currency === order.currency;
 }

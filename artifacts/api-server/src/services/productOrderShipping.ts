@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, productOrdersTable } from "@workspace/db";
 import { paymentMode } from "./productCatalog";
-import { getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder, type ProductId } from "./productOfferPricing";
+import { isMagicCheckoutOrder, type ProductId } from "./productOfferPricing";
 
 export type MagicShippingRequest = {
   order_id: string;
@@ -32,6 +32,7 @@ export async function getProductOrderShippingInfo(input: MagicShippingRequest) {
   const [order] = await db.select({
     productId: productOrdersTable.productId,
     termsVersion: productOrdersTable.termsVersion,
+    shippingAmount: productOrdersTable.shippingAmount,
     mode: productOrdersTable.mode,
     paymentStatus: productOrdersTable.paymentStatus,
     razorpayOrderId: productOrdersTable.razorpayOrderId,
@@ -50,9 +51,8 @@ export async function getProductOrderShippingInfo(input: MagicShippingRequest) {
       const country = address.country.toUpperCase();
       const postalCode = address.zipcode.trim();
       const serviceable = eligible && country === "IN" && /^[1-9][0-9]{5}$/.test(postalCode);
-      const shipping = eligible
-        ? getProductPrice(order!.productId as ProductId, isLegacyCouponOrder(order!)).shipping
-        : 0;
+      const shipping = eligible ? order!.shippingAmount : 0;
+      const isStandee = order?.productId === "NFC_STANDEE";
       return {
         id: address.id,
         zipcode: postalCode,
@@ -60,8 +60,8 @@ export async function getProductOrderShippingInfo(input: MagicShippingRequest) {
         country,
         shipping_methods: serviceable ? [{
           id: order!.productId === "NFC_STANDEE" ? "india-standard" : "digital-no-shipping",
-          description: order!.productId === "NFC_STANDEE" ? "₹100 standard shipping" : "No shipping charge",
-          name: order!.productId === "NFC_STANDEE" ? "India delivery (7–10 days)" : "Digital product",
+          description: isStandee ? (shipping > 0 ? "₹100 standard shipping" : "Free shipping") : "No shipping charge",
+          name: isStandee ? "India delivery (7–10 days)" : "Digital product",
           serviceable: true,
           shipping_fee: shipping,
           cod: false,

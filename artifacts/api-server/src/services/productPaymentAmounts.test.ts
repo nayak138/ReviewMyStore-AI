@@ -3,13 +3,14 @@ import { test } from "node:test";
 import {
   AFFORDABILITY_TERMS_VERSION,
   RAZORPAY_AFFORDABILITY_OFFER,
+  getRazorpayAffordabilityOffer,
 } from "./productOfferPricing";
 import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
 function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
-  const amount = productId === "QR_PDF" ? 99_900 : 189_900;
-  const shippingAmount = productId === "QR_PDF" ? 0 : 10_000;
+  const amount = productId === "QR_PDF" ? 99_900 : 199_900;
+  const shippingAmount = 0;
   const order = {
     id: "local-order", productId, amount, shippingAmount,
     termsVersion: AFFORDABILITY_TERMS_VERSION, currency: "INR", mode: "LIVE" as const,
@@ -21,7 +22,7 @@ function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
     offers: [RAZORPAY_AFFORDABILITY_OFFER.offerId],
   };
   const payment: RazorpayPayment = {
-    id: "pay_fixture", order_id: remote.id, amount: amount - 10_000, currency: "INR",
+    id: "pay_fixture", order_id: remote.id, amount: amount - RAZORPAY_AFFORDABILITY_OFFER.discountAmount, currency: "INR",
     status: "captured", captured: true, amount_refunded: 0, email: "fixture@example.com",
     offers: { count: 1, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
   };
@@ -31,7 +32,7 @@ function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
 for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
   test(`${productId}: accepts the exact native Affordability discount at the standard price`, () => {
     const { order, remote, payment } = fixture(productId);
-    assert.equal(payment.amount, productId === "QR_PDF" ? 89_900 : 179_900);
+    assert.equal(payment.amount, productId === "QR_PDF" ? 79_900 : 179_900);
     assert.ok(providerPaymentAmountMatches(order, remote, payment));
   });
 
@@ -66,15 +67,43 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
 test("an existing pending order keeps the exact terms it was created with", () => {
   const { order, remote, payment } = fixture("NFC_STANDEE");
   order.amount = 209_900;
+  order.shippingAmount = 10_000;
   order.termsVersion = "qr-offer-2026-11-save200-affordability-v1";
   remote.amount = 189_900;
+  remote.shipping_fee = 10_000;
   remote.line_items_total = 199_900;
+  remote.offers = ["offer_TzpGGJk9UroV6x"];
   remote.promotions = [{
     code: "SAVE200", type: "coupon", value: 20_000,
     reference_id: "5star-save200-2027-01-15",
   }];
   payment.amount = 179_900;
+  payment.offers = { count: 1, items: [{ id: "offer_TzpGGJk9UroV6x" }] };
   assert.ok(providerPaymentAmountMatches(order, remote, payment));
+});
+
+test("pending v1 live and test orders retain their original offer IDs and ₹100 discounts", () => {
+  for (const { mode, termsVersion, offerId } of [
+    { mode: "LIVE", termsVersion: "qr-offer-2026-11-affordability-v1", offerId: "offer_TzpGGJk9UroV6x" },
+    { mode: "TEST", termsVersion: "qr-offer-2026-11-test-affordability-v1", offerId: "offer_TzqD938BC1n74A" },
+  ] as const) {
+    const offer = getRazorpayAffordabilityOffer({ mode, termsVersion });
+    assert.deepEqual(offer, { offerId, discountAmount: 10_000 });
+    const order = {
+      id: `legacy-${mode.toLowerCase()}`, productId: "NFC_STANDEE" as const, amount: 189_900,
+      shippingAmount: 10_000, termsVersion, currency: "INR", mode,
+    };
+    const remote: RazorpayOrder = {
+      id: `order-${mode.toLowerCase()}`, amount: 189_900, currency: "INR", receipt: order.id, status: "paid",
+      shipping_fee: 10_000, cod_fee: 0, line_items_total: 179_900, offers: [offerId],
+    };
+    const payment: RazorpayPayment = {
+      id: `pay-${mode.toLowerCase()}`, order_id: remote.id, amount: 179_900, currency: "INR",
+      status: "captured", captured: true, amount_refunded: 0, email: "legacy@example.com",
+      offers: { count: 1, items: [{ id: offerId }] },
+    };
+    assert.ok(providerPaymentAmountMatches(order, remote, payment));
+  }
 });
 
 test("provider order must retain the configured native offer association", () => {

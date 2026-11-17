@@ -338,9 +338,9 @@ export default function ProductOffer() {
                       <strong className="text-lg font-extrabold tabular-nums leading-none sm:text-xl" data-testid={`text-product-price-${p.id}`}>
                         {formatInr(p.price)}
                       </strong>
-                      {p.shipping > 0 && (
+                      {p.id === "NFC_STANDEE" && (
                         <span className="text-[10px] font-medium sm:text-xs text-[#00ff3a]">
-                          + {formatInr(p.shipping)} shipping
+                          FREE Shipping
                         </span>
                       )}
                     </button>
@@ -352,7 +352,7 @@ export default function ProductOffer() {
                   <Tag className="h-5 w-5 shrink-0 text-yellow-300" aria-hidden="true" />
                   <strong>
                     {nativeOffer
-                      ? `Extra ${formatInr(nativeOffer.discountAmount)} off with the Razorpay offer`
+                      ? `Extra ${formatInr(nativeOffer.discountAmount)} OFF at Checkout`
                       : `Secure Razorpay checkout · ${formatInr(selectedProduct.total)} total`}
                   </strong>
                 </div>

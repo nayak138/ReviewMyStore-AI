@@ -24,8 +24,8 @@ describe("totals", () => {
     const [qr, standee] = FALLBACK_PRODUCTS;
     expect(formatInr(qr.total)).toContain("999");
     expect(standee.price + standee.shipping).toBe(standee.total);
-    expect(standee.shipping).toBe(10000);
-    expect(formatInr(standee.total)).toContain("1,899");
+    expect(standee.shipping).toBe(0);
+    expect(formatInr(standee.total)).toContain("1,999");
   });
 });
 

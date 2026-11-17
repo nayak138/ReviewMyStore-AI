@@ -1,7 +1,7 @@
 import { PlatformBusinessError } from "./platformBusinessAccess";
 import { configuredPaymentMode, getRazorpayCredentials } from "./razorpayConfig";
 import {
-  getProductPrice, getRazorpayAffordabilityOfferId, RAZORPAY_AFFORDABILITY_OFFER,
+  getProductPrice, getRazorpayAffordabilityOffer, AFFORDABILITY_TERMS_VERSION,
   TEST_AFFORDABILITY_TERMS_VERSION,
 } from "./productOfferPricing";
 
@@ -23,9 +23,11 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
   const checkoutEnabled = mode === "TEST"
     ? env.NODE_ENV !== "production"
     : mode === "LIVE" && env.RAZORPAY_CHECKOUT_ENABLED === "true";
-  const testOfferId = mode === "TEST"
-    ? getRazorpayAffordabilityOfferId({ termsVersion: TEST_AFFORDABILITY_TERMS_VERSION, mode }, env)
-    : null;
+  const affordabilityOffer = mode === "LIVE"
+    ? getRazorpayAffordabilityOffer({ termsVersion: AFFORDABILITY_TERMS_VERSION, mode }, env)
+    : mode === "TEST"
+      ? getRazorpayAffordabilityOffer({ termsVersion: TEST_AFFORDABILITY_TERMS_VERSION, mode }, env)
+      : null;
   return {
     products: [getProductPrice("QR_PDF"), getProductPrice("NFC_STANDEE")],
     currency: "INR", mode, checkoutEnabled,
@@ -34,13 +36,7 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
       : "Purchases are not open yet. Please request a call.",
     shippingArea: "India only", deliveryEstimate: "7–10 days",
     razorpayKeyId,
-    affordabilityOffer: !checkoutEnabled || !credentials
-      ? null
-      : mode === "LIVE"
-        ? RAZORPAY_AFFORDABILITY_OFFER
-        : testOfferId
-          ? { offerId: testOfferId, discountAmount: RAZORPAY_AFFORDABILITY_OFFER.discountAmount }
-          : null,
+    affordabilityOffer: checkoutEnabled && credentials ? affordabilityOffer : null,
   };
 }
 
