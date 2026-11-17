@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
     name: "Northstar Coffee",
     category: "Cafe",
     address: "10 Market Street",
-    phone: null,
+    phone: null as string | null,
     website: null as string | null,
     instagramUrl: null as string | null,
     facebookUrl: null as string | null,
@@ -16,13 +16,14 @@ const mocks = vi.hoisted(() => ({
     googleRating: 4.8,
     googleReviewCount: 120,
     headerImageUrl:
-      "/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=1200",
+      "/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=1200" as string | null,
     googleVerified: true,
     defaultLanguage: "en",
   },
   googleReviewUrl: null as string | null,
   keywords: [] as Array<{ id: string; label: string; category: "PRODUCT_SERVICE" | "EXPERIENCE" }>,
   generateRequest: vi.fn(),
+  feedbackRequest: vi.fn(),
 }));
 
 const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
@@ -73,11 +74,23 @@ vi.mock("@workspace/api-client-react", () => ({
     isPending: false,
     isError: false,
   }),
+  useSubmitPrivateFeedback: ({ mutation }: {
+    mutation: { onSuccess: () => void };
+  }) => ({
+    mutate: (request: unknown) => {
+      mocks.feedbackRequest(request);
+      mutation.onSuccess();
+    },
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 afterEach(() => {
   cleanup();
   mocks.business.defaultLanguage = "en";
+  mocks.business.phone = null;
+  mocks.business.headerImageUrl = "/api/v1/places/photo?name=places%2Fgoogle-place-1%2Fphotos%2Fphoto-1&maxWidthPx=1200";
   mocks.business.website = null;
   mocks.business.instagramUrl = null;
   mocks.business.facebookUrl = null;
@@ -85,6 +98,7 @@ afterEach(() => {
   mocks.googleReviewUrl = null;
   mocks.keywords = [];
   mocks.generateRequest.mockClear();
+  mocks.feedbackRequest.mockClear();
   sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -96,6 +110,89 @@ afterEach(() => {
 });
 
 describe("public customer review page", () => {
+  it("uses a gradient after an unavailable Google photo without retrying the provider", () => {
+    const { rerender } = render(<CustomerReview />);
+    expect(screen.queryByTestId("review-cover-fallback")).not.toBeInTheDocument();
+    fireEvent.error(screen.getByRole("img", { name: "Northstar Coffee Google Places photo" }));
+    expect(screen.getByTestId("review-cover-fallback")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Northstar Coffee Google Places photo" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
+
+    mocks.business.headerImageUrl = "/api/v1/places/photo?name=places%2Fnew%2Fphotos%2Fnew";
+    rerender(<CustomerReview />);
+    expect(screen.getByRole("img", { name: "Northstar Coffee Google Places photo" })).toHaveAttribute("src", mocks.business.headerImageUrl);
+    expect(screen.queryByTestId("review-cover-fallback")).not.toBeInTheDocument();
+  });
+
+  it("uses the same fallback when there is no business photo", () => {
+    mocks.business.headerImageUrl = null;
+    render(<CustomerReview />);
+    expect(screen.getByTestId("review-cover-fallback")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /Google Places photo/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Northstar Coffee" })).toBeInTheDocument();
+  });
+
+  it("lets customers write directly on Google and consumes the existing analytics token", () => {
+    mocks.googleReviewUrl = "https://search.google.com/local/writereview?placeid=place-1";
+    storeReviewTrackingTokenFromRedirect("/review/northstar-coffee/main", "manual-review-token");
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const fetchMock = vi.fn().mockResolvedValue({});
+    vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: vi.fn().mockReturnValue(false) });
+    render(<CustomerReview />);
+    fireEvent.click(screen.getByRole("button", { name: "Write Your Own Review" }));
+    expect(open).toHaveBeenCalledWith(mocks.googleReviewUrl, "_blank", "noopener,noreferrer");
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/track-redirect"), expect.objectContaining({
+      body: JSON.stringify({ trackingToken: "manual-review-token" }),
+    }));
+    expect(mocks.generateRequest).not.toHaveBeenCalled();
+  });
+
+  it("preserves low-rating private feedback and access to both Google review choices", () => {
+    mocks.googleReviewUrl = "https://search.google.com/local/writereview?placeid=place-1";
+    render(<CustomerReview />);
+    fireEvent.click(screen.getAllByRole("radio")[0]);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Tell us what went wrong..."), { target: { value: "Please improve service." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send Private Message to Management" }));
+    expect(mocks.feedbackRequest).toHaveBeenCalledWith(expect.objectContaining({
+      businessSlug: "northstar-coffee", campaignSlug: "main",
+      data: expect.objectContaining({ rating: 1, message: "Please improve service.", language: "en" }),
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Write Your Own Review" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Generate Instant Google Review" }));
+    expect(mocks.generateRequest).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ rating: 1 }),
+    }));
+  });
+
+  it("supports keyboard star selection", () => {
+    render(<CustomerReview />);
+    const radios = screen.getAllByRole("radio");
+    fireEvent.keyDown(radios[3], { key: "ArrowRight" });
+    expect(radios[4]).toHaveAttribute("aria-checked", "true");
+    expect(radios[4]).toHaveFocus();
+  });
+
+  it("shows real social destinations and keeps call analytics", () => {
+    mocks.business.phone = "+919876543210";
+    mocks.business.website = "https://example.com";
+    mocks.business.instagramUrl = "https://www.instagram.com/northstar";
+    mocks.business.facebookUrl = "https://www.facebook.com/northstar";
+    const fetchMock = vi.fn().mockResolvedValue({});
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CustomerReview />);
+    expect(screen.getByRole("link", { name: "Website" })).toHaveAttribute("href", "https://example.com/");
+    expect(screen.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", mocks.business.instagramUrl);
+    expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute("href", mocks.business.facebookUrl);
+    fireEvent.click(screen.getByRole("link", { name: "Call" }));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/track-action"), expect.objectContaining({
+      body: JSON.stringify({ action: "CALL_CLICK" }),
+    }));
+  });
+
   it("continues to render the Google Places photo from the public response", () => {
     render(<CustomerReview />);
 

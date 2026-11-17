@@ -53,11 +53,11 @@ export function PrivateFeedbackModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="private-feedback-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/60 backdrop-blur-sm sm:items-center sm:p-4"
+      className="rv-purple fixed inset-0 z-50 flex items-end justify-center !bg-[#05041a]/75 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
         dir={rtl ? "rtl" : "ltr"}
-        className="w-full max-w-md rounded-t-[1.75rem] border border-border bg-card p-6 shadow-[0_-24px_70px_-32px_hsl(var(--foreground)/0.5)] sm:rounded-[1.75rem] sm:p-7"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rv-glass rounded-t-[1.75rem] p-6 sm:rounded-[1.75rem] sm:p-7"
       >
         {submitted ? (
           <div className="flex flex-col items-center py-4 text-center">
@@ -65,7 +65,7 @@ export function PrivateFeedbackModal({
               <Check className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="text-sm font-medium text-foreground">{strings.feedbackThanks}</p>
-            <Button className="mt-6 w-full rounded-xl" onClick={onClose}>
+            <Button className="rv-cta mt-6 w-full rounded-full text-white" onClick={onClose}>
               Close
             </Button>
           </div>
@@ -120,7 +120,7 @@ export function PrivateFeedbackModal({
             )}
 
             <Button
-              className="mt-5 h-12 w-full rounded-xl text-sm font-semibold"
+              className="rv-cta mt-5 h-auto min-h-12 w-full whitespace-normal rounded-full py-3 text-sm font-semibold leading-snug text-white"
               disabled={!message.trim() || submitFeedback.isPending}
               onClick={handleSubmit}
             >
