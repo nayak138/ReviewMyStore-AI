@@ -1,7 +1,7 @@
 import type { ProductOrder } from "@workspace/db";
 import {
   getRazorpayAffordabilityOffer, isLegacyCouponOrder, isMagicCheckoutOrder,
-  isRazorpayAffordabilityOrder, originalOrderTotal,
+  isRazorpayAffordabilityOrder, isAlreadyDiscountedAffordabilityOrder, originalOrderTotal,
 } from "./productOfferPricing";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
@@ -37,17 +37,24 @@ export function providerOrderAmountMatches(order: AmountOrder, remote: RazorpayO
     : offerIds.size !== 0) return false;
   const originalBase = originalOrderTotal(order) - order.shippingAmount;
   const couponBase = originalBase - discount;
-  // Magic Checkout may retain the gross order amount while the payment records
-  // an Instant Offer discount. The actual payment must still match exactly below.
-  const bases = nativeOrder
-    ? [originalBase, couponBase, couponBase - nativeOffer!.discountAmount]
-    : [couponBase];
+  const alreadyDiscounted = isAlreadyDiscountedAffordabilityOrder(order);
+  const discountedBase = nativeOrder ? couponBase - nativeOffer!.discountAmount : couponBase;
+  if (alreadyDiscounted && (!nativeOrder || order.amount !== discountedBase + order.shippingAmount)) return false;
+  // Legacy Instant offers can still reduce payment at checkout. New
+  // Already-Discounted orders carry the reduced amount from order creation.
+  const bases = alreadyDiscounted
+    ? [discountedBase]
+    : nativeOrder
+      ? [originalBase, couponBase, couponBase - nativeOffer!.discountAmount]
+      : [couponBase];
   const quoted = bases.some(base => base > 0 && remote.amount === base + order.shippingAmount) &&
     (remote.shipping_fee ?? 0) === order.shippingAmount && (remote.cod_fee ?? 0) === 0;
   const unquoted = bases.some(base => base > 0 && remote.amount === base) &&
     (remote.shipping_fee ?? 0) === 0 && (remote.cod_fee ?? 0) === 0;
   const lineItemsMatch = isMagicCheckoutOrder(order)
-    ? remote.line_items_total === originalBase || remote.line_items_total === couponBase
+    ? alreadyDiscounted
+      ? remote.line_items_total === discountedBase
+      : remote.line_items_total === originalBase || remote.line_items_total === couponBase
     : remote.line_items_total === undefined;
   return (remote.status === "paid" ? quoted : quoted || unquoted) &&
     lineItemsMatch && remote.currency === order.currency && remote.receipt === order.id;
@@ -63,7 +70,9 @@ export function providerPaymentAmountMatches(order: AmountOrder, remote: Razorpa
   const expectedOfferId = nativeOffer?.offerId;
   if (appliedOfferId && (!isRazorpayAffordabilityOrder(order) ||
     appliedOfferId !== expectedOfferId)) return false;
-  const expected = originalOrderTotal(order) - discount -
-    (appliedOfferId ? nativeOffer!.discountAmount : 0);
+  const expected = isAlreadyDiscountedAffordabilityOrder(order)
+    ? order.amount - discount
+    : originalOrderTotal(order) - discount -
+      (appliedOfferId ? nativeOffer!.discountAmount : 0);
   return expected > 0 && payment.amount === expected && payment.currency === order.currency;
 }

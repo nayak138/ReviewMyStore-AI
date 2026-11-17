@@ -9,7 +9,8 @@ import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./prod
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
 function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
-  const amount = productId === "QR_PDF" ? 99_900 : 199_900;
+  const listAmount = productId === "QR_PDF" ? 99_900 : 199_900;
+  const amount = listAmount - RAZORPAY_AFFORDABILITY_OFFER.discountAmount;
   const shippingAmount = 0;
   const order = {
     id: "local-order", productId, amount, shippingAmount,
@@ -22,7 +23,7 @@ function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
     offers: [RAZORPAY_AFFORDABILITY_OFFER.offerId],
   };
   const payment: RazorpayPayment = {
-    id: "pay_fixture", order_id: remote.id, amount: amount - RAZORPAY_AFFORDABILITY_OFFER.discountAmount, currency: "INR",
+    id: "pay_fixture", order_id: remote.id, amount, currency: "INR",
     status: "captured", captured: true, amount_refunded: 0, email: "fixture@example.com",
     offers: { count: 1, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
   };
@@ -30,23 +31,21 @@ function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
 }
 
 for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
-  test(`${productId}: accepts the exact native Affordability discount at the standard price`, () => {
+  test(`${productId}: accepts the already-discounted checkout amount`, () => {
     const { order, remote, payment } = fixture(productId);
     assert.equal(payment.amount, productId === "QR_PDF" ? 79_900 : 179_900);
     assert.ok(providerPaymentAmountMatches(order, remote, payment));
   });
 
-  test(`${productId}: accepts full price when the native offer is not applied`, () => {
-    const { order, remote, payment } = fixture(productId);
-    assert.ok(providerPaymentAmountMatches(order, remote, {
-      ...payment, amount: order.amount, offers: undefined,
-    }));
-  });
-
   test(`${productId}: rejects unexpected discounts, offers, and mismatched payment details`, () => {
     const { order, remote, payment } = fixture(productId);
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: payment.amount - 1 }), false);
-    assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, offers: undefined }), false);
+    assert.equal(providerPaymentAmountMatches(order, {
+      ...remote, amount: order.amount + RAZORPAY_AFFORDABILITY_OFFER.discountAmount,
+      ...(productId === "NFC_STANDEE"
+        ? { line_items_total: order.amount + RAZORPAY_AFFORDABILITY_OFFER.discountAmount }
+        : {}),
+    }, payment), false);
     assert.equal(providerPaymentAmountMatches(order, remote, {
       ...payment, offers: { count: 1, items: [{ id: "offer_unexpected" }] },
     }), false);
@@ -63,6 +62,25 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
     assert.equal(providerPaymentAmountMatches(order, { ...remote, line_items_total: 1 }, payment), false);
   });
 }
+
+test("orders issued with the previous Instant-offer terms keep their original payment behavior", () => {
+  const grossAmount = 199_900;
+  const order = {
+    id: "prior-instant-order", productId: "NFC_STANDEE" as const, amount: grossAmount,
+    shippingAmount: 0, termsVersion: "qr-offer-2026-11-affordability-v2", currency: "INR", mode: "LIVE" as const,
+  };
+  const remote: RazorpayOrder = {
+    id: "order_prior_instant", amount: grossAmount, currency: "INR", receipt: order.id, status: "paid",
+    shipping_fee: 0, cod_fee: 0, line_items_total: grossAmount, offers: [RAZORPAY_AFFORDABILITY_OFFER.offerId],
+  };
+  const payment: RazorpayPayment = {
+    id: "pay_prior_instant", order_id: remote.id,
+    amount: grossAmount - RAZORPAY_AFFORDABILITY_OFFER.discountAmount, currency: "INR",
+    status: "captured", captured: true, amount_refunded: 0, email: "fixture@example.com",
+    offers: { count: 1, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
+  };
+  assert.ok(providerPaymentAmountMatches(order, remote, payment));
+});
 
 test("an existing pending order keeps the exact terms it was created with", () => {
   const { order, remote, payment } = fixture("NFC_STANDEE");

@@ -41,6 +41,7 @@ const originalAI = openrouter.chat.completions.create;
 const orders = new Map<string, {
   id: string; amount: number; currency: string; receipt: string; status: string;
   line_items_total?: number; shipping_fee?: number; cod_fee?: number;
+  line_items?: Array<{ price: number; offer_price: number }>;
   offers?: string[];
   promotions?: Array<{ code?: string; type?: string; value?: number; reference_id?: string }>;
   customer_details?: { contact?: string; email?: string; shipping_address?: {
@@ -671,7 +672,7 @@ test("retired coupon callbacks stay compatible but advertise and accept no coupo
   assert.equal((await applied.json() as { failure_code: string }).failure_code, "INVALID_PROMOTION");
 });
 
-test("native affordability offers apply to both standard-price products", async () => {
+test("Already Discounted offers set both checkout orders to the net price", async () => {
   const oldTestOfferId = process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
   process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_testfixture";
   try {
@@ -679,10 +680,17 @@ test("native affordability offers apply to both standard-price products", async 
       const data = input(productId, false);
       const checkout = await create(data);
       const remote = orders.get(checkout.razorpayOrderId)!;
-      assert.equal(checkout.order.amount, productId === "QR_PDF" ? 99900 : 199900);
+      const listPrice = productId === "QR_PDF" ? 99900 : 199900;
+      const discountedPrice = listPrice - 20000;
+      assert.equal(checkout.order.amount, discountedPrice);
       assert.deepEqual(remote.offers, ["offer_testfixture"]);
+      assert.equal(remote.amount, discountedPrice);
+      if (productId === "NFC_STANDEE") {
+        assert.equal(remote.line_items_total, discountedPrice);
+        assert.equal(remote.line_items?.[0].price, listPrice);
+        assert.equal(remote.line_items?.[0].offer_price, discountedPrice);
+      }
       const payment = makePayment(checkout);
-      payment.amount = checkout.order.amount - 20000;
       payments.set(payment.id, {
         ...payment, offers: { count: 1, items: [{ id: "offer_testfixture" }] },
       });
@@ -691,7 +699,7 @@ test("native affordability offers apply to both standard-price products", async 
       const status = await response.json() as ProductOrderStatus;
       assert.equal(status.paymentStatus, "PAID");
       assert.equal(status.provisioningStatus, "READY");
-      assert.equal(status.amount, productId === "QR_PDF" ? 79900 : 179900);
+      assert.equal(status.amount, discountedPrice);
       assert.equal(status.shippingAmount, 0);
     }
   } finally {

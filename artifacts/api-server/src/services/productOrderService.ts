@@ -11,7 +11,7 @@ import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { paymentMode, productOffer, requireCheckout } from "./productCatalog";
 import {
   AFFORDABILITY_TERMS_VERSION, getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder,
-  originalOrderTotal, MAGIC_CHECKOUT_TERMS_VERSION, TEST_AFFORDABILITY_TERMS_VERSION,
+  originalOrderTotal, isAlreadyDiscountedAffordabilityOrder, MAGIC_CHECKOUT_TERMS_VERSION, TEST_AFFORDABILITY_TERMS_VERSION,
   getRazorpayAffordabilityOfferId, isRazorpayAffordabilityOrder,
 } from "./productOfferPricing";
 import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
@@ -29,6 +29,9 @@ export const ABANDONED_PRODUCT_ORDER_RETENTION_DAYS = 30;
 export const ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE = 20;
 
 function providerBaseAmount(order: ProductOrder) {
+  if (isAlreadyDiscountedAffordabilityOrder(order)) {
+    return order.amount - order.shippingAmount;
+  }
   return originalOrderTotal(order) - order.shippingAmount;
 }
 
@@ -153,9 +156,11 @@ export async function createProductOrder(raw: ProductOrderInput) {
     }
     const offerConfig = productOffer();
     const product = getProductPrice(input.productId);
+    const offerDiscount = offerConfig.affordabilityOffer?.discountAmount ?? 0;
     const inserted = await db.insert(productOrdersTable).values({
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
-      productId: product.id, productName: product.name, amount: product.total, shippingAmount: product.shipping,
+      productId: product.id, productName: product.name,
+      amount: product.price + product.shipping - offerDiscount, shippingAmount: product.shipping,
       mode, buyerEmail: null, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
       termsVersion: offerConfig.affordabilityOffer
@@ -189,6 +194,8 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     // after a timeout/crash instead of creating a new chargeable order.
     const existing = await razorpayRequest<{ items: RazorpayOrder[] }>(`orders?receipt=${encodeURIComponent(order.id)}&count=100`);
     const baseAmount = providerBaseAmount(order);
+    const originalBaseAmount = originalOrderTotal(order) - order.shippingAmount;
+    const alreadyDiscounted = isAlreadyDiscountedAffordabilityOrder(order);
     const product = getProductPrice(order.productId, isLegacyCouponOrder(order));
     const origin = order.productId === "NFC_STANDEE" ? getProductOrderOrigin() : undefined;
     const nativeOfferId = getRazorpayAffordabilityOfferId(order);
@@ -203,7 +210,9 @@ async function ensureRazorpayOrder(order: ProductOrder) {
         ...(isMagicCheckoutOrder(order) ? {
           line_items_total: baseAmount,
           line_items: [{
-            sku: product.id, variant_id: product.id, price: baseAmount, offer_price: baseAmount, quantity: 1,
+            sku: product.id, variant_id: product.id,
+            price: alreadyDiscounted ? originalBaseAmount : baseAmount,
+            offer_price: baseAmount, quantity: 1,
             name: product.name,
             description: order.productId === "NFC_STANDEE"
               ? "QR review standee with NFC tap support."

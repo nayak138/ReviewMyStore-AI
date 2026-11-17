@@ -11,11 +11,17 @@ The general public pricing section and matching Terms copy do not authorize subs
 
 The requested products are a Google Reviews QR PDF soft copy (print yourself) and a Google Reviews QR Code NFC Standee, including a free QR PDF. Current listed prices are ₹999 for the PDF and ₹1,799 for the standee, plus ₹100 shipping. The user retired the custom SAVE200 coupon and wants future coupons and offers handled through Razorpay Affordability. The user specified “No tax for now” and “No Refund once the Order is Confirmed.”
 
-The user created a flat ₹100 Razorpay Instant Offer for new purchases and chose the native Razorpay Offer Widget. The custom SAVE200 coupon is retired; use Razorpay Affordability for future coupons and offers. Show discount offers only in the widget, not financing promotions. Razorpay controls an Instant Offer's payment-method eligibility and validity; do not claim its account-level settings were verified just from receiving an offer ID.
+The earlier flat ₹100 Razorpay Instant Offer was superseded by the current flat ₹200 “Already Discounted” offer. The custom SAVE200 coupon is retired; use Razorpay Affordability for future coupons and offers. Show discount offers only in the widget, not financing promotions. Do not claim account-level settings were verified just from receiving an offer ID.
 
-**Why:** The user retired the custom SAVE200 coupon and directed that future coupons and offers use Razorpay Affordability.
+**Why:** The user replaced the earlier ₹100 offer, retired SAVE200, and confirmed the current offer type.
 
-**How to apply:** Keep the native offer separate from item prices and shipping, and do not add an app-managed discount code without a new request.
+**How to apply:** Keep the native offer separate from unrelated pricing or shipping, and do not add an app-managed discount code without a new request.
+
+The current ₹200 Razorpay offer is configured as “Already Discounted.” New orders must therefore carry the net amount (₹799 for PDF, ₹1,799 for standee) while product listings retain their ₹999/₹1,999 prices; do not subtract the offer again during payment verification.
+
+**Why:** Razorpay says this offer type is applied before checkout and does not reduce the checkout amount again; the user confirmed this is the configured offer type.
+
+**How to apply:** Keep prior pending orders on their original pricing semantics, and use the net price only for new orders created with the new terms version.
 
 **Why:** These are the user's stated product definitions, one-time prices and confirmed commercial terms.
 
