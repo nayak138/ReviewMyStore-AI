@@ -299,7 +299,6 @@ export default function ProductOffer() {
             <ProductGallery productId={productId} />
             <div className="po-intro">
               <h1>Unlimited AI Google Reviews QR &amp; NFC Standee</h1>
-              <p>Get more 5-star reviews, automatic replies and a digital business card — all in one.</p>
               <h2 className="po-selected-name" data-testid="selected-product-name">
                 {productId === "QR_PDF"
                   ? "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)"
