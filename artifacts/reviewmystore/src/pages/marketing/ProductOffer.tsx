@@ -339,7 +339,7 @@ export default function ProductOffer() {
                         {formatInr(p.price)}
                       </strong>
                       {p.shipping > 0 && (
-                        <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">
+                        <span className="text-[10px] font-medium sm:text-xs text-[#00ff3a]">
                           + {formatInr(p.shipping)} shipping
                         </span>
                       )}
