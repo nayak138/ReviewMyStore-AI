@@ -24,6 +24,7 @@ import {
 import { CheckoutDialog } from "./checkout-dialog";
 import { OrderStatusPanel } from "./order-status";
 import { trackEvent } from "@/lib/analytics";
+import { emitVerifiedMetaPurchase } from "./meta-purchase";
 import {
   apiErrorMessage,
   attemptFor,
@@ -95,6 +96,11 @@ function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog
   const recordServerStatus = (next: ProductOrderStatus) => {
     setStatus(next);
     const attempt = attemptRef.current;
+    if (attempt?.orderId && attempt.orderId === next.id) {
+      // Purchase is based only on the server-returned payment status, not the
+      // Razorpay callback, checkout dismissal, or provisioning completion.
+      emitVerifiedMetaPurchase(next);
+    }
     if (
       next.mode !== "LIVE" ||
       next.paymentStatus !== "PAID" ||

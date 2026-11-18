@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OfferIsland from "./offer-island";
@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   read: vi.fn(),
   reconcile: vi.fn(),
   create: vi.fn(),
+  verify: vi.fn(),
   open: vi.fn(),
   ctor: vi.fn(),
   trackEvent: vi.fn(),
@@ -29,11 +30,11 @@ vi.mock("@workspace/api-client-react", () => ({
   useCreateProductOrder: () => ({ mutateAsync: m.create, isPending: false }),
   useReadProductOrder: () => ({ mutateAsync: m.read, isPending: false }),
   useReconcileProductPayment: () => ({ mutateAsync: m.reconcile, isPending: false }),
-  useVerifyProductPayment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useVerifyProductPayment: () => ({ mutateAsync: m.verify, isPending: false }),
 }));
 
-const order = (paymentStatus: string, mode = "TEST", provisioningStatus = "PENDING") => ({
-  id: "po_9", productId: "QR_PDF", productName: "QR Code PDF", amount: 99900, shippingAmount: 0, currency: "INR", mode,
+const order = (paymentStatus: string, mode = "TEST", provisioningStatus = "PENDING", id = "po_9") => ({
+  id, productId: "QR_PDF", productName: "QR Code PDF", amount: 99900, shippingAmount: 0, currency: "INR", mode,
   paymentStatus, provisioningStatus, fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null, message: "Awaiting payment", createdAt: "2025-01-01T00:00:00Z",
 });
 const attempt = {
@@ -45,6 +46,8 @@ const props = { view: "status" as const, productId: "QR_PDF" as const, checkoutO
 describe("cancelled payment recovery", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.clear();
+    (window as Window & { dataLayer?: unknown }).dataLayer = [];
     Object.values(m).forEach((f) => f.mockReset());
     saveAttempt(attempt);
     m.read.mockResolvedValue(order("PENDING"));
@@ -128,15 +131,59 @@ describe("cancelled payment recovery", () => {
     expect(m.trackEvent).not.toHaveBeenCalled();
   });
 
-  it("tracks a server-confirmed LIVE ready order once across reloads", async () => {
-    m.read.mockResolvedValue(order("PAID", "LIVE", "READY"));
+  it("sends a Purchase for server-confirmed payment once across refreshes, before provisioning is ready", async () => {
+    m.read.mockResolvedValue(order("PAID", "LIVE", "PENDING"));
     const first = render(<OfferIsland {...props} />);
-    await waitFor(() => expect(m.trackEvent).toHaveBeenCalledWith("qr_order_ready", { product_id: "QR_PDF" }));
+    await waitFor(() => {
+      const layer = (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
+      expect(layer.filter((item) => item.event === "purchase")).toHaveLength(1);
+    });
+    expect(m.trackEvent).not.toHaveBeenCalledWith("qr_order_ready", expect.anything());
     first.unmount();
 
     render(<OfferIsland {...props} />);
     await waitFor(() => expect(m.read).toHaveBeenCalledTimes(2));
-    expect(m.trackEvent).toHaveBeenCalledTimes(1);
+    const layer = (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
+    expect(layer.filter((item) => item.event === "purchase")).toHaveLength(1);
+    expect(layer.find((item) => item.event === "purchase")).toMatchObject({
+      eventModel: { value: 999, currency: "INR", transaction_id: "po_9" },
+    });
+  });
+
+  it("emits Purchase only after the payment verification API reports PAID and deduplicates callbacks", async () => {
+    const paidOrderId = "paid-callback-order";
+    saveAttempt({ ...attempt, orderId: paidOrderId });
+    m.read.mockResolvedValue(order("PENDING", "LIVE", "PENDING", paidOrderId));
+    m.reconcile.mockResolvedValue(order("PENDING", "LIVE", "PENDING", paidOrderId));
+    m.create.mockResolvedValue({ order: order("PENDING", "LIVE", "PENDING", paidOrderId), keyId: "rzp_live_key", razorpayOrderId: "order_ABC" });
+    render(<OfferIsland {...props} />);
+    await userEvent.click(await screen.findByTestId("button-resume-payment"));
+    await waitFor(() => expect(m.open).toHaveBeenCalled(), { timeout: 2000 });
+
+    const options = m.ctor.mock.calls[0][0] as {
+      handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => void;
+    };
+    const callbackResponse = {
+      razorpay_order_id: "order_ABC",
+      razorpay_payment_id: "pay_fixture",
+      razorpay_signature: "signature-fixture",
+    };
+    m.verify.mockResolvedValueOnce(order("PENDING", "LIVE"));
+    await act(async () => { options.handler(callbackResponse); });
+    await waitFor(() => expect(m.verify).toHaveBeenCalledTimes(1));
+    expect(((window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [])
+      .filter((item) => item.event === "purchase")).toHaveLength(0);
+
+    m.verify.mockResolvedValue(order("PAID", "LIVE", "PENDING", paidOrderId));
+    await act(async () => { options.handler(callbackResponse); });
+    await waitFor(() => {
+      const layer = (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
+      expect(layer.filter((item) => item.event === "purchase")).toHaveLength(1);
+    });
+    await act(async () => { options.handler(callbackResponse); });
+    await waitFor(() => expect(m.verify).toHaveBeenCalledTimes(3));
+    expect(((window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [])
+      .filter((item) => item.event === "purchase")).toHaveLength(1);
   });
 
   it("does not track a TEST ready order", async () => {
