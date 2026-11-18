@@ -1,3 +1,4 @@
+import { MarketingCookiePreferences } from "@/components/marketing-consent";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ArrowUpRight, Menu, X } from "lucide-react";
@@ -197,6 +198,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
           <div className="mt-16 flex flex-col gap-3 border-t border-border pt-6 text-xs font-medium text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <p>© {new Date().getFullYear()} 5-STAR.AI. All rights reserved.</p>
             <p>Good work deserves to be found.</p>
+            <MarketingCookiePreferences />
           </div>
         </div>
       </footer>

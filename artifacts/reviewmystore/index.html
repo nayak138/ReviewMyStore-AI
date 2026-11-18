@@ -28,6 +28,15 @@
     <script>
       (function (w, d, s, l, i) {
         w[l] = w[l] || [];
+        // Marketing stays denied until a visitor explicitly accepts.
+        // Keep unrelated analytics consent and tags unchanged.
+        (function () {
+          w[l].push(arguments);
+        })("consent", "default", {
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied"
+        });
         w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
         var f = d.getElementsByTagName(s)[0],
           j = d.createElement(s),

@@ -15,6 +15,7 @@ import {
 import { ThemeProvider } from "@/components/theme-provider";
 import { BrandIcon } from "@/components/brand-logo";
 import { MarketingPageViewTracker } from "@/components/marketing-pageview-tracker";
+import { MarketingConsent } from "@/components/marketing-consent";
 import type { TrialDialogPlacement } from "@/components/book-demo-dialog";
 import { usePageMeta } from "./pages/marketing/use-page-meta";
 
@@ -206,6 +207,7 @@ function AppShell() {
   return (
     <>
       <MarketingPageViewTracker />
+      <MarketingConsent />
       {isPublicRoute(location) ? (
         <PublicAppRouter />
       ) : (

@@ -16,6 +16,7 @@
 - [Public checkout order limits](public-checkout-order-limits.md) — allow repeat product orders from the same IP; retain the aggregate abuse ceiling.
 - [Marketing SEO prerender](marketing-seo-prerender.md) — per-route meta must be baked into HTML (vite prerender plugin); client-only meta hooks fail completion review.
 - [Marketing route code splitting](marketing-route-code-splitting.md) — prerender the same app/router tree with streaming so lazy route Suspense boundaries hydrate without mismatch.
+- [Marketing consent policy](marketing-consent-policy.md) — user approved a marketing-only opt-in banner; GTM stays the sole Meta integration, with no consent bypass.
 - [Tailwind v4: transform-none doesn't reset translate](tailwind-v4-translate-vs-transform-none.md) — `translate-x-*` uses the standalone `translate` property; cancel with `md:translate-x-0`, never `md:transform-none`.
 - [bundle.social (BNDLE) review provider API](zernio-bndle-api-key.md) — provider is bundle.social (NOT Zernio); x-api-key auth, team-per-org, async review imports; 401/403 = our key, not the user's Google connection.
 - [OAuth callback public host](oauth-callback-hosts.md) — provider callbacks and public asset URLs must use the browser-facing forwarded origin, not workspace domain environment variables.

@@ -3,6 +3,7 @@ import { CheckCircle2, X } from "lucide-react";
 import { Link } from "wouter";
 import { BRAND_LOGO_DARK } from "@/components/brand-logo";
 import { BrandSocialLinks } from "@/components/brand-social-links";
+import { MarketingCookiePreferences } from "@/components/marketing-consent";
 import { BrandIcon } from "./brand";
 import type { PolicyContent } from "./types";
 
@@ -214,6 +215,7 @@ export const Footer: FC<{
       </div>
       <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
         <div>© {new Date().getFullYear()} 5-Star.AI. All rights reserved.</div>
+        <MarketingCookiePreferences />
         <div className="text-center sm:text-right max-w-xl leading-normal">
           Independent software tool. Google and Google Reviews are trademarks
           of Google LLC. Sample mockups and demo reviews are for demonstration
