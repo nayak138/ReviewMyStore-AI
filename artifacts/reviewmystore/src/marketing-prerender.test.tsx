@@ -5,18 +5,19 @@ import { renderMarketingRoute } from "./marketing-prerender";
 import { DEFAULT_META, marketingRouteMeta } from "./pages/marketing/route-meta";
 
 describe("marketing prerender contract", () => {
-  it("renders meaningful body and one H1 for every indexable route without running effects", () => {
+  it("renders the complete app route tree and one H1 for every indexable route", async () => {
     for (const route of Object.keys(marketingRouteMeta())) {
-      const html = renderMarketingRoute(route);
+      const html = await renderMarketingRoute(route);
       const document = new DOMParser().parseFromString(html, "text/html");
       expect(document.querySelectorAll("h1").length, route).toBe(1);
       expect(document.body.textContent!.length, route).toBeGreaterThan(300);
       expect(document.querySelector('a[href="/terms"]'), route).not.toBeNull();
+      expect(html, route).toContain("<!--$-->");
     }
   });
 
-  it("prerenders the new homepage and its clearly illustrative demo", () => {
-    const html = renderMarketingRoute("/");
+  it("prerenders the new homepage and its clearly illustrative demo", async () => {
+    const html = await renderMarketingRoute("/");
     const document = new DOMParser().parseFromString(html, "text/html");
     expect(document.querySelector("h1")?.textContent).toContain(
       "Reviews and Replies.",
@@ -45,8 +46,8 @@ describe("marketing prerender contract", () => {
     expect(DEFAULT_META.socialImageAlt).toContain("Reviews and Replies");
   });
 
-  it("prerenders the public contact details and direct contact links", () => {
-    const html = renderMarketingRoute("/contactus");
+  it("prerenders the public contact details and direct contact links", async () => {
+    const html = await renderMarketingRoute("/contactus");
     const document = new DOMParser().parseFromString(html, "text/html");
 
     expect(document.querySelector("h1")?.textContent).toBe("We’re here to help.");
@@ -66,8 +67,8 @@ describe("marketing prerender contract", () => {
     );
   });
 
-  it("keeps the existing Terms route and includes the supplied legal terms", () => {
-    const html = renderMarketingRoute("/terms");
+  it("keeps the existing Terms route and includes the supplied legal terms", async () => {
+    const html = await renderMarketingRoute("/terms");
     const document = new DOMParser().parseFromString(html, "text/html");
     const text = document.body.textContent ?? "";
 
@@ -92,8 +93,8 @@ describe("marketing prerender contract", () => {
     expect(text).toContain("does not constitute legal advice");
   });
 
-  it("uses the approved company and SaaS names on the Privacy page", () => {
-    const html = renderMarketingRoute("/privacy");
+  it("uses the approved company and SaaS names on the Privacy page", async () => {
+    const html = await renderMarketingRoute("/privacy");
     const document = new DOMParser().parseFromString(html, "text/html");
     const text = document.body.textContent ?? "";
 
@@ -126,14 +127,14 @@ describe("marketing prerender contract", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("By submitting, you agree that our team may contact you about 5-Star.AI.");
   });
 
-  it("refuses to render private or unknown routes into public HTML", () => {
+  it("refuses to render private or unknown routes into public HTML", async () => {
     for (const route of [
       "/dashboard",
       "/app/reviews",
       "/home-legacy",
       "/not-a-marketing-route",
     ]) {
-      expect(() => renderMarketingRoute(route)).toThrow("Cannot prerender non-marketing route");
+      await expect(renderMarketingRoute(route)).rejects.toThrow("Cannot prerender non-marketing route");
     }
   });
 });

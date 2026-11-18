@@ -366,14 +366,15 @@ async function renderMarketingBodies(): Promise<Record<string, string>> {
     const module = (await server.ssrLoadModule(
       "/src/marketing-prerender.tsx",
     )) as {
-      renderMarketingRoute: (route: string) => string;
+      renderMarketingRoute: (route: string) => Promise<string>;
     };
-    return Object.fromEntries(
-      marketingRoutes().map((route) => [
+    const renderedRoutes = await Promise.all(
+      marketingRoutes().map(async (route) => [
         route,
-        module.renderMarketingRoute(route),
-      ]),
+        await module.renderMarketingRoute(route),
+      ] as const),
     );
+    return Object.fromEntries(renderedRoutes);
   } finally {
     await server.close();
   }
