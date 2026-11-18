@@ -133,7 +133,7 @@ export function MarketingConsent() {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-2xl text-sm leading-relaxed">
           <h2 className="text-base font-semibold">Cookie Choice</h2>
-          <p className="mt-1 text-slate-300">With your permission, we use cookies to improve our experience. Your choice will not affect your reviews or purchases. You can change your choice in the footer.</p>
+          <p className="mt-1 text-slate-300">With your permission, we use cookies to improve your experience. Your choice will not affect your reviews or purchases. You can change your choice in the footer.</p>
           {storageError && <p role="status" className="mt-1 text-amber-200">Your browser could not save this choice. It applies only to this visit.</p>}
         </div>
         <div className="flex flex-wrap gap-3">
