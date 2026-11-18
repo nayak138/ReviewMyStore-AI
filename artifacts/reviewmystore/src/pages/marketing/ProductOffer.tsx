@@ -128,7 +128,7 @@ const QR_PDF_EXAMPLES: GalleryExample[] = [
   qrPdfExample("bright-smile", "Bright Smile Dental"),
 ];
 
-const DEMO_URL = "https://5-star.ai/review/the-mirchi-masala-grand-restaurant/restaurant-cafe-table";
+const DEMO_URL = "https://5-star.ai/r/X6HKzATQBt";
 
 function ProductGallery({ productId }: { productId: ProductId }) {
   const [activeIndex, setActiveIndex] = useState(0);
