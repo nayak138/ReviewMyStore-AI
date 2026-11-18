@@ -14,3 +14,9 @@ For cookie inventories, separate app-created cookies and storage from hosting-la
 **Why:** GTM configuration can change independently, and consent events do not prove a vendor request occurred.
 
 **How to apply:** describe runtime observations as a dated snapshot, qualify untested payment or vendor flows, and verify requests before stating that a third party tracked a visitor.
+
+On 2026-11-18, the published Meta template tag with `Consent Granted=false` still loaded `fbevents.js` before a visitor chose, while `fbq.getState().pixels` stayed empty and no `/tr` request occurred. A revoke setting is not a guarantee that the vendor script will not load.
+
+**Why:** a fresh, no-choice browser session observed the script request despite denied consent.
+
+**How to apply:** gate the Meta tag's firing trigger on explicit granted consent; check the script request and the Pixel event request separately.
