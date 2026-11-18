@@ -12,7 +12,7 @@ const socialLinks = [
   {
     key: "instagram",
     label: "Instagram",
-    href: "https://www.instagram.com/5star_ai/",
+    href: "https://www.instagram.com/5_star.ai/",
   },
   {
     key: "whatsapp",

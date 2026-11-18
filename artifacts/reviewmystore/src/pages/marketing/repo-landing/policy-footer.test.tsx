@@ -17,7 +17,7 @@ describe("standalone landing footer", () => {
 
     const expected = [
       ["5-Star.AI on Facebook", "https://www.facebook.com/p/5-StarAI-61594646582019/"],
-      ["5-Star.AI on Instagram", "https://www.instagram.com/5star_ai/"],
+      ["5-Star.AI on Instagram", "https://www.instagram.com/5_star.ai/"],
       ["5-Star.AI on WhatsApp", "https://wa.me/918260958168"],
     ] as const;
 
