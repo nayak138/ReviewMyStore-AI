@@ -32,7 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { downloadVCard } from "@/lib/vcard";
 import {
-  safeHttpsUrl,
+  safeWebsiteUrl,
   safePhoneHref,
   safePhoneNumber,
   safeSocialUrl,
@@ -418,7 +418,7 @@ export default function CustomerReview() {
   const canGenerateMore = remaining === null || remaining > 0;
   const whatsappHref = safeWhatsappHref(business.whatsappNumber);
   const directionsHref = googleMapsDirectionsHref(business.name, business.address, googleReviewUrl);
-  const websiteHref = safeHttpsUrl(business.website);
+  const websiteHref = safeWebsiteUrl(business.website);
   const instagramHref = safeSocialUrl(business.instagramUrl, "instagram");
   const facebookHref = safeSocialUrl(business.facebookUrl, "facebook");
   const phoneNumber = safePhoneNumber(business.phone);

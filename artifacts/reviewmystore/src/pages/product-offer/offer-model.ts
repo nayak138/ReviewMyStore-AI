@@ -5,7 +5,7 @@ import type {
   ProductOrderInput,
 } from "@workspace/api-client-react";
 import {
-  safeHttpsUrl,
+  safeWebsiteUrl,
   safePhoneNumber,
   safeSocialUrl,
   safeWhatsappNumber,
@@ -118,8 +118,8 @@ export function validateDraft(
   if (!b.phone.trim()) errors.phone = "Business phone is required";
   else if (!phone) errors.phone = "Enter a real phone number, 7 to 15 digits";
 
-  const website = b.website.trim() ? safeHttpsUrl(withScheme(b.website)) : null;
-  if (b.website.trim() && !website) errors.website = "Use a full https:// address";
+  const website = b.website.trim() ? safeWebsiteUrl(withScheme(b.website)) : null;
+  if (b.website.trim() && !website) errors.website = "Use a full http:// or https:// address";
   const instagramUrl = b.instagramUrl.trim() ? safeSocialUrl(withScheme(b.instagramUrl), "instagram") : null;
   if (b.instagramUrl.trim() && !instagramUrl) errors.instagramUrl = "Use an instagram.com link";
   const facebookUrl = b.facebookUrl.trim() ? safeSocialUrl(withScheme(b.facebookUrl), "facebook") : null;

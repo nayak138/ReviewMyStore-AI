@@ -1,4 +1,4 @@
-import { safeHttpsUrl } from "./urlValidation";
+import { safeWebsiteUrl } from "./urlValidation";
 
 /** Builds a minimal vCard 3.0 file for a business and triggers a browser download. */
 export interface VCardBusiness {
@@ -26,7 +26,7 @@ export function buildVCard(business: VCardBusiness): string {
     // single formatted string, so put it all in the "street" field.
     lines.push(`ADR;TYPE=WORK:;;${escapeVCard(business.address)};;;;`);
   }
-  const website = safeHttpsUrl(business.website);
+  const website = safeWebsiteUrl(business.website);
   if (website) {
     lines.push(`URL:${escapeVCard(website)}`);
   }

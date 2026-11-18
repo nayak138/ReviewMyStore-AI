@@ -4730,7 +4730,7 @@ components:
         website:
           type: ["string", "null"]
           format: uri
-          pattern: '^[Hh][Tt][Tt][Pp][Ss]://\S+$'
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]?://\S+$'
         instagramUrl:
           type: ["string", "null"]
           format: uri
@@ -4786,7 +4786,7 @@ components:
         website:
           type: ["string", "null"]
           format: uri
-          pattern: '^[Hh][Tt][Tt][Pp][Ss]://\S+$'
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]?://\S+$'
         instagramUrl:
           type: ["string", "null"]
           format: uri

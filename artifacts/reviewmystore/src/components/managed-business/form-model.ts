@@ -7,7 +7,7 @@ import type {
   SupportedLanguage,
 } from "@workspace/api-client-react";
 import {
-  safeHttpsUrl,
+  safeWebsiteUrl,
   safePhoneNumber,
   safeSocialUrl,
   safeWhatsappNumber,
@@ -212,12 +212,12 @@ export function buildPayload(values: ManagedFormValues): { payload?: ManagedBusi
     const withScheme = /^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`;
     const normalized =
       field === "website"
-        ? safeHttpsUrl(withScheme)
+        ? safeWebsiteUrl(withScheme)
         : safeSocialUrl(withScheme, field === "instagramUrl" ? "instagram" : "facebook");
     if (!normalized) {
       errors[field] =
         field === "website"
-          ? "Use a full https:// address"
+          ? "Use a full http:// or https:// address"
           : `Use an https://${field === "instagramUrl" ? "instagram.com" : "facebook.com"}/... link`;
     }
     return normalized;

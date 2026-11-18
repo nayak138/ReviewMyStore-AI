@@ -78,6 +78,12 @@ describe("applyPlaceDetails", () => {
 });
 
 describe("validation", () => {
+  it("accepts HTTP website URLs in business details", () => {
+    const result = buildPayload({ ...filled(), website: "http://old.example" });
+    expect(result.errors.website).toBeUndefined();
+    expect(result.payload?.business.website).toBe("http://old.example/");
+  });
+
   it("flags duplicate keywords within the same category only", () => {
     const values = {
       ...filled(),

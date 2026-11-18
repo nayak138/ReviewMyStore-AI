@@ -2833,7 +2833,7 @@ export const createBusinessBodyPhoneMax = 32;
 
 
 export const createBusinessBodyPhoneRegExp = new RegExp('^\\+?[0-9 ().-]+$');
-export const createBusinessBodyWebsiteRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://\\S+$');
+export const createBusinessBodyWebsiteRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]?://\\S+$');
 export const createBusinessBodyInstagramUrlRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://(?:instagram\\.com|www\\.instagram\\.com|m\\.instagram\\.com)(?:[/?#].*)?$');
 export const createBusinessBodyFacebookUrlRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://(?:facebook\\.com|www\\.facebook\\.com|m\\.facebook\\.com|fb\\.com|www\\.fb\\.com)(?:[/?#].*)?$');
 export const createBusinessBodyWhatsappNumberMin = 7;
@@ -2982,7 +2982,7 @@ export const updateBusinessBodyPhoneMax = 32;
 
 
 export const updateBusinessBodyPhoneRegExp = new RegExp('^\\+?[0-9](?:[0-9 ().-]*[0-9])?$');
-export const updateBusinessBodyWebsiteRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://\\S+$');
+export const updateBusinessBodyWebsiteRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]?://\\S+$');
 export const updateBusinessBodyInstagramUrlRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://(?:instagram\\.com|www\\.instagram\\.com|m\\.instagram\\.com)(?:[/?#].*)?$');
 export const updateBusinessBodyFacebookUrlRegExp = new RegExp('^[Hh][Tt][Tt][Pp][Ss]://(?:facebook\\.com|www\\.facebook\\.com|m\\.facebook\\.com|fb\\.com|www\\.fb\\.com)(?:[/?#].*)?$');
 export const updateBusinessBodyWhatsappNumberMin = 7;

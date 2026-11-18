@@ -43,6 +43,14 @@ describe("validateDraft", () => {
       name: expect.any(String), category: expect.any(String), phone: expect.any(String),
     });
   });
+
+  it("accepts an HTTP website URL", () => {
+    const draft = filled();
+    draft.business.website = "http://sharmasweets.example";
+    const result = validateDraft(draft);
+    expect(result.errors.website).toBeUndefined();
+    expect(result.business?.website).toBe("http://sharmasweets.example/");
+  });
 });
 
 describe("applyPlace", () => {
