@@ -482,6 +482,55 @@ export interface AdminPortal {
   usageTierAlerts: AdminUsageTierAlert[];
 }
 
+export interface AdminProductBusinessOption {
+  id: string;
+  name: string;
+}
+
+export interface AdminProductBusinessMetrics {
+  businessId: string;
+  periodStart: string;
+  periodEnd: string;
+  estimatedQrScans: number;
+  googleClickThroughs: number;
+  reviewsGenerated: number;
+  calls: number;
+  contactsSaved: number;
+  privateFeedback: number;
+}
+
+export type AdminProductPrivateFeedbackStatus = typeof AdminProductPrivateFeedbackStatus[keyof typeof AdminProductPrivateFeedbackStatus];
+
+
+export const AdminProductPrivateFeedbackStatus = {
+  NEW: 'NEW',
+  VIEWED: 'VIEWED',
+  RESOLVED: 'RESOLVED',
+} as const;
+
+export interface AdminProductPrivateFeedback {
+  id: string;
+  businessId: string;
+  businessName: string;
+  campaignName: string;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  message: string;
+  status: AdminProductPrivateFeedbackStatus;
+  createdAt: string;
+}
+
+export interface AdminProductAnalytics {
+  businesses: AdminProductBusinessOption[];
+  /** @nullable */
+  selectedBusinessId: string | null;
+  summary: AdminProductBusinessMetrics | null;
+  recentFeedback: AdminProductPrivateFeedback[];
+}
+
 export type AdminSharedReviewImportProviderAttemptStatus = typeof AdminSharedReviewImportProviderAttemptStatus[keyof typeof AdminSharedReviewImportProviderAttemptStatus];
 
 
@@ -2581,6 +2630,10 @@ businessId: string;
 export type ListSocialMediaCommentsParams = {
 businessId: string;
 postId?: string;
+};
+
+export type GetAdminProductAnalyticsParams = {
+businessId?: string;
 };
 
 export type ListBusinessesParams = {

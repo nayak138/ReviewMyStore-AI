@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminPortal from "./AdminPortal";
@@ -13,9 +13,16 @@ const mocks = vi.hoisted(() => ({
   portalError: false,
   portalFetching: false,
   refetchPortal: vi.fn(),
+  analyticsData: undefined as any,
+  analyticsLoading: false,
+  analyticsError: false,
+  analyticsFetching: false,
+  analyticsParams: undefined as { businessId?: string } | undefined,
+  refetchAnalytics: vi.fn(),
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
+  getGetAdminProductAnalyticsQueryKey: (params?: { businessId?: string }) => ["/api/admin/product-analytics", params],
   getGetAdminPortalQueryKey: () => ["/api/admin/portal"],
   getGetCurrentUserQueryKey: () => ["/api/auth/me"],
   getListAdminDeactivationRequestsQueryKey: () => ["/api/admin/deactivation-requests"],
@@ -28,6 +35,16 @@ vi.mock("@workspace/api-client-react", () => ({
     isFetching: mocks.portalFetching,
     refetch: mocks.refetchPortal,
   }),
+  useGetAdminProductAnalytics: (params?: { businessId?: string }) => {
+    mocks.analyticsParams = params;
+    return {
+      data: mocks.analyticsData,
+      isLoading: mocks.analyticsLoading,
+      isError: mocks.analyticsError,
+      isFetching: mocks.analyticsFetching,
+      refetch: mocks.refetchAnalytics,
+    };
+  },
   useListAdminDeactivationRequests: () => ({ data: { requests: [], pendingCount: 0 }, isLoading: false, refetch: vi.fn() }),
   useListAdminSharedReviewImports: () => ({ data: { attempts: [] }, isLoading: false }),
   useUpdateAdminBusinessUsagePricing: (options?: typeof mocks.pricingOptions) => {
@@ -92,6 +109,37 @@ function createAdminPortalData() {
   };
 }
 
+function createProductAnalyticsData() {
+  return {
+    businesses: [
+      { id: "business-1", name: "Juniper House" },
+      { id: "business-2", name: "Mirchi Masala" },
+    ],
+    selectedBusinessId: "business-1",
+    summary: {
+      businessId: "business-1",
+      periodStart: "2026-10-20T00:00:00.000Z",
+      periodEnd: "2026-11-18T00:00:00.000Z",
+      estimatedQrScans: 120,
+      googleClickThroughs: 35,
+      reviewsGenerated: 22,
+      calls: 8,
+      contactsSaved: 4,
+      privateFeedback: 3,
+    },
+    recentFeedback: [{
+      id: "feedback-1",
+      businessId: "business-1",
+      businessName: "Juniper House",
+      campaignName: "Front desk QR",
+      rating: 2,
+      message: "The wait was longer than expected.",
+      status: "NEW",
+      createdAt: "2026-11-17T14:30:00.000Z",
+    }],
+  };
+}
+
 vi.mock("@clerk/react", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true }),
 }));
@@ -123,6 +171,12 @@ beforeEach(() => {
   mocks.portalError = false;
   mocks.portalFetching = false;
   mocks.refetchPortal.mockReset();
+  mocks.analyticsData = createProductAnalyticsData();
+  mocks.analyticsLoading = false;
+  mocks.analyticsError = false;
+  mocks.analyticsFetching = false;
+  mocks.analyticsParams = undefined;
+  mocks.refetchAnalytics.mockReset();
 });
 
 afterEach(() => cleanup());
@@ -149,6 +203,37 @@ describe("AdminPortal usage billing", () => {
       businessId: "business-1",
       data: { quotedMonthlyBaseAmountCents: 10000, currency: "EUR" },
     });
+  });
+});
+
+describe("AdminPortal product business analytics", () => {
+  it("shows only the six requested metrics and a compact private feedback list", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    await user.click(screen.getByRole("button", { name: "Analytics" }));
+
+    const metricGrid = screen.getByTestId("admin-product-analytics-metrics");
+    expect(metricGrid.children).toHaveLength(6);
+    expect(within(metricGrid).getByText("Estimated QR scans")).toBeInTheDocument();
+    expect(within(metricGrid).getByText("Google click-throughs")).toBeInTheDocument();
+    expect(within(metricGrid).getByText("Reviews generated")).toBeInTheDocument();
+    expect(within(metricGrid).getByText("Calls")).toBeInTheDocument();
+    expect(within(metricGrid).getByText("Contacts saved")).toBeInTheDocument();
+    expect(within(metricGrid).getByText("Private feedback")).toBeInTheDocument();
+    expect(within(metricGrid).getByText("120")).toBeInTheDocument();
+    expect(screen.getByText("The wait was longer than expected.")).toBeInTheDocument();
+    expect(screen.getByText("Front desk QR")).toBeInTheDocument();
+    expect(screen.getByText("New")).toBeInTheDocument();
+  });
+
+  it("requests analytics for the business selected in the dashboard", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    await user.click(screen.getByRole("button", { name: "Analytics" }));
+    await user.click(screen.getByRole("combobox", { name: "Select product business" }));
+    await user.click(screen.getByRole("option", { name: "Mirchi Masala" }));
+
+    expect(mocks.analyticsParams).toEqual({ businessId: "business-2" });
   });
 });
 

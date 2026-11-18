@@ -1336,6 +1336,42 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /v1/admin/product-analytics:
+    get:
+      operationId: getAdminProductAnalytics
+      tags: [admin]
+      summary: Product business analytics and recent private feedback (Super Admin only)
+      parameters:
+        - name: businessId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Selected product business analytics and recent feedback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProductAnalytics"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Product business not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /v1/admin/businesses/{businessId}/usage-pricing:
     patch:
       operationId: updateAdminBusinessUsagePricing
@@ -4013,6 +4049,81 @@ components:
         - agencies
         - businesses
         - usageTierAlerts
+
+    AdminProductAnalytics:
+      type: object
+      properties:
+        businesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminProductBusinessOption"
+        selectedBusinessId:
+          type: ["string", "null"]
+          format: uuid
+        summary:
+          anyOf:
+            - $ref: "#/components/schemas/AdminProductBusinessMetrics"
+            - type: "null"
+        recentFeedback:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminProductPrivateFeedback"
+      required:
+        - businesses
+        - selectedBusinessId
+        - summary
+        - recentFeedback
+
+    AdminProductBusinessOption:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+      required: [id, name]
+
+    AdminProductBusinessMetrics:
+      type: object
+      properties:
+        businessId: { type: string, format: uuid }
+        periodStart: { type: string, format: date-time }
+        periodEnd: { type: string, format: date-time }
+        estimatedQrScans: { type: integer }
+        googleClickThroughs: { type: integer }
+        reviewsGenerated: { type: integer }
+        calls: { type: integer }
+        contactsSaved: { type: integer }
+        privateFeedback: { type: integer }
+      required:
+        - businessId
+        - periodStart
+        - periodEnd
+        - estimatedQrScans
+        - googleClickThroughs
+        - reviewsGenerated
+        - calls
+        - contactsSaved
+        - privateFeedback
+
+    AdminProductPrivateFeedback:
+      type: object
+      properties:
+        id: { type: string }
+        businessId: { type: string, format: uuid }
+        businessName: { type: string }
+        campaignName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        message: { type: string }
+        status: { type: string, enum: [NEW, VIEWED, RESOLVED] }
+        createdAt: { type: string, format: date-time }
+      required:
+        - id
+        - businessId
+        - businessName
+        - campaignName
+        - rating
+        - message
+        - status
+        - createdAt
 
     AdminUsageTierAlert:
       type: object

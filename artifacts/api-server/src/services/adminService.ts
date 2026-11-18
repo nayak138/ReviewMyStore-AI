@@ -1,9 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   and,
+  asc,
   count,
   desc,
   eq,
+  gte,
   gt,
   inArray,
   isNull,
@@ -13,10 +15,14 @@ import {
   accountDeactivationRequestsTable,
   agencyInvitationsTable,
   businessesTable,
+  campaignsTable,
   db,
   organizationsTable,
+  privateFeedbackTable,
   platformBusinessWorkspaceTable,
+  productEntitlementsTable,
   reviewGenerationReservationsTable,
+  scanEventsTable,
   usersTable,
 } from "@workspace/db";
 import { generateUniqueOrgSlug } from "./authService";
@@ -315,6 +321,143 @@ export async function getAdminPortal() {
     }),
     businesses: businessRows,
     usageTierAlerts,
+  };
+}
+
+export async function getAdminProductAnalytics(businessId?: string) {
+  const [workspace] = await db
+    .select({ organizationId: platformBusinessWorkspaceTable.organizationId })
+    .from(platformBusinessWorkspaceTable)
+    .limit(1);
+
+  const businesses = workspace
+    ? await db
+        .select({
+          id: businessesTable.id,
+          name: businessesTable.name,
+        })
+        .from(productEntitlementsTable)
+        .innerJoin(
+          businessesTable,
+          eq(productEntitlementsTable.businessId, businessesTable.id),
+        )
+        .where(
+          and(
+            eq(businessesTable.organizationId, workspace.organizationId),
+            isNull(businessesTable.deletedAt),
+            process.env.NODE_ENV === "production"
+              ? eq(productEntitlementsTable.mode, "LIVE")
+              : undefined,
+          ),
+        )
+        .orderBy(desc(productEntitlementsTable.createdAt), asc(businessesTable.name))
+    : [];
+
+  const selectedBusiness = businessId
+    ? businesses.find((business) => business.id === businessId)
+    : businesses[0];
+
+  if (businessId && !selectedBusiness) {
+    throw new AdminBusinessNotFoundError(businessId);
+  }
+
+  if (!workspace || !selectedBusiness) {
+    return {
+      businesses,
+      selectedBusinessId: null,
+      summary: null,
+      recentFeedback: [],
+    };
+  }
+
+  const periodEnd = new Date();
+  const periodStart = new Date(
+    Date.UTC(
+      periodEnd.getUTCFullYear(),
+      periodEnd.getUTCMonth(),
+      periodEnd.getUTCDate(),
+    ),
+  );
+  periodStart.setUTCDate(periodStart.getUTCDate() - 29);
+
+  const [
+    eventTotals,
+    [feedbackTotal],
+    recentFeedback,
+  ] = await Promise.all([
+    db
+      .select({
+        eventType: scanEventsTable.eventType,
+        value: count(),
+      })
+      .from(scanEventsTable)
+      .where(
+        and(
+          eq(scanEventsTable.organizationId, workspace.organizationId),
+          eq(scanEventsTable.businessId, selectedBusiness.id),
+          eq(scanEventsTable.redirectSuccess, true),
+          gte(scanEventsTable.createdAt, periodStart),
+        ),
+      )
+      .groupBy(scanEventsTable.eventType),
+    db
+      .select({ value: count() })
+      .from(privateFeedbackTable)
+      .where(
+        and(
+          eq(privateFeedbackTable.organizationId, workspace.organizationId),
+          eq(privateFeedbackTable.businessId, selectedBusiness.id),
+          gte(privateFeedbackTable.createdAt, periodStart),
+        ),
+      ),
+    db
+      .select({
+        id: privateFeedbackTable.id,
+        businessId: privateFeedbackTable.businessId,
+        businessName: businessesTable.name,
+        campaignName: campaignsTable.name,
+        rating: privateFeedbackTable.rating,
+        message: privateFeedbackTable.message,
+        status: privateFeedbackTable.status,
+        createdAt: privateFeedbackTable.createdAt,
+      })
+      .from(privateFeedbackTable)
+      .innerJoin(
+        businessesTable,
+        eq(privateFeedbackTable.businessId, businessesTable.id),
+      )
+      .innerJoin(
+        campaignsTable,
+        eq(privateFeedbackTable.campaignId, campaignsTable.id),
+      )
+      .where(
+        and(
+          eq(privateFeedbackTable.organizationId, workspace.organizationId),
+          eq(privateFeedbackTable.businessId, selectedBusiness.id),
+          eq(campaignsTable.businessId, selectedBusiness.id),
+        ),
+      )
+      .orderBy(desc(privateFeedbackTable.createdAt))
+      .limit(6),
+  ]);
+
+  const totals = new Map(eventTotals.map((row) => [row.eventType, row.value]));
+
+  return {
+    businesses,
+    selectedBusinessId: selectedBusiness.id,
+    summary: {
+      businessId: selectedBusiness.id,
+      periodStart,
+      periodEnd,
+      estimatedQrScans: totals.get("QR_SCAN") ?? 0,
+      googleClickThroughs: totals.get("GOOGLE_REDIRECT") ?? 0,
+      reviewsGenerated: totals.get("REVIEW_GENERATED") ?? 0,
+      calls: totals.get("CALL_CLICK") ?? 0,
+      contactsSaved: totals.get("CONTACT_SAVED") ?? 0,
+      privateFeedback: feedbackTotal?.value ?? 0,
+    },
+    recentFeedback,
   };
 }
 

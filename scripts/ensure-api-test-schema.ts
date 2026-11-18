@@ -27,6 +27,11 @@ try {
     ALTER TYPE "notification_delivery_status" ADD VALUE IF NOT EXISTS 'FAILED';
     ALTER TYPE "notification_delivery_status" ADD VALUE IF NOT EXISTS 'SKIPPED';
   `);
+  // The development database may lag the event enum in the Drizzle schema.
+  await pool.query(`
+    ALTER TYPE "scan_event_type" ADD VALUE IF NOT EXISTS 'CALL_CLICK';
+    ALTER TYPE "scan_event_type" ADD VALUE IF NOT EXISTS 'CONTACT_SAVED';
+  `);
 
   await pool.query(`
     ALTER TABLE "private_feedback"

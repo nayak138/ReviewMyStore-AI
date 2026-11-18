@@ -7,6 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import {
   db, pool, usersTable, organizationsTable, businessesTable, campaignsTable,
   platformBusinessWorkspaceTable, platformBusinessAuditTable, platformBusinessStaffTable,
+  productOrdersTable, productEntitlementsTable, scanEventsTable, privateFeedbackTable,
 } from "@workspace/db";
 import type { ManagedBusinessDetail } from "@workspace/api-zod";
 
@@ -16,6 +17,9 @@ const adminEmail = `platform-admin-${run}@example.com`;
 process.env.SUPER_ADMIN_EMAILS = adminEmail;
 const clerkIds = { admin: `platform_admin_${run}`, owner: `platform_owner_${run}`, staff: `platform_staff_${run}` };
 const businessId = randomUUID();
+const secondBusinessId = randomUUID();
+const firstOrderId = randomUUID();
+const secondOrderId = randomUUID();
 const userIds: string[] = [];
 let ownerOrgId: string;
 let agencyBusinessId: string;
@@ -89,7 +93,11 @@ before(async () => {
 
 after(async () => {
   server?.close();
-  const ownedIds = [businessId];
+  const ownedIds = [businessId, secondBusinessId];
+  await db.delete(privateFeedbackTable).where(inArray(privateFeedbackTable.businessId, ownedIds));
+  await db.delete(scanEventsTable).where(inArray(scanEventsTable.businessId, ownedIds));
+  await db.delete(productEntitlementsTable).where(inArray(productEntitlementsTable.businessId, ownedIds));
+  await db.delete(productOrdersTable).where(inArray(productOrdersTable.id, [firstOrderId, secondOrderId]));
   await db.delete(businessesTable).where(inArray(businessesTable.id, ownedIds));
   await db.delete(platformBusinessAuditTable).where(inArray(platformBusinessAuditTable.targetId, [...ownedIds, ...userIds]));
   await db.delete(usersTable).where(inArray(usersTable.id, userIds));
@@ -146,6 +154,115 @@ test("Super Admin creates a platform-owned business, campaign and keywords atomi
   assert.match(managed.reviewPath, /^\/review\/sharma-sweets-/);
   const owners = await db.select().from(usersTable).where(eq(usersTable.organizationId, managed.business.organizationId));
   assert.equal(owners.length, 0);
+});
+
+test("Super Admin sees product analytics and private feedback separately by business", async () => {
+  const secondBusinessResponse = await request("/admin/managed-businesses", "admin", "POST", {
+    ...body,
+    requestId: secondBusinessId,
+    business: {
+      ...body.business,
+      name: `Another shop ${run.slice(0, 8)}`,
+      googlePlaceId: `test_place_second_${run}`,
+    },
+  });
+  assert.equal(secondBusinessResponse.status, 201, await secondBusinessResponse.clone().text());
+  const secondManaged = await secondBusinessResponse.json() as ManagedBusinessDetail;
+
+  const orderRows = [
+    { id: firstOrderId, businessId, campaignId: managed.campaign.id, requestId: `request-${firstOrderId}` },
+    { id: secondOrderId, businessId: secondBusinessId, campaignId: secondManaged.campaign.id, requestId: `request-${secondOrderId}` },
+  ];
+  for (const order of orderRows) {
+    await db.insert(productOrdersTable).values({
+      ...order,
+      productId: "QR_PDF",
+      productName: "Standard QR PDF",
+      amount: 99900,
+      shippingAmount: 0,
+      mode: "TEST",
+      termsVersion: "analytics-test",
+    });
+    await db.insert(productEntitlementsTable).values({
+      businessId: order.businessId,
+      orderId: order.id,
+      mode: "TEST",
+    });
+  }
+
+  const eventCounts = [
+    { businessId, campaignId: managed.campaign.id, eventType: "QR_SCAN" as const, count: 2 },
+    { businessId, campaignId: managed.campaign.id, eventType: "GOOGLE_REDIRECT" as const, count: 1 },
+    { businessId, campaignId: managed.campaign.id, eventType: "REVIEW_GENERATED" as const, count: 3 },
+    { businessId, campaignId: managed.campaign.id, eventType: "CALL_CLICK" as const, count: 4 },
+    { businessId, campaignId: managed.campaign.id, eventType: "CONTACT_SAVED" as const, count: 5 },
+    { businessId: secondBusinessId, campaignId: secondManaged.campaign.id, eventType: "QR_SCAN" as const, count: 7 },
+    { businessId: secondBusinessId, campaignId: secondManaged.campaign.id, eventType: "GOOGLE_REDIRECT" as const, count: 6 },
+    { businessId: secondBusinessId, campaignId: secondManaged.campaign.id, eventType: "REVIEW_GENERATED" as const, count: 5 },
+    { businessId: secondBusinessId, campaignId: secondManaged.campaign.id, eventType: "CALL_CLICK" as const, count: 4 },
+    { businessId: secondBusinessId, campaignId: secondManaged.campaign.id, eventType: "CONTACT_SAVED" as const, count: 3 },
+  ];
+  for (const event of eventCounts) {
+    await db.insert(scanEventsTable).values(Array.from({ length: event.count }, () => ({
+      eventType: event.eventType,
+      organizationId: managed.business.organizationId,
+      businessId: event.businessId,
+      businessName: event.businessId === businessId ? managed.business.name : secondManaged.business.name,
+      campaignId: event.campaignId,
+      campaignName: event.campaignId === managed.campaign.id ? managed.campaign.name : secondManaged.campaign.name,
+      redirectSuccess: true,
+    })));
+  }
+  await db.insert(privateFeedbackTable).values([
+    {
+      organizationId: managed.business.organizationId,
+      businessId,
+      campaignId: managed.campaign.id,
+      rating: 2,
+      message: "The wait was longer than expected.",
+      language: "en",
+    },
+    {
+      organizationId: managed.business.organizationId,
+      businessId: secondBusinessId,
+      campaignId: secondManaged.campaign.id,
+      rating: 1,
+      message: "The service took too long.",
+      language: "en",
+    },
+  ]);
+
+  const firstResponse = await request(`/admin/product-analytics?businessId=${businessId}`, "admin");
+  assert.equal(firstResponse.status, 200, await firstResponse.clone().text());
+  const firstAnalytics = await firstResponse.json() as {
+    businesses: { id: string }[];
+    selectedBusinessId: string;
+    summary: Record<string, number | string>;
+    recentFeedback: { message: string; status: string; contact?: string }[];
+  };
+  assert.ok(firstAnalytics.businesses.some(item => item.id === businessId));
+  assert.ok(firstAnalytics.businesses.some(item => item.id === secondBusinessId));
+  assert.equal(firstAnalytics.selectedBusinessId, businessId);
+  assert.equal(firstAnalytics.summary.estimatedQrScans, 2);
+  assert.equal(firstAnalytics.summary.googleClickThroughs, 1);
+  assert.equal(firstAnalytics.summary.reviewsGenerated, 3);
+  assert.equal(firstAnalytics.summary.calls, 4);
+  assert.equal(firstAnalytics.summary.contactsSaved, 5);
+  assert.equal(firstAnalytics.summary.privateFeedback, 1);
+  assert.equal(firstAnalytics.recentFeedback[0].message, "The wait was longer than expected.");
+  assert.equal(firstAnalytics.recentFeedback[0].status, "NEW");
+  assert.equal("contact" in firstAnalytics.recentFeedback[0], false);
+
+  const secondResponse = await request(`/admin/product-analytics?businessId=${secondBusinessId}`, "admin");
+  assert.equal(secondResponse.status, 200);
+  const secondAnalytics = await secondResponse.json() as { summary: Record<string, number | string> };
+  assert.equal(secondAnalytics.summary.estimatedQrScans, 7);
+  assert.equal(secondAnalytics.summary.reviewsGenerated, 5);
+
+  assert.equal((await request("/admin/product-analytics", null)).status, 401);
+  assert.equal((await request("/admin/product-analytics", "owner")).status, 403);
+  assert.equal((await request(`/admin/product-analytics?businessId=${agencyBusinessId}`, "admin")).status, 404);
+  assert.equal((await request("/admin/product-analytics?businessId=not-a-uuid", "admin")).status, 400);
 });
 
 test("retries and concurrent duplicate place submissions cannot duplicate resources", async () => {

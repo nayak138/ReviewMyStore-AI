@@ -2476,6 +2476,47 @@ export const GetAdminPortalResponse = zod.object({
 
 
 /**
+ * @summary Product business analytics and recent private feedback (Super Admin only)
+ */
+export const GetAdminProductAnalyticsQueryParams = zod.object({
+  "businessId": zod.uuid().optional()
+})
+
+export const getAdminProductAnalyticsResponseRecentFeedbackItemRatingMax = 5;
+
+
+
+export const GetAdminProductAnalyticsResponse = zod.object({
+  "businesses": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string()
+})),
+  "selectedBusinessId": zod.uuid().nullable(),
+  "summary": zod.union([zod.object({
+  "businessId": zod.uuid(),
+  "periodStart": zod.coerce.date(),
+  "periodEnd": zod.coerce.date(),
+  "estimatedQrScans": zod.int(),
+  "googleClickThroughs": zod.int(),
+  "reviewsGenerated": zod.int(),
+  "calls": zod.int(),
+  "contactsSaved": zod.int(),
+  "privateFeedback": zod.int()
+}),zod.null()]),
+  "recentFeedback": zod.array(zod.object({
+  "id": zod.string(),
+  "businessId": zod.uuid(),
+  "businessName": zod.string(),
+  "campaignName": zod.string(),
+  "rating": zod.int().min(1).max(getAdminProductAnalyticsResponseRecentFeedbackItemRatingMax),
+  "message": zod.string(),
+  "status": zod.enum(['NEW', 'VIEWED', 'RESOLVED']),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary Set the quoted monthly base amount for manual usage invoicing
  */
 export const UpdateAdminBusinessUsagePricingParams = zod.object({

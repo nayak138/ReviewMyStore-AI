@@ -36,6 +36,7 @@ import type {
   AdminPlatformResetInput,
   AdminPlatformResetResult,
   AdminPortal,
+  AdminProductAnalytics,
   AdminProductOrder,
   AdminSharedReviewImportCheck,
   AdminSharedReviewImportList,
@@ -67,6 +68,7 @@ import type {
   EmailPreferencesUpdate,
   ErrorResponse,
   FinalizeUploadRequest,
+  GetAdminProductAnalyticsParams,
   GetBusinessAnalyticsParams,
   GetPlacePhotoParams,
   GetProductOfferPromotionsParams,
@@ -4637,6 +4639,90 @@ export function useGetAdminPortal<TData = Awaited<ReturnType<typeof getAdminPort
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminPortalQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminProductAnalyticsUrl = (params?: GetAdminProductAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/product-analytics?${stringifiedParams}` : `/api/v1/admin/product-analytics`
+}
+
+/**
+ * @summary Product business analytics and recent private feedback (Super Admin only)
+ */
+export const getAdminProductAnalytics = async (params?: GetAdminProductAnalyticsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminProductAnalytics> => {
+
+  return customFetch<AdminProductAnalytics>(getGetAdminProductAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminProductAnalyticsQueryKey = (params?: GetAdminProductAnalyticsParams,) => {
+    return [
+    `/api/v1/admin/product-analytics`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminProductAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminProductAnalytics>>, TError = ErrorType<ErrorResponse>>(params?: GetAdminProductAnalyticsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminProductAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminProductAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminProductAnalytics>>> = ({ signal }) => getAdminProductAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminProductAnalytics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminProductAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminProductAnalytics>>>
+export type GetAdminProductAnalyticsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Product business analytics and recent private feedback (Super Admin only)
+ */
+
+export function useGetAdminProductAnalytics<TData = Awaited<ReturnType<typeof getAdminProductAnalytics>>, TError = ErrorType<ErrorResponse>>(
+ params?: GetAdminProductAnalyticsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminProductAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminProductAnalyticsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

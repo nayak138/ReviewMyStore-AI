@@ -62,6 +62,7 @@
 - [Post-merge setup runtime](post-merge-setup-runtime.md) — dependency sync and schema checks take about two minutes; retain a 300-second timeout unless the pipeline is shortened and remeasured.
 - [Temporary Python tooling](temporary-python-tooling.md) — one-off Python installs can initialize a root uv project and add native dependencies to `.replit`.
 - [Private feedback inbox-only](private-feedback-inbox-only.md) — private customer feedback belongs in the inbox; do not email owners for each submission or add resend alerts.
+- [Test database event enum alignment](scan-event-test-enum.md) — when dev tests reject a valid scan event, sync the test database enum with the app schema before changing runtime analytics.
 - [Docs security overrides](docs-security-overrides.md) — prefer patched, parent-scoped Vite over prerelease VitePress; verify the docs production build.
 - [Vite lazy-route dependency optimization](vite-lazy-route-optimizer.md) — seed critical lazy routes in `optimizeDeps.entries` when dependency optimization causes stale chunks and preview 504s.
 - [QR template personalization](qr-template-personalization.md) — only the name and QR may change; keep both inside the supplied Canva template frame.
