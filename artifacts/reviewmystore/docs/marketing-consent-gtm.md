@@ -13,6 +13,36 @@ Read-only browser diagnostics showed Meta's sole lock was `{consent: true}`,
 with init and trackSingle PageView queued and no `/tr` request. No CSP
 violations, duplicate library loads, or overwritten fbq object were observed.
 
+## Privacy-notice inventory (checked November 18, 2026)
+
+- Source inspection found one application cookie: `sidebar_state`, written by
+  the authenticated dashboard when its sidebar is changed, with a seven-day
+  lifetime. The marketing choice is stored in localStorage for up to 180 days;
+  it is not a cookie.
+- Session storage carries short-lived flow state for review sessions, QR
+  attribution, checkout recovery, selected-place handoff, and team invitations.
+  These are not marketing cookies.
+- The public site loads GTM from Google and Google Fonts from Google. The
+  application does not directly install Google Analytics or Meta Pixel code.
+- Product-offer checkout can load Razorpay's payment script. Its cookie and
+  browser-storage behavior was not tested; the privacy notice does not claim
+  that Razorpay sets cookies.
+- A fresh-browser check of `https://5-star.ai/privacy` observed the first-party
+  `GAESA` hosting cookie, GTM and Google Fonts requests, and no Meta or analytics
+  vendor request or vendor cookie before or after accepting marketing cookies.
+  Replit's serving infrastructure sets `GAESA` for request routing; the app
+  cannot read or change it.
+- The published-container inspection recorded above found one active Meta
+  template tag with consent hardcoded false and an older tag paused. The
+  November 18 browser check is consistent with no Meta request, but it does not
+  independently inspect the current GTM workspace or guarantee future tag
+  behavior. Recheck the published container before claiming Meta is active or
+  inactive beyond the observed session.
+- Marketing consent updates `ad_storage`, `ad_user_data`, and
+  `ad_personalization`, but deliberately leaves `analytics_storage` untouched.
+  Only accepted consent emits `marketing_page_view` on approved marketing
+  routes; existing `page_view` events remain separate GTM signals.
+
 ## Website contract
 
 - Before GTM loads, Google ad_storage, ad_user_data and ad_personalization
