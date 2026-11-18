@@ -166,8 +166,8 @@
   line-height: 1.4;
 }
 
-.product-offer-page .po-links {
-  margin-top: 1rem;
+.product-offer-page .po-purchase .po-links {
+  margin-top: 0;
 }
 
 .product-offer-page .po-links .rv-sparkles {
