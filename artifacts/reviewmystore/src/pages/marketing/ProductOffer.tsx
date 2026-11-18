@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ProductOffer as Catalog } from "@workspace/api-client-react";
+import { BrandIcon } from "@/components/brand-logo";
 import {
   ArrowUpRight,
   Check,
@@ -397,7 +398,7 @@ export default function ProductOffer() {
 
         <section className="po-shell po-promo" aria-label="Grow your business with 5-STAR.AI">
           <div className="po-promo-content">
-            <div className="po-promo-mark" aria-hidden="true"><Star className="h-6 w-6" fill="currentColor" /></div>
+            <div className="po-promo-mark" aria-hidden="true"><BrandIcon className="h-6 w-6 object-contain" alt="" /></div>
             <div>
               <h2>Grow your business<br />with 5-STAR.AI</h2>
               <p>Get more reviews, build trust and attract more customers.</p>
