@@ -273,18 +273,9 @@ describe("public customer review page", () => {
     expect(screen.getByRole("link", { name: "Website" })).toHaveAttribute("href", "https://example.com/");
     expect(screen.getByRole("link", { name: "Instagram" })).toHaveAttribute("href", mocks.business.instagramUrl);
     expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute("href", mocks.business.facebookUrl);
-    expect(screen.getByRole("link", { name: "5-Star.AI on Facebook" })).toHaveAttribute(
-      "href",
-      "https://www.facebook.com/p/5-StarAI-61594646582019/",
-    );
-    expect(screen.getByRole("link", { name: "5-Star.AI on Instagram" })).toHaveAttribute(
-      "href",
-      "https://www.instagram.com/5star_ai/",
-    );
-    expect(screen.getByRole("link", { name: "5-Star.AI on WhatsApp" })).toHaveAttribute(
-      "href",
-      "https://wa.me/918260958168",
-    );
+    expect(screen.queryByRole("link", { name: "5-Star.AI on Facebook" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "5-Star.AI on Instagram" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "5-Star.AI on WhatsApp" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "Call" }));
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/track-action"), expect.objectContaining({
       body: JSON.stringify({ action: "CALL_CLICK" }),

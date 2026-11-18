@@ -44,7 +44,6 @@ import { getReviewPageStrings } from "@/lib/reviewPageTranslations";
 import { LanguageSelector } from "@/components/customer-review/LanguageSelector";
 import { PrivateFeedbackModal } from "@/components/customer-review/PrivateFeedbackModal";
 import { BRAND_LOGO_DARK } from "@/components/brand-logo";
-import { BrandSocialLinks } from "@/components/brand-social-links";
 import { takeReviewTrackingToken } from "@/lib/public-review-tracking";
 import { AiSparkle } from "@/components/customer-review/AiSparkle";
 import "@/components/customer-review/customer-review.css";
@@ -830,7 +829,7 @@ export default function CustomerReview() {
           )}
         </section>
         <div className="rv-waves" aria-hidden="true"><i /><i /><i /><i /></div>
-        <footer className="relative z-[1] flex flex-col items-center justify-center gap-4 border-t border-white/10 px-4 py-5 text-xs text-white/60">
+        <footer className="relative z-[1] flex items-center justify-center border-t border-white/10 px-4 py-5 text-xs text-white/60">
           <a
             href={landingPageHref}
             aria-label="Visit 5-Star.AI"
@@ -839,7 +838,6 @@ export default function CustomerReview() {
             <span>Powered by</span>
             <img src={BRAND_LOGO_DARK} alt="5-STAR.AI" className="h-6 w-auto max-w-[8rem] object-contain opacity-90" />
           </a>
-          <BrandSocialLinks tone="dark" className="justify-center" />
         </footer>
       </main>
     </div>
