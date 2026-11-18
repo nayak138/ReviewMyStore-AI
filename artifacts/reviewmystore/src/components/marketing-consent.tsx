@@ -132,17 +132,13 @@ export function MarketingConsent() {
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-2xl text-sm leading-relaxed">
-          <h2 className="text-base font-semibold">Your marketing cookie choice</h2>
-          <p className="mt-1 text-slate-300">
-            With your permission, we use Meta cookies to measure visits and improve
-            our advertising. Rejecting will not affect reviews or purchases.
-            You can change your choice in the footer.
-          </p>
+          <h2 className="text-base font-semibold">Cookie Choice</h2>
+          <p className="mt-1 text-slate-300">With your permission, we use cookies to improve our experience. Your choice will not affect your reviews or purchases. You can change your choice in the footer.</p>
           {storageError && <p role="status" className="mt-1 text-amber-200">Your browser could not save this choice. It applies only to this visit.</p>}
         </div>
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={() => save("denied")} className="min-h-11 rounded-lg border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Reject</button>
-          <button type="button" onClick={() => save("granted")} className="min-h-11 rounded-lg border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Accept marketing cookies</button>
+          <button type="button" onClick={() => save("denied")} className="min-h-11 rounded-lg border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Maybe Later</button>
+          <button type="button" onClick={() => save("granted")} className="min-h-11 rounded-lg border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Accept Cookies</button>
         </div>
       </div>
     </section>
