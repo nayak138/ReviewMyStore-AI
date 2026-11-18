@@ -243,7 +243,7 @@ export default function ProductOffer() {
   const nativeOffer = catalog?.affordabilityOffer;
   const selectedProduct = products.find(p => p.id === productId) ?? products[0];
   const checkoutReady = !!catalog && catalog.checkoutEnabled && catalog.mode !== "UNAVAILABLE";
-  const buyLabel = loadFailed ? "Checkout unavailable" : !islandMounted || !catalog ? "Loading secure checkout…" : "Buy now";
+  const buyLabel = loadFailed ? "Checkout unavailable" : !islandMounted || !catalog ? "Loading secure checkout…" : "Buy Now";
   const chooseProduct = (nextProductId: ProductId) => {
     if (nextProductId === productId) return;
     setProductId(nextProductId);
@@ -403,7 +403,7 @@ export default function ProductOffer() {
               <p>Get more reviews, build trust and attract more customers.</p>
             </div>
             <button type="button" onClick={openCheckout} disabled={!checkoutReady} data-testid="button-banner-buy">
-              Buy now <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              Buy Now <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
           <div className="po-promo-waves" aria-hidden="true" />

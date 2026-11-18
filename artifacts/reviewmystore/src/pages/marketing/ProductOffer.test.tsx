@@ -54,14 +54,14 @@ describe("product-offer funnel analytics", () => {
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     const banner = await screen.findByTestId("banner-razorpay-offer");
-    expect(banner).toHaveTextContent("Extra ₹200 OFF at Checkout");
+    expect(banner).toHaveTextContent("Flat ₹200 OFF at Checkout");
     expect(screen.queryByText(/Subject to Razorpay’s offer validity/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
-    expect(banner).toHaveTextContent("Extra ₹200 OFF at Checkout");
+    expect(banner).toHaveTextContent("Flat ₹200 OFF at Checkout");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("₹1,999");
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Shipping");
@@ -72,7 +72,7 @@ describe("product-offer funnel analytics", () => {
     mockState.nativeOffer = true;
     render(<ProductOffer />);
     await screen.findByTestId("banner-test-mode");
-    expect(await screen.findByTestId("banner-razorpay-offer")).toHaveTextContent("Extra ₹200 OFF at Checkout");
+    expect(await screen.findByTestId("banner-razorpay-offer")).toHaveTextContent("Flat ₹200 OFF at Checkout");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
   });
 
@@ -106,7 +106,7 @@ describe("product-offer funnel analytics", () => {
     expect(screen.queryByText("QR Code PDF ₹999")).not.toBeInTheDocument();
   });
 
-  it("puts gallery, quick links, product choices, and Buy now in the requested order", async () => {
+  it("puts gallery, quick links, product choices, and Buy Now in the requested order", async () => {
     render(<ProductOffer />);
 
     const orderedBlocks = [
@@ -134,7 +134,8 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("link-whatsapp-support")).toHaveTextContent("WhatsApp Support");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveClass("text-lg", "font-extrabold");
-    await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy now"));
+    await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy Now"));
+    expect(screen.getByTestId("button-banner-buy")).toHaveTextContent("Buy Now");
     expect(screen.getByTestId("button-buy-now")).toHaveClass("bg-success", "text-success-foreground");
   });
 
