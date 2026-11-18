@@ -168,6 +168,53 @@ function buildBlogPostingJsonLd(post: BlogPost, siteUrl: string): string {
   return `    <script type="application/ld+json">\n${serializeJsonLd(schema)}\n    </script>\n`;
 }
 
+function buildSiteJsonLd(siteUrl: string): string {
+  const siteRoot = `${siteUrl}/`;
+  const organizationId = `${siteUrl}/#organization`;
+  const websiteId = `${siteUrl}/#website`;
+  const applicationId = `${siteUrl}/#webapplication`;
+  const schema = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": organizationId,
+        name: "ODICHAT AI LAB PVT LTD",
+        legalName: "ODICHAT AI LAB PVT LTD",
+        url: siteRoot,
+        brand: {
+          "@type": "Brand",
+          name: "5-Star.AI",
+        },
+        logo: {
+          "@type": "ImageObject",
+          url: `${siteUrl}/brand/light-logo.png`,
+        },
+      },
+      {
+        "@type": "WebSite",
+        "@id": websiteId,
+        url: siteRoot,
+        name: "5-Star.AI",
+        publisher: { "@id": organizationId },
+      },
+      {
+        "@type": "WebApplication",
+        "@id": applicationId,
+        name: "5-Star.AI",
+        url: siteRoot,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        description:
+          "QR campaign links, customer-controlled AI-assisted Google review drafts, private feedback, and review reply drafts.",
+        publisher: { "@id": organizationId },
+        isPartOf: { "@id": websiteId },
+      },
+    ],
+  };
+  return `    <script type="application/ld+json" data-site-schema>\n${serializeJsonLd(schema)}\n    </script>\n`;
+}
+
 /**
  * Rewrites the HTML shell's title/description/OG/Twitter tags for a specific
  * marketing route and adds canonical + og:url, so crawlers and social bots
@@ -195,6 +242,7 @@ function injectRouteMeta(
   let out = html
     .replace(/\s*<link rel="canonical"[^>]*>/g, "")
     .replace(/\s*<meta property="og:url"[^>]*>/g, "")
+    .replace(/\s*<script type="application\/ld\+json" data-site-schema>[\s\S]*?<\/script>/g, "")
     .replace(/\s*<script type="application\/ld\+json" data-route-schema>[\s\S]*?<\/script>/g, "")
     .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
     .replace(
@@ -224,7 +272,7 @@ function injectRouteMeta(
   const articleJsonLd = blogPost
     ? buildBlogPostingJsonLd(blogPost, siteUrl).replace('type="application/ld+json"', 'type="application/ld+json" data-route-schema')
     : "";
-  const extra = `    <meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n${articleJsonLd}  </head>`;
+  const extra = `    <meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n${buildSiteJsonLd(siteUrl)}${articleJsonLd}  </head>`;
   out = out.replace("</head>", extra);
   return out;
 }

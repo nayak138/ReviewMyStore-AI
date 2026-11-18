@@ -24,6 +24,19 @@ async function htmlFiles(directory) {
 const files = await htmlFiles(root);
 assert(files.length >= 6, "Build must emit all public marketing routes");
 
+const sitemapXml = await readFile(path.join(root, "sitemap.xml"), "utf8");
+assert(sitemapXml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), "Sitemap must be XML");
+assert(sitemapXml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), "Sitemap must use the standard sitemap namespace");
+const sitemapDocument = new JSDOM(sitemapXml, { contentType: "application/xml" }).window.document;
+assert.equal(sitemapDocument.querySelectorAll("parsererror").length, 0, "Sitemap must parse as XML");
+const sitemapUrls = Array.from(sitemapDocument.querySelectorAll("url > loc"), (loc) => loc.textContent);
+assert(sitemapUrls.every(Boolean), "Every sitemap URL must have a location");
+assert.equal(new Set(sitemapUrls).size, sitemapUrls.length, "Sitemap URLs must be unique");
+
+const robotsTxt = await readFile(path.join(root, "robots.txt"), "utf8");
+assert(!/<\/?[a-z][^>]*>/i.test(robotsTxt), "robots.txt must be plain text, not HTML");
+assert.match(robotsTxt, /^User-agent: \*\nAllow: \/\n\nSitemap: https:\/\/[^/\s]+\/sitemap\.xml\n$/, "robots.txt must allow crawling and point to the canonical sitemap");
+
 const homepageHtml = await readFile(path.join(root, "index.html"), "utf8");
 const homepage = new JSDOM(homepageHtml).window.document;
 const entryScripts = homepage.querySelectorAll('script[type="module"][src]');
@@ -74,6 +87,8 @@ console.log(
 );
 
 const titles = new Set();
+const descriptions = new Set();
+const prerenderedCanonicalUrls = [];
 const sections = ["top", "product-preview", "demo-generator", "how-it-works", "features", "pricing", "trial-request", "faq", "resources"];
 
 for (const file of files) {
@@ -85,25 +100,55 @@ for (const file of files) {
   assert.equal(content.querySelectorAll("h1").length, 1, `${route}: exactly one H1`);
   assert(!titles.has(document.title), `${route}: unique title`);
   titles.add(document.title);
-  assert(document.querySelector('meta[name="description"]')?.content.length > 40, `${route}: description`);
+  const description = document.querySelector('meta[name="description"]')?.content ?? "";
+  assert(description.length > 40, `${route}: description`);
+  assert(!descriptions.has(description), `${route}: unique description`);
+  descriptions.add(description);
   for (const name of ["og:title", "og:description", "og:url", "og:image"]) {
     assert.equal(document.querySelectorAll(`meta[property="${name}"]`).length, 1, `${route}: single ${name}`);
+  }
+  for (const name of ["twitter:card", "twitter:title", "twitter:description", "twitter:image", "twitter:image:alt"]) {
+    assert.equal(document.querySelectorAll(`meta[name="${name}"]`).length, 1, `${route}: single ${name}`);
   }
   assert.equal(document.querySelectorAll('link[rel="canonical"]').length, 1, `${route}: single canonical`);
   const canonical = new URL(document.querySelector('link[rel="canonical"]').href);
   assert.equal(canonical.pathname, route, `${route}: canonical path`);
+  assert.equal(canonical.search, "", `${route}: canonical must not include query parameters`);
+  assert.equal(canonical.hash, "", `${route}: canonical must not include fragments`);
   assert(!canonical.hostname.endsWith(".replit.dev"), "Never publish development canonical URLs");
   assert.equal(document.querySelector('meta[property="og:url"]').content, canonical.href);
+  assert.equal(document.querySelector('meta[property="og:title"]').content, document.title, `${route}: Open Graph title matches title`);
+  assert.equal(document.querySelector('meta[property="og:description"]').content, description, `${route}: Open Graph description matches`);
+  assert.equal(document.querySelector('meta[name="twitter:title"]').content, document.title, `${route}: Twitter title matches`);
+  assert.equal(document.querySelector('meta[name="twitter:description"]').content, description, `${route}: Twitter description matches`);
+  assert.equal(document.querySelector('meta[name="twitter:image"]').content, document.querySelector('meta[property="og:image"]').content, `${route}: Twitter image matches Open Graph`);
+  assert.equal(document.querySelector('meta[name="twitter:image:alt"]').content, document.querySelector('meta[property="og:image:alt"]').content, `${route}: Twitter image alt matches Open Graph`);
+  prerenderedCanonicalUrls.push(canonical.href);
   assert(content.querySelector('a[href="/terms"]'), `${route}: legal navigation`);
   assert(content.querySelector('a[href="https://docs.5-star.ai/"]'), `${route}: public docs`);
-  const schemas = Array.from(document.querySelectorAll('script[type="application/ld+json"]'), (script) => JSON.parse(script.textContent));
+  const schemaDocuments = Array.from(document.querySelectorAll('script[type="application/ld+json"]'), (script) => JSON.parse(script.textContent));
+  const schemas = schemaDocuments.flatMap((schema) => schema["@graph"] ?? [schema]);
   for (const schema of schemas) {
     assert(!schema.aggregateRating && !schema.review, `${route}: no fabricated reputation schema`);
-    if (schema["@type"] === "SoftwareApplication") assert(!schema.offers, "Custom quote service must not advertise a free public price");
+    if (schema["@type"] === "WebApplication") assert(!schema.offers, "Custom quote service must not advertise a free public price");
   }
+  const organization = schemas.find((schema) => schema["@type"] === "Organization");
+  const website = schemas.find((schema) => schema["@type"] === "WebSite");
+  const application = schemas.find((schema) => schema["@type"] === "WebApplication");
+  assert(organization, `${route}: Organization structured data`);
+  assert.equal(organization.name, "ODICHAT AI LAB PVT LTD", `${route}: verified legal organization name`);
+  assert.equal(organization.url, `${canonical.origin}/`, `${route}: organization uses canonical origin`);
+  assert(website, `${route}: WebSite structured data`);
+  assert.equal(website.url, `${canonical.origin}/`, `${route}: WebSite uses canonical origin`);
+  assert.equal(website.publisher?.["@id"], organization["@id"], `${route}: WebSite publisher references Organization`);
+  assert(application, `${route}: WebApplication structured data`);
+  assert.equal(application.url, `${canonical.origin}/`, `${route}: WebApplication uses canonical origin`);
+  assert.equal(application.publisher?.["@id"], organization["@id"], `${route}: WebApplication publisher references Organization`);
+  assert.equal(application.isPartOf?.["@id"], website["@id"], `${route}: WebApplication references WebSite`);
   if (route.startsWith("/blog/")) {
     assert.equal(schemas.filter((schema) => schema["@type"] === "BlogPosting").length, 1);
   }
+  assert.equal(content.querySelector("h1")?.textContent.trim().length > 5, true, `${route}: meaningful H1`);
   if (route === "/") {
     assert.equal(document.title, "5-Star.AI — Reviews and Replies powered by Google");
     assert(content.querySelector("h1").textContent.includes("Reviews and Replies."), "Homepage hero headline");
@@ -140,4 +185,9 @@ for (const file of files) {
     assert.equal(rootNode.innerHTML, expected, `${route}: fallback guard at ${pathname}`);
   }
 }
-console.log(`Verified ${files.length} prerendered marketing routes: body, headings, metadata, canonical, schema, navigation, ordered homepage and fallback guard.`);
+assert.deepEqual(
+  sitemapUrls.slice().sort(),
+  prerenderedCanonicalUrls.slice().sort(),
+  "Sitemap must contain exactly the canonical prerendered marketing routes",
+);
+console.log(`Verified ${files.length} prerendered marketing routes, unique titles/descriptions, social metadata, structured data, canonical sitemap, robots.txt, navigation, and fallback guards.`);

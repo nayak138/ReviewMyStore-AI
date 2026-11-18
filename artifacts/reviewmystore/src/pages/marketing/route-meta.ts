@@ -19,7 +19,7 @@ export const DEFAULT_META: RouteMeta = {
 export const ABOUT_META: RouteMeta = {
   title: "About Us — 5-Star.AI",
   description:
-    "5-Star.AI helps local businesses turn happy customers into 5-star Google reviews — without the awkward asking. Learn about our mission and values.",
+    "Learn how 5-Star.AI uses QR links and editable AI-assisted drafts to help customers share honest Google reviews while keeping control over every word.",
 };
 
 export const CONTACT_META: RouteMeta = {

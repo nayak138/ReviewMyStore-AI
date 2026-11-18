@@ -24,14 +24,50 @@
     <meta name="twitter:image:alt" content="5-Star.AI homepage hero: Reviews and Replies powered by Google, with an illustrative editable customer review workflow." />
     <link rel="icon" type="image/png" href="%BASE_URL%brand/favicon.png?v=primary" />
     <link rel="apple-touch-icon" href="%BASE_URL%brand/favicon.png?v=primary" />
-    <script type="application/ld+json">
+    <script type="application/ld+json" data-site-schema>
     {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "5-Star.AI",
-      "applicationCategory": "BusinessApplication",
-      "operatingSystem": "Web",
-      "description": "QR codes, customer-controlled AI-assisted drafts, Google review management and reply drafts. Request a call to discuss your business needs."
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://5-star.ai/#organization",
+          "name": "ODICHAT AI LAB PVT LTD",
+          "legalName": "ODICHAT AI LAB PVT LTD",
+          "url": "https://5-star.ai/",
+          "brand": {
+            "@type": "Brand",
+            "name": "5-Star.AI"
+          },
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://5-star.ai/brand/light-logo.png"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://5-star.ai/#website",
+          "url": "https://5-star.ai/",
+          "name": "5-Star.AI",
+          "publisher": {
+            "@id": "https://5-star.ai/#organization"
+          }
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://5-star.ai/#webapplication",
+          "name": "5-Star.AI",
+          "url": "https://5-star.ai/",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Web",
+          "description": "QR campaign links, customer-controlled AI-assisted Google review drafts, private feedback, and review reply drafts.",
+          "publisher": {
+            "@id": "https://5-star.ai/#organization"
+          },
+          "isPartOf": {
+            "@id": "https://5-star.ai/#website"
+          }
+        }
+      ]
     }
     </script>
   </head>
