@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchVerifiedMetaPurchase } from "./meta-purchase";
 
 const validPurchase = (overrides: Record<string, unknown> = {}) => ({
@@ -59,15 +59,17 @@ describe("verified Meta Purchase data-layer event", () => {
     expect(events).toHaveLength(0);
   });
 
-  it("deduplicates repeated callbacks and refreshes by stable order ID", () => {
+  it("deduplicates repeated callbacks and a full module reload by stable order ID", async () => {
     const first = eventLayer();
     const purchase = validPurchase({ id: "order-deduplicated" });
     expect(dispatchVerifiedMetaPurchase(purchase, localStorage, first.layer)).toBe(true);
     expect(dispatchVerifiedMetaPurchase(purchase, localStorage, first.layer)).toBe(false);
 
-    // A new page has a new data layer but shares the durable browser marker.
+    // A full refresh resets module memory and dataLayer but retains browser storage.
+    vi.resetModules();
+    const { dispatchVerifiedMetaPurchase: dispatchAfterRefresh } = await import("./meta-purchase");
     const afterRefresh = eventLayer();
-    expect(dispatchVerifiedMetaPurchase(purchase, localStorage, afterRefresh.layer)).toBe(false);
+    expect(dispatchAfterRefresh(purchase, localStorage, afterRefresh.layer)).toBe(false);
     expect(afterRefresh.events).toHaveLength(0);
     expect(first.events).toHaveLength(1);
   });
