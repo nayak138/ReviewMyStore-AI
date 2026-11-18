@@ -14,6 +14,7 @@ import {
 } from "react";
 import { ThemeProvider } from "@/components/theme-provider";
 import { BrandIcon } from "@/components/brand-logo";
+import { MarketingPageViewTracker } from "@/components/marketing-pageview-tracker";
 import type { TrialDialogPlacement } from "@/components/book-demo-dialog";
 import { usePageMeta } from "./pages/marketing/use-page-meta";
 
@@ -202,12 +203,17 @@ function isPublicRoute(pathname: string): boolean {
 function AppShell() {
   const [location] = useLocation();
 
-  return isPublicRoute(location) ? (
-    <PublicAppRouter />
-  ) : (
-    <Suspense fallback={<PageLoader />}>
-      <AuthenticatedApp />
-    </Suspense>
+  return (
+    <>
+      <MarketingPageViewTracker />
+      {isPublicRoute(location) ? (
+        <PublicAppRouter />
+      ) : (
+        <Suspense fallback={<PageLoader />}>
+          <AuthenticatedApp />
+        </Suspense>
+      )}
+    </>
   );
 }
 
