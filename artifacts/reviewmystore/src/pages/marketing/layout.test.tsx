@@ -25,13 +25,29 @@ afterEach(() => {
 });
 
 describe("MarketingLayout footer", () => {
+  it("shows the official Facebook, Instagram, and WhatsApp destinations", () => {
+    render(<MarketingLayout><div /></MarketingLayout>);
+    const expected = [
+      ["5-Star.AI on Facebook", "https://www.facebook.com/p/5-StarAI-61594646582019/"],
+      ["5-Star.AI on Instagram", "https://www.instagram.com/5star_ai/"],
+      ["5-Star.AI on WhatsApp", "https://wa.me/918260958168"],
+    ] as const;
+
+    for (const [label, href] of expected) {
+      const link = screen.getByRole("link", { name: label });
+      expect(link).toHaveAttribute("href", href);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+  });
+
   it("links to the public Docs page in a safe new tab", () => {
     render(<MarketingLayout><div /></MarketingLayout>);
     const docsLink = screen.getByRole("link", { name: "Docs" });
     expect(docsLink).toHaveAttribute("href", docsUrl);
     expect(docsLink).toHaveAttribute("target", "_blank");
     expect(docsLink).toHaveAttribute("rel", "noopener noreferrer");
-    ["Blog", "Privacy", "Terms", "Contact", "About 5-Star.AI"].forEach((name) =>
+    ["Blog", "Privacy", "Terms", "Contact", "About 5-STAR.AI"].forEach((name) =>
       expect(screen.getByRole("link", { name })).toBeInTheDocument(),
     );
     expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute(

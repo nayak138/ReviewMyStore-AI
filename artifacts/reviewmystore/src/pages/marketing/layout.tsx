@@ -4,6 +4,7 @@ import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BookDemoDialog } from "@/components/book-demo-dialog-lazy";
 import { BrandLogo } from "@/components/brand-logo";
+import { BrandSocialLinks } from "@/components/brand-social-links";
 import { focusSection, scrollToSection } from "./scroll";
 import "./landing.css";
 
@@ -172,6 +173,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
                 <button type="button" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-foreground underline decoration-primary/50 underline-offset-4 transition-colors hover:text-primary">Request a Call <ArrowUpRight className="h-4 w-4" /></button>
               </BookDemoDialog>
               </BookDemoDialog>
+              <BrandSocialLinks className="mt-5" tone={dark ? "dark" : "default"} />
             </div>
             <FooterColumn title="Explore" links={[
               { label: "Product", href: "/#features", anchor: "features" },

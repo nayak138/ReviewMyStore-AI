@@ -2,6 +2,7 @@ import { type FC, type ReactNode } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { Link } from "wouter";
 import { BRAND_LOGO_DARK } from "@/components/brand-logo";
+import { BrandSocialLinks } from "@/components/brand-social-links";
 import { BrandIcon } from "./brand";
 import type { PolicyContent } from "./types";
 
@@ -133,6 +134,7 @@ export const Footer: FC<{
           <div className="pt-2 text-xs text-slate-400">
             Personalized setup · Talk with our team
           </div>
+          <BrandSocialLinks tone="dark" className="pt-2" />
         </div>
         <FooterLinks
           title="Product"
