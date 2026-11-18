@@ -95,6 +95,21 @@ for (const file of files) {
   const html = await readFile(file, "utf8");
   const route = `/${path.relative(root, path.dirname(file)).split(path.sep).join("/")}`;
   const document = new JSDOM(html).window.document;
+  const gtmBootstrapScripts = Array.from(document.scripts).filter((script) =>
+    script.textContent.includes("https://www.googletagmanager.com/gtm.js?id="),
+  );
+  assert.equal(gtmBootstrapScripts.length, 1, `${route}: exactly one GTM bootstrap`);
+  assert(gtmBootstrapScripts[0].textContent.includes('"GTM-M25V6PXR"'), `${route}: expected GTM container ID`);
+  const gtmFallbacks = Array.from(document.querySelectorAll("noscript iframe")).filter((iframe) =>
+    iframe.getAttribute("src")?.startsWith("https://www.googletagmanager.com/ns.html?id="),
+  );
+  assert.equal(gtmFallbacks.length, 1, `${route}: exactly one GTM noscript fallback`);
+  assert.equal(
+    gtmFallbacks[0].getAttribute("src"),
+    "https://www.googletagmanager.com/ns.html?id=GTM-M25V6PXR",
+    `${route}: expected GTM fallback container ID`,
+  );
+  assert(!/googletagmanager\.com\/gtag\/js|google-analytics\.com|gtag\s*\(\s*["']config|connect\.facebook\.net\/[^"' ]*fbevents|facebook\.com\/tr/i.test(html), `${route}: no separate Google Analytics or Meta Pixel installation`);
   const content = document.querySelector("#root");
   assert(content?.textContent.trim().length > 300, `${route}: meaningful body before hydration`);
   assert.equal(content.querySelectorAll("h1").length, 1, `${route}: exactly one H1`);

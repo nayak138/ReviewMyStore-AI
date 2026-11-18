@@ -324,6 +324,14 @@ export async function getAdminPortal() {
   };
 }
 
+const adminProductEventTypes = [
+  "QR_SCAN",
+  "GOOGLE_REDIRECT",
+  "REVIEW_GENERATED",
+  "CALL_CLICK",
+  "CONTACT_SAVED",
+] as const;
+
 export async function getAdminProductAnalytics(businessId?: string) {
   const [workspace] = await db
     .select({ organizationId: platformBusinessWorkspaceTable.organizationId })

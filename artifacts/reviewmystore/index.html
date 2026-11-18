@@ -24,6 +24,20 @@
     <meta name="twitter:image:alt" content="5-Star.AI homepage hero: Reviews and Replies powered by Google, with an illustrative editable customer review workflow." />
     <link rel="icon" type="image/png" href="%BASE_URL%brand/favicon.png?v=primary" />
     <link rel="apple-touch-icon" href="%BASE_URL%brand/favicon.png?v=primary" />
+    <!-- Google Tag Manager -->
+    <script>
+      (function (w, d, s, l, i) {
+        w[l] = w[l] || [];
+        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+        var f = d.getElementsByTagName(s)[0],
+          j = d.createElement(s),
+          dl = l !== "dataLayer" ? "&l=" + l : "";
+        j.async = true;
+        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+        f.parentNode.insertBefore(j, f);
+      })(window, document, "script", "dataLayer", "GTM-M25V6PXR");
+    </script>
+    <!-- End Google Tag Manager -->
     <script type="application/ld+json" data-site-schema>
     {
       "@context": "https://schema.org",
@@ -72,6 +86,10 @@
     </script>
   </head>
   <body>
+    <!-- Google Tag Manager (noscript) -->
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-M25V6PXR"
+    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    <!-- End Google Tag Manager (noscript) -->
     <div id="root"></div>
     <script type="module" src="%BASE_URL%src/main.tsx"></script>
   </body>

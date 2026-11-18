@@ -240,8 +240,10 @@ test("Super Admin sees product analytics and private feedback separately by busi
     summary: Record<string, number | string>;
     recentFeedback: { message: string; status: string; contact?: string }[];
   };
-  assert.ok(firstAnalytics.businesses.some(item => item.id === businessId));
-  assert.ok(firstAnalytics.businesses.some(item => item.id === secondBusinessId));
+  assert.deepEqual(
+    firstAnalytics.businesses.map(item => item.id).sort(),
+    [businessId, secondBusinessId].sort(),
+  );
   assert.equal(firstAnalytics.selectedBusinessId, businessId);
   assert.equal(firstAnalytics.summary.estimatedQrScans, 2);
   assert.equal(firstAnalytics.summary.googleClickThroughs, 1);
