@@ -1,22 +1,16 @@
 ---
-name: Marketing consent policy
-description: User-approved boundary for marketing tracking and consent UI
+name: Marketing tracking policy
+description: Current project boundary for GTM-based marketing tracking
 ---
 
-Marketing tracking must remain opt-in and GTM must remain the sole Meta Pixel integration. The user approved adding a consent banner after confirming that no consent mechanism existed. Keep the banner on main marketing pages, not customer review or dashboard pages.
+The owner approved removing the custom marketing consent banner, persisted choice, app consent signals/defaults, and footer preference controls. Keep GTM-M25V6PXR as the only Meta integration. Do not add direct Pixel code or change GTM tags, triggers, consent settings, or event mappings without separate owner approval.
 
-**Why:** the user explicitly prohibited bypassing consent or adding a second Pixel directly to React, and approved a visible consent banner as the necessary UI exception.
+**Why:** the owner chose to remove the visitor-facing consent choice, while GTM is configured separately from the website and can change independently.
 
-**How to apply:** coordinate application consent signals with GTM configuration. Never hardcode granted consent to make diagnostics pass, and never claim successful tracking without observing a real tracking request.
+**How to apply:** verify the current published tag setup before removing or changing any remaining app tracking signal. Preserve exactly one direct-load PageView and one per approved SPA route change where the published setup requires them. Do not claim that Meta tracking occurred from GTM configuration or script loading alone; distinguish script loading from an actual event request.
 
 For cookie inventories, separate app-created cookies and storage from hosting-layer cookies and from tags that merely exist in GTM. Replit's serving infrastructure sets the `GAESA` cookie for request routing; the app cannot read or change it. A configured GTM tag does not prove that it fired or set cookies.
 
-**Why:** GTM configuration can change independently, and consent events do not prove a vendor request occurred.
+**Why:** GTM configuration can change independently, and a tag's presence does not prove a vendor request occurred.
 
-**How to apply:** describe runtime observations as a dated snapshot, qualify untested payment or vendor flows, and verify requests before stating that a third party tracked a visitor.
-
-On 2026-11-18, the published Meta template tag with `Consent Granted=false` still loaded `fbevents.js` before a visitor chose, while `fbq.getState().pixels` stayed empty and no `/tr` request occurred. A revoke setting is not a guarantee that the vendor script will not load.
-
-**Why:** a fresh, no-choice browser session observed the script request despite denied consent.
-
-**How to apply:** gate the Meta tag's firing trigger on explicit granted consent; check the script request and the Pixel event request separately.
+**How to apply:** describe runtime observations as a dated snapshot, qualify untested payment or vendor flows, and verify event requests before stating that a third party tracked a visitor.

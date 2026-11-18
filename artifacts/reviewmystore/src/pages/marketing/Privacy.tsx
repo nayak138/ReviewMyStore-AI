@@ -126,53 +126,26 @@ const sections = [
     body: (
       <>
         <p>
-          We use browser storage for site functions. The marketing choice is saved as{" "}
-          <code className="mx-1 rounded bg-secondary px-1.5 py-0.5 text-sm">5star-marketing-consent-v1</code>
-          {" "}in your browser's local storage, not as a cookie. We treat the choice as valid for
-          180 days, then ask you again. The site also uses
-          temporary session storage for tasks such as carrying QR attribution, review-session,
+          Some site flows use temporary session storage to carry QR attribution, review-session,
           checkout, selected-business, and invitation details between pages in the same browser
-          tab. These values support the requested site flow; they are not used by the app code as
-          advertising cookies. In the signed-in dashboard, a
+          tab. The signed-in dashboard may also use a{" "}
           <code className="mx-1 rounded bg-secondary px-1.5 py-0.5 text-sm">sidebar_state</code>
-          cookie may remember whether the sidebar is open for up to seven days.
+          cookie for up to seven days to remember whether the sidebar is open.
         </p>
         <p>
           Our hosting layer sets a first-party{" "}
           <code className="mx-1 rounded bg-secondary px-1.5 py-0.5 text-sm">GAESA</code>
           {" "}cookie to route requests to the correct hosted app instance. It contains an opaque
-          routing identifier, is controlled by the hosting infrastructure, and is not readable or
-          changeable by our application. The site also loads Google Tag Manager to manage tags and
-          requests Google Fonts to display its typefaces. The application does not directly install
-          Google Analytics or Meta Pixel code. Tags in Google Tag Manager can be changed separately
-          from the website, so the vendors and cookies they may use depend on that configuration.
+          routing identifier and is controlled by the hosting infrastructure, not by the
+          application. The site loads Google Tag Manager and Google Fonts. The application does not
+          directly install Google Analytics or Meta Pixel code. Google Tag Manager is configured
+          separately from the website and may change independently; which third-party tags run, what
+          information they collect, and whether they use cookies or similar technologies depends on
+          its current configuration.
         </p>
         <p>
-          If you continue to payment, the site can load Razorpay's checkout script. We have not
-          verified whether it sets cookies or other browser
-          storage, so this policy does not claim that they do.
-        </p>
-        <p>
-          The marketing banner asks for permission before sending marketing-consent signals.
-          Until you accept, the site's advertising storage, advertising user-data, and advertising
-          personalization consent signals are denied. After acceptance, the site sends marketing
-          page-view events only on approved public marketing pages; it does not replay visits from
-          before your choice. Rejecting, or later changing your choice to reject, sends denied
-          signals. This control does not set or update Google's{" "}
-          <code className="mx-1 rounded bg-secondary px-1.5 py-0.5 text-sm">analytics_storage</code>
-          {" "}consent state.
-          Use <strong className="text-foreground">Cookie preferences</strong> in the footer to
-          reopen the banner and accept or reject marketing cookies. Your choice expires after 180
-          days. If your browser cannot save it, the choice applies only for that visit.
-        </p>
-        <p>
-          In a manual check of the public Privacy page on November 18, 2026, we observed the
-          Google Tag Manager and Google Fonts requests, but no request to Meta or another
-          analytics vendor and no vendor cookie before or after accepting. A review of the
-          published tag configuration had also found a Meta tag whose consent setting prevented it
-          from sending events. We therefore cannot confirm that Meta cookies or Meta measurement
-          are currently active. Google Tag Manager can run other tags if its configuration changes;
-          this check is a snapshot, not a guarantee about future tags.
+          Product-offer checkout may load Razorpay's checkout script. We have not verified whether
+          it sets cookies or other browser storage, so this policy makes no claim about that.
         </p>
       </>
     ),
@@ -256,7 +229,7 @@ export default function Privacy() {
       badge="Legal"
       title="Privacy Policy"
       intro="How 5-STAR.AI collects, uses, and protects your information."
-      lastUpdated="November 18, 2026"
+      lastUpdated="November 19, 2026"
       sections={sections}
       metaTitle={PRIVACY_META.title}
       metaDescription={PRIVACY_META.description}

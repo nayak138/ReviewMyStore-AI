@@ -40,7 +40,7 @@ function createTrackedLocation(path: string) {
   return { location, navigate, back, forward };
 }
 
-describe("marketing Meta PageView route tracking", () => {
+describe("GTM marketing PageView route tracking", () => {
   let previousDataLayer: unknown;
 
   afterEach(() => {

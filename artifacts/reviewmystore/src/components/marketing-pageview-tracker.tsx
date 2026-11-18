@@ -26,10 +26,10 @@ export function isApprovedMarketingPath(location: string): boolean {
 }
 
 function pushMarketingPageView(): void {
-  const pixelWindow = window as Window & {
+  const gtmWindow = window as Window & {
     dataLayer?: Array<Record<string, unknown>>;
   };
-  const dataLayer = (pixelWindow.dataLayer ??= []);
+  const dataLayer = (gtmWindow.dataLayer ??= []);
   const destination = new URL(window.location.href);
 
   dataLayer.push({
@@ -42,7 +42,7 @@ function pushMarketingPageView(): void {
 
 /**
  * GTM handles the initial document PageView on DOM Ready. This tracker sends
- * the existing `page_view` event only for subsequent Wouter route changes.
+ * one `page_view` event for each subsequent approved Wouter route change.
  */
 export function MarketingPageViewTracker() {
   const [location] = useLocation();
