@@ -1,6 +1,6 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MarketingLayout } from "./layout";
 
 const docsUrl = "https://docs.5-star.ai/";
@@ -92,10 +92,19 @@ describe("Mobile menu", () => {
     expect(window.location.hash).toBe("#pricing");
   });
 
+  it("routes the Product header link to the product offer on desktop and mobile", () => {
+    render(<MarketingLayout><div /></MarketingLayout>);
+    expect(screen.getByTestId("link-nav-product")).toHaveAttribute("href", "/product-offer");
+
+    fireEvent.click(screen.getByTestId("button-mobile-menu"));
+    const mobileNavigation = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
+    expect(mobileNavigation.getByRole("link", { name: "Product" })).toHaveAttribute("href", "/product-offer");
+  });
+
   it("uses instant scrolling when reduced motion is preferred", () => {
     window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
-    render(<MarketingLayout><section id="features" /></MarketingLayout>);
-    fireEvent.click(screen.getByTestId("link-nav-product"));
+    render(<MarketingLayout><section id="how-it-works" /></MarketingLayout>);
+    fireEvent.click(screen.getByTestId("link-nav-how-it-works"));
     expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "auto" }));
   });
 });

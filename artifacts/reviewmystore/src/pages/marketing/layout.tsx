@@ -9,7 +9,7 @@ import { focusSection, scrollToSection } from "./scroll";
 import "./landing.css";
 
 export const NAV_LINKS: { label: string; id?: string; href?: string }[] = [
-  { label: "Product", id: "features" },
+  { label: "Product", href: "/product-offer" },
   { label: "How It Works", id: "how-it-works" },
   { label: "For Agencies", id: "agencies" },
   { label: "Pricing", id: "pricing" },
