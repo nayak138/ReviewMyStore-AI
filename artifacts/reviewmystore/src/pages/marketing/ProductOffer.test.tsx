@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ProductOffer from "./ProductOffer";
@@ -87,7 +87,10 @@ describe("product-offer funnel analytics", () => {
     expect(mockState.trackEvent).toHaveBeenCalledWith("qr_checkout_opened", {
       product_id: "NFC_STANDEE",
     });
-    await screen.findByRole("dialog");
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(screen.getByTestId("dialog-checkout")).toBeInTheDocument();
   });
 
   it("shows the separately configured test offer without leaving test mode", async () => {

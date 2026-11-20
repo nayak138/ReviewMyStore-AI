@@ -8,8 +8,8 @@ const BASE = import.meta.env.BASE_URL;
 export const BRAND_ICON = `${BASE}brand/favicon.png`;
 export const BRAND_LOGO_LIGHT = `${BASE}brand/dark-logo.png`;
 export const BRAND_LOGO_DARK = `${BASE}brand/light-logo.png`;
-const PRODUCT_OFFER_ICON = `${BASE}brand/product-offer-app-mark.webp`;
-const PRODUCT_OFFER_DARK_SURFACE_LOGO = `${BASE}brand/product-offer-logo-on-dark.webp`;
+const PRODUCT_OFFER_ICON = `${BASE}brand/product-offer-app-mark-48.webp`;
+const PRODUCT_OFFER_DARK_SURFACE_LOGO = `${BASE}brand/product-offer-logo-on-dark-384.webp`;
 
 /** Primary 5-STAR.AI horizontal lockup. */
 export function BrandLogo({
@@ -26,8 +26,8 @@ export function BrandLogo({
       <img
         src={PRODUCT_OFFER_DARK_SURFACE_LOGO}
         alt={alt}
-        width={800}
-        height={200}
+        width={384}
+        height={96}
         className={cn("object-contain", className)}
       />
     );
@@ -55,8 +55,8 @@ export function BrandIcon({
     <img
       src={compact ? PRODUCT_OFFER_ICON : BRAND_ICON}
       alt={alt}
-      width={compact ? 96 : 256}
-      height={compact ? 96 : 256}
+      width={compact ? 48 : 256}
+      height={compact ? 48 : 256}
       className={className}
     />
   );

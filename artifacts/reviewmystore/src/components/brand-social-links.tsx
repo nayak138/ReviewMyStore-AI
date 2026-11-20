@@ -58,7 +58,7 @@ export function BrandSocialLinks({
             <Facebook className="h-4 w-4" aria-hidden="true" />
           ) : (
             <img
-              src={`${import.meta.env.BASE_URL}social/${key}-64.webp`}
+              src={`${import.meta.env.BASE_URL}social/${key}-32.webp`}
               alt=""
               aria-hidden="true"
               width={16}
