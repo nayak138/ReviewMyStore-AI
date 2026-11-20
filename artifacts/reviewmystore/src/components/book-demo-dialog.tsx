@@ -1,3 +1,4 @@
+import "@/styles/app-fonts.css";
 import {
   useEffect,
   useLayoutEffect,

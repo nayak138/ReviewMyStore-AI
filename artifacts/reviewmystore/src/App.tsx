@@ -21,6 +21,7 @@ import { usePageMeta } from "./pages/marketing/use-page-meta";
 // Keep public routes separate so a review visitor doesn't download marketing
 // content or the protected dashboard before the review page can render.
 const AuthenticatedApp = lazy(() => import("./auth/AuthenticatedApp"));
+const AppFontStyles = lazy(() => import("./styles/app-fonts"));
 const About = lazy(() => import("./pages/marketing/About"));
 const ContactUs = lazy(() => import("./pages/marketing/ContactUs"));
 const Blog = lazy(() => import("./pages/marketing/Blog"));
@@ -206,6 +207,11 @@ function AppShell() {
   return (
     <>
       <MarketingPageViewTracker />
+      {location.split("?")[0].replace(/\/+$/, "") !== "" && (
+        <Suspense fallback={null}>
+          <AppFontStyles />
+        </Suspense>
+      )}
       {isPublicRoute(location) ? (
         <PublicAppRouter />
       ) : (
