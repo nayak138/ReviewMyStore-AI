@@ -109,8 +109,7 @@ export function isSpaRoute(pathname) {
     || /^\/admin\/(?:leads|portal|businesses|product-orders)$/.test(pathname)
     || /^\/(?:sign-in|sign-up)(?:\/.*)?$/.test(pathname)
     || /^\/(?:agency|team)\/join\/[^/]+$/.test(pathname)
-    || pathname === "/team/accept"
-    || /^\/r\/[^/]+$/.test(pathname);
+    || pathname === "/team/accept";
 }
 
 function reviewRoute(pathname) {
@@ -118,7 +117,7 @@ function reviewRoute(pathname) {
   return match ? { businessSlug: match[1], campaignSlug: match[2] } : null;
 }
 
-async function serveReview(req, res, pathname, directory, origin, fetchReview) {
+async function serveReview(req, res, pathname, directory, origin, fetchReview, cacheControl = "public, max-age=60, s-maxage=300") {
   const params = reviewRoute(pathname);
   if (!params || !origin) return false;
   const endpoint = new URL(
@@ -147,7 +146,7 @@ async function serveReview(req, res, pathname, directory, origin, fetchReview) {
   const page = payload?.data ?? payload;
   const shell = await readFile(path.join(directory, "index.html"), "utf8");
   const html = buildReviewHtml(shell, page, pathname, origin);
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60, s-maxage=300" });
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": cacheControl });
   res.end(req.method === "HEAD" ? undefined : html);
   return true;
 }
@@ -163,6 +162,30 @@ export function createWebServer({
     const url = new URL(req.url || "/", "http://localhost");
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD" }).end();
+      return;
+    }
+    // Render business-specific source HTML while preserving the browser's
+    // existing POST scan flow. GET/HEAD lookup must never count as a QR scan.
+    const shortLink = url.pathname.match(/^\/r\/([^/]+)\/?$/);
+    if (shortLink) {
+      let status = 503;
+      try {
+        if (!origin) throw new Error("Missing public origin");
+        const code = decodeURIComponent(shortLink[1]);
+        const endpoint = new URL(`/api/v1/public/redirect/${encodeURIComponent(code)}/destination`, `${origin}/`);
+        const response = await fetchReview(endpoint, { headers: { accept: "application/json" } });
+        if (response.status === 404) {
+          status = 404;
+        } else if (response.ok) {
+          const { targetPath } = await response.json();
+          if (typeof targetPath !== "string" || !reviewRoute(targetPath)) throw new Error("Invalid destination");
+          if (await serveReview(req, res, targetPath, directory, origin, fetchReview, "no-store")) return;
+        }
+      } catch {
+        // Provider failures must not become successful homepage responses.
+      }
+      res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(req.method === "HEAD" ? undefined : buildNotFoundHtml());
       return;
     }
     if (await serveReview(req, res, url.pathname, directory, origin, fetchReview)) return;

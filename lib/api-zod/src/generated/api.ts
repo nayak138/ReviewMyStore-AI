@@ -4104,6 +4104,19 @@ export const DownloadCampaignQrResponse = zod.unknown()
 
 
 /**
+ * Read-only public lookup for server-rendered short-link previews. Does not log QR_SCAN events or issue customer tracking tokens. HEAD has the same status and headers without a response body.
+ * @summary Look up a live QR destination without recording a scan
+ */
+export const LookupRedirectParams = zod.object({
+  "code": zod.coerce.string()
+})
+
+export const LookupRedirectResponse = zod.object({
+  "targetPath": zod.string()
+})
+
+
+/**
  * Unauthenticated. Called by the /r/{code} frontend route. Logs a QR_SCAN event (device/browser/OS parsed from the User-Agent, geo from proxy headers when available) and returns the relative review page path to redirect to.
  * @summary Resolve a QR short code to its review page URL, logging a scan event
  */

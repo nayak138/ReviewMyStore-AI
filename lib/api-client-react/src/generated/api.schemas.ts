@@ -2676,3 +2676,7 @@ status?: PrivateFeedbackStatus;
 limit?: number;
 };
 
+export type LookupRedirect200 = {
+  targetPath: string;
+};
+

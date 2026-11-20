@@ -156,7 +156,7 @@ test("production server only falls back for known app routes", async (t) => {
     assert.equal(await head.text(), "");
   });
 
-  await t.test("known app, auth, invitation, legacy, and short-link routes keep SPA fallback", async () => {
+  await t.test("known app, auth, invitation, and legacy routes keep SPA fallback", async () => {
     for (const route of [
       "/home-legacy", "/post-sign-in", "/dashboard", "/onboarding", "/businesses",
       "/campaigns", "/qr-codes", "/reviews", "/feedback", "/social-media",
@@ -164,7 +164,7 @@ test("production server only falls back for known app routes", async (t) => {
       "/admin/leads", "/admin/portal", "/admin/businesses", "/admin/product-orders",
       "/sign-in", "/sign-in/sso-callback", "/sign-up", "/sign-up/verify-email-address",
       "/agency/join/token", "/team/join/token", "/team/accept?__clerk_ticket=test",
-      "/r/code", "/dashboard/",
+      "/dashboard/",
     ]) {
       const response = await fetch(`${base}${route}`);
       assert.equal(response.status, 200, route);
@@ -205,6 +205,55 @@ test("production server only falls back for known app routes", async (t) => {
     assert.equal(response.status, 500);
     assert.doesNotMatch(await response.text(), /<title>Page \//);
   });
+});
+
+test("short links serve business previews and canonical review URLs without scan POSTs", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "short-link-server-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(path.join(directory, "index.html"), shell);
+  const requests = [];
+  const base = await startServer(t, {
+    directory,
+    origin: "https://canonical.example",
+    fetchReview: async (endpoint, options) => {
+      requests.push({ path: endpoint.pathname, method: options.method || "GET" });
+      if (endpoint.pathname.endsWith("/destination")) {
+        if (/\/(?:missing|inactive)\//.test(endpoint.pathname)) return new Response(null, { status: 404 });
+        if (endpoint.pathname.includes("/offline/")) throw new Error("network failure");
+        if (endpoint.pathname.includes("/error/")) return new Response(null, { status: 500 });
+        if (endpoint.pathname.includes("/bad-target/")) return Response.json({ targetPath: "https://other.example" });
+        return Response.json({ targetPath: "/review/real-business/main" });
+      }
+      return Response.json({ business: { name: "Real Business" }, campaign: { name: "Main" } });
+    },
+  });
+  for (const userAgent of ["facebookexternalhit/1.1", "GPTBot", "Mozilla/5.0"]) {
+    const response = await fetch(`${base}/r/live/?utm_source=qr`, { headers: { "user-agent": userAgent } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const html = await response.text();
+    assert.match(html, /<title>Real Business — Main \| 5-Star.AI<\/title>/);
+    assert.match(html, /property="og:title" content="Real Business/);
+    assert.match(html, /name="twitter:title" content="Real Business/);
+    assert.match(html, /rel="canonical" href="https:\/\/canonical.example\/review\/real-business\/main"/);
+    assert.match(html, /<h1>Real Business<\/h1>/);
+    assert.doesNotMatch(html, /Generic title|Generic description/);
+  }
+  const head = await fetch(`${base}/r/live`, { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), "");
+  for (const method of ["GET", "HEAD"]) {
+    for (const [code, status] of [["missing", 404], ["inactive", 404], ["offline", 503], ["error", 503], ["bad-target", 503]]) {
+      const response = await fetch(`${base}/r/${code}`, { method });
+      assert.equal(response.status, status, `${method} ${code}`);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      if (method === "HEAD") assert.equal(await response.text(), "");
+      else assert.match(await response.text(), /noindex, nofollow/);
+    }
+  }
+  assert.ok(requests.every(({ method, path }) => method === "GET" && !path.endsWith("/resolve")));
+  const missingOrigin = await startServer(t, { directory, origin: null });
+  assert.equal((await fetch(`${missingOrigin}/r/live`)).status, 503);
 });
 
 test("production build serves every generated marketing route and rejects unknown URLs", async (t) => {

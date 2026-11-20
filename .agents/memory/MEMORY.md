@@ -15,6 +15,7 @@
 - [Replit proxy overwrites X-Forwarded-For](replit-proxy-xff.md) — use `trust proxy` + `req.ip` for per-IP controls; XFF is proxy-authenticated and unspoofable here.
 - [Public checkout order limits](public-checkout-order-limits.md) — allow repeat product orders from the same IP; retain the aggregate abuse ceiling.
 - [Marketing SEO prerender](marketing-seo-prerender.md) — per-route meta must be baked into HTML (vite prerender plugin); client-only meta hooks fail completion review.
+- [Short-link preview analytics](short-link-preview-analytics.md) — crawler previews must not count as customer scans; business-specific HTML preserves the browser scan flow.
 - [Marketing route code splitting](marketing-route-code-splitting.md) — prerender the same app/router tree with streaming so lazy route Suspense boundaries hydrate without mismatch.
 - [Marketing tracking policy](marketing-consent-policy.md) — the custom consent UI is removed by owner approval; GTM remains the sole Meta integration.
 - [Tailwind v4: transform-none doesn't reset translate](tailwind-v4-translate-vs-transform-none.md) — `translate-x-*` uses the standalone `translate` property; cancel with `md:translate-x-0`, never `md:transform-none`.

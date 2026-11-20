@@ -132,6 +132,7 @@ export * from './listPrivateFeedbackResult';
 export * from './listProductOrdersParams';
 export * from './listSocialMediaCommentsParams';
 export * from './listSocialMediaPostsParams';
+export * from './lookupRedirect200';
 export * from './managedBusinessAccess';
 export * from './managedBusinessCreateInput';
 export * from './managedBusinessDetail';

@@ -12,6 +12,7 @@ import {
   organizationsTable,
   pool,
   redirectLinksTable,
+  scanEventsTable,
 } from "@workspace/db";
 
 /**
@@ -204,6 +205,20 @@ test("a suspended organization's QR redirect returns the generic unavailable res
       active: true,
     });
 
+    // Social/AI preview GETs and HEADs must not create either kind of write.
+    for (const method of ["GET", "HEAD", "GET"]) {
+      const response = await fetch(`${base}/public/redirect/${code}/destination`, { method });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      if (method === "HEAD") assert.equal(await response.text(), "");
+      else assert.deepEqual(await response.json(), {
+        targetPath: `/review/${businessSlug}/${campaignSlug}`,
+      });
+    }
+    assert.equal((await db.select().from(scanEventsTable).where(eq(scanEventsTable.campaignId, campaign.id))).length, 0);
+    assert.equal((await db.select().from(googleRedirectTrackingTokensTable).where(eq(googleRedirectTrackingTokensTable.campaignId, campaign.id))).length, 0);
+    assert.equal((await fetch(`${base}/public/redirect/missing-${runId}/destination`)).status, 404);
+
     const liveResponse = await postResolve(code, "198.51.100.21");
     assert.equal(liveResponse.status, 200);
     const resolved = (await liveResponse.json()) as {
@@ -252,6 +267,15 @@ test("a suspended organization's QR redirect returns the generic unavailable res
       code: "NOT_FOUND",
       message: "This link is no longer active.",
     });
+    for (const method of ["GET", "HEAD"]) {
+      assert.equal((await fetch(`${base}/public/redirect/${code}/destination`, { method })).status, 404);
+    }
+    await db.update(organizationsTable).set({ status: "ACTIVE" }).where(eq(organizationsTable.id, organizationId));
+    await db.update(redirectLinksTable).set({ active: false }).where(eq(redirectLinksTable.code, code));
+    assert.equal((await fetch(`${base}/public/redirect/${code}/destination`)).status, 404);
+    await db.update(redirectLinksTable).set({ active: true }).where(eq(redirectLinksTable.code, code));
+    await db.update(campaignsTable).set({ archivedAt: new Date() }).where(eq(campaignsTable.id, campaign.id));
+    assert.equal((await fetch(`${base}/public/redirect/${code}/destination`)).status, 404);
   } finally {
     if (organizationId) {
       await db

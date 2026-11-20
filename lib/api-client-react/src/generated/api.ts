@@ -92,6 +92,7 @@ import type {
   ListProductOrdersParams,
   ListSocialMediaCommentsParams,
   ListSocialMediaPostsParams,
+  LookupRedirect200,
   ManagedBusinessAccess,
   ManagedBusinessCreateInput,
   ManagedBusinessDetail,
@@ -8399,6 +8400,84 @@ export function useDownloadCampaignQr<TData = Awaited<ReturnType<typeof download
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getDownloadCampaignQrQueryOptions(id,format,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getLookupRedirectUrl = (code: string,) => {
+
+
+
+
+  return `/api/v1/public/redirect/${code}/destination`
+}
+
+/**
+ * Read-only public lookup for server-rendered short-link previews. Does not log QR_SCAN events or issue customer tracking tokens. HEAD has the same status and headers without a response body.
+ * @summary Look up a live QR destination without recording a scan
+ */
+export const lookupRedirect = async (code: string, options?: Parameters<typeof customFetch>[1]): Promise<LookupRedirect200> => {
+
+  return customFetch<LookupRedirect200>(getLookupRedirectUrl(code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getLookupRedirectQueryKey = (code: string,) => {
+    return [
+    `/api/v1/public/redirect/${code}/destination`
+    ] as const;
+    }
+
+
+export const getLookupRedirectQueryOptions = <TData = Awaited<ReturnType<typeof lookupRedirect>>, TError = ErrorType<ErrorResponse>>(code: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof lookupRedirect>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLookupRedirectQueryKey(code);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof lookupRedirect>>> = ({ signal }) => lookupRedirect(code, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: code !== null && code !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof lookupRedirect>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type LookupRedirectQueryResult = NonNullable<Awaited<ReturnType<typeof lookupRedirect>>>
+export type LookupRedirectQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Look up a live QR destination without recording a scan
+ */
+
+export function useLookupRedirect<TData = Awaited<ReturnType<typeof lookupRedirect>>, TError = ErrorType<ErrorResponse>>(
+ code: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof lookupRedirect>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getLookupRedirectQueryOptions(code,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

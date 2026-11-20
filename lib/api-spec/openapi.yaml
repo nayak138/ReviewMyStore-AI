@@ -3122,6 +3122,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /v1/public/redirect/{code}/destination:
+    get:
+      operationId: lookupRedirect
+      tags: [redirect]
+      summary: Look up a live QR destination without recording a scan
+      description: >
+        Read-only public lookup for server-rendered short-link previews.
+        Does not log QR_SCAN events or issue customer tracking tokens.
+        HEAD has the same status and headers without a response body.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Current live destination
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [targetPath]
+                properties:
+                  targetPath:
+                    type: string
+        "404":
+          description: Unknown or inactive destination
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /v1/public/redirect/{code}/resolve:
     post:
       operationId: resolveRedirect

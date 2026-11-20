@@ -10,6 +10,9 @@ export default defineConfig({
   description:
     "Practical guides for agencies and store teams using 5-Star.AI.",
   cleanUrls: true,
+  sitemap: {
+    hostname: docsOrigin,
+  },
   lastUpdated: true,
   vite: {
     build: {

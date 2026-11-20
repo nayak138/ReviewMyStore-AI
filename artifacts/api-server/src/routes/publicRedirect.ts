@@ -2,10 +2,12 @@ import { Router, type IRouter, type Request } from "express";
 import {
   ResolveRedirectBody,
   ResolveRedirectResponse,
+  LookupRedirectResponse,
 } from "@workspace/api-zod";
 import {
   RedirectNotFoundError,
   resolveRedirect,
+  lookupRedirect,
 } from "../services/redirectService";
 import { requestMeta } from "../services/scanEventService";
 import { rateLimit } from "../middlewares/rateLimit";
@@ -24,6 +26,25 @@ const scanRateLimit = rateLimit({
   category: "public-redirect:resolve",
   windowMs: 60 * 1000,
   max: 20,
+});
+
+/** Preview lookups (including Express's implicit HEAD) never record a scan
+ * or mint a tracking token. Do not cache mutable link status/destinations. */
+router.get("/public/redirect/:code/destination", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.json(LookupRedirectResponse.parse(await lookupRedirect(param(req, "code"))));
+  } catch (err) {
+    if (err instanceof RedirectNotFoundError) {
+      res.status(404).json({
+        success: false,
+        code: "NOT_FOUND",
+        message: "This link is no longer active.",
+      });
+      return;
+    }
+    throw err;
+  }
 });
 
 /** Unauthenticated: backs the public /r/{code} short links printed on QR
