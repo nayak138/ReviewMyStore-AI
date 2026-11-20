@@ -7,10 +7,9 @@ import { BrandIcon, GoogleLogoSvg } from "./brand";
 
 type ActionProps = {
   onRequestTrial: (placement: TrialDialogPlacement) => void;
-  onOpenResources?: () => void;
 };
 
-export const Header: FC<ActionProps> = ({ onRequestTrial, onOpenResources }) => {
+export const Header: FC<ActionProps> = ({ onRequestTrial }) => {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -22,17 +21,13 @@ export const Header: FC<ActionProps> = ({ onRequestTrial, onOpenResources }) => 
     document.body.style.overflow = open ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [open]);
-  const nav = [["Product", "/product-offer"], ["How It Works", "#how-it-works"], ["For Agencies", "#for-agencies"], ["Pricing", "#pricing"], ["Resources", "#resources"]] as const;
-  const go = (href: string) => {
-    if (href === "#resources" && onOpenResources) onOpenResources();
-    setOpen(false);
-  };
+  const nav = [["Product", "/product-offer"], ["How It Works", "#how-it-works"], ["For Agencies", "#for-agencies"], ["Pricing", "#pricing"], ["Resources", "/resources"]] as const;
   return (
     <header className={`sticky top-0 z-40 border-b transition-all duration-200 ${scrolled ? "bg-[#070A13]/90 backdrop-blur-md border-[#1E293B]/70 shadow-lg shadow-black/20" : "bg-[#070A13]/60 backdrop-blur-sm border-[#162035]/40"}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"><div className="flex items-center justify-between h-[72px]">
         <a href="#top" aria-label="5-Star.AI Home" data-testid="link-brand-home"><img src={BRAND_LOGO_DARK} alt="5-Star.AI" className="h-8 w-auto shrink-0 object-contain" data-testid="img-marketing-brand-header" /></a>
         <nav aria-label="Main Navigation" className="hidden md:flex items-center gap-7 text-sm font-medium text-[#C8D1E0]">
-          {nav.map(([label, href]) => <a key={label} href={href} onClick={() => go(href)} data-testid={`link-nav-${label.toLowerCase().replaceAll(" ", "-")}`} className="hover:text-white transition-colors py-1 text-[14px] tracking-tight">{label}</a>)}
+          {nav.map(([label, href]) => <a key={label} href={href} onClick={() => setOpen(false)} data-testid={`link-nav-${label.toLowerCase().replaceAll(" ", "-")}`} className="hover:text-white transition-colors py-1 text-[14px] tracking-tight">{label}</a>)}
         </nav>
         <div className="flex items-center gap-3">
           <button onClick={() => onRequestTrial("header_desktop")} data-testid="button-header-request-trial" className="hidden sm:inline-flex items-center gap-2 px-[18px] py-2 text-xs font-semibold text-white bg-[#1A73E8] hover:bg-[#1557B0] rounded-lg shadow-md shadow-blue-900/30 whitespace-nowrap"><span>Request a Call</span><ArrowRight className="w-3.5 h-3.5" /></button>
@@ -40,7 +35,7 @@ export const Header: FC<ActionProps> = ({ onRequestTrial, onOpenResources }) => 
         </div>
       </div></div>
       {open && typeof document !== "undefined" && createPortal(<div className="md:hidden fixed inset-x-0 top-[72px] bottom-0 bg-[#070A13] backdrop-blur-xl border-t border-[#1E293B] z-[60] flex flex-col justify-between p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Mobile Navigation Menu">
-        <div><div className="text-xs uppercase tracking-wider text-slate-500 font-semibold px-2 mb-4">Navigation</div><div className="flex flex-col space-y-2">{nav.map(([label, href]) => <a key={label} href={href} onClick={() => go(href)} data-testid={`link-mobile-${label.toLowerCase().replaceAll(" ", "-")}`} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-200 hover:text-white hover:bg-[#11182A]">{label}</a>)}</div></div>
+        <div><div className="text-xs uppercase tracking-wider text-slate-500 font-semibold px-2 mb-4">Navigation</div><div className="flex flex-col space-y-2">{nav.map(([label, href]) => <a key={label} href={href} onClick={() => setOpen(false)} data-testid={`link-mobile-${label.toLowerCase().replaceAll(" ", "-")}`} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-200 hover:text-white hover:bg-[#11182A]">{label}</a>)}</div></div>
         <div className="pt-6 border-t border-[#1E293B] space-y-3 pb-8"><button onClick={() => { setOpen(false); onRequestTrial("header_mobile"); }} data-testid="button-mobile-request-trial" className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1A73E8] hover:bg-[#1557B0] rounded-xl"><span>Request a Call</span><ArrowRight className="w-4 h-4" /></button><p className="text-xs text-center text-slate-400">Our team will discuss setup with you</p></div>
       </div>, document.body)}
     </header>

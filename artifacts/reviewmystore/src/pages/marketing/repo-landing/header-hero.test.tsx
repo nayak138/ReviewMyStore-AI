@@ -36,14 +36,14 @@ describe("homepage header navigation", () => {
     expect(screen.queryByRole("dialog", { name: "Mobile Navigation Menu" })).toBeNull();
   });
 
-  it("opens Resources and closes the mobile menu", () => {
-    const onOpenResources = vi.fn();
-    render(<Header onRequestTrial={vi.fn()} onOpenResources={onOpenResources} />);
+  it("links to the full Resources page and closes the mobile menu", () => {
+    render(<Header onRequestTrial={vi.fn()} />);
+    expect(screen.getByTestId("link-nav-resources")).toHaveAttribute("href", "/resources");
 
     fireEvent.click(screen.getByTestId("button-mobile-menu"));
+    expect(screen.getByTestId("link-mobile-resources")).toHaveAttribute("href", "/resources");
     fireEvent.click(screen.getByTestId("link-mobile-resources"));
 
-    expect(onOpenResources).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog", { name: "Mobile Navigation Menu" })).toBeNull();
   });
 });

@@ -98,90 +98,130 @@ export function buildNotFoundHtml() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Review link not found | 5-Star.AI</title></head><body><main><h1>Review link not found</h1><p>This business or campaign is unavailable. Please ask the business for an updated link.</p></main></body></html>`;
 }
 
+export function buildPageNotFoundHtml() {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, follow"><title>Page not found | 5-Star.AI</title></head><body><main><h1>Page not found</h1><p>This page does not exist or may have moved.</p><nav aria-label="Find a page"><ul><li><a href="/">5-Star.AI home</a></li><li><a href="/resources">Resources and guides</a></li><li><a href="/blog">Google reviews and local SEO blog</a></li><li><a href="/product-offer">Buy a Google Review QR</a></li></ul></nav></main></body></html>`;
+}
+
+// Keep these aligned with AuthenticatedApp's routes. Unknown public paths must
+// never inherit the homepage's successful status, canonical, or index directive.
+export function isSpaRoute(pathname) {
+  return /^\/(?:home-legacy|post-sign-in|dashboard|onboarding|businesses|campaigns|qr-codes|reviews|feedback|social-media|business-analytics|insights|insigts|settings)$/.test(pathname)
+    || /^\/admin\/(?:leads|portal|businesses|product-orders)$/.test(pathname)
+    || /^\/(?:sign-in|sign-up)(?:\/.*)?$/.test(pathname)
+    || /^\/(?:agency|team)\/join\/[^/]+$/.test(pathname)
+    || pathname === "/team/accept"
+    || /^\/r\/[^/]+$/.test(pathname);
+}
+
 function reviewRoute(pathname) {
   const match = pathname.match(/^\/review\/([^/]+)\/([^/]+)\/?$/);
   return match ? { businessSlug: match[1], campaignSlug: match[2] } : null;
 }
 
-async function serveReview(req, res, pathname) {
+async function serveReview(req, res, pathname, directory, origin, fetchReview) {
   const params = reviewRoute(pathname);
-  if (!params || !canonicalOrigin) return false;
+  if (!params || !origin) return false;
   const endpoint = new URL(
     `/api/v1/public/review/${encodeURIComponent(params.businessSlug)}/${encodeURIComponent(params.campaignSlug)}`,
-    `${canonicalOrigin}/`,
+    `${origin}/`,
   );
   let response;
   try {
-    response = await fetch(endpoint, { headers: { accept: "application/json" } });
+    response = await fetchReview(endpoint, { headers: { accept: "application/json" } });
   } catch {
     res.writeHead(503, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    res.end(buildNotFoundHtml());
+    res.end(req.method === "HEAD" ? undefined : buildNotFoundHtml());
     return true;
   }
   if (response.status === 404) {
     res.writeHead(404, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    res.end(buildNotFoundHtml());
+    res.end(req.method === "HEAD" ? undefined : buildNotFoundHtml());
     return true;
   }
   if (!response.ok) {
     res.writeHead(503, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    res.end(buildNotFoundHtml());
+    res.end(req.method === "HEAD" ? undefined : buildNotFoundHtml());
     return true;
   }
   const payload = await response.json();
   const page = payload?.data ?? payload;
-  const shell = await readFile(path.join(publicDir, "index.html"), "utf8");
-  const html = buildReviewHtml(shell, page, pathname, canonicalOrigin);
+  const shell = await readFile(path.join(directory, "index.html"), "utf8");
+  const html = buildReviewHtml(shell, page, pathname, origin);
   res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60, s-maxage=300" });
-  res.end(html);
+  res.end(req.method === "HEAD" ? undefined : html);
   return true;
 }
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url || "/", "http://localhost");
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    res.writeHead(405, { allow: "GET, HEAD" }).end();
-    return;
-  }
-  if (await serveReview(req, res, url.pathname)) return;
-  if (url.pathname.startsWith("/review/")) {
-    res.writeHead(404, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    res.end(buildNotFoundHtml());
-    return;
-  }
-
-  let relative;
-  try {
-    relative = decodeURIComponent(url.pathname).replace(/^\/+/, "");
-  } catch {
-    res.writeHead(400).end("Bad request");
-    return;
-  }
-  const candidate = path.resolve(publicDir, relative || "index.html");
-  if (!candidate.startsWith(`${publicDir}${path.sep}`) && candidate !== path.join(publicDir, "index.html")) {
-    res.writeHead(400).end("Bad request");
-    return;
-  }
-  let filePath = candidate;
-  try {
-    if ((await stat(filePath)).isDirectory()) filePath = path.join(filePath, "index.html");
-    const content = await readFile(filePath);
-    res.writeHead(200, { "content-type": mimeTypes[path.extname(filePath)] || "application/octet-stream" });
-    res.end(req.method === "HEAD" ? undefined : content);
-  } catch {
-    if (path.extname(url.pathname)) {
-      res.writeHead(404).end("Not found");
+export function createWebServer({
+  directory = publicDir,
+  origin = canonicalOrigin,
+  fetchReview = fetch,
+} = {}) {
+  // Load the build's authoritative public route inventory once, on demand.
+  let marketingRoutes;
+  async function handleRequest(req, res) {
+    const url = new URL(req.url || "/", "http://localhost");
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { allow: "GET, HEAD" }).end();
       return;
     }
-    const shell = await readFile(path.join(publicDir, "index.html"));
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(req.method === "HEAD" ? undefined : shell);
+    if (await serveReview(req, res, url.pathname, directory, origin, fetchReview)) return;
+    if (url.pathname.startsWith("/review/")) {
+      res.writeHead(404, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(req.method === "HEAD" ? undefined : buildNotFoundHtml());
+      return;
+    }
+
+    let relative;
+    try {
+      relative = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    } catch {
+      res.writeHead(400).end("Bad request");
+      return;
+    }
+    const candidate = path.resolve(directory, relative || "index.html");
+    if (!candidate.startsWith(`${directory}${path.sep}`) && candidate !== path.join(directory, "index.html")) {
+      res.writeHead(400).end("Bad request");
+      return;
+    }
+    marketingRoutes ??= readFile(path.join(directory, "marketing-routes.json"), "utf8")
+      .then((json) => new Set(JSON.parse(json)));
+    const route = `/${relative}`.replace(/\/+$/, "") || "/";
+    const isMarketingRoute = (await marketingRoutes).has(route);
+    const spaFallback = isSpaRoute(route);
+    let filePath = isMarketingRoute
+      ? path.join(directory, relative, "index.html")
+      : spaFallback ? path.join(directory, "index.html") : candidate;
+    try {
+      if ((await stat(filePath)).isDirectory()) filePath = path.join(filePath, "index.html");
+      const content = await readFile(filePath);
+      res.writeHead(200, { "content-type": mimeTypes[path.extname(filePath)] || "application/octet-stream" });
+      res.end(req.method === "HEAD" ? undefined : content);
+    } catch {
+      // A missing known page is a broken build, not permission to serve a
+      // different page with status 200.
+      const status = isMarketingRoute || spaFallback ? 500 : 404;
+      res.writeHead(status, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex",
+      });
+      res.end(req.method === "HEAD" ? undefined : status === 404
+        ? buildPageNotFoundHtml()
+        : "Page temporarily unavailable");
+    }
   }
-});
+  return createServer((req, res) => {
+    handleRequest(req, res).catch(() => {
+      res.writeHead(500, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+      res.end(req.method === "HEAD" ? undefined : "Page temporarily unavailable");
+    });
+  });
+}
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (process.env.NODE_ENV === "production" && !canonicalOrigin) {
     throw new Error("PUBLIC_APP_ORIGIN is required for dynamic review metadata.");
   }
-  server.listen(port, "0.0.0.0", () => console.log(`ReviewMyStore web server listening on ${port}`));
+  createWebServer().listen(port, "0.0.0.0", () => console.log(`ReviewMyStore web server listening on ${port}`));
 }

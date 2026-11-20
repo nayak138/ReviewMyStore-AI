@@ -102,6 +102,9 @@ export const PolicyModal: FC<{
         </div>
         <div className="p-6 sm:p-8 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
           {policyContent[type]}
+          <Link href={type === "about" ? "/about" : "/resources"} className="inline-block text-blue-400 underline">
+            {type === "about" ? "Read more about 5-Star.AI" : "Explore all resources and guides"}
+          </Link>
         </div>
         <div className="p-4 border-t border-[#1E293B] bg-[#090E1B] flex justify-end">
           <button
@@ -118,9 +121,8 @@ export const PolicyModal: FC<{
 };
 
 export const Footer: FC<{
-  onOpenModal: (type: Exclude<PolicyContent, null>) => void;
   onRequestTrial: () => void;
-}> = ({ onOpenModal, onRequestTrial }) => (
+}> = ({ onRequestTrial }) => (
   <footer id="resources" className="bg-[#05070E] border-t border-[#162035] text-slate-400 py-16">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-8 pb-12 border-b border-[#162035]">
@@ -139,6 +141,7 @@ export const Footer: FC<{
         <FooterLinks
           title="Product"
           links={[
+            ["Buy a Google Review QR", "/product-offer"],
             ["Customer Experience", "#product-preview"],
             ["AI Review Generator Demo", "#demo-generator"],
             ["How It Works", "#how-it-works"],
@@ -163,22 +166,27 @@ export const Footer: FC<{
           </h4>
           <ul className="space-y-2 text-xs">
             <li>
-              <button
-                onClick={() => onOpenModal("about")}
-                data-testid="button-footer-about"
+              <Link
+                href="/about"
+                data-testid="link-footer-about"
                 className="hover:text-white text-left"
               >
                 About 5-Star.AI
-              </button>
+              </Link>
             </li>
             <li>
-              <button
-                onClick={() => onOpenModal("resources")}
-                data-testid="button-footer-resources"
+              <Link
+                href="/resources"
+                data-testid="link-footer-resources"
                 className="hover:text-white text-left"
               >
                 Best Practices & Resources
-              </button>
+              </Link>
+            </li>
+            <li>
+              <Link href="/blog" data-testid="link-footer-blog" className="hover:text-white">
+                Google Reviews & Local SEO Blog
+              </Link>
             </li>
             <li>
               <a

@@ -39,6 +39,15 @@ assert.match(robotsTxt, /^User-agent: \*\nAllow: \/\n\nSitemap: https:\/\/[^/\s]
 
 const homepageHtml = await readFile(path.join(root, "index.html"), "utf8");
 const homepage = new JSDOM(homepageHtml).window.document;
+for (const route of ["/about", "/resources", "/blog", "/product-offer"]) {
+  assert(homepage.querySelector(`a[href="${route}"]`), `Homepage must link directly to ${route} before JavaScript runs`);
+}
+const marketingRoutes = JSON.parse(await readFile(path.join(root, "marketing-routes.json"), "utf8"));
+assert.deepEqual(
+  marketingRoutes.slice().sort(),
+  sitemapUrls.map((url) => new URL(url).pathname).sort(),
+  "Server route inventory must match the canonical sitemap",
+);
 const entryScripts = homepage.querySelectorAll('script[type="module"][src]');
 assert.equal(entryScripts.length, 1, "Homepage must reference exactly one module entry script");
 

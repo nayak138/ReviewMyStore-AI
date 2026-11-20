@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildNotFoundHtml, buildReviewHtml } from "./server.mjs";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { once } from "node:events";
+import { buildNotFoundHtml, buildReviewHtml, createWebServer } from "./server.mjs";
 
 const shell = `<!doctype html><html><head><title>Generic title</title>
 <meta name="description" content="Generic description">
@@ -85,4 +89,145 @@ test("invalid review links get a noindex 404 page without business sample conten
   assert.match(html, /Review link not found/);
   assert.match(html, /noindex, nofollow/);
   assert.doesNotMatch(html, /Cedar &amp; Stone Kitchen|Mirchi Masala/);
+});
+
+async function startServer(t, options) {
+  const server = createWebServer(options);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+test("production server only falls back for known app routes", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "marketing-server-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const routes = ["/", "/about", "/resources", "/blog", "/blog/real-article", "/product-offer", "/privacy", "/terms", "/contactus"];
+  await writeFile(path.join(directory, "marketing-routes.json"), JSON.stringify(routes));
+  for (const route of routes) {
+    const dir = path.join(directory, route);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, "index.html"), shell.replace("Generic title", `Page ${route}`));
+  }
+  await mkdir(path.join(directory, "assets"));
+  await writeFile(path.join(directory, "assets/app.js"), "window.loaded = true;");
+  const base = await startServer(t, {
+    directory,
+    origin: "https://canonical.example",
+    fetchReview: async (endpoint) => {
+      if (endpoint.pathname.includes("/missing/")) return new Response(null, { status: 404 });
+      if (endpoint.pathname.includes("/unavailable/")) return new Response(null, { status: 503 });
+      return Response.json({ business: { name: "Real Business" }, campaign: { name: "Main" } });
+    },
+  });
+
+  await t.test("all marketing routes keep their own HTML with queries and trailing slashes", async () => {
+    for (const route of routes) {
+      for (const suffix of ["", "?utm_source=test", route === "/" ? "" : "/"]) {
+        const response = await fetch(`${base}${route}${suffix}`);
+        assert.equal(response.status, 200, `${route}${suffix}`);
+        assert.match(await response.text(), new RegExp(`<title>Page ${route}</title>`));
+      }
+    }
+  });
+
+  await t.test("missing blog articles and other public URLs return helpful noindex 404s", async () => {
+    for (const route of [
+      "/blog/not-a-real-article", "/blog/not-a-real-article/?ref=test",
+      "/not-a-real-page", "/about/extra", "/resources/missing", "/blog/real-article/extra",
+      "/admin/not-real", "/businesses/extra", "/team/join", "/r", "/r/code/extra",
+      "/assets/missing.js", "/missing.html",
+    ]) {
+      const response = await fetch(`${base}${route}`);
+      assert.equal(response.status, 404, route);
+      assert.match(response.headers.get("content-type"), /text\/html/);
+      const html = await response.text();
+      assert.match(html, /<h1>Page not found<\/h1>/);
+      assert.match(html, /noindex, follow/);
+      assert.match(html, /href="\/resources"/);
+      assert.match(html, /href="\/blog"/);
+      assert.doesNotMatch(html, /Page \/<\/title>|rel="canonical"|content="index, follow"/);
+    }
+    const head = await fetch(`${base}/blog/missing`, { method: "HEAD" });
+    assert.equal(head.status, 404);
+    assert.equal(await head.text(), "");
+  });
+
+  await t.test("known app, auth, invitation, legacy, and short-link routes keep SPA fallback", async () => {
+    for (const route of [
+      "/home-legacy", "/post-sign-in", "/dashboard", "/onboarding", "/businesses",
+      "/campaigns", "/qr-codes", "/reviews", "/feedback", "/social-media",
+      "/business-analytics", "/insights", "/insigts", "/settings",
+      "/admin/leads", "/admin/portal", "/admin/businesses", "/admin/product-orders",
+      "/sign-in", "/sign-in/sso-callback", "/sign-up", "/sign-up/verify-email-address",
+      "/agency/join/token", "/team/join/token", "/team/accept?__clerk_ticket=test",
+      "/r/code", "/dashboard/",
+    ]) {
+      const response = await fetch(`${base}${route}`);
+      assert.equal(response.status, 200, route);
+      assert.match(await response.text(), /<title>Page \/<\/title>/);
+    }
+  });
+
+  await t.test("review handling still returns dynamic metadata, 404, or 503 as appropriate", async () => {
+    const response = await fetch(`${base}/review/real-business/main`);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<h1>Real Business<\/h1>/);
+    for (const [route, status] of [
+      ["/review/missing/main", 404],
+      ["/review/unavailable/main", 503],
+      ["/review/incomplete", 404],
+    ]) {
+      const missing = await fetch(`${base}${route}`);
+      assert.equal(missing.status, status);
+      assert.match(await missing.text(), /Review link not found/);
+    }
+  });
+
+  await t.test("static files, HEAD, malformed URLs, and unsupported methods retain correct responses", async () => {
+    const asset = await fetch(`${base}/assets/app.js`);
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get("content-type"), /javascript/);
+    assert.equal(await asset.text(), "window.loaded = true;");
+    const head = await fetch(`${base}/about`, { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), "");
+    assert.equal((await fetch(`${base}/%ZZ`)).status, 400);
+    assert.equal((await fetch(`${base}/about`, { method: "POST" })).status, 405);
+  });
+
+  await t.test("missing prerendered content fails explicitly instead of serving the homepage", async () => {
+    await rm(path.join(directory, "about/index.html"));
+    const response = await fetch(`${base}/about`);
+    assert.equal(response.status, 500);
+    assert.doesNotMatch(await response.text(), /<title>Page \//);
+  });
+});
+
+test("production build serves every generated marketing route and rejects unknown URLs", async (t) => {
+  const directory = path.resolve(import.meta.dirname, "dist/public");
+  // Source-only tests use fixtures above; the build command always emits this
+  // inventory before running this same suite.
+  let inventory;
+  try {
+    inventory = await readFile(path.join(directory, "marketing-routes.json"), "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    t.skip("Run pnpm run build to check generated marketing HTML");
+    return;
+  }
+  const base = await startServer(t, { directory });
+  for (const route of JSON.parse(inventory)) {
+    const response = await fetch(`${base}${route}`);
+    assert.equal(response.status, 200, route);
+    const html = await response.text();
+    assert.match(html, /<h1\b/);
+    assert.match(html, /rel="canonical"/);
+  }
+  for (const route of ["/blog/not-a-real-article", "/not-a-real-page"]) {
+    assert.equal((await fetch(`${base}${route}`)).status, 404, route);
+  }
 });

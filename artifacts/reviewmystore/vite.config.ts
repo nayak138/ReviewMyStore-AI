@@ -383,6 +383,10 @@ async function renderMarketingBodies(): Promise<Record<string, string>> {
 /** Serves SEO discovery files in dev and emits them into the build. */
 function seoFilesPlugin(siteUrl: string): Plugin {
   const files: Record<string, { content: () => string; type: string }> = {
+    "marketing-routes.json": {
+      content: () => JSON.stringify(marketingRoutes()),
+      type: "application/json",
+    },
     "sitemap.xml": {
       content: () => buildSitemap(siteUrl),
       type: "application/xml",
