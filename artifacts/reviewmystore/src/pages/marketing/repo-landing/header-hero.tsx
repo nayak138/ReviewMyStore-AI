@@ -1,5 +1,5 @@
 import { useEffect, useState, type FC } from "react";
-import { createPortal } from "react-dom";
+import { ModalSurface } from "@/components/ui/dialog";
 import { ArrowDown, ArrowRight, CheckCircle2, Menu, ShieldCheck, Sparkles, Star, MessageSquare, X } from "lucide-react";
 import type { TrialDialogPlacement } from "@/components/book-demo-dialog";
 import { BRAND_LOGO_DARK } from "@/components/brand-logo";
@@ -18,9 +18,11 @@ export const Header: FC<ActionProps> = ({ onRequestTrial }) => {
     return () => window.removeEventListener("scroll", listener);
   }, []);
   useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
-  }, [open]);
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const closeOnDesktop = () => { if (desktop.matches) setOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
   const nav = [["Product", "/product-offer"], ["How It Works", "#how-it-works"], ["For Agencies", "#for-agencies"], ["Pricing", "#pricing"], ["Resources", "/resources"]] as const;
   return (
     <header className={`sticky top-0 z-40 border-b transition-all duration-200 ${scrolled ? "bg-[#070A13]/90 backdrop-blur-md border-[#1E293B]/70 shadow-lg shadow-black/20" : "bg-[#070A13]/60 backdrop-blur-sm border-[#162035]/40"}`}>
@@ -34,10 +36,11 @@ export const Header: FC<ActionProps> = ({ onRequestTrial }) => {
           <button type="button" onClick={() => setOpen(!open)} data-testid="button-mobile-menu" className="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-[#C8D1E0] hover:text-white hover:bg-[#162035]" aria-expanded={open} aria-label="Toggle navigation menu">{open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}</button>
         </div>
       </div></div>
-      {open && typeof document !== "undefined" && createPortal(<div className="md:hidden fixed inset-x-0 top-[72px] bottom-0 bg-[#070A13] backdrop-blur-xl border-t border-[#1E293B] z-[60] flex flex-col justify-between p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Mobile Navigation Menu">
+      {open && <ModalSurface label="Mobile Navigation Menu" onClose={() => setOpen(false)} className="md:hidden fixed inset-x-0 top-[72px] bottom-0 bg-[#070A13] backdrop-blur-xl border-t border-[#1E293B] z-[60] flex flex-col justify-between p-6 overflow-y-auto">
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close navigation menu" className="self-end rounded-lg p-2 text-slate-200 hover:bg-[#11182A]"><X className="h-6 w-6" /></button>
         <div><div className="text-xs uppercase tracking-wider text-slate-500 font-semibold px-2 mb-4">Navigation</div><div className="flex flex-col space-y-2">{nav.map(([label, href]) => <a key={label} href={href} onClick={() => setOpen(false)} data-testid={`link-mobile-${label.toLowerCase().replaceAll(" ", "-")}`} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-200 hover:text-white hover:bg-[#11182A]">{label}</a>)}</div></div>
         <div className="pt-6 border-t border-[#1E293B] space-y-3 pb-8"><button onClick={() => { setOpen(false); onRequestTrial("header_mobile"); }} data-testid="button-mobile-request-trial" className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1A73E8] hover:bg-[#1557B0] rounded-xl"><span>Request a Call</span><ArrowRight className="w-4 h-4" /></button><p className="text-xs text-center text-slate-400">Our team will discuss setup with you</p></div>
-      </div>, document.body)}
+      </ModalSurface>}
     </header>
   );
 };

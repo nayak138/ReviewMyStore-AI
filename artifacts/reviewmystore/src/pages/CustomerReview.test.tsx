@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import CustomerReview from "./CustomerReview";
 import { storeReviewTrackingTokenFromRedirect } from "@/lib/public-review-tracking";
 import { getReviewPageStrings } from "@/lib/reviewPageTranslations";
+import { LANGUAGES } from "@/lib/languages";
+import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
   business: {
@@ -112,6 +114,48 @@ afterEach(() => {
   } else {
     Reflect.deleteProperty(navigator, "clipboard");
   }
+});
+
+describe("customer interface language and keyboard focus", () => {
+  it.each(LANGUAGES)("marks translated passages as $code without relabelling English content", ({ code }) => {
+    mocks.business.defaultLanguage = code;
+    render(<CustomerReview />);
+    const strings = getReviewPageStrings(code);
+    expect(screen.getByRole("radiogroup").closest("[lang]")).toHaveAttribute("lang", code);
+    expect(screen.getByRole("button", { name: strings.generateButton }).closest("[lang]")).toHaveAttribute("lang", code);
+    expect(screen.getByText("Google Verified").closest("[lang]")).toHaveAttribute("lang", "en");
+    expect(screen.getByRole("heading", { name: mocks.business.name }).closest("[lang]")).toHaveAttribute("lang", "en");
+    expect(screen.getByText("Powered by").closest("[lang]")).toHaveAttribute("lang", "en");
+  });
+
+  it("updates language and direction when the visitor changes language", async () => {
+    const user = userEvent.setup();
+    render(<CustomerReview />);
+    await user.click(screen.getByRole("button", { name: getReviewPageStrings("en").chooseLanguage }));
+    await user.click(screen.getByRole("option", { name: /اردو/ }));
+    const group = screen.getByRole("radiogroup");
+    expect(group.closest("[lang]")).toHaveAttribute("lang", "ur");
+    expect(group.closest("[dir]")).toHaveAttribute("dir", "rtl");
+  });
+
+  it("moves focus from a low rating into feedback and back on Escape", async () => {
+    const user = userEvent.setup();
+    mocks.business.defaultLanguage = "hi";
+    render(<CustomerReview />);
+    const rating = screen.getAllByRole("radio")[1];
+    await user.click(rating);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("lang", "hi");
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(rating).toHaveFocus());
+  });
+
+  it("identifies unsupported-language English fallback as English", () => {
+    mocks.business.defaultLanguage = "unsupported";
+    render(<CustomerReview />);
+    expect(screen.getByRole("radiogroup").closest("[lang]")).toHaveAttribute("lang", "en");
+  });
 });
 
 describe("public customer review page", () => {

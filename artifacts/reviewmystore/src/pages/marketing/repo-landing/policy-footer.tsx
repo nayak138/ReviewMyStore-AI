@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { BRAND_LOGO_DARK } from "@/components/brand-logo";
 import { BrandSocialLinks } from "@/components/brand-social-links";
 import { BrandIcon } from "./brand";
+import { ModalSurface } from "@/components/ui/dialog";
 import type { PolicyContent } from "./types";
 
 export type { PolicyContent } from "./types";
@@ -77,11 +78,10 @@ export const PolicyModal: FC<{
   if (!type) return null;
 
   return (
-    <div
+    <ModalSurface
+      label={policyTitles[type]}
+      onClose={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="repo-policy-title"
     >
       <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-[#0D1322] border border-[#263352] shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between p-6 border-b border-[#1E293B] bg-[#090E1B]">
@@ -116,7 +116,7 @@ export const PolicyModal: FC<{
           </button>
         </div>
       </div>
-    </div>
+    </ModalSurface>
   );
 };
 

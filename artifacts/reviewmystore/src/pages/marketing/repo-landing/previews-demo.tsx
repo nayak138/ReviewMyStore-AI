@@ -1,4 +1,5 @@
-import { useState, type FC, type ReactNode } from "react";
+import { useId, useState, type FC, type ReactNode } from "react";
+import { ModalSurface } from "@/components/ui/dialog";
 import { BarChart3, Check, CheckCircle2, Copy, ExternalLink, Eye, Inbox, Info, MessageCircle, Send, Settings2, Sparkles, Star, Smartphone, QrCode, Sliders, X } from "lucide-react";
 import { BrandIcon } from "./brand";
 
@@ -46,6 +47,7 @@ function createOwnerReply(review: string, businessName: string) {
 }
 
 export const ReviewGeneratorDemo: FC = () => {
+  const fieldId = useId();
   const businesses = [
     {
       id: "cedar",
@@ -120,7 +122,9 @@ export const ReviewGeneratorDemo: FC = () => {
               <span className="text-[11px] text-slate-400">Illustrative local demo state</span>
             </div>
           </div>
+          <label htmlFor={`${fieldId}-business`} className="sr-only">Demo business</label>
           <select
+            id={`${fieldId}-business`}
             value={business.id}
             data-testid="select-demo-business"
             onChange={(e) => {
@@ -218,10 +222,11 @@ export const ReviewGeneratorDemo: FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-slate-300 block">
+                  <label htmlFor={`${fieldId}-details`} className="text-xs font-medium text-slate-300 block">
                     Optional Visit Details
                   </label>
                   <input
+                    id={`${fieldId}-details`}
                     value={details}
                     onChange={(e) => setDetails(e.target.value)}
                     data-testid="input-demo-visit-details"
@@ -231,10 +236,11 @@ export const ReviewGeneratorDemo: FC = () => {
               </>
             ) : (
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-300 block">
+                <label htmlFor={`${fieldId}-review`} className="text-xs font-semibold uppercase tracking-wider text-slate-300 block">
                   Customer Review to Answer
                 </label>
                 <textarea
+                  id={`${fieldId}-review`}
                   rows={5}
                   value={ownerReview}
                   onChange={(e) => {
@@ -263,15 +269,16 @@ export const ReviewGeneratorDemo: FC = () => {
           <div className="lg:col-span-6">
             <div className="min-h-[340px] rounded-xl bg-[#090D18] border border-[#1E293B] p-4 sm:p-5 flex flex-col">
               <div className="flex items-center justify-between pb-3 border-b border-[#1A233A]">
-                <span className="text-xs font-semibold text-white flex items-center gap-2">
+                <label htmlFor={`${fieldId}-draft`} className="text-xs font-semibold text-white flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-amber-400" />
                   {mode === "customer" ? "Customer Draft (Fully Editable)" : "Suggested Business Reply"}
-                </span>
+                </label>
                 <span className="text-[10px] text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2 py-0.5 rounded">
                   Ready to edit
                 </span>
               </div>
               <textarea
+                id={`${fieldId}-draft`}
                 value={draft}
                 onChange={(e) => updateDraft(e.target.value)}
                 data-testid="textarea-demo-draft"
@@ -344,10 +351,10 @@ export const ReviewGeneratorDemo: FC = () => {
         </div>
       </Panel>
       {handoff && (
-        <div
+        <ModalSurface
+          label="How Google Handoff Works"
+          onClose={() => setHandoff(false)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
         >
           <div className="max-w-md w-full rounded-2xl bg-[#0D1322] border border-[#263352] p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between">
@@ -389,7 +396,7 @@ export const ReviewGeneratorDemo: FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </ModalSurface>
       )}
     </div>
   </section>;

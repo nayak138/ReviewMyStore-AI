@@ -39,7 +39,7 @@ import {
   safeWhatsappHref,
 } from "@/lib/urlValidation";
 import { objectUrl } from "@/lib/imageUtils";
-import { isRtlLanguage } from "@/lib/languages";
+import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { getReviewPageStrings } from "@/lib/reviewPageTranslations";
 import { LanguageSelector } from "@/components/customer-review/LanguageSelector";
 import { PrivateFeedbackModal } from "@/components/customer-review/PrivateFeedbackModal";
@@ -394,7 +394,7 @@ export default function CustomerReview() {
     setLanguage((current) => current ?? data.business.defaultLanguage);
   }, [data?.business.defaultLanguage, languageTouched]);
 
-  const effectiveLanguage = language ?? data?.business.defaultLanguage ?? "en";
+  const effectiveLanguage = getLanguage(language ?? data?.business.defaultLanguage).code;
   const strings = useMemo(() => getReviewPageStrings(effectiveLanguage), [effectiveLanguage]);
   const rtl = isRtlLanguage(effectiveLanguage);
 
@@ -622,7 +622,7 @@ export default function CustomerReview() {
   const tileClass = "flex min-h-[74px] min-w-[84px] shrink-0 snap-center flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.08] px-2 py-2.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-w-[100px] sm:text-xs";
 
   return (
-    <div className="rv-navy min-h-[100dvh] overflow-hidden font-sans" dir={rtl ? "rtl" : "ltr"}>
+    <div lang="en" className="rv-navy min-h-[100dvh] overflow-hidden font-sans" dir={rtl ? "rtl" : "ltr"}>
       {showFeedbackModal && rating !== null && (
         <PrivateFeedbackModal
           businessSlug={businessSlug}
@@ -677,7 +677,7 @@ export default function CustomerReview() {
               <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#9ac9ff] bg-white/[0.08] px-4 py-1.5 shadow-[inset_0_0_15px_rgba(255,255,255,0.07)] backdrop-blur-md">
                 <Star className="h-5 w-5 fill-amber-400 text-amber-400" aria-hidden="true" />
                 <strong className="text-lg">{business.googleRating.toFixed(1)}</strong>
-                {business.googleReviewCount !== null && <span className="text-sm text-white/85">({business.googleReviewCount.toLocaleString()} {strings.reviewsCountSuffix})</span>}
+                {business.googleReviewCount !== null && <span lang={effectiveLanguage} className="text-sm text-white/85">({business.googleReviewCount.toLocaleString()} {strings.reviewsCountSuffix})</span>}
               </div>
             )}
             {business.address && (
@@ -689,7 +689,7 @@ export default function CustomerReview() {
           </div>
         </header>
 
-        <section className="px-3 sm:px-6" aria-label={strings.businessContactLinks} dir={rtl ? "rtl" : "ltr"}>
+        <section lang={effectiveLanguage} className="px-3 sm:px-6" aria-label={strings.businessContactLinks} dir={rtl ? "rtl" : "ltr"}>
           <div dir="ltr" className="-mt-2 max-w-full overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-2 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div dir={rtl ? "rtl" : "ltr"} className="mx-auto flex w-max min-w-full snap-x snap-mandatory items-center justify-center gap-2 sm:gap-3">
             {phoneHref && (
@@ -703,7 +703,7 @@ export default function CustomerReview() {
               </a>
             )}
             {socialLinks.filter((link) => link.key !== "call").map((link) => (
-              <a key={link.key} href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label} title={link.label} className={tileClass}>
+              <a lang="en" key={link.key} href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label} title={link.label} className={tileClass}>
                 {link.kind === "image" ? (
                   <img src={link.image} alt="" className="h-6 w-6 rounded-md object-cover" />
                 ) : (
@@ -725,7 +725,7 @@ export default function CustomerReview() {
           </div>
         </section>
 
-        <section className="mx-auto w-full space-y-4 px-3 pb-8 pt-6 sm:px-6" dir={rtl ? "rtl" : "ltr"}>
+        <section lang={effectiveLanguage} className="mx-auto w-full space-y-4 px-3 pb-8 pt-6 sm:px-6" dir={rtl ? "rtl" : "ltr"}>
           {!hasGenerated ? (
             <div className="rv-frame"><div className="rv-panel px-5 py-7 text-center sm:px-9 sm:py-9">
               <RatingInput
@@ -744,7 +744,7 @@ export default function CustomerReview() {
                 </div>
               )}
 
-              {generateReview.isError && <p className="mt-5 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't write that review just now. Please try again.")}</p>}
+              {generateReview.isError && <p lang="en" className="mt-5 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't write that review just now. Please try again.")}</p>}
               <Button className="rv-cta mt-6 h-auto min-h-[60px] w-full gap-2 whitespace-normal rounded-full py-4 text-[1.0625rem] font-bold leading-snug disabled:opacity-60 sm:min-h-[68px] sm:text-xl" size="lg" disabled={!rating || generateReview.isPending} onClick={handleGenerate}>
                 {generateReview.isPending ? (
                   <><Loader2 className="mr-2 h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> {strings.generatingButton}</>
@@ -818,7 +818,7 @@ export default function CustomerReview() {
               {canGenerateMore && isEditingKeywords && (
                 <div className="mt-5 border-t border-border pt-5">
                   <KeywordPicker {...pickerProps} />
-                   {generateReview.isError && <p className="mt-4 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't rewrite that just now. Please try again.")}</p>}
+                   {generateReview.isError && <p lang="en" className="mt-4 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't rewrite that just now. Please try again.")}</p>}
                   <Button className="rv-cta mt-6 h-auto min-h-[54px] w-full whitespace-normal rounded-full py-3 text-base font-bold" disabled={generateReview.isPending} onClick={handleGenerate}>
                     {generateReview.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> {strings.generatingButton}</> : <><RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" /> {strings.regenerateButton}</>}
                   </Button>

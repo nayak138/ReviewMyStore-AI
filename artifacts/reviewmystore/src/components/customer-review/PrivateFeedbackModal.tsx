@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Loader2, MessageCircleWarning, X } from "lucide-react";
 import { useSubmitPrivateFeedback, type SupportedLanguage } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
+import { ModalSurface } from "@/components/ui/dialog";
 import "./customer-review.css";
 import { isRtlLanguage } from "@/lib/languages";
 import type { CompleteReviewPageStrings } from "@/lib/reviewPageTranslations";
@@ -50,10 +51,10 @@ export function PrivateFeedbackModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="private-feedback-title"
+    <ModalSurface
+      label={strings.feedbackModalTitle}
+      onClose={onClose}
+      lang={language}
       className="rv-navy rv-overlay fixed inset-0 z-50 flex items-end justify-center !bg-[#020c1f]/80 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
@@ -66,7 +67,7 @@ export function PrivateFeedbackModal({
               <Check className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="text-sm font-medium text-foreground">{strings.feedbackThanks}</p>
-            <Button className="rv-cta mt-6 min-h-12 w-full rounded-full text-base font-bold" onClick={onClose}>
+            <Button autoFocus className="rv-cta mt-6 min-h-12 w-full rounded-full text-base font-bold" onClick={onClose}>
               {strings.feedbackClose}
             </Button>
           </div>
@@ -140,6 +141,6 @@ export function PrivateFeedbackModal({
           </>
         )}
       </div>
-    </div>
+    </ModalSurface>
   );
 }

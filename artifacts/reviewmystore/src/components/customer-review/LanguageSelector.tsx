@@ -27,7 +27,7 @@ export function LanguageSelector({ value, onChange, strings }: LanguageSelectorP
   }, [open]);
 
   return (
-    <div ref={containerRef} dir={current.rtl ? "rtl" : "ltr"} className="relative">
+    <div ref={containerRef} lang={current.code} dir={current.rtl ? "rtl" : "ltr"} className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -37,7 +37,7 @@ export function LanguageSelector({ value, onChange, strings }: LanguageSelectorP
         className="flex items-center gap-2 rounded-full border border-[#9ac9ff]/40 bg-[#041e43]/75 px-3 py-1.5 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-[#07346c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         <Languages className="h-4 w-4 text-[#8ab4f8]" aria-hidden="true" />
-        {current.nativeName}
+        <span lang={current.code}>{current.nativeName}</span>
         <ChevronDown className="h-4 w-4 text-[#8ab4f8]" aria-hidden="true" />
       </button>
       {open && (
@@ -48,6 +48,8 @@ export function LanguageSelector({ value, onChange, strings }: LanguageSelectorP
           {LANGUAGES.map((lang) => (
             <button
               key={lang.code}
+              lang={lang.code}
+              dir={lang.rtl ? "rtl" : "ltr"}
               type="button"
               role="option"
               aria-selected={lang.code === value}
@@ -63,7 +65,7 @@ export function LanguageSelector({ value, onChange, strings }: LanguageSelectorP
               <span className="flex min-w-0 flex-col break-words">
                 <span className="font-medium">{lang.nativeName}</span>
                 {lang.nativeName !== lang.englishName && (
-                  <span className="text-xs text-white/60">{lang.englishName}</span>
+                  <span lang="en" className="text-xs text-white/60">{lang.englishName}</span>
                 )}
               </span>
               {lang.code === value && <Check className="h-4 w-4 shrink-0 text-[#8ab4f8]" aria-hidden="true" />}
