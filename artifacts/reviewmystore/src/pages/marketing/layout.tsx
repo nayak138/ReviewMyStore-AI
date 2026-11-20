@@ -23,7 +23,15 @@ const slug = (s: string) => s.toLowerCase().replaceAll(" ", "-");
  * (scoped `.dark.marketing-dark` wrapper); other marketing routes, the global
  * theme provider and authenticated screens are unaffected.
  */
-export function MarketingLayout({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
+export function MarketingLayout({
+  children,
+  dark = false,
+  logoSurface = "theme",
+}: {
+  children: ReactNode;
+  dark?: boolean;
+  logoSurface?: "theme" | "dark";
+}) {
   const [location, setLocation] = useLocation();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -114,7 +122,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
       <header data-marketing-header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${isScrolled ? "border-b border-border/80 bg-background/90 backdrop-blur-xl" : "bg-background/70 backdrop-blur-sm"}`}>
         <div className="mx-auto flex h-[4.75rem] max-w-[80rem] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
           <Link href="/" data-testid="link-home" aria-label="5-STAR.AI home" className="flex shrink-0 items-center">
-            <BrandLogo className="h-9 w-auto max-w-[11.5rem] object-contain sm:h-10" />
+            <BrandLogo surface={logoSurface} className="h-9 w-auto max-w-[11.5rem] object-contain sm:h-10" />
           </Link>
 
           <nav className="hidden items-center gap-7 lg:flex" aria-label="Main navigation">
@@ -166,7 +174,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
         <div className="mx-auto max-w-[80rem] px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
           <div className="grid gap-12 md:grid-cols-[1.35fr_0.65fr_0.65fr_0.65fr]">
             <div>
-              <BrandLogo className="mb-5 h-10 w-auto max-w-[12rem] object-contain" />
+              <BrandLogo surface={logoSurface} className="mb-5 h-10 w-auto max-w-[12rem] object-contain" />
               <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">A hands-on reputation partner for local businesses and the agencies that help them grow.</p>
               <BookDemoDialog marketingDark={dark} placement="footer_team">
               <BookDemoDialog marketingDark={dark} placement="footer_team">

@@ -46,6 +46,8 @@ export type IslandView = "offer" | "status";
 export interface OfferIslandProps {
   view: IslandView;
   productId: ProductId;
+  initialCatalog?: ProductOffer;
+  initialCatalogUpdatedAt?: number;
   checkoutOpen: boolean;
   onCheckoutOpenChange: (open: boolean) => void;
   onCatalog: (catalog: ProductOffer | null, failed: boolean) => void;
@@ -56,8 +58,29 @@ const POLL_MS = 5000;
 const DIALOG_CLOSE_MS = 320;
 const POLL_LIMIT = 36;
 
-function Island({ view, productId, checkoutOpen, onCheckoutOpenChange, onCatalog, onViewChange }: OfferIslandProps) {
-  const catalog = useGetProductOffer({ query: { queryKey: getGetProductOfferQueryKey(), retry: 2 } });
+function Island({
+  view,
+  productId,
+  initialCatalog,
+  initialCatalogUpdatedAt,
+  checkoutOpen,
+  onCheckoutOpenChange,
+  onCatalog,
+  onViewChange,
+}: OfferIslandProps) {
+  const catalog = useGetProductOffer({
+    query: {
+      queryKey: getGetProductOfferQueryKey(),
+      retry: 2,
+      staleTime: 30_000,
+      ...(initialCatalog
+        ? {
+            initialData: initialCatalog,
+            initialDataUpdatedAt: initialCatalogUpdatedAt,
+          }
+        : {}),
+    },
+  });
   const create = useCreateProductOrder();
   const read = useReadProductOrder();
   const verify = useVerifyProductPayment();

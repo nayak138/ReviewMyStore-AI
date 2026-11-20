@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { request as httpRequest } from "node:http";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { once } from "node:events";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { buildNotFoundHtml, buildReviewHtml, createWebServer } from "./server.mjs";
 
 const shell = `<!doctype html><html><head><title>Generic title</title>
@@ -102,6 +104,22 @@ async function startServer(t, options) {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
+function requestRaw(url, { method = "GET", headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(url, { method, headers }, (response) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => resolve({
+        statusCode: response.statusCode,
+        headers: response.headers,
+        body: Buffer.concat(chunks),
+      }));
+    });
+    request.once("error", reject);
+    request.end();
+  });
+}
+
 test("production server only falls back for known app routes", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "marketing-server-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -112,8 +130,20 @@ test("production server only falls back for known app routes", async (t) => {
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, "index.html"), shell.replace("Generic title", `Page ${route}`));
   }
+  await writeFile(
+    path.join(directory, "product-offer", "index.html"),
+    `${shell.replace("Generic title", "Page /product-offer")}<!--${"x".repeat(2048)}-->`,
+  );
   await mkdir(path.join(directory, "assets"));
   await writeFile(path.join(directory, "assets/app.js"), "window.loaded = true;");
+  const hashedAsset = "assets/app-abcdef123456.js";
+  const hashedAssetContent = Buffer.from("window.cachedAsset = true;\n".repeat(180));
+  await writeFile(path.join(directory, hashedAsset), hashedAssetContent);
+  await mkdir(path.join(directory, "product-offer", "standee-examples"), { recursive: true });
+  await writeFile(
+    path.join(directory, "product-offer", "standee-examples", "hero.webp"),
+    Buffer.alloc(4096, 7),
+  );
   const base = await startServer(t, {
     directory,
     origin: "https://canonical.example",
@@ -197,6 +227,56 @@ test("production server only falls back for known app routes", async (t) => {
     assert.equal(await head.text(), "");
     assert.equal((await fetch(`${base}/%ZZ`)).status, 400);
     assert.equal((await fetch(`${base}/about`, { method: "POST" })).status, 405);
+  });
+
+  await t.test("static assets are compressed and safely cached by filename type", async () => {
+    const brResponse = await requestRaw(`${base}/${hashedAsset}`, {
+      headers: { "accept-encoding": "br, gzip" },
+    });
+    assert.equal(brResponse.statusCode, 200);
+    assert.equal(brResponse.headers["content-encoding"], "br");
+    assert.equal(brResponse.headers.vary, "Accept-Encoding");
+    assert.equal(
+      brResponse.headers["cache-control"],
+      "public, max-age=31536000, immutable",
+    );
+    assert.deepEqual(brotliDecompressSync(brResponse.body), hashedAssetContent);
+
+    const gzipResponse = await requestRaw(`${base}/${hashedAsset}`, {
+      headers: { "accept-encoding": "gzip" },
+    });
+    assert.equal(gzipResponse.headers["content-encoding"], "gzip");
+    assert.deepEqual(gunzipSync(gzipResponse.body), hashedAssetContent);
+
+    const qualityPreferredResponse = await requestRaw(`${base}/${hashedAsset}`, {
+      headers: { "accept-encoding": "br;q=0.3, gzip;q=1" },
+    });
+    assert.equal(qualityPreferredResponse.headers["content-encoding"], "gzip");
+
+    const htmlResponse = await requestRaw(`${base}/product-offer`, {
+      headers: { "accept-encoding": "br" },
+    });
+    assert.equal(htmlResponse.statusCode, 200);
+    assert.equal(htmlResponse.headers["content-encoding"], "br");
+    assert.equal(
+      htmlResponse.headers["cache-control"],
+      "no-cache, max-age=0, must-revalidate",
+    );
+    assert.match(
+      brotliDecompressSync(htmlResponse.body).toString(),
+      /<title>Page \/product-offer<\/title>/,
+    );
+
+    const imageResponse = await requestRaw(
+      `${base}/product-offer/standee-examples/hero.webp`,
+      { headers: { "accept-encoding": "br, gzip" } },
+    );
+    assert.equal(imageResponse.statusCode, 200);
+    assert.equal(imageResponse.headers["content-encoding"], undefined);
+    assert.equal(
+      imageResponse.headers["cache-control"],
+      "public, max-age=86400, stale-while-revalidate=604800",
+    );
   });
 
   await t.test("missing prerendered content fails explicitly instead of serving the homepage", async () => {

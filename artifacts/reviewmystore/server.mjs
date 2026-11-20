@@ -2,11 +2,21 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import {
+  brotliCompress as brotliCompressCallback,
+  constants as zlibConstants,
+  gzip as gzipCallback,
+} from "node:zlib";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, "dist/public");
 const port = Number(process.env.PORT || 25504);
 const canonicalOrigin = process.env.PUBLIC_APP_ORIGIN?.replace(/\/+$/, "");
+const brotliCompress = promisify(brotliCompressCallback);
+const gzip = promisify(gzipCallback);
+const COMPRESSIBLE_EXTENSIONS = new Set([".css", ".html", ".js", ".json", ".svg", ".txt", ".xml"]);
+const MAX_COMPRESSED_CACHE_ENTRIES = 160;
 
 const mimeTypes = {
   ".css": "text/css; charset=utf-8",
@@ -28,6 +38,77 @@ export function escapeHtml(value) {
     '"': "&quot;",
     "'": "&#39;",
   })[char]);
+}
+
+function cacheControlForStaticFile(filePath, directory) {
+  const relativePath = path.relative(directory, filePath).split(path.sep).join("/");
+  if (path.extname(filePath).toLowerCase() === ".html") {
+    return "no-cache, max-age=0, must-revalidate";
+  }
+
+  const fileName = path.basename(filePath);
+  const isFingerprintAsset =
+    relativePath.startsWith("assets/") &&
+    /-[a-z\d_-]{8,}\.[a-z\d]+$/i.test(fileName);
+  if (isFingerprintAsset) {
+    return "public, max-age=31536000, immutable";
+  }
+
+  return "public, max-age=86400, stale-while-revalidate=604800";
+}
+
+function preferredContentEncoding(headerValue) {
+  if (!headerValue) return null;
+  const qualities = new Map();
+  for (const part of headerValue.split(",")) {
+    const [name, ...parameters] = part.trim().toLowerCase().split(";");
+    if (!name) continue;
+    const qualityParameter = parameters
+      .map((parameter) => parameter.trim())
+      .find((parameter) => parameter.startsWith("q="));
+    const parsedQuality = qualityParameter ? Number(qualityParameter.slice(2)) : 1;
+    const quality =
+      Number.isFinite(parsedQuality) && parsedQuality >= 0 && parsedQuality <= 1
+        ? parsedQuality
+        : 0;
+    qualities.set(name, quality);
+  }
+  const qualityFor = (encoding) => qualities.get(encoding) ?? qualities.get("*") ?? 0;
+  const encodings = ["br", "gzip"];
+  let selected = null;
+  let selectedQuality = 0;
+  for (const encoding of encodings) {
+    const quality = qualityFor(encoding);
+    if (quality > selectedQuality) {
+      selected = encoding;
+      selectedQuality = quality;
+    }
+  }
+  return selected;
+}
+
+function createStaticCompressor() {
+  const compressedContent = new Map();
+  return async function compress(filePath, content, encoding) {
+    const key = `${filePath}\u0000${encoding}`;
+    const cached = compressedContent.get(key);
+    if (cached) return cached;
+
+    const compressed = (async () => {
+      if (encoding === "br") {
+        return brotliCompress(content, {
+          params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 },
+        });
+      }
+      return gzip(content, { level: 6 });
+    })();
+    compressedContent.set(key, compressed);
+    compressed.catch(() => compressedContent.delete(key));
+    while (compressedContent.size > MAX_COMPRESSED_CACHE_ENTRIES) {
+      compressedContent.delete(compressedContent.keys().next().value);
+    }
+    return compressed;
+  };
 }
 
 function replaceMeta(html, selector, value) {
@@ -156,6 +237,7 @@ export function createWebServer({
   origin = canonicalOrigin,
   fetchReview = fetch,
 } = {}) {
+  const compressStaticContent = createStaticCompressor();
   // Load the build's authoritative public route inventory once, on demand.
   let marketingRoutes;
   async function handleRequest(req, res) {
@@ -218,8 +300,25 @@ export function createWebServer({
     try {
       if ((await stat(filePath)).isDirectory()) filePath = path.join(filePath, "index.html");
       const content = await readFile(filePath);
-      res.writeHead(200, { "content-type": mimeTypes[path.extname(filePath)] || "application/octet-stream" });
-      res.end(req.method === "HEAD" ? undefined : content);
+      const extension = path.extname(filePath).toLowerCase();
+      const contentType = mimeTypes[extension] || "application/octet-stream";
+      const compressible =
+        COMPRESSIBLE_EXTENSIONS.has(extension) && content.byteLength >= 1024;
+      const encoding = compressible
+        ? preferredContentEncoding(req.headers["accept-encoding"])
+        : null;
+      const responseContent = encoding
+        ? await compressStaticContent(filePath, content, encoding)
+        : content;
+      const headers = {
+        "content-type": contentType,
+        "content-length": responseContent.byteLength,
+        "cache-control": cacheControlForStaticFile(filePath, directory),
+      };
+      if (compressible) headers.vary = "Accept-Encoding";
+      if (encoding) headers["content-encoding"] = encoding;
+      res.writeHead(200, headers);
+      res.end(req.method === "HEAD" ? undefined : responseContent);
     } catch {
       // A missing known page is a broken build, not permission to serve a
       // different page with status 200.

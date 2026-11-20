@@ -24,6 +24,7 @@ import { PRODUCT_OFFER_META } from "./route-meta";
 import { FALLBACK_PRODUCTS, formatInr, loadAttempt, type ProductId } from "../product-offer/offer-model";
 import type { IslandView } from "../product-offer/offer-island";
 import { PRODUCT_CONTENT } from "../product-offer/product-schema";
+import { loadPublicProductOffer } from "../product-offer/public-product-offer";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { WHATSAPP_SUPPORT_URL } from "@/components/brand-social-links";
@@ -113,7 +114,7 @@ function qrPdfExample(name: string, label: string): GalleryExample {
   return {
     src: `${base}-800.webp`,
     srcSet: `${base}-400.webp 400w, ${base}-800.webp 800w, ${base}.webp 1200w`,
-    sizes: "(min-width: 640px) 248px, 44vw",
+    sizes: "(min-width: 700px) 512px, 92vw",
     thumbnailSrc: `${base}-400.webp`,
     thumbnailSrcSet: `${base}-400.webp 400w, ${base}-800.webp 800w`,
     thumbnailSizes: "(min-width: 640px) 118px, 22vw",
@@ -130,6 +131,10 @@ const QR_PDF_EXAMPLES: GalleryExample[] = [
 ];
 
 const DEMO_URL = "https://5-star.ai/r/X6HKzATQBt";
+
+function prefetchCheckoutIsland() {
+  void import("../product-offer/offer-island").catch(() => undefined);
+}
 
 function ProductGallery({ productId }: { productId: ProductId }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -220,6 +225,8 @@ export default function ProductOffer() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogFailed, setCatalogFailed] = useState(false);
+  const [catalogLoadAttempt, setCatalogLoadAttempt] = useState(0);
+  const [catalogFetchedAt, setCatalogFetchedAt] = useState<number>();
   const [islandFailed, setIslandFailed] = useState(false);
   const [islandAttempt, setIslandAttempt] = useState(0);
   const OfferIsland = useMemo(() => {
@@ -229,23 +236,51 @@ export default function ProductOffer() {
   const retryIsland = () => {
     setIslandFailed(false);
     setCatalogFailed(false);
-    setCatalog(null);
-    setIslandAttempt((n) => n + 1);
+    if (islandMounted) {
+      setIslandAttempt((n) => n + 1);
+    } else {
+      setCatalog(null);
+      setCatalogFetchedAt(undefined);
+      setCatalogLoadAttempt((n) => n + 1);
+    }
   };
   const loadFailed = islandFailed || catalogFailed;
 
   usePageMeta(PRODUCT_OFFER_META.title, PRODUCT_OFFER_META.description, "/product-offer", view === "status" ? "noindex,nofollow" : undefined);
 
   useEffect(() => {
-    if (loadAttempt()?.orderId) setView("status");
-    setIslandMounted(true);
-  }, []);
+    if (loadAttempt()?.orderId) {
+      setView("status");
+      setIslandMounted(true);
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+    loadPublicProductOffer(controller.signal)
+      .then((nextCatalog) => {
+        if (!active) return;
+        setCatalog(nextCatalog);
+        setCatalogFetchedAt(Date.now());
+        setCatalogFailed(false);
+      })
+      .catch(() => {
+        if (!active || controller.signal.aborted) return;
+        setCatalog(null);
+        setCatalogFetchedAt(undefined);
+        setCatalogFailed(true);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [catalogLoadAttempt]);
 
   const products = catalog?.products.length ? catalog.products : FALLBACK_PRODUCTS;
   const nativeOffer = catalog?.affordabilityOffer;
   const selectedProduct = products.find(p => p.id === productId) ?? products[0];
   const checkoutReady = !!catalog && catalog.checkoutEnabled && catalog.mode !== "UNAVAILABLE";
-  const buyLabel = loadFailed ? "Checkout unavailable" : !islandMounted || !catalog ? "Loading secure checkout…" : "Buy Now";
+  const buyLabel = loadFailed ? "Checkout unavailable" : !catalog ? "Loading secure checkout…" : "Buy Now";
   const chooseProduct = (nextProductId: ProductId) => {
     if (nextProductId === productId) return;
     setProductId(nextProductId);
@@ -257,6 +292,7 @@ export default function ProductOffer() {
     if (catalog?.mode === "LIVE") {
       trackEvent("qr_checkout_opened", { product_id: productId });
     }
+    setIslandMounted(true);
     setCheckoutOpen(true);
   };
 
@@ -266,6 +302,8 @@ export default function ProductOffer() {
         <OfferIsland
           view={view}
           productId={productId}
+          initialCatalog={catalog ?? undefined}
+          initialCatalogUpdatedAt={catalogFetchedAt}
           checkoutOpen={checkoutOpen}
           onCheckoutOpenChange={setCheckoutOpen}
           onCatalog={(c, failed) => {
@@ -288,11 +326,11 @@ export default function ProductOffer() {
   );
 
   if (view === "status") {
-    return <MarketingLayout><section className="product-offer-page review-noise relative min-h-[70dvh] px-5 py-14 sm:py-20"><h1 className="sr-only">Your 5-STAR.AI QR order</h1>{island}{islandFailed && <div className="mx-auto max-w-md">{retryPanel}</div>}</section></MarketingLayout>;
+    return <MarketingLayout logoSurface="dark"><section className="product-offer-page review-noise relative min-h-[70dvh] px-5 py-14 sm:py-20"><h1 className="sr-only">Your 5-STAR.AI QR order</h1>{island}{islandFailed && <div className="mx-auto max-w-md">{retryPanel}</div>}</section></MarketingLayout>;
   }
 
   return (
-    <MarketingLayout>
+      <MarketingLayout logoSurface="dark">
       <div className="product-offer-page">
         {catalog?.mode === "TEST" && (
           <div className="border-b border-warning/40 bg-warning/15 px-5 py-2 text-center text-xs font-semibold uppercase tracking-[0.12em] text-foreground" role="status" data-testid="banner-test-mode">
@@ -331,7 +369,10 @@ export default function ProductOffer() {
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      onClick={() => chooseProduct(p.id)}
+                      onClick={() => {
+                        chooseProduct(p.id);
+                        prefetchCheckoutIsland();
+                      }}
                       className="po-product-option relative flex flex-col items-center justify-center rounded-md border-2 p-2.5 text-center transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       data-testid={`pill-product-${p.id}`}
                     >
@@ -363,6 +404,9 @@ export default function ProductOffer() {
                 <button
                   type="button"
                   onClick={openCheckout}
+                  onPointerEnter={prefetchCheckoutIsland}
+                  onPointerDown={prefetchCheckoutIsland}
+                  onFocus={prefetchCheckoutIsland}
                   disabled={!checkoutReady}
                   className="po-buy mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-md bg-success px-6 py-3.5 text-base font-bold tracking-wide text-success-foreground transition duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   data-testid="button-buy-now"
@@ -401,12 +445,12 @@ export default function ProductOffer() {
 
         <section className="po-shell po-promo" aria-label="Grow your business with 5-STAR.AI">
           <div className="po-promo-content">
-            <div className="po-promo-mark" aria-hidden="true"><BrandIcon className="h-6 w-6 object-contain" alt="" /></div>
+            <div className="po-promo-mark" aria-hidden="true"><BrandIcon compact className="h-6 w-6 object-contain" alt="" /></div>
             <div>
               <h2>Grow your business<br />with 5-STAR.AI</h2>
               <p>Get more reviews, build trust and attract more customers.</p>
             </div>
-            <button type="button" onClick={openCheckout} disabled={!checkoutReady} data-testid="button-banner-buy">
+            <button type="button" onClick={openCheckout} onPointerEnter={prefetchCheckoutIsland} onPointerDown={prefetchCheckoutIsland} onFocus={prefetchCheckoutIsland} disabled={!checkoutReady} data-testid="button-banner-buy">
               Buy Now <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>

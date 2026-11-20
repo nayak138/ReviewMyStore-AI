@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { useEffect } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,50 +8,56 @@ const mockState = vi.hoisted(() => ({
   mode: "LIVE" as "LIVE" | "TEST",
   nativeOffer: false,
   trackEvent: vi.fn(),
+  fetch: vi.fn(),
 }));
 
 vi.mock("@/lib/analytics", () => ({ trackEvent: mockState.trackEvent }));
 vi.mock("./layout", () => ({ MarketingLayout: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock("./use-page-meta", () => ({ usePageMeta: vi.fn() }));
-vi.mock("../product-offer/offer-island", () => ({
-  default: ({ onCatalog }: { onCatalog: (catalog: unknown, failed: boolean) => void }) => {
-    useEffect(() => {
-      onCatalog({
-        products: [
-          { id: "QR_PDF", name: "QR Code PDF", price: 99900, shipping: 0, total: 99900 },
-          {
-            id: "NFC_STANDEE", name: "NFC + QR Standee",
-            price: 199900,
-            shipping: 0,
-            total: 199900,
-          },
-        ],
-        currency: "INR",
-        checkoutEnabled: true,
-        mode: mockState.mode,
-        message: "",
-        shippingArea: "India",
-        deliveryEstimate: "7–10 days",
-        razorpayKeyId: "rzp_live_fixture",
-        affordabilityOffer: mockState.nativeOffer ? { offerId: "offer_fixture", discountAmount: 20000 } : null,
-      }, false);
-    }, []);
-    return null;
-  },
-}));
-
 beforeEach(() => {
   mockState.mode = "LIVE";
   mockState.nativeOffer = false;
   mockState.trackEvent.mockReset();
+  sessionStorage.clear();
+  localStorage.clear();
+  mockState.fetch.mockReset();
+  mockState.fetch.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      products: [
+        { id: "QR_PDF", name: "Standard QR PDF", price: 99900, shipping: 0, total: 99900 },
+        { id: "NFC_STANDEE", name: "NFC Standee", price: 199900, shipping: 0, total: 199900 },
+      ],
+      currency: "INR",
+      checkoutEnabled: true,
+      mode: mockState.mode,
+      message: "",
+      shippingArea: "India",
+      deliveryEstimate: "7–10 days",
+      razorpayKeyId: "rzp_live_fixture",
+      affordabilityOffer: mockState.nativeOffer ? { offerId: "offer_fixture", discountAmount: 20000 } : null,
+    }),
+  });
+  vi.stubGlobal("fetch", mockState.fetch);
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function renderProductOfferReady() {
+  const result = render(<ProductOffer />);
+  await waitFor(() =>
+    expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy Now"),
+  );
+  return result;
+}
 
 describe("product-offer funnel analytics", () => {
   it("shows the native ₹200 offer and free standee shipping", async () => {
     mockState.nativeOffer = true;
-    render(<ProductOffer />);
+    await renderProductOfferReady();
     const banner = await screen.findByTestId("banner-razorpay-offer");
     expect(banner).toHaveTextContent("Flat ₹200 OFF at Checkout");
     expect(screen.queryByText(/Subject to Razorpay’s offer validity/)).not.toBeInTheDocument();
@@ -67,17 +72,35 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Shipping");
   });
 
+  it("keeps checkout closed until a buyer opens it", async () => {
+    await renderProductOfferReady();
+
+    expect(mockState.fetch).toHaveBeenCalledWith(
+      `${import.meta.env.BASE_URL}api/v1/product-offer`,
+      expect.objectContaining({ method: "GET", credentials: "same-origin" }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    const buyButton = screen.getByTestId("button-buy-now");
+    expect(buyButton).toBeEnabled();
+    await userEvent.click(buyButton);
+    expect(mockState.trackEvent).toHaveBeenCalledWith("qr_checkout_opened", {
+      product_id: "NFC_STANDEE",
+    });
+    await screen.findByRole("dialog");
+  });
+
   it("shows the separately configured test offer without leaving test mode", async () => {
     mockState.mode = "TEST";
     mockState.nativeOffer = true;
-    render(<ProductOffer />);
+    await renderProductOfferReady();
     await screen.findByTestId("banner-test-mode");
     expect(await screen.findByTestId("banner-razorpay-offer")).toHaveTextContent("Flat ₹200 OFF at Checkout");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
   });
 
   it("uses standard list prices and no longer advertises the retired coupon", async () => {
-    render(<ProductOffer />);
+    await renderProductOfferReady();
 
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
     expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,999");
@@ -87,7 +110,7 @@ describe("product-offer funnel analytics", () => {
   });
 
   it("shows a compact feature checklist without the duplicate product walkthroughs", async () => {
-    render(<ProductOffer />);
+    await renderProductOfferReady();
     const features = screen.getByTestId("features-checklist");
 
     expect(features.querySelectorAll("li")).toHaveLength(6);
@@ -107,7 +130,7 @@ describe("product-offer funnel analytics", () => {
   });
 
   it("puts gallery, quick links, product choices, and Buy Now in the requested order", async () => {
-    render(<ProductOffer />);
+    await renderProductOfferReady();
 
     const orderedBlocks = [
       screen.getByTestId("gallery-product"),
@@ -141,7 +164,7 @@ describe("product-offer funnel analytics", () => {
   });
 
   it("shows QR PDF examples in the carousel with title-cased business names", async () => {
-    render(<ProductOffer />);
+    await renderProductOfferReady();
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     expect(screen.getByTestId("product-info-column")).toHaveAttribute("data-product-type", "pdf");
     const firstQrImage = screen.getByTestId("img-gallery-0");
@@ -153,6 +176,7 @@ describe("product-offer funnel analytics", () => {
       "srcset",
       "/product-offer/qr-pdf-examples/canva-fitzone-400.webp 400w, /product-offer/qr-pdf-examples/canva-fitzone-800.webp 800w, /product-offer/qr-pdf-examples/canva-fitzone.webp 1200w",
     );
+    expect(firstQrImage).toHaveAttribute("sizes", "(min-width: 700px) 512px, 92vw");
     expect(screen.getByRole("group", { name: "Choose a QR PDF example" }).querySelectorAll("button")).toHaveLength(4);
     expect(screen.getByRole("button", { name: "Show Blush & Glow QR PDF example" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next QR PDF example" }));
@@ -164,7 +188,7 @@ describe("product-offer funnel analytics", () => {
   });
 
   it("switches to standee examples without adding explanatory commentary", async () => {
-    render(<ProductOffer />);
+    await renderProductOfferReady();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("product-info-column")).toHaveAttribute("data-product-type", "standee");
     expect(screen.getByTestId("selected-product-name")).toHaveTextContent(
@@ -206,7 +230,7 @@ describe("product-offer funnel analytics", () => {
   });
 
   it("tracks format changes and checkout opening with only the product ID", async () => {
-    render(<ProductOffer />);
+    await renderProductOfferReady();
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
 
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
@@ -218,14 +242,14 @@ describe("product-offer funnel analytics", () => {
   });
 
   it("does not track repeated selections or TEST mode activity", async () => {
-    const { unmount } = render(<ProductOffer />);
+    const { unmount } = await renderProductOfferReady();
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
     expect(mockState.trackEvent).not.toHaveBeenCalled();
     unmount();
 
     mockState.mode = "TEST";
-    render(<ProductOffer />);
+    await renderProductOfferReady();
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toBeEnabled());
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     await userEvent.click(screen.getByTestId("button-buy-now"));
