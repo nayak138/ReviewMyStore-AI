@@ -16,6 +16,7 @@
     "test": "pnpm --filter @workspace/scripts run ensure-api-test-schema && pnpm --filter @workspace/scripts run ensure-platform-business-schema && tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@workspace/product-catalog": "workspace:*",
     "@clerk/express": "^2.1.49",
     "@clerk/shared": "^4.25.10",
     "@google-cloud/storage": "^7.21.0",

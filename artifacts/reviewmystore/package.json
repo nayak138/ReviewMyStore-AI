@@ -17,6 +17,7 @@
     "test:browser:qr-review": "vitest run --config vitest.browser.config.ts src/pages/QrReviewJourney.browser.test.tsx"
   },
   "devDependencies": {
+    "@workspace/product-catalog": "workspace:*",
     "@hookform/resolvers": "^5.7.1",
     "@radix-ui/react-accordion": "^1.2.4",
     "@radix-ui/react-alert-dialog": "^1.1.7",

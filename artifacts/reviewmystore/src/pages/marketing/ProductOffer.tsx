@@ -23,6 +23,7 @@ import { usePageMeta } from "./use-page-meta";
 import { PRODUCT_OFFER_META } from "./route-meta";
 import { FALLBACK_PRODUCTS, formatInr, loadAttempt, type ProductId } from "../product-offer/offer-model";
 import type { IslandView } from "../product-offer/offer-island";
+import { PRODUCT_CONTENT } from "../product-offer/product-schema";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { WHATSAPP_SUPPORT_URL } from "@/components/brand-social-links";
@@ -326,6 +327,7 @@ export default function ProductOffer() {
                   return (
                     <button
                       key={p.id}
+                      id={PRODUCT_CONTENT[p.id].fragment}
                       type="button"
                       role="radio"
                       aria-checked={active}
@@ -335,7 +337,8 @@ export default function ProductOffer() {
                     >
                       {active && <span className="po-selected-check absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full" aria-hidden="true"><Check className="h-3 w-3" strokeWidth={3} /></span>}
                       <span className="po-option-icon grid place-items-center"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                      <span className="text-xs font-bold text-foreground sm:text-sm">{p.id === "NFC_STANDEE" ? "NFC Standee" : "Standard QR PDF"}</span>
+                      <span className="text-xs font-bold text-foreground sm:text-sm">{PRODUCT_CONTENT[p.id].label}</span>
+                      <span className="text-[10px] text-muted-foreground sm:text-xs">{PRODUCT_CONTENT[p.id].description}</span>
                       <strong className="text-lg font-extrabold tabular-nums leading-none sm:text-xl" data-testid={`text-product-price-${p.id}`}>
                         {formatInr(p.price)}
                       </strong>

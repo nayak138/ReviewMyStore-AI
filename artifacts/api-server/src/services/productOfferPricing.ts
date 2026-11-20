@@ -1,4 +1,5 @@
-export type ProductId = "QR_PDF" | "NFC_STANDEE";
+import { STANDARD_PRODUCTS, type ProductId } from "@workspace/product-catalog";
+export type { ProductId } from "@workspace/product-catalog";
 
 export const MAGIC_CHECKOUT_TERMS_VERSION = "qr-offer-2026-11-magic-v2";
 export const AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-already-discounted-v1";
@@ -68,11 +69,6 @@ export function getRazorpayAffordabilityOfferId(
 ): string | null {
   return getRazorpayAffordabilityOffer(order, env)?.offerId ?? null;
 }
-
-const STANDARD_PRODUCTS = {
-  QR_PDF: { id: "QR_PDF", name: "5-STAR.AI Standard Google Reviews QR PDF", price: 99_900, shipping: 0, total: 99_900 },
-  NFC_STANDEE: { id: "NFC_STANDEE", name: "5-STAR.AI Google Reviews QR Code NFC Standee", price: 199_900, shipping: 0, total: 199_900 },
-} as const;
 
 const LEGACY_COUPON_PRODUCTS = {
   QR_PDF: { id: "QR_PDF", name: "5-STAR.AI Standard Google Reviews QR PDF", price: 99_900, shipping: 0, total: 99_900 },

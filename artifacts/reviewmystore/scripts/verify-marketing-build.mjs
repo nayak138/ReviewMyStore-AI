@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { gzipSync } from "node:zlib";
 import { JSDOM } from "jsdom";
+import { STANDARD_PRODUCT_LIST } from "@workspace/product-catalog";
 
 const root = fileURLToPath(new URL("../dist/public/", import.meta.url));
 // Leaves roughly 30% headroom over the current 153.45 kB gzip baseline.
@@ -171,6 +172,39 @@ for (const file of files) {
   assert.equal(application.isPartOf?.["@id"], website["@id"], `${route}: WebApplication references WebSite`);
   if (route.startsWith("/blog/")) {
     assert.equal(schemas.filter((schema) => schema["@type"] === "BlogPosting").length, 1);
+  }
+  const productSchemas = schemas.filter((schema) => schema["@type"] === "Product");
+  if (route === "/product-offer") {
+    assert.equal(productSchemas.length, STANDARD_PRODUCT_LIST.length, "One Product for each distinct catalog item");
+    assert.equal(document.querySelectorAll("script[data-route-schema]").length, STANDARD_PRODUCT_LIST.length, "Products use separate initial HTML JSON-LD blocks");
+    for (const product of STANDARD_PRODUCT_LIST) {
+      const schema = productSchemas.find((item) => item.name === product.name);
+      assert(schema, `${product.id}: current checkout product name`);
+      const offer = schema.offers;
+      assert.equal(offer["@type"], "Offer");
+      assert.equal(offer.priceCurrency, "INR");
+      assert.equal(offer.price, (product.price / 100).toFixed(2), "Offer price matches checkout, not a conditional discount");
+      assert(!("availability" in offer), "No unsupported inventory claim");
+      const url = new URL(schema.url);
+      assert.equal(url.origin, canonical.origin);
+      assert.equal(url.pathname, canonical.pathname);
+      assert.equal(schema["@id"], schema.url);
+      assert.equal(offer.url, schema.url);
+      assert(content.querySelector(`[id="${url.hash.slice(1)}"]`), "Product URL targets a visible choice");
+      assert(content.textContent.includes(schema.description), "Description is visible before JavaScript");
+      const price = content.querySelector(`[data-testid="text-product-price-${product.id}"]`);
+      assert(price, "Product has a visible prerendered price");
+      assert.equal(price.textContent.trim(), new Intl.NumberFormat("en-IN", {
+        style: "currency", currency: "INR",
+        minimumFractionDigits: product.price % 100 === 0 ? 0 : 2,
+        maximumFractionDigits: 2,
+      }).format(product.price / 100), "Visible price matches checkout catalog");
+      const image = new URL(schema.image);
+      assert.equal(image.origin, canonical.origin, "Absolute canonical product image");
+      assert((await readFile(path.join(root, image.pathname))).length > 0, "Representative product image exists");
+    }
+  } else {
+    assert.equal(productSchemas.length, 0, `${route}: no leaked Product markup`);
   }
   assert.equal(content.querySelector("h1")?.textContent.trim().length > 5, true, `${route}: meaningful H1`);
   if (route === "/") {

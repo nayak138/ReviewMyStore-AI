@@ -11,13 +11,11 @@ import {
   safeWhatsappNumber,
 } from "@/lib/urlValidation";
 
-export type ProductId = "QR_PDF" | "NFC_STANDEE";
+export type { ProductId } from "@workspace/product-catalog";
+import { STANDARD_PRODUCT_LIST } from "@workspace/product-catalog";
 
-/** Static prices used only for the prerendered shell; checkout always uses the server catalog. */
-export const FALLBACK_PRODUCTS: ProductOfferItem[] = [
-  { id: "QR_PDF", name: "Standard QR PDF", price: 99900, shipping: 0, total: 99900 },
-  { id: "NFC_STANDEE", name: "NFC + QR Standee", price: 199900, shipping: 0, total: 199900 },
-];
+/** Prerender and checkout share the maintained catalog; live checkout still confirms payment readiness. */
+export const FALLBACK_PRODUCTS: ProductOfferItem[] = STANDARD_PRODUCT_LIST;
 
 export function formatInr(paise: number): string {
   const rupees = paise / 100;

@@ -16,6 +16,7 @@ import {
   type RouteMeta,
 } from "./src/pages/marketing/route-meta";
 import { resolveSiteUrl } from "./src/lib/site-url";
+import { productSchemas } from "./src/pages/product-offer/product-schema";
 
 /** All indexable marketing routes, including each blog post slug. */
 function marketingRoutes(): string[] {
@@ -272,7 +273,12 @@ function injectRouteMeta(
   const articleJsonLd = blogPost
     ? buildBlogPostingJsonLd(blogPost, siteUrl).replace('type="application/ld+json"', 'type="application/ld+json" data-route-schema')
     : "";
-  const extra = `    <meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n${buildSiteJsonLd(siteUrl)}${articleJsonLd}  </head>`;
+  const productsJsonLd = route === "/product-offer"
+    ? productSchemas(siteUrl).map((schema) =>
+      `    <script type="application/ld+json" data-route-schema>\n${serializeJsonLd(schema)}\n    </script>\n`,
+    ).join("")
+    : "";
+  const extra = `    <meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n${buildSiteJsonLd(siteUrl)}${articleJsonLd}${productsJsonLd}  </head>`;
   out = out.replace("</head>", extra);
   return out;
 }
