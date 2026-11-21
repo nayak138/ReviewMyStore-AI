@@ -247,11 +247,8 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
   const nativeOffer = productOffer({
     ...developmentLiveEnv, NODE_ENV: "production", RAZORPAY_CHECKOUT_ENABLED: "true",
   });
-  assert.deepEqual(nativeOffer.affordabilityOffer?.offerIds, [
-    "offer_U2m20JwenI0xgf",
-    "offer_U2lzh47uDlQjNO",
-    "offer_U2lqxLtyf8j6cW",
-  ]);
+  assert.deepEqual(nativeOffer.affordabilityOffer?.offerIds, ["offer_U2muEsRyFfU1R4"]);
+  assert.equal(nativeOffer.affordabilityOffer?.offerId, "offer_U2muEsRyFfU1R4");
   assert.equal(nativeOffer.affordabilityOffer?.discountAmount, 20000);
   assert.equal(nativeOffer.razorpayKeyId, developmentLiveEnv.RAZORPAY_KEY_ID);
 });

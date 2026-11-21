@@ -3,7 +3,9 @@ import { test } from "node:test";
 import {
   AFFORDABILITY_TERMS_VERSION,
   STACKED_AFFORDABILITY_TERMS_VERSION,
+  SINGLE_AFFORDABILITY_TERMS_VERSION,
   RAZORPAY_STACKED_AFFORDABILITY_OFFERS,
+  RAZORPAY_SINGLE_AFFORDABILITY_OFFER,
   RAZORPAY_AFFORDABILITY_OFFER,
   getRazorpayAffordabilityOffer,
 } from "./productOfferPricing";
@@ -62,6 +64,30 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
     assert.equal(providerPaymentAmountMatches(order, { ...remote, currency: "USD" }, payment), false);
     assert.equal(providerPaymentAmountMatches(order, { ...remote, receipt: "somewhere-else" }, payment), false);
     assert.equal(providerPaymentAmountMatches(order, { ...remote, line_items_total: 1 }, payment), false);
+  });
+}
+
+for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
+  test(`${productId}: new single-offer Live orders confirm at the unchanged ₹200-discounted total`, () => {
+    const { order, remote, payment } = fixture(productId);
+    order.termsVersion = SINGLE_AFFORDABILITY_TERMS_VERSION;
+    const id = RAZORPAY_SINGLE_AFFORDABILITY_OFFER.offerId;
+    remote.offers = [id];
+    payment.offers = { count: 1, items: [{ id }] };
+
+    assert.equal(getRazorpayAffordabilityOffer(order)?.offerIds.length, 1);
+    assert.equal(payment.amount, productId === "QR_PDF" ? 79_900 : 179_900);
+    assert.ok(providerOrderAmountMatches(order, remote));
+    assert.ok(providerPaymentAmountMatches(order, remote, payment));
+    assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: payment.amount - 1 }), false);
+    assert.ok(providerPaymentAmountMatches(order, { ...remote, offers: [] }, payment));
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: [] }, {
+      ...payment, offers: { count: 0, items: [] },
+    }), false);
+    assert.equal(providerPaymentAmountMatches(order, remote, {
+      ...payment, offers: { count: 1, items: [{ id: "offer_old_stack" }] },
+    }), false);
+    assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, currency: "USD" }), false);
   });
 }
 
