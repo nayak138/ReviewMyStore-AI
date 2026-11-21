@@ -6,7 +6,8 @@ import {
 } from "./productOfferPricing";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
-type AmountOrder = Pick<ProductOrder, "productId" | "amount" | "shippingAmount" | "termsVersion" | "currency" | "id" | "mode">;
+type AmountOrder = Pick<ProductOrder, "productId" | "amount" | "shippingAmount" | "termsVersion" | "currency" | "id" | "mode"> &
+  Partial<Pick<ProductOrder, "razorpayOrderId">>;
 
 // Compatibility only: a single production order remains pending on the terms
 // issued before the public coupon was retired. New orders cannot use this path.
@@ -26,29 +27,47 @@ function couponDiscount(order: AmountOrder, remote: RazorpayOrder): number | nul
     promo.reference_id === LEGACY_COUPON.referenceId ? LEGACY_COUPON.discountAmount : null;
 }
 
-export function providerOrderAmountMatches(
+function safeOfferIds(ids: unknown[]): string[] {
+  return [...new Set(ids.filter((id): id is string =>
+    typeof id === "string" && /^offer_[A-Za-z0-9]{1,64}$/.test(id)))].sort();
+}
+
+function orderOfferIds(remote: RazorpayOrder): string[] {
+  return [
+    ...(remote.offers ?? []),
+    ...(remote.offer_id ? [remote.offer_id] : []),
+  ];
+}
+
+function providerOrderChecks(
   order: AmountOrder,
   remote: RazorpayOrder,
   verifiedPaymentOfferIds: string[] = [],
 ) {
   const discount = couponDiscount(order, remote);
-  if (discount === null) return false;
-  const offerIds = new Set([...(remote.offers ?? []), ...(remote.offer_id ? [remote.offer_id] : [])]);
+  const actualOfferIds = orderOfferIds(remote);
+  const offerIds = new Set(actualOfferIds);
   const nativeOffer = getRazorpayAffordabilityOffer(order);
   const nativeOrder = nativeOffer !== null;
   const nativeOfferIds = nativeOffer?.offerIds ?? (nativeOffer?.offerId ? [nativeOffer.offerId] : []);
   const matchesOfferSet = (actual: Set<string>) =>
     actual.size === nativeOfferIds.length && nativeOfferIds.every(id => actual.has(id));
-  if (nativeOrder
-    ? nativeOfferIds.length === 0 || (offerIds.size === 0
-      ? !matchesOfferSet(new Set(verifiedPaymentOfferIds))
-      : !matchesOfferSet(offerIds))
-    : offerIds.size !== 0) return false;
+  const eligibleOfferIdsMatch = nativeOrder
+    ? nativeOfferIds.length > 0 && (offerIds.size === 0
+      ? matchesOfferSet(new Set(verifiedPaymentOfferIds))
+      : matchesOfferSet(offerIds))
+    : offerIds.size === 0;
+  const eligibleOfferEvidence = offerIds.size > 0
+    ? "provider_order" as const
+    : verifiedPaymentOfferIds.length > 0
+      ? "payment" as const
+      : "none" as const;
   const originalBase = originalOrderTotal(order) - order.shippingAmount;
-  const couponBase = originalBase - discount;
+  const couponBase = discount === null ? -1 : originalBase - discount;
   const alreadyDiscounted = isAlreadyDiscountedAffordabilityOrder(order);
   const discountedBase = nativeOrder ? couponBase - nativeOffer!.discountAmount : couponBase;
-  if (alreadyDiscounted && (!nativeOrder || order.amount !== discountedBase + order.shippingAmount)) return false;
+  const storedNetAmountMatches = !alreadyDiscounted ||
+    (nativeOrder && discount !== null && order.amount === discountedBase + order.shippingAmount);
   // Legacy Instant offers can still reduce payment at checkout. New
   // Already-Discounted orders carry the reduced amount from order creation.
   const bases = alreadyDiscounted
@@ -56,44 +75,156 @@ export function providerOrderAmountMatches(
     : nativeOrder
       ? [originalBase, couponBase, couponBase - nativeOffer!.discountAmount]
       : [couponBase];
-  const quoted = bases.some(base => base > 0 && remote.amount === base + order.shippingAmount) &&
-    (remote.shipping_fee ?? 0) === order.shippingAmount && (remote.cod_fee ?? 0) === 0;
-  const unquoted = bases.some(base => base > 0 && remote.amount === base) &&
-    (remote.shipping_fee ?? 0) === 0 && (remote.cod_fee ?? 0) === 0;
+  const quotedAmountMatches = discount !== null &&
+    bases.some(base => base > 0 && remote.amount === base + order.shippingAmount);
+  const unquotedAmountMatches = discount !== null &&
+    bases.some(base => base > 0 && remote.amount === base);
+  const shippingFeeMatches = (remote.shipping_fee ?? 0) === order.shippingAmount;
+  const codFeeIsZero = (remote.cod_fee ?? 0) === 0;
+  const quoted = quotedAmountMatches && shippingFeeMatches && codFeeIsZero;
+  const unquoted = unquotedAmountMatches && (remote.shipping_fee ?? 0) === 0 && codFeeIsZero;
   const lineItemsMatch = isMagicCheckoutOrder(order)
     ? alreadyDiscounted
       ? remote.line_items_total === discountedBase
       : remote.line_items_total === originalBase || remote.line_items_total === couponBase
     : remote.line_items_total === undefined;
-  return (remote.status === "paid" ? quoted : quoted || unquoted) &&
-    lineItemsMatch && remote.currency === order.currency && remote.receipt === order.id;
+  const statusAllowsAmount = remote.status === "paid" ? quoted : quoted || unquoted;
+  const promotionMatches = discount !== null;
+  const currencyMatches = remote.currency === order.currency;
+  const receiptMatches = remote.receipt === order.id;
+  const matches = promotionMatches && eligibleOfferIdsMatch && storedNetAmountMatches &&
+    statusAllowsAmount && lineItemsMatch && currencyMatches && receiptMatches;
+  return {
+    matches,
+    promotionMatches,
+    eligibleOfferIdsMatch,
+    eligibleOfferEvidence,
+    expectedEligibleOfferIds: nativeOfferIds,
+    providerOrderOfferIds: actualOfferIds,
+    storedNetAmountMatches,
+    quotedAmountMatches,
+    unquotedAmountMatches,
+    currencyMatches,
+    shippingFeeMatches,
+    codFeeIsZero,
+    lineItemsMatch,
+    receiptMatches,
+  };
 }
 
-export function providerPaymentAmountMatches(order: AmountOrder, remote: RazorpayOrder, payment: RazorpayPayment) {
-  const discount = couponDiscount(order, remote)!;
+export function providerOrderAmountMatches(
+  order: AmountOrder,
+  remote: RazorpayOrder,
+  verifiedPaymentOfferIds: string[] = [],
+) {
+  return providerOrderChecks(order, remote, verifiedPaymentOfferIds).matches;
+}
+
+export function providerPaymentValidationChecks(
+  order: AmountOrder,
+  remote: RazorpayOrder | null,
+  payment: RazorpayPayment,
+  expectedPaymentId?: string,
+) {
+  const emptyOrderChecks = {
+    matches: false,
+    promotionMatches: false,
+    eligibleOfferIdsMatch: false,
+    eligibleOfferEvidence: "none" as const,
+    expectedEligibleOfferIds: [] as string[],
+    providerOrderOfferIds: [] as string[],
+    storedNetAmountMatches: false,
+    quotedAmountMatches: false,
+    unquotedAmountMatches: false,
+    currencyMatches: false,
+    shippingFeeMatches: false,
+    codFeeIsZero: false,
+    lineItemsMatch: false,
+    receiptMatches: false,
+  };
   const offers = payment.offers;
-  if (offers && offers.count !== offers.items.length) return false;
   const appliedOfferIds = offers?.items.map(item => item.id) ?? [];
+  const orderChecks = remote
+    ? providerOrderChecks(order, remote, appliedOfferIds)
+    : emptyOrderChecks;
   const nativeOffer = getRazorpayAffordabilityOffer(order);
   const expectedOfferIds = nativeOffer?.offerIds ?? (nativeOffer?.offerId ? [nativeOffer.offerId] : []);
-  if (!providerOrderAmountMatches(order, remote, appliedOfferIds)) return false;
   // Order offers are the configured eligible offers, whereas payment.offers
   // reports only the offers Razorpay applied to this payment. For an
   // Already-Discounted order the merchant has already supplied the net amount;
   // requiring every eligible offer here rejects genuine captured payments.
   // providerOrderAmountMatches above still requires the complete configured
   // set on the fetched order (or the complete set on the fetched payment).
-  if (appliedOfferIds.length &&
-    (!isRazorpayAffordabilityOrder(order) ||
-      new Set(appliedOfferIds).size !== appliedOfferIds.length ||
-      appliedOfferIds.some(id => !expectedOfferIds.includes(id)) ||
-      (!isAlreadyDiscountedAffordabilityOrder(order) &&
-        expectedOfferIds.some(id => !appliedOfferIds.includes(id))))) return false;
-  const expected = isAlreadyDiscountedAffordabilityOrder(order)
-    ? (order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION ||
-      order.termsVersion === "qr-offer-2026-11-stacked-already-discounted-v1"
-      ? order.amount : order.amount - discount)
-    : originalOrderTotal(order) - discount -
-      (appliedOfferIds.length ? nativeOffer!.discountAmount : 0);
-  return expected > 0 && payment.amount === expected && payment.currency === order.currency;
+  const appliedOfferIdsValid = (!offers || offers.count === offers.items.length) &&
+    (!appliedOfferIds.length ||
+      (isRazorpayAffordabilityOrder(order) &&
+        new Set(appliedOfferIds).size === appliedOfferIds.length &&
+        appliedOfferIds.every(id => expectedOfferIds.includes(id)) &&
+        (isAlreadyDiscountedAffordabilityOrder(order) ||
+          expectedOfferIds.every(id => appliedOfferIds.includes(id)))));
+  const discount = remote ? couponDiscount(order, remote) : null;
+  const expectedPaymentAmount = remote && discount !== null && (!appliedOfferIds.length || nativeOffer)
+    ? isAlreadyDiscountedAffordabilityOrder(order)
+      ? (order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION ||
+        order.termsVersion === "qr-offer-2026-11-stacked-already-discounted-v1"
+        ? order.amount : order.amount - discount)
+      : originalOrderTotal(order) - discount -
+        (appliedOfferIds.length ? nativeOffer!.discountAmount : 0)
+    : null;
+  const paymentAmountMatches = expectedPaymentAmount !== null &&
+    expectedPaymentAmount > 0 && payment.amount === expectedPaymentAmount;
+  const paymentCurrencyMatches = payment.currency === order.currency;
+  const paymentIdMatches = expectedPaymentId === undefined || payment.id === expectedPaymentId;
+  const providerOrderIdMatches = remote !== null &&
+    (!order.razorpayOrderId || remote.id === order.razorpayOrderId);
+  const paymentOrderIdMatches = remote !== null && payment.order_id === remote.id;
+
+  // Keep this predicate aligned with the established payment acceptance rules.
+  const matches = Boolean(remote) && orderChecks.matches && appliedOfferIdsValid &&
+    paymentAmountMatches && paymentCurrencyMatches;
+  const appliedOfferCountMatches = !offers || offers.count === offers.items.length;
+  const sanitizedEligibleOfferIds = safeOfferIds(expectedOfferIds);
+  const sanitizedProviderOrderOfferIds = safeOfferIds(orderChecks.providerOrderOfferIds);
+  const sanitizedAppliedOfferIds = safeOfferIds(appliedOfferIds);
+  return {
+    matches,
+    orderIdentity: {
+      providerOrderIdMatches,
+      paymentOrderIdMatches,
+      receiptMatches: orderChecks.receiptMatches,
+      paymentIdMatches,
+    },
+    netAmount: {
+      providerOrderStoredNetAmountMatches: orderChecks.storedNetAmountMatches,
+      providerOrderQuotedAmountMatches: orderChecks.quotedAmountMatches,
+      providerOrderUnquotedAmountMatches: orderChecks.unquotedAmountMatches,
+      paymentAmountMatches,
+    },
+    currency: {
+      providerOrderMatches: orderChecks.currencyMatches,
+      paymentMatches: paymentCurrencyMatches,
+    },
+    shipping: {
+      shippingFeeMatches: orderChecks.shippingFeeMatches,
+      codFeeIsZero: orderChecks.codFeeIsZero,
+    },
+    lineItems: {
+      matches: orderChecks.lineItemsMatch,
+    },
+    offers: {
+      eligibleOfferIds: sanitizedEligibleOfferIds,
+      providerOrderOfferIds: sanitizedProviderOrderOfferIds,
+      appliedOfferIds: sanitizedAppliedOfferIds,
+      eligibleOfferIdsMatch: orderChecks.eligibleOfferIdsMatch,
+      eligibleOfferEvidence: orderChecks.eligibleOfferEvidence,
+      appliedOfferCountMatches,
+      appliedOfferIdsValid,
+    },
+    promotionMatches: orderChecks.promotionMatches,
+  };
+}
+
+export function providerPaymentAmountMatches(order: AmountOrder, remote: RazorpayOrder, payment: RazorpayPayment) {
+  const checks = providerPaymentValidationChecks(order, remote, payment);
+  return checks.matches;
 }

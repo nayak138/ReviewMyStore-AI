@@ -9,7 +9,9 @@ import {
   RAZORPAY_AFFORDABILITY_OFFER,
   getRazorpayAffordabilityOffer,
 } from "./productOfferPricing";
-import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
+import {
+  providerOrderAmountMatches, providerPaymentAmountMatches, providerPaymentValidationChecks,
+} from "./productPaymentAmounts";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
 function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
@@ -19,6 +21,7 @@ function fixture(productId: "QR_PDF" | "NFC_STANDEE") {
   const order = {
     id: "local-order", productId, amount, shippingAmount,
     termsVersion: AFFORDABILITY_TERMS_VERSION, currency: "INR", mode: "LIVE" as const,
+    razorpayOrderId: "order_fixture",
   };
   const remote: RazorpayOrder = {
     id: "order_fixture", amount, currency: "INR", receipt: order.id, status: "paid",
@@ -150,6 +153,96 @@ test("pending v1 live and test orders retain their original offer IDs and ₹100
     };
     assert.ok(providerPaymentAmountMatches(order, remote, payment));
   }
+});
+
+test("payment diagnostics isolate identity, amount, currency, shipping, line items, and offer checks", () => {
+  const { order, remote, payment } = fixture("NFC_STANDEE");
+  const matching = providerPaymentValidationChecks(order, remote, payment, payment.id);
+  assert.equal(matching.matches, true);
+  assert.deepEqual(matching.orderIdentity, {
+    providerOrderIdMatches: true,
+    paymentOrderIdMatches: true,
+    receiptMatches: true,
+    paymentIdMatches: true,
+  });
+  assert.deepEqual(matching.netAmount, {
+    providerOrderStoredNetAmountMatches: true,
+    providerOrderQuotedAmountMatches: true,
+    providerOrderUnquotedAmountMatches: true,
+    paymentAmountMatches: true,
+  });
+  assert.deepEqual(matching.currency, { providerOrderMatches: true, paymentMatches: true });
+  assert.deepEqual(matching.shipping, { shippingFeeMatches: true, codFeeIsZero: true });
+  assert.deepEqual(matching.lineItems, { matches: true });
+  assert.deepEqual(matching.offers, {
+    eligibleOfferIds: [RAZORPAY_AFFORDABILITY_OFFER.offerId],
+    providerOrderOfferIds: [RAZORPAY_AFFORDABILITY_OFFER.offerId],
+    appliedOfferIds: [RAZORPAY_AFFORDABILITY_OFFER.offerId],
+    eligibleOfferIdsMatch: true,
+    eligibleOfferEvidence: "provider_order",
+    appliedOfferCountMatches: true,
+    appliedOfferIdsValid: true,
+  });
+
+  const wrongOrder = providerPaymentValidationChecks(order, {
+    ...remote, id: "order_other", receipt: "different-order",
+  }, { ...payment, order_id: "order_other" }, payment.id);
+  assert.equal(wrongOrder.orderIdentity.providerOrderIdMatches, false);
+  assert.equal(wrongOrder.orderIdentity.paymentOrderIdMatches, true);
+  assert.equal(wrongOrder.orderIdentity.receiptMatches, false);
+
+  const wrongPayment = providerPaymentValidationChecks(order, remote, {
+    ...payment, amount: payment.amount - 1, currency: "USD",
+  }, "pay_expected");
+  assert.equal(wrongPayment.netAmount.paymentAmountMatches, false);
+  assert.equal(wrongPayment.currency.paymentMatches, false);
+  assert.equal(wrongPayment.orderIdentity.paymentIdMatches, false);
+
+  const wrongShipping = providerPaymentValidationChecks(order, {
+    ...remote, shipping_fee: 100, cod_fee: 10, line_items_total: 1,
+  }, payment);
+  assert.equal(wrongShipping.shipping.shippingFeeMatches, false);
+  assert.equal(wrongShipping.shipping.codFeeIsZero, false);
+  assert.equal(wrongShipping.lineItems.matches, false);
+
+  const wrongOffers = providerPaymentValidationChecks(order, {
+    ...remote, offers: ["offer_unknown"],
+  }, { ...payment, offers: { count: 1, items: [{ id: "offer_unknown" }] } });
+  assert.deepEqual(wrongOffers.offers.eligibleOfferIds, [RAZORPAY_AFFORDABILITY_OFFER.offerId]);
+  assert.deepEqual(wrongOffers.offers.providerOrderOfferIds, ["offer_unknown"]);
+  assert.deepEqual(wrongOffers.offers.appliedOfferIds, ["offer_unknown"]);
+  assert.equal(wrongOffers.offers.eligibleOfferIdsMatch, false);
+  assert.equal(wrongOffers.offers.appliedOfferIdsValid, false);
+});
+
+test("payment diagnostics omit customer details and unrecognized provider values", () => {
+  const { order, remote, payment } = fixture("NFC_STANDEE");
+  const result = providerPaymentValidationChecks(order, {
+    ...remote,
+    receipt: "private-receipt",
+    currency: "private-currency",
+    offers: ["private@example.com", "offer_safe"],
+    customer_details: {
+      email: "private@example.com",
+      contact: "private-phone",
+      shipping_address: {
+        name: "Private Name", line1: "Private Address", city: "Private City",
+      },
+    },
+  }, {
+    ...payment,
+    email: "private@example.com",
+    offers: { count: 1, items: [{ id: "private-token" }] },
+  });
+  const serialized = JSON.stringify(result);
+  for (const privateValue of [
+    "private@example.com", "private-phone", "Private Name", "Private Address",
+    "Private City", "private-receipt", "private-currency", "private-token",
+  ]) {
+    assert.equal(serialized.includes(privateValue), false);
+  }
+  assert.deepEqual(result.offers.providerOrderOfferIds, ["offer_safe"]);
+  assert.deepEqual(result.offers.appliedOfferIds, []);
 });
 
 test("provider order must retain the configured native offer association", () => {

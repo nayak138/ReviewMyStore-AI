@@ -14,7 +14,9 @@ import {
   originalOrderTotal, isAlreadyDiscountedAffordabilityOrder, MAGIC_CHECKOUT_TERMS_VERSION, TEST_AFFORDABILITY_TERMS_VERSION,
   getRazorpayAffordabilityOffer, getRazorpayAffordabilityOfferId, isRazorpayAffordabilityOrder,
 } from "./productOfferPricing";
-import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
+import {
+  providerOrderAmountMatches, providerPaymentAmountMatches, providerPaymentValidationChecks,
+} from "./productPaymentAmounts";
 import { productOrderSetupChecks } from "./productOrderSetupDiagnostics";
 import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
@@ -121,6 +123,17 @@ async function alertCapturedPaymentValidationBlocked(
       "Captured payment validation alert was not delivered",
     );
   }
+}
+
+function logProductPaymentValidationFailure(
+  order: ProductOrder,
+  payment: RazorpayPayment,
+  checks: ReturnType<typeof providerPaymentValidationChecks>,
+) {
+  logger.warn({
+    event: "PRODUCT_PAYMENT_VALIDATION_FAILED",
+    checks,
+  }, "Provider payment did not pass local checkout validation");
 }
 
 function providerBaseAmount(order: ProductOrder) {
@@ -355,14 +368,23 @@ export async function applyVerifiedPayment(
   );
   if (payment.id !== paymentId || payment.order_id !== order.razorpayOrderId ||
       payment.currency !== order.currency) {
+    logger.warn({
+      event: "PRODUCT_PAYMENT_IDENTITY_VALIDATION_FAILED",
+      checks: {
+        paymentIdMatches: payment.id === paymentId,
+        paymentOrderIdMatches: payment.order_id === order.razorpayOrderId,
+        currencyMatches: payment.currency === order.currency,
+      },
+    }, "Provider payment identity did not match local checkout");
     await alertCapturedPaymentValidationBlocked(order, payment, "PAYMENT_MISMATCH", alertNow);
     throw new PlatformBusinessError(400, "PAYMENT_MISMATCH", "Payment details do not match this order.");
   }
   const providerOrder = await razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(order.razorpayOrderId!)}`);
-  if (providerOrder.id !== order.razorpayOrderId ||
-       !providerPaymentAmountMatches(order, providerOrder, payment) ||
-      (providerOrder.shipping_fee ?? 0) !== order.shippingAmount ||
-      (providerOrder.cod_fee ?? 0) !== 0) {
+  const validationChecks = providerPaymentValidationChecks(order, providerOrder, payment, paymentId);
+  if (!validationChecks.matches ||
+      !validationChecks.orderIdentity.providerOrderIdMatches ||
+      !validationChecks.orderIdentity.paymentOrderIdMatches) {
+    logProductPaymentValidationFailure(order, payment, validationChecks);
     await alertCapturedPaymentValidationBlocked(order, payment, "SHIPPING_TOTAL_MISMATCH", alertNow);
     throw new PlatformBusinessError(400, "SHIPPING_TOTAL_MISMATCH", "The Razorpay total does not match this standee order. Contact the team; do not pay again.");
   }
@@ -615,11 +637,13 @@ async function inspectAbandonedOrderProviderState(
     const payment = await razorpayRequest<RazorpayPayment>(
       `payments/${encodeURIComponent(item.id)}${isRazorpayAffordabilityOrder(order) ? "?expand%5B%5D=offers" : ""}`,
     );
+    const validationChecks = providerPaymentValidationChecks(order, remoteOrder ?? null, payment, item.id);
     const amountMatches = isRazorpayAffordabilityOrder(order)
       ? Boolean(remoteOrder && providerPaymentAmountMatches(order, remoteOrder, payment))
       : payment.amount === (remoteOrder?.amount ?? providerBaseAmount(order));
     if (payment.id !== item.id || payment.order_id !== providerOrderId ||
         !amountMatches || payment.currency !== order.currency) {
+      logProductPaymentValidationFailure(order, payment, validationChecks);
       await alertCapturedPaymentValidationBlocked(
         order,
         payment,
