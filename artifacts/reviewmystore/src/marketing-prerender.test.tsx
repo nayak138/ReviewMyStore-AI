@@ -1,4 +1,3 @@
-import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import App from "./App";
@@ -6,18 +5,19 @@ import { renderMarketingRoute } from "./marketing-prerender";
 import { DEFAULT_META, marketingRouteMeta } from "./pages/marketing/route-meta";
 
 describe("marketing prerender contract", () => {
-  it("renders meaningful body and one H1 for every indexable route without running effects", () => {
+  it("renders the complete app route tree and one H1 for every indexable route", async () => {
     for (const route of Object.keys(marketingRouteMeta())) {
-      const html = renderMarketingRoute(route);
+      const html = await renderMarketingRoute(route);
       const document = new DOMParser().parseFromString(html, "text/html");
       expect(document.querySelectorAll("h1").length, route).toBe(1);
       expect(document.body.textContent!.length, route).toBeGreaterThan(300);
       expect(document.querySelector('a[href="/terms"]'), route).not.toBeNull();
+      expect(html, route).toContain("<!--$-->");
     }
   });
 
-  it("prerenders the new homepage and its clearly illustrative demo", () => {
-    const html = renderMarketingRoute("/");
+  it("prerenders the new homepage and its clearly illustrative demo", async () => {
+    const html = await renderMarketingRoute("/");
     const document = new DOMParser().parseFromString(html, "text/html");
     expect(document.querySelector("h1")?.textContent).toContain(
       "Reviews and Replies.",
@@ -25,42 +25,116 @@ describe("marketing prerender contract", () => {
     expect(document.querySelectorAll("#demo-generator")).toHaveLength(1);
     expect(document.querySelector('[data-testid="button-hero-request-trial"]')).not.toBeNull();
     expect(document.body.textContent).toContain("Illustrative");
-    expect(document.body.textContent).toContain("No Sign Up");
+    expect(document.body.textContent).toContain("No Commitment");
     expect(document.body.textContent).toContain("written quote");
-    expect(document.body.textContent).toContain(
-      "Platform features are free for seven days after access activation.",
-    );
-    expect(DEFAULT_META.title).toBe("5-Star.AI — Google Review & Reputation Management");
+    expect(document.body.textContent).toContain("Prices include applicable taxes.");
+    expect(document.body.textContent).toContain("first 50 annual customers");
+    expect(document.body.textContent).toContain("₹500");
+    expect(document.body.textContent).toContain("₹3,000/year");
+    expect(document.body.textContent).toContain("₹1,000");
+    expect(document.body.textContent).toContain("₹6,000/year");
+    expect(document.body.textContent).toContain("₹15,000");
+    expect(document.body.textContent).toContain("up to 100 businesses");
+    expect(
+      document.querySelector('[data-testid="button-pricing-currency-INR"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(document.body.textContent).toContain("Request a Call");
+    expect(document.body.textContent).not.toMatch(/7\s*[- ]?day.{0,20}free trial|free.{0,20}trial/i);
+    expect(DEFAULT_META.title).toBe("5-Star.AI — Reviews and Replies powered by Google");
+    expect(DEFAULT_META.description).toContain("Customers keep 100% control over their wording");
+    expect(DEFAULT_META.socialImage).toBe("/social/landing-hero-card-2026.png");
+    expect(DEFAULT_META.socialImageAlt).toContain("Reviews and Replies");
   });
 
-  it("keeps the original homepage available as a non-prerendered backup", () => {
-    expect(marketingRouteMeta()).not.toHaveProperty("/home-legacy");
-    const html = renderToString(<App ssrPath="/home-legacy" />);
+  it("prerenders the public contact details and direct contact links", async () => {
+    const html = await renderMarketingRoute("/contactus");
     const document = new DOMParser().parseFromString(html, "text/html");
-    expect(document.querySelector("h1")?.textContent).toBe(
-      "Your reputation deserves a system.",
+
+    expect(document.querySelector("h1")?.textContent).toBe("We’re here to help.");
+    expect(
+      document.querySelector('a[href="mailto:nayak138@gmail.com"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('a[href="tel:+918260958168"]'),
+    ).not.toBeNull();
+    expect(document.body.textContent).toContain(
+      "ODICHAT AI LAB PRIVATE LIMITED",
+    );
+    expect(document.body.textContent).toContain("Registered address");
+    expect(document.body.textContent).toContain("Operational address");
+    expect(document.body.textContent).toContain(
+      "PLOT NO.- 129/1984, AT-MILLENIUM CITY",
     );
   });
 
-  it("opens the existing guided-trial request form from the new homepage", async () => {
+  it("keeps the existing Terms route and includes the supplied legal terms", async () => {
+    const html = await renderMarketingRoute("/terms");
+    const document = new DOMParser().parseFromString(html, "text/html");
+    const text = document.body.textContent ?? "";
+
+    expect(document.querySelector("h1")?.textContent).toBe("Terms of Service");
+    expect(text).toContain("ODICHAT AI LAB PVT LTD");
+    expect(text).toContain("5-STAR.AI");
+    expect(text).not.toMatch(/ReviewMyStore(?:\.ai)?/i);
+    expect(text).not.toContain("5-Star.AI");
+    expect(html).toContain('aria-label="5-STAR.AI home"');
+    expect(marketingRouteMeta()["/terms"].title).toBe("Terms of Service — 5-STAR.AI");
+    expect(text).toContain("₹500 or $6 per business per month");
+    expect(text).toContain("₹3,000 or $36 for Reviews + Feedback");
+    expect(text).toContain("first 50 annual business customers");
+    expect(text).toContain("All displayed prices include applicable taxes");
+    expect(text).toContain("Refunds");
+    expect(text).toContain("16–30 days");
+    expect(text).toContain("process an approved refund");
+    expect(text).toContain("Force majeure");
+    expect(text).toContain("laws of India");
+    expect(text).toContain("Bhubaneswar, Odisha");
+    expect(text).toContain("October 3, 2026");
+    expect(text).toContain("does not constitute legal advice");
+  });
+
+  it("uses the approved company and SaaS names on the Privacy page", async () => {
+    const html = await renderMarketingRoute("/privacy");
+    const document = new DOMParser().parseFromString(html, "text/html");
+    const text = document.body.textContent ?? "";
+
+    expect(document.querySelector("h1")?.textContent).toBe("Privacy Policy");
+    expect(text).toContain("ODICHAT AI LAB PVT LTD");
+    expect(text).toContain("5-STAR.AI");
+    expect(text).not.toMatch(/ReviewMyStore(?:\.ai)?/i);
+    expect(text).not.toContain("5-Star.AI");
+    expect(html).toContain('aria-label="5-STAR.AI home"');
+    expect(marketingRouteMeta()["/privacy"].title).toBe("Privacy Policy — 5-STAR.AI");
+  });
+
+  it("keeps the original homepage available as a non-prerendered backup", async () => {
+    expect(marketingRouteMeta()).not.toHaveProperty("/home-legacy");
+    window.history.replaceState({}, "", "/home-legacy");
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("opens the call request form from the new homepage", async () => {
     render(<App ssrPath="/" />);
-    fireEvent.click(screen.getByTestId("button-hero-request-trial"));
+    fireEvent.click(await screen.findByTestId("button-hero-request-trial"));
     expect(
       await screen.findByRole("dialog", {}, { timeout: 10_000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "No 5-Star.AI account or credit card is needed to request it",
+      "our team will call to learn about your business",
     );
+    expect(screen.getByRole("dialog")).toHaveTextContent("By submitting, you agree that our team may contact you about 5-Star.AI.");
   });
 
-  it("refuses to render private or unknown routes into public HTML", () => {
+  it("refuses to render private or unknown routes into public HTML", async () => {
     for (const route of [
       "/dashboard",
       "/app/reviews",
       "/home-legacy",
       "/not-a-marketing-route",
     ]) {
-      expect(() => renderMarketingRoute(route)).toThrow("Cannot prerender non-marketing route");
+      await expect(renderMarketingRoute(route)).rejects.toThrow("Cannot prerender non-marketing route");
     }
   });
 });

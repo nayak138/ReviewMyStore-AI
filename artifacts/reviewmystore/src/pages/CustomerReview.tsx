@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useParams } from "wouter";
 import {
   AlertTriangle,
@@ -10,12 +10,12 @@ import {
   IdCard,
   Loader2,
   MapPin,
+  Navigation,
   Pencil,
   Phone,
   Plus,
   RefreshCw,
   Share2,
-  Sparkles,
   Star,
   X,
 } from "lucide-react";
@@ -32,18 +32,21 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { downloadVCard } from "@/lib/vcard";
 import {
-  safeHttpsUrl,
+  safeWebsiteUrl,
   safePhoneHref,
   safePhoneNumber,
   safeSocialUrl,
   safeWhatsappHref,
 } from "@/lib/urlValidation";
 import { objectUrl } from "@/lib/imageUtils";
-import { isRtlLanguage } from "@/lib/languages";
+import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { getReviewPageStrings } from "@/lib/reviewPageTranslations";
 import { LanguageSelector } from "@/components/customer-review/LanguageSelector";
 import { PrivateFeedbackModal } from "@/components/customer-review/PrivateFeedbackModal";
-import { BrandLogo } from "@/components/brand-logo";
+import { BRAND_LOGO_DARK } from "@/components/brand-logo";
+import { takeReviewTrackingToken } from "@/lib/public-review-tracking";
+import { AiSparkle } from "@/components/customer-review/AiSparkle";
+import "@/components/customer-review/customer-review.css";
 
 const socialAssetBase = `${import.meta.env.BASE_URL}social`;
 const WHATSAPP_ICON = `${socialAssetBase}/whatsapp.png`;
@@ -51,12 +54,37 @@ const INSTAGRAM_ICON = `${socialAssetBase}/instagram.png`;
 const landingPageHref = import.meta.env.BASE_URL || "/";
 
 const LOW_RATING_THRESHOLD = 3; // ratings below this trigger the private-feedback modal
-const TONE_OPTIONS = [
-  { value: ReviewTone.ENTHUSIASTIC, key: "toneEnthusiastic" as const },
-  { value: ReviewTone.SHORT_DIRECT, key: "toneShort" as const },
-  { value: ReviewTone.DETAILED, key: "toneDetailed" as const },
-  { value: ReviewTone.WARM, key: "toneWarm" as const },
-];
+
+function googleMapsDirectionsHref(
+  businessName: string,
+  address: string | null,
+  googleReviewUrl: string | null,
+): string | null {
+  let placeId: string | null = null;
+  if (googleReviewUrl) {
+    try {
+      const reviewUrl = new URL(googleReviewUrl);
+      if (
+        reviewUrl.protocol === "https:" &&
+        reviewUrl.hostname === "search.google.com" &&
+        reviewUrl.pathname === "/local/writereview"
+      ) {
+        placeId = reviewUrl.searchParams.get("placeid");
+      }
+    } catch {
+      // Fall back to an address-based destination if the existing URL is invalid.
+    }
+  }
+
+  const destination = address?.trim() || (placeId ? businessName.trim() : "");
+  if (!destination) return null;
+
+  const directionsUrl = new URL("https://www.google.com/maps/dir/");
+  directionsUrl.searchParams.set("api", "1");
+  directionsUrl.searchParams.set("destination", destination);
+  if (placeId) directionsUrl.searchParams.set("destination_place_id", placeId);
+  return directionsUrl.toString();
+}
 
 function publicReviewGenerationErrorMessage(error: unknown, fallback: string): string {
   const typedError = error as {
@@ -94,6 +122,12 @@ interface KeywordPickerProps {
   onCustomKeywordKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   offeringsLabel: string;
   experienceLabel: string;
+  noTalkingPointsLabel: string;
+  addYourOwnLabel: string;
+  addDetailLabel: string;
+  addDetailPlaceholder: string;
+  addDetailButton: string;
+  removeDetailLabel: string;
 }
 
 function KeywordPicker({
@@ -109,6 +143,12 @@ function KeywordPicker({
   onCustomKeywordKeyDown,
   offeringsLabel,
   experienceLabel,
+  noTalkingPointsLabel,
+  addYourOwnLabel,
+  addDetailLabel,
+  addDetailPlaceholder,
+  addDetailButton,
+  removeDetailLabel,
 }: KeywordPickerProps) {
   const presetLabels = new Set([...productKeywords, ...experienceKeywords].map((keyword) => keyword.label));
   const customSelected = selectedKeywords.filter((keyword) => !presetLabels.has(keyword));
@@ -116,8 +156,8 @@ function KeywordPicker({
   const renderGroup = (title: string, options: KeywordOption[], accent: "primary" | "accent") =>
     options.length > 0 ? (
       <fieldset>
-        <legend className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-          <span className={cn("h-1.5 w-1.5 rounded-full", accent === "primary" ? "bg-primary" : "bg-accent-foreground/60")} />
+        <legend className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-100/70">
+          <span className={cn("h-1.5 w-1.5 rounded-full", accent === "primary" ? "bg-[#4285f4]" : "bg-[#34a853]")} />
           {title}
         </legend>
         <div className="flex flex-wrap gap-2">
@@ -132,8 +172,8 @@ function KeywordPicker({
                 className={cn(
                   "rounded-full border px-3.5 py-2 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   isSelected
-                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-border bg-background/70 text-foreground hover:-translate-y-0.5 hover:border-primary/50 hover:bg-accent",
+                    ? "border-transparent rv-cta rv-chip-on"
+                    : "border-sky-200/25 bg-white/[0.06] text-white hover:-translate-y-0.5 hover:border-sky-300/70 hover:bg-white/[0.12]",
                 )}
               >
                 {keyword.label}
@@ -151,22 +191,22 @@ function KeywordPicker({
 
       {totalKeywordCount === 0 && (
         <div className="rounded-xl border border-dashed border-border bg-background/60 px-4 py-3 text-sm text-muted-foreground">
-          No talking points were set up for this campaign. Add a detail below to make your review personal.
+          {noTalkingPointsLabel}
         </div>
       )}
 
       <fieldset>
-        <legend className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Add your own</legend>
+        <legend className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{addYourOwnLabel}</legend>
         {customSelected.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2">
             {customSelected.map((label) => (
-              <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">
+              <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-white bg-white px-3 py-1.5 text-sm font-semibold text-[#071d45]">
                 {label}
                 <button
                   type="button"
                   onClick={() => removeKeyword(label)}
-                  aria-label={`Remove ${label}`}
-                  className="rounded-full p-0.5 transition-colors hover:bg-primary-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
+                  aria-label={`${removeDetailLabel} ${label}`}
+                  className="rounded-full p-0.5 transition-colors hover:bg-[#071d45]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a73e8]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -175,18 +215,18 @@ function KeywordPicker({
           </div>
         )}
         <div className="flex gap-2">
-          <label className="sr-only" htmlFor="custom-keyword">Add a detail</label>
+          <label className="sr-only" htmlFor="custom-keyword">{addDetailLabel}</label>
           <input
             id="custom-keyword"
             type="text"
             value={customKeywordInput}
             onChange={(event) => setCustomKeywordInput(event.target.value)}
             onKeyDown={onCustomKeywordKeyDown}
-            placeholder="A detail worth mentioning"
+            placeholder={addDetailPlaceholder}
             maxLength={40}
-            className="min-w-0 flex-1 rounded-xl border border-input bg-background/70 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="min-w-0 flex-1 rounded-full border border-white/20 bg-[#061a3a]/80 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
-          <Button type="button" variant="outline" size="icon" onClick={addCustomKeyword} disabled={!customKeywordInput.trim()} aria-label="Add detail">
+          <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-full border-white/25 bg-white/10 text-white hover:bg-white/20" onClick={addCustomKeyword} disabled={!customKeywordInput.trim()} aria-label={addDetailButton}>
             <Plus className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -209,11 +249,11 @@ function getOrCreateSessionId(businessSlug: string, campaignSlug: string): strin
   }
 }
 
-function ReviewStars() {
+function ReviewStars({ label }: { label: string }) {
   return (
-    <div className="flex gap-1" aria-label="Five star review">
+    <div className="flex gap-1" aria-label={label}>
       {Array.from({ length: 5 }).map((_, index) => (
-        <Star key={index} className="h-5 w-5 fill-warning text-warning" aria-hidden="true" />
+        <Star key={index} className="h-5 w-5 fill-amber-400 text-amber-400" aria-hidden="true" />
       ))}
     </div>
   );
@@ -225,16 +265,18 @@ interface RatingInputProps {
   labels: [string, string, string, string, string];
   starsWord: string;
   question: string;
+  helper: string;
 }
 
-function RatingInput({ value, onChange, labels, starsWord, question }: RatingInputProps) {
+function RatingInput({ value, onChange, labels, starsWord, question, helper }: RatingInputProps) {
   const [hovered, setHovered] = useState<number | null>(null);
   const displayed = hovered ?? value;
 
   return (
-    <div>
-      <p className="mb-3 text-sm font-medium text-foreground">{question}</p>
-      <div className="flex items-center gap-1.5" role="radiogroup" aria-label={question}>
+    <div className="text-center">
+      <h2 className="text-[clamp(1.4rem,5vw,2rem)] font-bold leading-tight text-white">{question}</h2>
+      <p className="mt-2 text-sm text-white/75 sm:text-base">{helper}</p>
+      <div className="mt-6 flex items-center justify-center gap-1 sm:gap-3" role="radiogroup" aria-label={question}>
         {[1, 2, 3, 4, 5].map((star) => (
           <button
             key={star}
@@ -245,12 +287,25 @@ function RatingInput({ value, onChange, labels, starsWord, question }: RatingInp
             onMouseEnter={() => setHovered(star)}
             onMouseLeave={() => setHovered(null)}
             onClick={() => onChange(star)}
-            className="rounded-lg p-1 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            onKeyDown={(event) => {
+              const next = event.key === "Home" ? 1
+                : event.key === "End" ? 5
+                : event.key === "ArrowRight" || event.key === "ArrowDown" ? star % 5 + 1
+                : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (star + 3) % 5 + 1
+                : null;
+              if (next === null) return;
+              event.preventDefault();
+              setHovered(null);
+              onChange(next);
+              const radios = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+              radios?.[next - 1]?.focus();
+            }}
+            className="rv-star rounded-lg p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <Star
               className={cn(
-                "h-9 w-9 transition-colors sm:h-10 sm:w-10",
-                 displayed !== null && star <= displayed ? "fill-warning text-warning" : "fill-transparent text-[#9aaed3] dark:text-[#7395ca]",
+                "h-11 w-11 transition-colors sm:h-14 sm:w-14",
+                displayed !== null && star <= displayed ? "fill-[#ffca28] text-[#ffca28] drop-shadow-[0_4px_10px_rgba(255,202,40,0.35)]" : "fill-transparent text-[#8ca9d6]",
               )}
               aria-hidden="true"
             />
@@ -258,7 +313,7 @@ function RatingInput({ value, onChange, labels, starsWord, question }: RatingInp
         ))}
       </div>
       {displayed !== null && (
-        <p className="mt-2 text-sm font-semibold text-foreground">
+        <p className="mt-2 text-sm font-semibold text-white" aria-live="polite">
           {labels[displayed - 1]} <span className="font-normal text-muted-foreground">({displayed} {starsWord})</span>
         </p>
       )}
@@ -268,7 +323,7 @@ function RatingInput({ value, onChange, labels, starsWord, question }: RatingInp
 
 function LoadingReviewPage() {
   return (
-    <div className="min-h-[100dvh] bg-background px-4 py-8 sm:px-6">
+    <div className="rv-navy min-h-[100dvh] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <Skeleton className="h-52 w-full rounded-[2rem] bg-muted/70 sm:h-64" />
         <div className="mx-auto -mt-10 grid max-w-5xl gap-6 lg:grid-cols-[280px_1fr]">
@@ -291,8 +346,8 @@ function LoadingReviewPage() {
 
 function UnavailableReviewPage() {
   return (
-    <div className="review-noise flex min-h-[100dvh] items-center justify-center bg-background px-5 py-10">
-      <div className="w-full max-w-md rounded-[2rem] border border-border bg-card p-8 text-center shadow-[0_24px_80px_-42px_hsl(var(--foreground)/0.35)] sm:p-10">
+    <div className="rv-navy flex min-h-[100dvh] items-center justify-center px-5 py-10">
+      <div className="w-full max-w-md rv-glass rounded-[2rem] p-8 text-center sm:p-10">
         <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
           <AlertTriangle className="h-6 w-6" aria-hidden="true" />
         </div>
@@ -317,27 +372,29 @@ export default function CustomerReview() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [selectedKeywords, setSelectedKeywords] = useState<string[]>([]);
   const [customKeywordInput, setCustomKeywordInput] = useState("");
-  const [mentionDetail, setMentionDetail] = useState("");
-  const [tone, setTone] = useState<(typeof ReviewTone)[keyof typeof ReviewTone] | null>(null);
-  const [customerName, setCustomerName] = useState("");
-  const [occasion, setOccasion] = useState("");
   const [language, setLanguage] = useState<string | null>(null);
   const [languageTouched, setLanguageTouched] = useState(false);
   const [reviewText, setReviewText] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [maxGenerations, setMaxGenerations] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [isEditingKeywords, setIsEditingKeywords] = useState(false);
   const [headerImageFailed, setHeaderImageFailed] = useState(false);
+  const reviewTextRef = useRef<HTMLTextAreaElement>(null);
   const sessionId = useMemo(() => getOrCreateSessionId(businessSlug, campaignSlug), [businessSlug, campaignSlug]);
+
+  useEffect(() => {
+    setHeaderImageFailed(false);
+  }, [data?.business.headerImageUrl]);
 
   useEffect(() => {
     if (!data?.business.defaultLanguage || languageTouched) return;
     setLanguage((current) => current ?? data.business.defaultLanguage);
   }, [data?.business.defaultLanguage, languageTouched]);
 
-  const effectiveLanguage = language ?? data?.business.defaultLanguage ?? "en";
+  const effectiveLanguage = getLanguage(language ?? data?.business.defaultLanguage).code;
   const strings = useMemo(() => getReviewPageStrings(effectiveLanguage), [effectiveLanguage]);
   const rtl = isRtlLanguage(effectiveLanguage);
 
@@ -360,10 +417,8 @@ export default function CustomerReview() {
   const hasGenerated = reviewText !== null;
   const canGenerateMore = remaining === null || remaining > 0;
   const whatsappHref = safeWhatsappHref(business.whatsappNumber);
-  const directionsHref = business.address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.address)}`
-    : null;
-  const websiteHref = safeHttpsUrl(business.website);
+  const directionsHref = googleMapsDirectionsHref(business.name, business.address, googleReviewUrl);
+  const websiteHref = safeWebsiteUrl(business.website);
   const instagramHref = safeSocialUrl(business.instagramUrl, "instagram");
   const facebookHref = safeSocialUrl(business.facebookUrl, "facebook");
   const phoneNumber = safePhoneNumber(business.phone);
@@ -412,11 +467,8 @@ export default function CustomerReview() {
           sessionId,
           keywords: selectedKeywords,
           rating,
-          tone: tone ?? ReviewTone.WARM,
+          tone: ReviewTone.WARM,
           language: effectiveLanguage as SupportedLanguage,
-          mentionDetail: mentionDetail.trim() || undefined,
-          customerName: customerName.trim() || undefined,
-          occasion: occasion.trim() || undefined,
         },
       },
       { onSuccess: () => setIsEditingKeywords(false) },
@@ -433,32 +485,87 @@ export default function CustomerReview() {
       // Tracking must never block a customer action.
     });
   };
-  const handleCopy = async (clickedThroughToGoogle = false) => {
-    if (!reviewText) return;
-    if (clickedThroughToGoogle) {
-      const trackUrl = `${import.meta.env.BASE_URL}api/v1/public/review/${businessSlug}/${campaignSlug}/track-redirect`;
-      try {
-        if (!navigator.sendBeacon?.(trackUrl)) {
-          void fetch(trackUrl, { method: "POST", keepalive: true }).catch(() => {});
-        }
-      } catch {
-        // Tracking must never prevent a customer from posting.
-      }
-    }
+  const trackGoogleRedirect = () => {
     try {
-      await navigator.clipboard.writeText(reviewText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      const trackUrl = `${import.meta.env.BASE_URL}api/v1/public/review/${businessSlug}/${campaignSlug}/track-redirect`;
+      const trackingToken = takeReviewTrackingToken(businessSlug, campaignSlug);
+      if (!trackingToken) return;
+
+      const body = JSON.stringify({ trackingToken });
+      try {
+        const beaconBody = new Blob([body], { type: "application/json" });
+        if (navigator.sendBeacon?.(trackUrl, beaconBody)) return;
+      } catch {
+        // Fall back to fetch if beacon tracking is unavailable.
+      }
+
+      try {
+        void fetch(trackUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          keepalive: true,
+        }).catch(() => {});
+      } catch {
+        // Tracking must never block copying or opening Google.
+      }
     } catch {
-      setCopied(false);
+      // Tracking must never block copying or opening Google.
     }
   };
-  const handleCopyAndOpen = async () => {
+  const handleCopyAndOpen = () => {
     if (!reviewText) return;
-    if (googleReviewUrl) {
-      window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+
+    setCopied(false);
+    setCopyFailed(false);
+
+    // Start the clipboard write while this click still has user activation.
+    let copyPromise: Promise<void> | null = null;
+    try {
+      if (typeof navigator.clipboard?.writeText === "function") {
+        copyPromise = navigator.clipboard.writeText(reviewText);
+      }
+    } catch {
+      // Missing or synchronously failing clipboard APIs use the manual path below.
     }
-    await handleCopy(Boolean(googleReviewUrl));
+
+    // Reserve the tab during the click, then send it to Google after copying settles.
+    // If popups are blocked, open Google directly within the same user activation.
+    let googleWindow: Window | null = null;
+    if (googleReviewUrl) {
+      googleWindow = window.open("", "_blank");
+      if (googleWindow) {
+        try {
+          googleWindow.opener = null;
+        } catch {
+          // The window can still be navigated if opener cannot be cleared.
+        }
+      } else {
+        window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+      }
+      trackGoogleRedirect();
+    }
+
+    void (async () => {
+      try {
+        if (!copyPromise) throw new Error("Clipboard access is unavailable");
+        await copyPromise;
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      } catch {
+        setCopyFailed(true);
+        reviewTextRef.current?.focus();
+        reviewTextRef.current?.select();
+      } finally {
+        if (googleWindow && googleReviewUrl) {
+          try {
+            googleWindow.location.href = googleReviewUrl;
+          } catch {
+            // The click already opened a tab; a navigation error must not break the page.
+          }
+        }
+      }
+    })();
   };
   const handleShare = async () => {
     const shareData = {
@@ -498,10 +605,24 @@ export default function CustomerReview() {
     onCustomKeywordKeyDown: handleCustomKeywordKeyDown,
     offeringsLabel: strings.offeringsGroup,
     experienceLabel: strings.experienceGroup,
+    noTalkingPointsLabel: strings.noTalkingPoints,
+    addYourOwnLabel: strings.addYourOwn,
+    addDetailLabel: strings.addDetailLabel,
+    addDetailPlaceholder: strings.addDetailPlaceholder,
+    addDetailButton: strings.addDetailButton,
+    removeDetailLabel: strings.removeDetail,
   };
 
+  const handleWriteOwnReview = () => {
+    if (!googleReviewUrl) return;
+    window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+    trackGoogleRedirect();
+  };
+
+  const tileClass = "flex min-h-[74px] min-w-[84px] shrink-0 snap-center flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/[0.08] px-2 py-2.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-w-[100px] sm:text-xs";
+
   return (
-    <div className="review-noise min-h-[100dvh] overflow-hidden bg-[#f1f5ff] px-0 text-foreground dark:bg-[#05091d] sm:px-4">
+    <div lang="en" className="rv-navy min-h-[100dvh] overflow-hidden font-sans" dir={rtl ? "rtl" : "ltr"}>
       {showFeedbackModal && rating !== null && (
         <PrivateFeedbackModal
           businessSlug={businessSlug}
@@ -514,269 +635,182 @@ export default function CustomerReview() {
         />
       )}
 
-      <main className="mx-auto w-full max-w-[920px] overflow-hidden bg-[#f8faff] shadow-[0_28px_100px_-38px_rgba(28,57,125,0.2)] dark:bg-[#0a1430] dark:shadow-[0_28px_100px_-38px_rgba(0,0,0,0.8)] sm:my-5 sm:rounded-[1.75rem]">
-        <header className="relative h-[285px] overflow-hidden sm:h-[350px] lg:h-[385px]">
-          <div className="absolute inset-0 bg-primary/10" />
+      <main className="mx-auto w-full max-w-[640px] overflow-hidden rv-shell sm:my-6 sm:rounded-[2rem] sm:border sm:border-white/10">
+        <header className="relative min-h-[430px] sm:min-h-[490px]">
+          {(!headerImage || headerImageFailed) && <div className="rv-hero-fallback absolute inset-0" data-testid="review-cover-fallback" />}
           {headerImage && !headerImageFailed && (
             <img
               src={headerImage}
               alt={`${business.name} Google Places photo`}
-              className="absolute inset-0 h-full w-full object-cover"
+              className="rv-cover absolute inset-0 h-full w-full object-cover"
               onError={() => setHeaderImageFailed(true)}
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#050713]/90 via-[#050713]/20 to-[#050713]/10" />
-          <div className="absolute left-3 top-3 flex items-center gap-2 sm:left-4 sm:top-4">
-            {business.googleVerified && (
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#081126]/90 px-4 py-2 text-sm font-bold text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] backdrop-blur-md">
-                <span
-                  className="font-sans text-[20px] font-black leading-none"
-                  style={{
-                    backgroundImage: "conic-gradient(from -45deg, #4285f4 0 25%, #34a853 25% 45%, #fbbc05 45% 65%, #ea4335 65% 85%, #4285f4 85% 100%)",
-                    WebkitBackgroundClip: "text",
-                    WebkitTextFillColor: "transparent",
-                  }}
-                  aria-hidden="true"
-                >
-                  G
-                </span>
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 from-[#021229]/10 via-[#021936]/20 via-40% to-[#031c3c]" />
+          <div className="absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
+            {business.googleVerified ? (
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#9ac9ff]/40 bg-[#041e43]/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md sm:text-sm">
+                <BadgeCheck className="h-4 w-4 text-emerald-300" aria-hidden="true" />
                 Google Verified
               </div>
-            )}
-          </div>
-          <div className="absolute right-3 top-3 sm:right-4 sm:top-4">
+            ) : <span />}
             <LanguageSelector
               value={effectiveLanguage}
+              strings={strings}
               onChange={(code) => {
                 setLanguage(code);
                 setLanguageTouched(true);
               }}
             />
           </div>
-          <div className="absolute inset-x-4 bottom-4 text-white sm:inset-x-5 sm:bottom-5">
-            <div className="flex items-center gap-2">
-              <h1 className="font-display text-3xl font-semibold leading-tight">{business.name}</h1>
+          <div className="relative px-5 pb-6 pt-60 text-center text-white sm:px-8 sm:pt-72" dir={rtl ? "rtl" : "ltr"}>
+            <h1 className="break-words text-[clamp(1.9rem,7vw,2.7rem)] font-bold leading-tight tracking-tight drop-shadow-md">
+              {business.name}
               {business.googleVerified && (
-                <span
-                  title="Verified business"
-                  aria-label="Verified business"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center sm:h-9 sm:w-9"
-                >
-                  <BadgeCheck className="h-8 w-8 fill-[#22c875] text-[#075b37] drop-shadow-[0_2px_5px_rgba(34,200,117,0.35)] sm:h-9 sm:w-9" aria-hidden="true" />
+                <span title="Verified business" aria-hidden="true" className="ms-2 inline-flex align-middle">
+                  <BadgeCheck className="h-7 w-7 fill-[#1a73e8] text-white" aria-hidden="true" />
                 </span>
               )}
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/85">
-              {business.category && <span>{business.category}</span>}
-              {business.address && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden="true" />{business.address}</span>}
-            </div>
+            </h1>
+            {business.category && <p className="mt-1 text-lg text-[#c0d4f8]">{business.category}</p>}
             {business.googleRating !== null && (
-              <div className="mt-2 flex items-center gap-1.5 text-sm font-semibold">
-                <Star className="h-4 w-4 fill-[#fbbc04] text-[#fbbc04]" aria-hidden="true" />
-                {business.googleRating.toFixed(1)}
-                {business.googleReviewCount !== null && <span className="font-normal text-white/80">({business.googleReviewCount.toLocaleString()})</span>}
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#9ac9ff] bg-white/[0.08] px-4 py-1.5 shadow-[inset_0_0_15px_rgba(255,255,255,0.07)] backdrop-blur-md">
+                <Star className="h-5 w-5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                <strong className="text-lg">{business.googleRating.toFixed(1)}</strong>
+                {business.googleReviewCount !== null && <span lang={effectiveLanguage} className="text-sm text-white/85">({business.googleReviewCount.toLocaleString()} {strings.reviewsCountSuffix})</span>}
               </div>
+            )}
+            {business.address && (
+              <p className="mt-3 flex items-start justify-center gap-1.5 text-sm text-white/80">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-words">{business.address}</span>
+              </p>
             )}
           </div>
         </header>
 
-        <div className="border-b border-[#d8e2fb] bg-[#eef3ff] px-4 py-4 sm:px-7 dark:border-white/10 dark:bg-[#0a1430]">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-start">
+        <section lang={effectiveLanguage} className="px-3 sm:px-6" aria-label={strings.businessContactLinks} dir={rtl ? "rtl" : "ltr"}>
+          <div dir="ltr" className="-mt-2 max-w-full overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-2 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div dir={rtl ? "rtl" : "ltr"} className="mx-auto flex w-max min-w-full snap-x snap-mandatory items-center justify-center gap-2 sm:gap-3">
             {phoneHref && (
-              <Button asChild size="sm" className="h-11 w-full min-w-0 rounded-full bg-[#1769ff] px-3 text-xs font-semibold shadow-[0_8px_18px_rgba(23,105,255,0.28)] hover:bg-[#0e59df] sm:w-auto sm:px-5 sm:text-sm">
-                <a href={phoneHref} onClick={() => trackCustomerAction("CALL_CLICK")}><Phone className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Call</a>
-              </Button>
+              <a href={phoneHref} onClick={() => trackCustomerAction("CALL_CLICK")} aria-label={strings.call} title={strings.call} className={tileClass}>
+                <Phone className="h-6 w-6 text-emerald-400" aria-hidden="true" /><span className="min-w-0 break-words text-center leading-tight">{strings.call}</span>
+              </a>
             )}
-            {(phoneHref || business.address || websiteHref) && (
-              <Button variant="outline" size="sm" className="h-11 w-full min-w-0 rounded-full border-[#cbd8f5] bg-[#e4ecff] px-3 text-xs font-semibold text-[#20345f] hover:bg-[#d8e4ff] dark:border-white/15 dark:bg-[#172548] dark:text-slate-100 dark:hover:bg-[#21345f] sm:w-auto sm:px-4 sm:text-sm" onClick={() => { trackCustomerAction("CONTACT_SAVED"); downloadVCard({ name: business.name, phone: phoneNumber, address: business.address, website: websiteHref }); }}>
-                <IdCard className="mr-1.5 h-4 w-4 text-[#5b83ff]" aria-hidden="true" />Save Contact
-              </Button>
-            )}
-          </div>
-          <div className="mt-3 flex w-full items-center justify-center gap-2">
             {directionsHref && (
-              <Button asChild variant="outline" size="sm" aria-label="Directions" title="Directions" className="h-11 w-11 shrink-0 rounded-xl border-[#a8e5d1] bg-[#ddf8ef] p-0 text-[#087f6a] hover:bg-[#c9f1e4] dark:border-[#2c756e] dark:bg-[#153c43] dark:text-slate-100 dark:hover:bg-[#1c4b51]">
-                <a href={directionsHref} target="_blank" rel="noopener noreferrer">
-                  <MapPin className="h-5 w-5 text-[#19d7a5]" aria-hidden="true" />
-                </a>
-              </Button>
+              <a href={directionsHref} target="_blank" rel="noopener noreferrer" aria-label={strings.directions} title={strings.directions} className={tileClass}>
+                <Navigation className="h-6 w-6 text-sky-400" aria-hidden="true" /><span aria-hidden="true" className="min-w-0 break-words text-center leading-tight">{strings.directions}</span>
+              </a>
             )}
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={shareCopied ? "Link copied" : "Share"}
-              title={shareCopied ? "Link copied" : "Share"}
-              className="h-11 w-11 shrink-0 rounded-xl border-[#d7b8f5] bg-[#f0e5ff] p-0 text-[#7541a8] hover:bg-[#e7d8fa] dark:border-[#65449a] dark:bg-[#32244e] dark:text-slate-100 dark:hover:bg-[#3e2d60]"
-              onClick={() => void handleShare()}
-            >
-              {shareCopied ? <Check className="h-5 w-5 text-[#19d7a5]" aria-hidden="true" /> : <Share2 className="h-5 w-5 text-[#9f7aea]" aria-hidden="true" />}
-            </Button>
-            {socialLinks.filter((link) => !["call"].includes(link.key)).map((link) => (
-              <a
-                key={link.key}
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={link.label}
-                title={link.label}
-                className={cn(
-                  "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border transition-transform hover:-translate-y-0.5",
-                  link.key === "website"
-                    ? "border-[#b9cbf5] bg-[#e3ebff] hover:bg-[#d6e2ff] dark:border-white/15 dark:bg-[#172548] dark:hover:bg-[#21345f]"
-                    : link.key === "facebook"
-                      ? "border-[#b9cbf5] bg-[#e1eaff] hover:bg-[#d5e2ff] dark:border-white/15 dark:bg-[#172548] dark:hover:bg-[#21345f]"
-                      : "border-[#d6def2] bg-white hover:bg-[#f5f7ff] dark:border-white/15 dark:bg-[#172548] dark:hover:bg-[#21345f]",
+            {socialLinks.filter((link) => link.key !== "call").map((link) => (
+              <a lang="en" key={link.key} href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label} title={link.label} className={tileClass}>
+                {link.kind === "image" ? (
+                  <img src={link.image} alt="" className="h-6 w-6 rounded-md object-cover" />
+                ) : (
+                  <link.icon className={cn("h-6 w-6", link.key === "website" ? "text-[#f6bf19]" : "text-[#4c9dff]")} aria-hidden="true" />
                 )}
-              >
-                {link.kind === "image" ? <img src={link.image} alt="" className="h-full w-full object-cover" /> : <link.icon className="h-5 w-5 text-secondary-foreground dark:text-slate-200" aria-hidden="true" />}
+                <span aria-hidden="true">{link.label}</span>
               </a>
             ))}
+            {(phoneHref || business.address || websiteHref) && (
+              <button type="button" className={tileClass} aria-label={strings.saveContact} title={strings.saveContact} onClick={() => { trackCustomerAction("CONTACT_SAVED"); downloadVCard({ name: business.name, phone: phoneNumber, address: business.address, website: websiteHref }); }}>
+                <IdCard className="h-6 w-6 text-[#f6bf19]" aria-hidden="true" /><span className="min-w-0 break-words text-center leading-tight">{strings.saveContact}</span>
+              </button>
+            )}
+            <button type="button" aria-label={shareCopied ? strings.linkCopied : strings.share} title={shareCopied ? strings.linkCopied : strings.share} className={tileClass} onClick={() => void handleShare()}>
+              {shareCopied ? <Check className="h-6 w-6 text-emerald-400" aria-hidden="true" /> : <Share2 className="h-6 w-6 text-[#8ab4f8]" aria-hidden="true" />}
+              <span aria-hidden="true" className="min-w-0 break-words text-center leading-tight">{shareCopied ? strings.copiedLabel : strings.share}</span>
+            </button>
           </div>
-        </div>
+          </div>
+        </section>
 
-        <section className="mx-auto w-full max-w-[760px] space-y-4 px-4 pb-8 pt-5 sm:px-7" dir={rtl ? "rtl" : "ltr"}>
+        <section lang={effectiveLanguage} className="mx-auto w-full space-y-4 px-3 pb-8 pt-6 sm:px-6" dir={rtl ? "rtl" : "ltr"}>
           {!hasGenerated ? (
-             <div className="review-card rounded-[1.5rem] border p-5 sm:p-7">
-              <div className="mb-6 flex items-start justify-between gap-4">
-                <div>
-                   <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#2860c8] dark:text-[#82b3ff]">Step 1</p>
-                  <RatingInput
-                    value={rating}
-                    onChange={handleRatingChange}
-                    labels={[strings.ratingLabel1, strings.ratingLabel2, strings.ratingLabel3, strings.ratingLabel4, strings.ratingLabel5]}
-                    starsWord={strings.starsWord}
-                    question={strings.ratingQuestion}
-                  />
-                </div>
-                <div className="hidden shrink-0 rounded-2xl bg-accent p-3 text-accent-foreground sm:block">
-                  <Sparkles className="h-5 w-5" aria-hidden="true" />
-                </div>
-              </div>
+            <div className="rv-frame"><div className="rv-panel px-5 py-7 text-center sm:px-9 sm:py-9">
+              <RatingInput
+                value={rating}
+                onChange={handleRatingChange}
+                labels={[strings.ratingLabel1, strings.ratingLabel2, strings.ratingLabel3, strings.ratingLabel4, strings.ratingLabel5]}
+                starsWord={strings.starsWord}
+                question={strings.ratingQuestion}
+                helper={strings.ratingHelper}
+              />
 
               {rating !== null && (
-                <>
-                  <div className="mb-6 border-t border-border pt-6">
-                    <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Step 2</p>
-                    <h2 className="mb-4 font-display text-2xl font-semibold tracking-tight text-foreground">{strings.highlightsTitle}</h2>
-                    <KeywordPicker {...pickerProps} />
-                    <div className="mt-5">
-                      <label htmlFor="mention-detail" className="mb-2 block text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                        {strings.mentionLabel}
-                      </label>
-                      <input
-                        id="mention-detail"
-                        type="text"
-                        value={mentionDetail}
-                        onChange={(event) => setMentionDetail(event.target.value)}
-                        placeholder={strings.mentionPlaceholder}
-                        maxLength={60}
-                        className="w-full rounded-xl border border-input bg-background/70 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mb-6 border-t border-border pt-6">
-                    <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Step 3</p>
-                    <h2 className="mb-4 font-display text-2xl font-semibold tracking-tight text-foreground">{strings.toneTitle}</h2>
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                      {TONE_OPTIONS.map((option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          aria-pressed={tone === option.value}
-                          onClick={() => setTone(option.value)}
-                          className={cn(
-                            "rounded-xl border px-3.5 py-3 text-left text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                            tone === option.value
-                              ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                              : "border-border bg-background/70 text-foreground hover:-translate-y-0.5 hover:border-primary/50 hover:bg-accent",
-                          )}
-                        >
-                          {strings[option.key]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mb-6 grid gap-3 border-t border-border pt-6 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="customer-review-name" className="sr-only">
-                        {strings.namePlaceholder}
-                      </label>
-                      <input
-                        id="customer-review-name"
-                        type="text"
-                        value={customerName}
-                        onChange={(event) => setCustomerName(event.target.value)}
-                        placeholder={strings.namePlaceholder}
-                        maxLength={60}
-                        className="w-full rounded-xl border border-input bg-background/70 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="customer-review-occasion" className="sr-only">
-                        {strings.occasionPlaceholder}
-                      </label>
-                      <input
-                        id="customer-review-occasion"
-                        type="text"
-                        value={occasion}
-                        onChange={(event) => setOccasion(event.target.value)}
-                        placeholder={strings.occasionPlaceholder}
-                        maxLength={60}
-                        className="w-full rounded-xl border border-input bg-background/70 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      />
-                    </div>
-                  </div>
-                </>
+                <div className="mt-6 border-t border-white/15 pt-6 text-start">
+                  <h2 className="mb-4 text-center text-xl font-semibold tracking-tight text-white">{strings.highlightsTitle}</h2>
+                  <KeywordPicker {...pickerProps} />
+                </div>
               )}
 
-               {generateReview.isError && <p className="mb-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't write that review just now. Please try again.")}</p>}
-               <Button className="h-12 w-full rounded-xl bg-gradient-to-r from-[#2d7dff] to-[#6264e8] text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(56,103,235,0.75)] hover:from-[#1f6ff0] hover:to-[#5556d8] disabled:!opacity-100 disabled:from-[#2f61b0] disabled:to-[#5555a1] disabled:text-white/85" size="lg" disabled={!rating || generateReview.isPending} onClick={handleGenerate}>
+              {generateReview.isError && <p lang="en" className="mt-5 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't write that review just now. Please try again.")}</p>}
+              <Button className="rv-cta mt-6 h-auto min-h-[60px] w-full gap-2 whitespace-normal rounded-full py-4 text-[1.0625rem] font-bold leading-snug disabled:opacity-60 sm:min-h-[68px] sm:text-xl" size="lg" disabled={!rating || generateReview.isPending} onClick={handleGenerate}>
                 {generateReview.isPending ? (
-                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> {strings.generatingButton}</>
+                  <><Loader2 className="mr-2 h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> {strings.generatingButton}</>
                 ) : (
-                  <><Sparkles className="mr-2 h-4 w-4" aria-hidden="true" /> {strings.generateButton}</>
+                  <><AiSparkle /> {strings.generateButton}</>
                 )}
               </Button>
-               <p className="mt-3 text-center text-xs text-muted-foreground dark:text-[#a8bce0]">You'll get to read and edit it before anything is posted.</p>
-            </div>
+              {googleReviewUrl && (
+                <>
+                  <div className="my-5 flex items-center gap-4 text-xs text-white/80" aria-hidden="true">
+                    <span className="h-px flex-1 bg-white/25" /> OR <span className="h-px flex-1 bg-white/25" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleWriteOwnReview}
+                    className="flex h-auto min-h-12 w-full items-center justify-center gap-2 whitespace-normal rounded-full border border-[#d7e8ff] bg-white/[0.03] px-4 py-3 text-sm font-semibold leading-snug text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-base"
+                  >
+                    <Pencil className="h-5 w-5 shrink-0" aria-hidden="true" /> {strings.writeYourOwnReview}
+                  </button>
+                </>
+              )}
+              <p className="mt-4 text-xs text-white/60">{strings.preReviewHelper}</p>
+            </div></div>
           ) : (
-             <div className="review-card rounded-[1.5rem] border p-5 sm:p-7">
+            <div className="rv-frame"><div className="rv-panel p-5 text-start sm:p-8">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Ready when you are</p>
-                  <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground">Your review is ready.</h2>
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#8ab4f8]">{strings.reviewReadyEyebrow}</p>
+                  <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{strings.reviewReadyTitle}</h2>
                 </div>
-                <ReviewStars />
+                <ReviewStars label={strings.fiveStarReview} />
               </div>
-              <label htmlFor="review-text" className="sr-only">Your generated review</label>
+              <label htmlFor="review-text" className="sr-only">{strings.generatedReviewLabel}</label>
               <textarea
                 id="review-text"
+                ref={reviewTextRef}
                 value={reviewText}
                 onChange={(event) => setReviewText(event.target.value)}
                 dir={rtl ? "rtl" : "ltr"}
-                className="mt-6 min-h-44 w-full resize-y rounded-2xl border border-border bg-background/70 p-4 text-[15px] leading-7 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
+                className="mt-6 min-h-44 w-full resize-y rounded-2xl border border-white/20 bg-[#061a3a]/80 p-4 text-[15px] leading-7 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
                 aria-describedby="review-edit-hint"
               />
-              <p id="review-edit-hint" className="mt-2 text-xs text-muted-foreground">Make it sound like you. A specific, honest detail is always best.</p>
+              <p id="review-edit-hint" className="mt-2 text-xs text-muted-foreground">{strings.editReviewHelper}</p>
 
               <div className="mt-6">
-                <Button className="h-12 w-full rounded-xl bg-[#1769ff] text-sm font-semibold shadow-[0_8px_20px_rgba(23,105,255,0.22)] hover:bg-[#0e59df]" onClick={() => void handleCopyAndOpen()}>
-                  {copied ? <Check className="mr-2 h-4 w-4" aria-hidden="true" /> : <Copy className="mr-2 h-4 w-4" aria-hidden="true" />}
-                  {copied ? strings.copiedLabel : "Copy and Review on Google"}
+                <Button className="rv-cta h-auto min-h-[58px] w-full whitespace-normal rounded-full py-3 text-base font-bold leading-snug sm:text-lg" onClick={handleCopyAndOpen}>
+                  {copied ? <Check className="me-2 h-4 w-4" aria-hidden="true" /> : <Copy className="me-2 h-4 w-4" aria-hidden="true" />}
+                  {copied ? strings.copiedLabel : strings.copyAndReviewButton}
                 </Button>
               </div>
-              {!googleReviewUrl && <p className="mt-3 text-center text-xs text-muted-foreground">Your review is copied. Paste it into Google to share it.</p>}
+              {copied && <p role="status" aria-live="polite" className="mt-3 text-center text-sm text-emerald-300">{strings.copiedLabel}</p>}
+              {copyFailed && (
+                <p role="alert" className="mt-3 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+                  {strings.clipboardFailureMessage} {strings.clipboardRecoveryInstructions}
+                </p>
+              )}
+              {!googleReviewUrl && <p className="mt-3 text-center text-xs text-muted-foreground">{strings.afterCopyHelper}</p>}
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 <p className="text-xs text-muted-foreground">
-                  {remaining !== null && maxGenerations !== null ? `${remaining} ${strings.rewritesLeftWord}` : "You can refine this once it's written."}
+                  {remaining !== null && maxGenerations !== null ? `${remaining} ${strings.rewritesLeftWord}` : strings.refineReviewHelper}
                 </p>
                 {canGenerateMore && (
-                  <Button variant="ghost" size="sm" className="rounded-lg" disabled={generateReview.isPending} onClick={() => setIsEditingKeywords((current) => !current)}>
-                    <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    {isEditingKeywords ? "Hide details" : "Change details"}
+                  <Button variant="ghost" size="sm" className="rounded-full text-sky-100 hover:bg-white/10 hover:text-white" disabled={generateReview.isPending} onClick={() => setIsEditingKeywords((current) => !current)}>
+                    <Pencil className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    {isEditingKeywords ? strings.hideDetails : strings.changeDetails}
                   </Button>
                 )}
               </div>
@@ -784,24 +818,25 @@ export default function CustomerReview() {
               {canGenerateMore && isEditingKeywords && (
                 <div className="mt-5 border-t border-border pt-5">
                   <KeywordPicker {...pickerProps} />
-                   {generateReview.isError && <p className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't rewrite that just now. Please try again.")}</p>}
-                  <Button className="mt-6 h-11 w-full rounded-xl" disabled={generateReview.isPending} onClick={handleGenerate}>
+                   {generateReview.isError && <p lang="en" className="mt-4 rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200" role="alert">{publicReviewGenerationErrorMessage(generateReview.error, "We couldn't rewrite that just now. Please try again.")}</p>}
+                  <Button className="rv-cta mt-6 h-auto min-h-[54px] w-full whitespace-normal rounded-full py-3 text-base font-bold" disabled={generateReview.isPending} onClick={handleGenerate}>
                     {generateReview.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> {strings.generatingButton}</> : <><RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" /> {strings.regenerateButton}</>}
                   </Button>
                 </div>
               )}
-              {!canGenerateMore && <p className="mt-5 border-t border-border pt-4 text-center text-xs leading-5 text-muted-foreground">You've used all available rewrites. You can still edit the review above before posting.</p>}
-            </div>
+              {!canGenerateMore && <p className="mt-5 border-t border-border pt-4 text-center text-xs leading-5 text-muted-foreground">{strings.rewritesExhausted}</p>}
+            </div></div>
           )}
         </section>
-        <footer className="flex items-center justify-center border-t border-[#d8e2fb] bg-[#eef3ff] px-4 py-5 text-xs text-muted-foreground dark:border-white/10 dark:bg-[#0a1430]">
+        <div className="rv-waves" aria-hidden="true"><i /><i /><i /><i /></div>
+        <footer className="relative z-[1] flex items-center justify-center border-t border-white/10 px-4 py-5 text-xs text-white/60">
           <a
             href={landingPageHref}
             aria-label="Visit 5-Star.AI"
             className="inline-flex items-center gap-2 rounded-md transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span>Powered by</span>
-            <BrandLogo className="h-6 w-auto max-w-[8rem] opacity-90" />
+            <img src={BRAND_LOGO_DARK} alt="5-STAR.AI" className="h-6 w-auto max-w-[8rem] object-contain opacity-90" />
           </a>
         </footer>
       </main>

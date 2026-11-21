@@ -8,6 +8,7 @@
     "ensure-shared-provider-usage-schema": "tsx ensure-shared-provider-usage-schema.ts",
     "ensure-api-test-schema": "tsx ensure-api-test-schema.ts",
     "ensure-business-subscription-schema": "tsx ensure-business-subscription-schema.ts",
+    "ensure-platform-business-schema": "tsx src/ensure-platform-business-schema.ts",
     "ensure-team-schema": "tsx ensure-team-schema.ts",
     "cleanup-legacy-redirect-columns": "tsx cleanup-legacy-redirect-columns.ts",
     "verify-team-schema": "tsx verify-team-schema.ts"

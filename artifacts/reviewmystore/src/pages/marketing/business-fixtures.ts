@@ -29,9 +29,9 @@ export const SAMPLE_BUSINESSES: SampleBusiness[] = [
     kind: "Bakery · 1 location",
     campaign: "Counter QR — spring menu",
     activity: [
-      { label: "QR scans", value: 138 },
+      { label: "Estimated QR scans", value: 138 },
       { label: "Drafts generated", value: 41 },
-      { label: "Google redirects", value: 27, note: "A redirect is not a confirmed published review." },
+      { label: "Google click-throughs", value: 27, note: "A click-through is not proof of a Google visit or published review." },
     ],
     reviews: [
       {
@@ -62,7 +62,7 @@ export const SAMPLE_BUSINESSES: SampleBusiness[] = [
     activity: [
       { label: "Link opens", value: 64 },
       { label: "Drafts generated", value: 19 },
-      { label: "Google redirects", value: 12, note: "A redirect is not a confirmed published review." },
+      { label: "Google click-throughs", value: 12, note: "A click-through is not proof of a Google visit or published review." },
     ],
     reviews: [
       {
@@ -82,9 +82,9 @@ export const SAMPLE_BUSINESSES: SampleBusiness[] = [
     kind: "Garage · 1 location",
     campaign: "Invoice QR — service desk",
     activity: [
-      { label: "QR scans", value: 52 },
+      { label: "Estimated QR scans", value: 52 },
       { label: "Drafts generated", value: 16 },
-      { label: "Google redirects", value: 9, note: "A redirect is not a confirmed published review." },
+      { label: "Google click-throughs", value: 9, note: "A click-through is not proof of a Google visit or published review." },
     ],
     reviews: [
       {

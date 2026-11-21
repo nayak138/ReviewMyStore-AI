@@ -28,11 +28,15 @@ test("normalizes valid contact URLs and phone numbers", () => {
       whatsappNumber: "+14155550123",
     },
   );
+  assert.equal(
+    normalizeBusinessUrls({ website: " http://example.com/contact " }).website,
+    "http://example.com/contact",
+  );
 });
 
 test("rejects unsafe URL schemes, protocol-relative URLs, credentials, and social lookalikes", () => {
   for (const website of [
-    "http://example.com",
+    "ftp://example.com",
     "javascript:alert(1)",
     "//example.com/path",
     "https://owner:secret@example.com",
@@ -125,6 +129,17 @@ test("generated create and update contracts reject unsafe links and numbers", ()
     CreateBusinessBody.safeParse({
       ...createBase,
       website: "http://example.com",
+      instagramUrl: "https://www.instagram.com/store",
+      facebookUrl: "https://fb.com/store",
+      phone: "+1 (415) 555-0123",
+      whatsappNumber: "+1 (415) 555-0123",
+    }).success,
+    true,
+  );
+  assert.equal(
+    CreateBusinessBody.safeParse({
+      ...createBase,
+      website: "javascript:alert(1)",
     }).success,
     false,
   );
@@ -144,6 +159,10 @@ test("generated create and update contracts reject unsafe links and numbers", ()
   );
 
   assert.equal(
+    UpdateBusinessBody.safeParse({ website: "http://example.com" }).success,
+    true,
+  );
+  assert.equal(
     UpdateBusinessBody.safeParse({ website: "//example.com" }).success,
     false,
   );
@@ -162,8 +181,9 @@ test("generated create and update contracts reject unsafe links and numbers", ()
   );
 });
 
-test("public rendering filters legacy contact values and keeps valid HTTPS URLs", () => {
-  assert.equal(safePublicHttpUrl("http://example.com"), null);
+test("public rendering filters legacy contact values and keeps valid HTTP or HTTPS URLs", () => {
+  assert.equal(safePublicHttpUrl("http://example.com"), "http://example.com/");
+  assert.equal(safePublicHttpUrl("https://example.com"), "https://example.com/");
   assert.equal(safePublicHttpUrl("data:text/html,unsafe"), null);
   assert.equal(
     safePublicSocialUrl("https://facebook.com.evil.test/business", "facebook"),
@@ -184,7 +204,14 @@ test("legacy URL cleanup only nulls invalid website and social fields", () => {
   assert.deepEqual(invalidLegacyBusinessUrls(valid), {});
   assert.deepEqual(
     invalidLegacyBusinessUrls({
-      website: "http://unsafe.example",
+      ...valid,
+      website: "http://example.com/keep?ref=profile",
+    }),
+    {},
+  );
+  assert.deepEqual(
+    invalidLegacyBusinessUrls({
+      website: "javascript:alert(1)",
       instagramUrl: "//instagram.com/example",
       facebookUrl: "https://facebook.com.evil.test/example",
     }),
@@ -193,7 +220,7 @@ test("legacy URL cleanup only nulls invalid website and social fields", () => {
   const cleaned = {
     ...valid,
     ...invalidLegacyBusinessUrls({
-      website: "http://unsafe.example",
+      website: "javascript:alert(1)",
       instagramUrl: "javascript:alert(1)",
       facebookUrl: "https://facebook.com.evil.test/example",
     }),

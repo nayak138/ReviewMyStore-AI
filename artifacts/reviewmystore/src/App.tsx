@@ -14,20 +14,26 @@ import {
 } from "react";
 import { ThemeProvider } from "@/components/theme-provider";
 import { BrandIcon } from "@/components/brand-logo";
+import { MarketingPageViewTracker } from "@/components/marketing-pageview-tracker";
 import type { TrialDialogPlacement } from "@/components/book-demo-dialog";
 import { usePageMeta } from "./pages/marketing/use-page-meta";
-import About from "./pages/marketing/About";
-import Blog from "./pages/marketing/Blog";
-import BlogPost from "./pages/marketing/BlogPost";
-import Resources from "./pages/marketing/Resources";
-import Privacy from "./pages/marketing/Privacy";
-import Terms from "./pages/marketing/Terms";
-import Marketing from "./pages/Marketing";
-import RepoLandingPage from "./pages/marketing/repo-landing/RepoLandingPage";
 
-// Route-level code splitting: public visitors do not download the protected
-// dashboard or Clerk until they navigate to an authenticated route.
+// Keep public routes separate so a review visitor doesn't download marketing
+// content or the protected dashboard before the review page can render.
 const AuthenticatedApp = lazy(() => import("./auth/AuthenticatedApp"));
+const AppFontStyles = lazy(() => import("./styles/app-fonts"));
+const About = lazy(() => import("./pages/marketing/About"));
+const ContactUs = lazy(() => import("./pages/marketing/ContactUs"));
+const Blog = lazy(() => import("./pages/marketing/Blog"));
+const BlogPost = lazy(() => import("./pages/marketing/BlogPost"));
+const Resources = lazy(() => import("./pages/marketing/Resources"));
+const Privacy = lazy(() => import("./pages/marketing/Privacy"));
+const Terms = lazy(() => import("./pages/marketing/Terms"));
+const ProductOffer = lazy(() => import("./pages/marketing/ProductOffer"));
+const Marketing = lazy(() => import("./pages/Marketing"));
+const RepoLandingPage = lazy(
+  () => import("./pages/marketing/repo-landing/RepoLandingPage"),
+);
 const GuidedTrialDialog = lazy(async () => {
   const { BookDemoDialogContent } = await import(
     "@/components/book-demo-dialog"
@@ -71,7 +77,7 @@ function LandingHome() {
               data-testid="status-trial-dialog-loading"
             >
               <div className="rounded-xl border border-slate-700 bg-slate-950 px-5 py-4 text-sm text-white shadow-xl">
-                Loading the guided trial request…
+                Opening the call request form…
               </div>
             </div>
           }
@@ -160,11 +166,13 @@ function PublicAppRouter() {
         <Route path="/" component={LandingHome} />
         <Route path="/home-legacy" component={LegacyMarketingHome} />
         <Route path="/about" component={About} />
+        <Route path="/contactus" component={ContactUs} />
         <Route path="/blog" component={Blog} />
         <Route path="/blog/:slug" component={BlogPost} />
         <Route path="/resources" component={Resources} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/terms" component={Terms} />
+        <Route path="/product-offer" component={ProductOffer} />
         <Route
           path="/review/:businessSlug/:campaignSlug"
           component={CustomerReview}
@@ -181,11 +189,13 @@ function isPublicRoute(pathname: string): boolean {
     path === "/" ||
     path === "/home-legacy" ||
     path === "/about" ||
+    path === "/contactus" ||
     path === "/blog" ||
     path.startsWith("/blog/") ||
     path === "/resources" ||
     path === "/privacy" ||
     path === "/terms" ||
+    path === "/product-offer" ||
     path.startsWith("/review/") ||
     path.startsWith("/r/")
   );
@@ -194,12 +204,22 @@ function isPublicRoute(pathname: string): boolean {
 function AppShell() {
   const [location] = useLocation();
 
-  return isPublicRoute(location) ? (
-    <PublicAppRouter />
-  ) : (
-    <Suspense fallback={<PageLoader />}>
-      <AuthenticatedApp />
-    </Suspense>
+  return (
+    <>
+      <MarketingPageViewTracker />
+      {location.split("?")[0].replace(/\/+$/, "") !== "" && (
+        <Suspense fallback={null}>
+          <AppFontStyles />
+        </Suspense>
+      )}
+      {isPublicRoute(location) ? (
+        <PublicAppRouter />
+      ) : (
+        <Suspense fallback={<PageLoader />}>
+          <AuthenticatedApp />
+        </Suspense>
+      )}
+    </>
   );
 }
 

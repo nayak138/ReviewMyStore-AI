@@ -12,6 +12,16 @@ import {
 
 const REPLIT_SIDECAR_ENDPOINT = 'http://127.0.0.1:1106';
 
+const SERVABLE_MEDIA_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+]);
+
 export const objectStorageClient = new Storage({
   credentials: {
     audience: 'replit',
@@ -93,19 +103,25 @@ export class ObjectStorageService {
 
   async downloadObject(
     file: File,
-    cacheTtlSec: number = 3600,
   ): Promise<Response> {
     const [metadata] = await file.getMetadata();
-    const aclPolicy = await getObjectAclPolicy(file);
-    const isPublic = aclPolicy?.visibility === 'public';
 
     const nodeStream = file.createReadStream();
     const webStream = Readable.toWeb(nodeStream) as ReadableStream;
+    const storedContentType =
+      typeof metadata.contentType === 'string'
+        ? metadata.contentType.split(';', 1)[0].trim().toLowerCase()
+        : '';
+    const contentType = SERVABLE_MEDIA_TYPES.has(storedContentType)
+      ? storedContentType
+      : 'application/octet-stream';
 
     const headers: Record<string, string> = {
-      'Content-Type':
-        (metadata.contentType as string) || 'application/octet-stream',
-      'Cache-Control': `${isPublic ? 'public' : 'private'}, max-age=${cacheTtlSec}`,
+      'Content-Type': contentType,
+      'Content-Disposition': 'attachment',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': 'no-store',
     };
     if (metadata.size) {
       headers['Content-Length'] = String(metadata.size);

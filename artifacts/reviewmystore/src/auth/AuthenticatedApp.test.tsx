@@ -38,6 +38,8 @@ vi.mock("@clerk/themes", () => ({
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
+  getGetManagedBusinessAccessQueryKey: () => ["managed-business-access"],
+  useGetManagedBusinessAccess: () => ({ data: undefined }),
   getGetCurrentUserQueryKey: () => ["current-user"],
   getGetPublicAgencyInvitationQueryKey: () => ["agency-invitation"],
   useGetCurrentUser: () => ({ data: undefined, isLoading: false }),

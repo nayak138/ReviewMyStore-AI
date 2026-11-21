@@ -1,6 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import express, { type NextFunction, type Request, type Response } from "express";
 import type { Server } from "node:http";
@@ -8,9 +8,11 @@ import {
   businessesTable,
   campaignsTable,
   db,
+  googleRedirectTrackingTokensTable,
   organizationsTable,
   pool,
   redirectLinksTable,
+  scanEventsTable,
 } from "@workspace/db";
 
 /**
@@ -203,11 +205,55 @@ test("a suspended organization's QR redirect returns the generic unavailable res
       active: true,
     });
 
+    // Social/AI preview GETs and HEADs must not create either kind of write.
+    for (const method of ["GET", "HEAD", "GET"]) {
+      const response = await fetch(`${base}/public/redirect/${code}/destination`, { method });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      if (method === "HEAD") assert.equal(await response.text(), "");
+      else assert.deepEqual(await response.json(), {
+        targetPath: `/review/${businessSlug}/${campaignSlug}`,
+      });
+    }
+    assert.equal((await db.select().from(scanEventsTable).where(eq(scanEventsTable.campaignId, campaign.id))).length, 0);
+    assert.equal((await db.select().from(googleRedirectTrackingTokensTable).where(eq(googleRedirectTrackingTokensTable.campaignId, campaign.id))).length, 0);
+    assert.equal((await fetch(`${base}/public/redirect/missing-${runId}/destination`)).status, 404);
+
     const liveResponse = await postResolve(code, "198.51.100.21");
     assert.equal(liveResponse.status, 200);
-    assert.deepEqual(await liveResponse.json(), {
-      targetPath: `/review/${businessSlug}/${campaignSlug}`,
-    });
+    const resolved = (await liveResponse.json()) as {
+      targetPath: string;
+      trackingToken: string;
+    };
+    assert.equal(resolved.targetPath, `/review/${businessSlug}/${campaignSlug}`);
+    assert.match(resolved.trackingToken, /^[A-Za-z0-9_-]{43}$/);
+
+    const tokenHash = createHash("sha256")
+      .update(resolved.trackingToken)
+      .digest("hex");
+    const [storedToken] = await db
+      .select()
+      .from(googleRedirectTrackingTokensTable)
+      .where(eq(googleRedirectTrackingTokensTable.tokenHash, tokenHash))
+      .limit(1);
+    assert.ok(storedToken, "The issued token should have a server-side session");
+    assert.notEqual(storedToken.tokenHash, resolved.trackingToken);
+    const [redirectLink] = await db
+      .select({ id: redirectLinksTable.id })
+      .from(redirectLinksTable)
+      .where(eq(redirectLinksTable.code, code))
+      .limit(1);
+    assert.equal(storedToken.redirectLinkId, redirectLink.id);
+    assert.equal(storedToken.campaignId, campaign.id);
+    assert.equal(storedToken.action, "GOOGLE_REDIRECT");
+    assert.ok(
+      storedToken.expiresAt.getTime() - Date.now() > 29 * 60 * 1000,
+      "Token should remain valid for approximately 30 minutes",
+    );
+    assert.ok(
+      storedToken.expiresAt.getTime() - Date.now() <= 30 * 60 * 1000,
+      "Token lifetime should not exceed 30 minutes",
+    );
 
     await db
       .update(organizationsTable)
@@ -221,6 +267,85 @@ test("a suspended organization's QR redirect returns the generic unavailable res
       code: "NOT_FOUND",
       message: "This link is no longer active.",
     });
+    for (const method of ["GET", "HEAD"]) {
+      assert.equal((await fetch(`${base}/public/redirect/${code}/destination`, { method })).status, 404);
+    }
+    await db.update(organizationsTable).set({ status: "ACTIVE" }).where(eq(organizationsTable.id, organizationId));
+    await db.update(redirectLinksTable).set({ active: false }).where(eq(redirectLinksTable.code, code));
+    assert.equal((await fetch(`${base}/public/redirect/${code}/destination`)).status, 404);
+    await db.update(redirectLinksTable).set({ active: true }).where(eq(redirectLinksTable.code, code));
+    await db.update(campaignsTable).set({ archivedAt: new Date() }).where(eq(campaignsTable.id, campaign.id));
+    assert.equal((await fetch(`${base}/public/redirect/${code}/destination`)).status, 404);
+  } finally {
+    if (organizationId) {
+      await db
+        .delete(organizationsTable)
+        .where(eq(organizationsTable.id, organizationId));
+    }
+  }
+});
+
+test("a live QR redirect still navigates when scan and token persistence fail", async (t) => {
+  const runId = randomUUID().replaceAll("-", "").slice(0, 10);
+  let organizationId: string | undefined;
+
+  try {
+    const [organization] = await db
+      .insert(organizationsTable)
+      .values({
+        name: `Fail Open Redirect Test ${runId}`,
+        slug: `fail-open-redirect-${runId}`,
+        status: "ACTIVE",
+      })
+      .returning();
+    organizationId = organization.id;
+    const [business] = await db
+      .insert(businessesTable)
+      .values({
+        organizationId: organization.id,
+        name: "Fail Open Redirect Test Store",
+        category: "Retail",
+        slug: `fail-open-store-${runId}`,
+        status: "ACTIVE",
+      })
+      .returning();
+    const [campaign] = await db
+      .insert(campaignsTable)
+      .values({
+        businessId: business.id,
+        name: "Fail Open Redirect Test Campaign",
+        slug: `fail-open-campaign-${runId}`,
+        status: "ACTIVE",
+      })
+      .returning();
+    const code = `failopen${runId}`;
+    await db.insert(redirectLinksTable).values({
+      code,
+      sourceType: "QR",
+      campaignId: campaign.id,
+      active: true,
+    });
+
+    // Both write paths are deliberately unavailable. Resolving the short link
+    // must still return the customer-facing review page target.
+    t.mock.method(db, "transaction", async () => {
+      throw new Error("injected scan persistence failure");
+    });
+    t.mock.method(db, "insert", () => {
+      throw new Error("injected tracking token persistence failure");
+    });
+
+    const response = await postResolve(code, "198.51.100.212");
+    assert.equal(response.status, 200);
+    const result = (await response.json()) as {
+      targetPath: string;
+      trackingToken?: string;
+    };
+    assert.equal(
+      result.targetPath,
+      `/review/${business.slug}/${campaign.slug}`,
+    );
+    assert.equal(result.trackingToken, undefined);
   } finally {
     if (organizationId) {
       await db

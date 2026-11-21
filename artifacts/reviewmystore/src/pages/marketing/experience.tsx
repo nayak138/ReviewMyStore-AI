@@ -225,7 +225,7 @@ export function BusinessPreview() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">A Google redirect means someone chose to continue — not a confirmed published review.</p>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">QR scans are estimates. A Google click-through is not proof of a Google visit or published review.</p>
 
           <h3 className="mt-7 text-sm font-semibold">Review inbox</h3>
           <ul className="mt-3 space-y-2">
@@ -295,7 +295,7 @@ const STEPS: Record<ExperienceView, { title: string; body: string }[]> = {
     { title: "Set up a business", body: "Add the business and its Google review destination during guided setup." },
     { title: "Create a campaign", body: "Organise requests by counter, invoice, visit type, or location." },
     { title: "Share a QR or link", body: "Download QR assets or share the short link wherever customers already are." },
-    { title: "Inspect interactions", body: "See scans, generated drafts, and Google redirects — honest signals, not guaranteed outcomes." },
+    { title: "Inspect interactions", body: "See estimated QR scans, generated drafts, and Google click-throughs — honest signals, not guaranteed outcomes." },
     { title: "Manage reviews and replies", body: "Import connected Google reviews, draft a reply, edit it, and publish it deliberately." },
   ],
 };

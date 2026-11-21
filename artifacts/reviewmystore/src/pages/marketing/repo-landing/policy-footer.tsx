@@ -1,7 +1,10 @@
 import { type FC, type ReactNode } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { Link } from "wouter";
-import { BrandIcon, BrandLogo } from "./brand";
+import { BRAND_LOGO_DARK } from "@/components/brand-logo";
+import { BrandSocialLinks } from "@/components/brand-social-links";
+import { BrandIcon } from "./brand";
+import { ModalSurface } from "@/components/ui/dialog";
 import type { PolicyContent } from "./types";
 
 export type { PolicyContent } from "./types";
@@ -75,11 +78,10 @@ export const PolicyModal: FC<{
   if (!type) return null;
 
   return (
-    <div
+    <ModalSurface
+      label={policyTitles[type]}
+      onClose={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="repo-policy-title"
     >
       <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-[#0D1322] border border-[#263352] shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between p-6 border-b border-[#1E293B] bg-[#090E1B]">
@@ -100,6 +102,9 @@ export const PolicyModal: FC<{
         </div>
         <div className="p-6 sm:p-8 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
           {policyContent[type]}
+          <Link href={type === "about" ? "/about" : "/resources"} className="inline-block text-blue-400 underline">
+            {type === "about" ? "Read more about 5-Star.AI" : "Explore all resources and guides"}
+          </Link>
         </div>
         <div className="p-4 border-t border-[#1E293B] bg-[#090E1B] flex justify-end">
           <button
@@ -111,31 +116,32 @@ export const PolicyModal: FC<{
           </button>
         </div>
       </div>
-    </div>
+    </ModalSurface>
   );
 };
 
 export const Footer: FC<{
-  onOpenModal: (type: Exclude<PolicyContent, null>) => void;
   onRequestTrial: () => void;
-}> = ({ onOpenModal, onRequestTrial }) => (
+}> = ({ onRequestTrial }) => (
   <footer id="resources" className="bg-[#05070E] border-t border-[#162035] text-slate-400 py-16">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-8 pb-12 border-b border-[#162035]">
         <div className="lg:col-span-2 space-y-4">
-          <BrandLogo variant="light" size="sm" />
+          <img src={BRAND_LOGO_DARK} alt="5-Star.AI" className="h-8 w-auto shrink-0 object-contain" data-testid="img-marketing-brand-footer" />
           <p className="text-xs sm:text-sm text-slate-400 max-w-sm leading-relaxed">
             5-Star.AI is the reputation-management system for local businesses
             and regional teams. Customers keep full control over every word,
             while teams get role-based access and aggregate business analytics.
           </p>
           <div className="pt-2 text-xs text-slate-400">
-            Personalized setup · No credit card required
+            Personalized setup · Talk with our team
           </div>
+          <BrandSocialLinks tone="dark" className="pt-2" />
         </div>
         <FooterLinks
           title="Product"
           links={[
+            ["Buy a Google Review QR", "/product-offer"],
             ["Customer Experience", "#product-preview"],
             ["AI Review Generator Demo", "#demo-generator"],
             ["How It Works", "#how-it-works"],
@@ -146,11 +152,11 @@ export const Footer: FC<{
           title="Solutions"
           links={[
             ["For Teams & Agencies", "#for-agencies"],
-            ["Pricing & Custom Quotes", "#pricing"],
+            ["Plans & Pricing", "#pricing"],
             ["FAQ", "#faq"],
           ]}
           action={{
-            label: "Request 7-Day Guided Trial",
+            label: "Request a Call",
             onClick: onRequestTrial,
           }}
         />
@@ -160,22 +166,27 @@ export const Footer: FC<{
           </h4>
           <ul className="space-y-2 text-xs">
             <li>
-              <button
-                onClick={() => onOpenModal("about")}
-                data-testid="button-footer-about"
+              <Link
+                href="/about"
+                data-testid="link-footer-about"
                 className="hover:text-white text-left"
               >
                 About 5-Star.AI
-              </button>
+              </Link>
             </li>
             <li>
-              <button
-                onClick={() => onOpenModal("resources")}
-                data-testid="button-footer-resources"
+              <Link
+                href="/resources"
+                data-testid="link-footer-resources"
                 className="hover:text-white text-left"
               >
                 Best Practices & Resources
-              </button>
+              </Link>
+            </li>
+            <li>
+              <Link href="/blog" data-testid="link-footer-blog" className="hover:text-white">
+                Google Reviews & Local SEO Blog
+              </Link>
             </li>
             <li>
               <a

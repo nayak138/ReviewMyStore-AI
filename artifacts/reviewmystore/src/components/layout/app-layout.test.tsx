@@ -13,6 +13,8 @@ vi.mock("@clerk/react", () => ({
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
+  getGetManagedBusinessAccessQueryKey: () => ["managed-business-access"],
+  useGetManagedBusinessAccess: () => ({ data: undefined }),
   getGetCurrentUserQueryKey: () => ["current-user"],
   useGetCurrentUser: () => ({
     data: { user: { role: "OWNER" } },

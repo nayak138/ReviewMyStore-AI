@@ -20,7 +20,7 @@ import {
   reviewProviderOperationLeasesTable,
   type ProviderConnection,
 } from "@workspace/db";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { generateReviewReplyDraft } from "./aiService";
 import {
   BusinessUsageLimitError,
@@ -373,7 +373,11 @@ export async function createSocialMediaProviderTeam(
   organizationId: string,
   businessId: string,
 ): Promise<string> {
-  return createProviderTeam(`5-STAR.AI Social ${organizationId} ${businessId}`);
+  const identifier = createHash("sha256")
+    .update(`${organizationId}:${businessId}`)
+    .digest("hex")
+    .slice(0, 32);
+  return createProviderTeam(`5-STAR.AI Social ${identifier}`);
 }
 
 async function getConnection(

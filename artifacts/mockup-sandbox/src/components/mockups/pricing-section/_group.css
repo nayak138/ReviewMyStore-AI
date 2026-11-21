@@ -1,0 +1,121 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+:root {
+  --app-font-sans: "DM Sans", sans-serif;
+  --app-font-display: "Fraunces", serif;
+  --radius: 0.7rem;
+  --background: 39 38% 96%;
+  --foreground: 222 35% 15%;
+  --card: 40 45% 99%;
+  --card-foreground: 222 35% 15%;
+  --card-border: 38 22% 85%;
+  --popover: 40 45% 99%;
+  --popover-foreground: 222 35% 15%;
+  --popover-border: 38 22% 85%;
+  --primary: 221 78% 52%;
+  --primary-foreground: 40 45% 99%;
+  --secondary: 38 29% 90%;
+  --secondary-foreground: 222 35% 15%;
+  --muted: 38 28% 91%;
+  --muted-foreground: 222 12% 47%;
+  --accent: 14 67% 62%;
+  --accent-foreground: 222 35% 15%;
+  --destructive: 5 67% 47%;
+  --destructive-foreground: 40 45% 99%;
+  --success: 157 36% 35%;
+  --success-foreground: 40 45% 99%;
+  --warning: 37 81% 48%;
+  --warning-foreground: 222 35% 15%;
+  --border: 38 22% 85%;
+  --input: 38 18% 77%;
+  --ring: 221 78% 52%;
+  --google-blue: 221 78% 52%;
+  --google-red: 5 75% 56%;
+  --google-yellow: 39 93% 51%;
+  --google-green: 157 48% 43%;
+}
+
+.dark {
+  --background: 222 31% 11%;
+  --foreground: 39 38% 95%;
+  --card: 222 28% 15%;
+  --card-foreground: 39 38% 95%;
+  --card-border: 222 18% 27%;
+  --popover: 222 28% 15%;
+  --popover-foreground: 39 38% 95%;
+  --popover-border: 222 18% 27%;
+  --primary: 216 86% 68%;
+  --primary-foreground: 222 31% 11%;
+  --secondary: 222 21% 21%;
+  --secondary-foreground: 39 38% 95%;
+  --muted: 222 21% 21%;
+  --muted-foreground: 39 13% 70%;
+  --accent: 14 43% 33%;
+  --accent-foreground: 39 86% 88%;
+  --destructive: 5 70% 63%;
+  --destructive-foreground: 222 31% 11%;
+  --success: 157 36% 53%;
+  --success-foreground: 222 31% 11%;
+  --warning: 37 81% 61%;
+  --warning-foreground: 39 38% 95%;
+  --border: 222 18% 27%;
+  --input: 222 18% 33%;
+  --ring: 216 86% 68%;
+  --google-blue: 216 86% 68%;
+  --google-red: 5 75% 64%;
+  --google-yellow: 39 93% 60%;
+  --google-green: 157 48% 56%;
+}
+
+.repo-landing {
+  --repo-bg: #070a13;
+  --repo-deep: #05070e;
+  --repo-panel: #0d1322;
+  --repo-panel-2: #11182a;
+  --repo-line: #1e293b;
+  --repo-blue: #1a73e8;
+  --repo-blue-hover: #1557b0;
+  --repo-ink: #f3efe8;
+  --repo-muted: #cbd5e1;
+  min-height: 100dvh;
+  background: var(--repo-bg);
+  color: var(--repo-ink);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  isolation: isolate;
+}
+
+.repo-landing .repo-serif {
+  font-family: "Newsreader", Georgia, serif;
+}
+
+.repo-landing button,
+.repo-landing a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.repo-landing button:focus-visible,
+.repo-landing a:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.pricing-offer-glow {
+  animation: pricing-offer-glow 4.4s ease-in-out infinite;
+}
+
+@keyframes pricing-offer-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgb(56 189 248 / 0.18), 0 12px 32px rgb(8 47 73 / 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgb(56 189 248 / 0.38), 0 18px 38px rgb(8 47 73 / 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pricing-offer-glow {
+    animation: none;
+  }
+}

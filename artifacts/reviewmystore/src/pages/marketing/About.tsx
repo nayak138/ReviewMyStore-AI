@@ -160,11 +160,11 @@ export default function About() {
             Join us — and let your customers do the talking
           </h2>
           <p className="text-muted-foreground max-w-xl mx-auto mb-8">
-            Set up your first review campaign in minutes. Free during early access.
+            Talk with our team about your review workflow and setup.
           </p>
            <BookDemoDialog placement="about_cta">
              <Button size="lg" className="h-12 px-8 text-base shadow-sm transition-all hover:shadow">
-               Start the 7-day trial
+                Request a Call
              </Button>
            </BookDemoDialog>
         </div>

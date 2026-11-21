@@ -185,9 +185,9 @@ export async function getDashboardSummary(organizationId: string) {
     const campaign = event.campaignName ?? "a campaign";
     const message =
       eventType === "QR_SCAN"
-        ? `QR code scanned on ${campaign}`
+        ? `Estimated QR scan on ${campaign}`
       : eventType === "GOOGLE_REDIRECT"
-        ? `Customer clicked through to Google from ${campaign}`
+        ? `Google click-through from ${campaign}`
         : eventType === "REVIEW_GENERATED"
           ? `AI review draft generated for ${campaign}`
           : eventType === "CALL_CLICK"

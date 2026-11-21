@@ -1,6 +1,6 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MarketingLayout } from "./layout";
 
 const docsUrl = "https://docs.5-star.ai/";
@@ -25,14 +25,34 @@ afterEach(() => {
 });
 
 describe("MarketingLayout footer", () => {
+  it("shows the official Facebook, Instagram, and WhatsApp destinations", () => {
+    render(<MarketingLayout><div /></MarketingLayout>);
+    const expected = [
+      ["5-Star.AI on Facebook", "https://www.facebook.com/p/5-StarAI-61594646582019/"],
+      ["5-Star.AI on Instagram", "https://www.instagram.com/5_star.ai/"],
+      ["5-Star.AI on WhatsApp", "https://wa.me/918260958168"],
+    ] as const;
+
+    for (const [label, href] of expected) {
+      const link = screen.getByRole("link", { name: label });
+      expect(link).toHaveAttribute("href", href);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+  });
+
   it("links to the public Docs page in a safe new tab", () => {
     render(<MarketingLayout><div /></MarketingLayout>);
     const docsLink = screen.getByRole("link", { name: "Docs" });
     expect(docsLink).toHaveAttribute("href", docsUrl);
     expect(docsLink).toHaveAttribute("target", "_blank");
     expect(docsLink).toHaveAttribute("rel", "noopener noreferrer");
-    ["Blog", "Privacy", "Terms", "Contact", "About 5-Star.AI"].forEach((name) =>
+    ["Blog", "Privacy", "Terms", "Contact", "About 5-STAR.AI"].forEach((name) =>
       expect(screen.getByRole("link", { name })).toBeInTheDocument(),
+    );
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute(
+      "href",
+      "/contactus",
     );
   });
 
@@ -72,10 +92,19 @@ describe("Mobile menu", () => {
     expect(window.location.hash).toBe("#pricing");
   });
 
+  it("routes the Product header link to the product offer on desktop and mobile", () => {
+    render(<MarketingLayout><div /></MarketingLayout>);
+    expect(screen.getByTestId("link-nav-product")).toHaveAttribute("href", "/product-offer");
+
+    fireEvent.click(screen.getByTestId("button-mobile-menu"));
+    const mobileNavigation = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
+    expect(mobileNavigation.getByRole("link", { name: "Product" })).toHaveAttribute("href", "/product-offer");
+  });
+
   it("uses instant scrolling when reduced motion is preferred", () => {
     window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
-    render(<MarketingLayout><section id="features" /></MarketingLayout>);
-    fireEvent.click(screen.getByTestId("link-nav-product"));
+    render(<MarketingLayout><section id="how-it-works" /></MarketingLayout>);
+    fireEvent.click(screen.getByTestId("link-nav-how-it-works"));
     expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "auto" }));
   });
 });

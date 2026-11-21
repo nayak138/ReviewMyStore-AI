@@ -1,5 +1,8 @@
 import QRCode from "qrcode";
 import PDFDocument from "pdfkit";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export type QrFormat = "png" | "svg" | "pdf";
 
@@ -30,25 +33,44 @@ export async function generateQrSvg(input: QrAssetInput): Promise<Buffer> {
 
 const INCH = 72; // PDF points per inch
 
-// Google's four brand colors, used as a generic stripe accent echoing the
-// 5-STAR.AI storefront-awning mark.
-const GOOGLE_STRIPE = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"];
+const TEMPLATE_WIDTH = 4 * INCH;
+const TEMPLATE_HEIGHT = 6 * INCH;
+// Coordinates are scaled from the supplied 1200 x 1800 Canva artwork.
+// Keep the QR, including its quiet zone, entirely inside the blue corner frame.
+const QR_X = 84;
+const QR_Y = 158.88;
+const QR_SIZE = 120;
+const BUSINESS_NAME_BOX = { x: 28.8, y: 298.56, width: 230.4, height: 23.52 };
 
-/** Print-ready 4in x 6in portrait card for standees: generic header,
- * large centered QR, call-to-action, and the short URL as fallback text. */
+function readPdfAsset(name: string): Buffer {
+  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.resolve(moduleDir, "../assets", name), // source/test execution
+    path.resolve(moduleDir, "assets", name), // bundled server
+  ];
+  const assetPath = candidates.find(existsSync);
+  if (!assetPath) throw new Error(`QR PDF asset is missing: ${name}`);
+  return readFileSync(assetPath);
+}
+
+let templateBackground: Buffer | undefined;
+
+/** Print-ready 4in x 6in card following the latest Canva layout. */
 export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
-  const width = 4 * INCH;
-  const height = 6 * INCH;
-  const accent = "#4285F4";
-
   // Rasterize the QR at high resolution so the embedded image prints crisply.
   const qrPng = await QRCode.toBuffer(input.url, {
     ...QR_OPTIONS,
+    margin: 4,
     type: "png",
     width: 1200,
   });
 
-  const doc = new PDFDocument({ size: [width, height], margin: 0 });
+  templateBackground ??= readPdfAsset("qr-card-template-background.png");
+
+  const doc = new PDFDocument({
+    size: [TEMPLATE_WIDTH, TEMPLATE_HEIGHT],
+    margin: 0,
+  });
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => {
@@ -56,88 +78,77 @@ export async function generateQrPdf(input: QrAssetInput): Promise<Buffer> {
     doc.on("error", reject);
   });
 
-  // Four-color stripe accent along the very top, echoing the storefront mark.
-  const stripeHeight = 0.09 * INCH;
-  const stripeWidth = width / GOOGLE_STRIPE.length;
-  GOOGLE_STRIPE.forEach((color, i) => {
-    doc.rect(i * stripeWidth, 0, stripeWidth + 1, stripeHeight).fill(color);
+  // The static artwork is a 300-DPI export of the editable Canva template.
+  // Its sample QR and business name were removed before storing the background.
+  doc.image(templateBackground, 0, 0, {
+    width: TEMPLATE_WIDTH,
+    height: TEMPLATE_HEIGHT,
   });
+  doc.image(qrPng, QR_X, QR_Y, { width: QR_SIZE, height: QR_SIZE });
 
-  // Generic header band
-  const headerHeight = 1.15 * INCH;
-  doc.rect(0, stripeHeight, width, headerHeight - stripeHeight).fill(accent);
-  doc
-    .fillColor("#FFFFFF")
-    .font("Helvetica-Bold")
-    .fontSize(18)
-    .text(input.businessName, 0.25 * INCH, 0.35 * INCH, {
-      width: width - 0.5 * INCH,
-      align: "center",
-      ellipsis: true,
-      height: 0.5 * INCH,
-    });
-  doc
-    .font("Helvetica")
-    .fontSize(11)
-    .text("We'd love your feedback!", 0.25 * INCH, 0.77 * INCH, {
-      width: width - 0.5 * INCH,
-      align: "center",
-    });
-
-  // QR code, centered, framed with a thin generic accent border.
-  const qrSize = 2.6 * INCH;
-  const qrY = 1.5 * INCH;
-  const framePad = 0.12 * INCH;
-  doc
-    .roundedRect(
-      (width - qrSize) / 2 - framePad,
-      qrY - framePad,
-      qrSize + framePad * 2,
-      qrSize + framePad * 2,
-      12,
-    )
-    .lineWidth(2)
-    .stroke(accent);
-  doc.image(qrPng, (width - qrSize) / 2, qrY, {
-    width: qrSize,
-    height: qrSize,
-  });
-
-  // Call to action
-  doc
-    .fillColor("#111827")
-    .font("Helvetica-Bold")
-    .fontSize(16)
-    .text("Scan to leave us a review", 0.25 * INCH, 4.4 * INCH, {
-      width: width - 0.5 * INCH,
-      align: "center",
-    });
-  doc
-    .fillColor("#4B5563")
-    .font("Helvetica")
-    .fontSize(10)
-    .text(
-      `Point your phone camera at the code — it takes less than a minute.`,
-      0.4 * INCH,
-      4.72 * INCH,
-      { width: width - 0.8 * INCH, align: "center" },
+  const businessName = input.businessName.replace(/\s+/g, " ").trim().toUpperCase() || "YOUR BUSINESS";
+  doc.save().rect(
+    BUSINESS_NAME_BOX.x,
+    BUSINESS_NAME_BOX.y,
+    BUSINESS_NAME_BOX.width,
+    BUSINESS_NAME_BOX.height,
+  ).clip();
+  doc.font("Helvetica-Bold").fillColor("#090909");
+  const minimumNameFontSize = 5;
+  let nameFontSize = 18.5;
+  const fitsNameBox = (name: string, fontSize: number) => {
+    doc.fontSize(fontSize);
+    return (
+      doc.widthOfString(name) <= BUSINESS_NAME_BOX.width &&
+      doc.heightOfString(name, {
+        width: BUSINESS_NAME_BOX.width,
+        lineBreak: false,
+      }) <= BUSINESS_NAME_BOX.height
     );
+  };
+  let displayBusinessName = businessName;
 
-  // Footer: campaign label + fallback URL
-  doc
-    .fillColor("#9CA3AF")
-    .fontSize(8)
-    .text(input.campaignName, 0.25 * INCH, 5.28 * INCH, {
-      width: width - 0.5 * INCH,
+  while (
+    nameFontSize > minimumNameFontSize &&
+    !fitsNameBox(displayBusinessName, nameFontSize)
+  ) {
+    nameFontSize -= 0.5;
+  }
+
+  if (!fitsNameBox(displayBusinessName, nameFontSize)) {
+    nameFontSize = minimumNameFontSize;
+    doc.fontSize(nameFontSize);
+    const characters = Array.from(businessName);
+    displayBusinessName = "…";
+    while (characters.length > 0) {
+      const candidate = `${characters.join("").trimEnd()}…`;
+      if (fitsNameBox(candidate, nameFontSize)) {
+        displayBusinessName = candidate;
+        break;
+      }
+      characters.pop();
+    }
+  }
+
+  doc.fontSize(nameFontSize);
+  const nameHeight = doc.heightOfString(displayBusinessName, {
+    width: BUSINESS_NAME_BOX.width,
+    lineBreak: false,
+  });
+  doc.text(
+    displayBusinessName,
+    BUSINESS_NAME_BOX.x,
+    // Helvetica's line box includes descender/leading space below the capitals.
+    // Compensate so the visible uppercase name is centered in the nameplate.
+    BUSINESS_NAME_BOX.y + (BUSINESS_NAME_BOX.height - nameHeight) / 2 + nameFontSize * 0.2,
+    {
+      width: BUSINESS_NAME_BOX.width,
+      height: BUSINESS_NAME_BOX.height,
       align: "center",
-    });
-  doc
-    .fillColor(accent)
-    .fontSize(9)
-    .text(input.url, 0.25 * INCH, 5.45 * INCH, {
-      width: width - 0.5 * INCH,
-      align: "center",
-    });
+      lineBreak: false,
+    },
+  );
+  doc.restore();
 
   doc.end();
   return done;

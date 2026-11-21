@@ -16,12 +16,13 @@ run = "pnpm --filter @workspace/reviewmystore run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/reviewmystore", "run", "build" ]
-serve = "static"
-publicDir = "artifacts/reviewmystore/dist/public"
 
-[[services.production.rewrites]]
-from = "/*"
-to = "/index.html"
+[services.production.run]
+args = [ "node", "artifacts/reviewmystore/server.mjs" ]
+
+[services.production.run.env]
+PORT = "25504"
+NODE_ENV = "production"
 
 [services.env]
 PORT = "25504"

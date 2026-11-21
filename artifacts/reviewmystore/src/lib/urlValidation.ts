@@ -9,13 +9,13 @@ const PHONE_PATTERN = /^\+?[0-9 ().-]+$/;
 const MIN_PHONE_DIGITS = 7;
 const MAX_PHONE_DIGITS = 15;
 
-function parsedHttpsUrl(value: unknown): URL | null {
+function parsedUrl(value: unknown, protocols: readonly string[]): URL | null {
   if (typeof value !== "string" || !value.trim()) return null;
 
   try {
     const url = new URL(value.trim());
     if (
-      url.protocol !== "https:" ||
+      !protocols.includes(url.protocol) ||
       !url.hostname ||
       url.username ||
       url.password
@@ -28,12 +28,20 @@ function parsedHttpsUrl(value: unknown): URL | null {
   }
 }
 
+function parsedHttpsUrl(value: unknown): URL | null {
+  return parsedUrl(value, ["https:"]);
+}
+
+function parsedWebsiteUrl(value: unknown): URL | null {
+  return parsedUrl(value, ["http:", "https:"]);
+}
+
 function normalizedHostname(url: URL): string {
   return url.hostname.toLowerCase().replace(/^www\./, "");
 }
 
-export function safeHttpsUrl(value: unknown): string | null {
-  const url = parsedHttpsUrl(value);
+export function safeWebsiteUrl(value: unknown): string | null {
+  const url = parsedWebsiteUrl(value);
   return url ? url.toString() : null;
 }
 
@@ -112,6 +120,18 @@ const optionalHttpsUrlSchema = z
     "Use a valid https:// URL",
   );
 
+const optionalWebsiteUrlSchema = z
+  .string()
+  .nullable()
+  .optional()
+  .refine(
+    (value) =>
+      value == null ||
+      value.trim() === "" ||
+      parsedWebsiteUrl(value) !== null,
+    "Use a valid http:// or https:// URL",
+  );
+
 const optionalPhoneNumberSchema = z
   .string()
   .nullable()
@@ -136,7 +156,7 @@ const optionalWhatsappNumberSchema = z
     "Use an international WhatsApp number starting with + and including its country code, such as +1 555 123 4567",
   );
 
-export const websiteUrlSchema = optionalHttpsUrlSchema;
+export const websiteUrlSchema = optionalWebsiteUrlSchema;
 
 export const instagramUrlSchema = optionalHttpsUrlSchema.refine(
   (value) =>
@@ -192,7 +212,7 @@ export function getMissingBusinessLinks(
   >,
 ): MissingBusinessLinkField[] {
   const missing: MissingBusinessLinkField[] = [];
-  if (!safeHttpsUrl(business.website)) missing.push("Website");
+  if (!safeWebsiteUrl(business.website)) missing.push("Website");
   if (!safeSocialUrl(business.instagramUrl, "instagram")) {
     missing.push("Instagram");
   }

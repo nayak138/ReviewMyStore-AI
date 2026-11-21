@@ -67,7 +67,7 @@ export function BookDemoDialog({
       setDialogContent(() => module.BookDemoDialogContent);
       setOpen(true);
     } catch (error) {
-      console.error("Unable to load the guided-trial request form.", error);
+      console.error("Unable to load the call request form.", error);
       setLoadError(true);
     } finally {
       loadingRef.current = false;
@@ -93,12 +93,12 @@ export function BookDemoDialog({
       {trigger}
       {loading && (
         <span className="sr-only" role="status">
-          Loading guided trial request form
+          Opening the call request form
         </span>
       )}
       {loadError && (
         <span className="sr-only" role="alert">
-          The trial request form could not be opened. Please try again.
+          The call request form could not be opened. Please try again.
         </span>
       )}
       {DialogContent && (

@@ -1,3 +1,4 @@
+import "@/styles/app-fonts.css";
 import {
   useEffect,
   useLayoutEffect,
@@ -51,6 +52,11 @@ const demoFormSchema = z.object({
   leadType: z.enum(["AGENCY", "SINGLE_SHOP"], {
     message: "Please choose an option",
   }),
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .max(320, "Email address is too long"),
   shopName: z.string().trim().min(1, "Please enter your shop name").max(200),
   phone: z.string().trim().min(7, "Please enter a valid phone number").max(50),
   // Honeypot: hidden from real users, only bots fill it in.
@@ -99,6 +105,7 @@ function BookDemoDialogContentInner({
     defaultValues: {
       name: "",
       leadType: undefined,
+      email: "",
       shopName: "",
       phone: "",
       website: "",
@@ -118,11 +125,12 @@ function BookDemoDialogContentInner({
         name: values.name,
         company: values.shopName,
         leadType: values.leadType,
+        email: values.email,
         phone: values.phone,
         website: values.website || undefined,
       },
     }).then(() => {
-      trackEvent("guided_trial_request_succeeded", { placement });
+      trackEvent("call_request_succeeded", { placement });
       if (openRef.current && requestGeneration.current === generation) {
         setSubmitted(true);
       }
@@ -156,7 +164,7 @@ function BookDemoDialogContentInner({
 
     if (open) {
       if (!wasOpen) {
-        trackEvent("guided_trial_dialog_opened", { placement });
+        trackEvent("call_request_dialog_opened", { placement });
       }
       if (resetTimer.current) {
         clearTimeout(resetTimer.current);
@@ -196,16 +204,16 @@ function BookDemoDialogContentInner({
             className="py-10 text-center"
             role="status"
           >
-            <DialogTitle className="sr-only">Guided trial request received</DialogTitle>
-            <DialogDescription className="sr-only">Our team will follow up to arrange setup.</DialogDescription>
+            <DialogTitle className="sr-only">Call request received</DialogTitle>
+            <DialogDescription className="sr-only">Our team will call you using the phone number you provided.</DialogDescription>
             <div className="mx-auto w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center mb-4">
               <CheckCircle2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
             </div>
             <h3 className="text-xl font-bold text-foreground mb-2">
-              Guided trial request received
+              Call request received
             </h3>
             <p className="text-muted-foreground max-w-sm mx-auto mb-6">
-              Thanks for your interest. Our team will follow up using your contact details to arrange setup. Your trial has not started yet.
+              Thanks for your interest. Our team will call you using the phone number you provided.
             </p>
             <Button onClick={() => handleOpenChange(false)}>Done</Button>
           </motion.div>
@@ -214,10 +222,10 @@ function BookDemoDialogContentInner({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <PhoneCall className="w-5 h-5 text-primary" />
-                Request a guided 7-day trial
+                Request a Call
               </DialogTitle>
               <DialogDescription>
-                Share your contact details and our team will follow up to arrange your free guided trial. No 5-Star.AI account or credit card is needed to request it.
+                Share your details and our team will call to learn about your business and discuss how 5-Star.AI can help.
               </DialogDescription>
             </DialogHeader>
             <Form {...form}>
@@ -244,14 +252,14 @@ function BookDemoDialogContentInner({
                   name="leadType"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel id="trial-lead-type-label">What best describes you? *</FormLabel>
+                      <FormLabel id="call-lead-type-label">What best describes you? *</FormLabel>
                       <FormControl>
                         <RadioGroup
                           className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2"
                           value={field.value ?? ""}
                           onValueChange={field.onChange}
                           onBlur={field.onBlur}
-                          aria-labelledby="trial-lead-type-label"
+                          aria-labelledby="call-lead-type-label"
                         >
                           {[
                             { value: "AGENCY" as const, label: "Agency", description: "I manage multiple businesses or locations." },
@@ -286,6 +294,27 @@ function BookDemoDialogContentInner({
                         <FormLabel>Name *</FormLabel>
                         <FormControl>
                           <Input data-testid="input-trial-name" className="text-base" placeholder="Jane Smith" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            autoComplete="email"
+                            maxLength={320}
+                            data-testid="input-trial-email"
+                            className="text-base"
+                            placeholder="jane@example.com"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -330,7 +359,7 @@ function BookDemoDialogContentInner({
                   className="h-11 w-full font-semibold"
                    disabled={requestPending}
                 >
-                   {requestPending ? "Sending request…" : "Send guided trial request"} <ArrowRight className="ml-1.5 h-4 w-4" />
+                   {requestPending ? "Sending request…" : "Request a Call"} <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Button>
                 {requestError && (
                   <p role="alert" data-testid="status-trial-request-error" className="text-sm text-destructive">
@@ -338,7 +367,7 @@ function BookDemoDialogContentInner({
                   </p>
                 )}
                 <p className="text-center text-xs leading-relaxed text-muted-foreground">
-                  This requests a free guided trial, not instant access. The trial does not automatically renew or charge. Paid service starts only if you accept a written custom quote.
+                  By submitting, you agree that our team may contact you about 5-Star.AI.
                 </p>
               </form>
             </Form>

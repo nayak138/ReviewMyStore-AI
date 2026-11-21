@@ -4,11 +4,12 @@ import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BookDemoDialog } from "@/components/book-demo-dialog-lazy";
 import { BrandLogo } from "@/components/brand-logo";
+import { BrandSocialLinks } from "@/components/brand-social-links";
 import { focusSection, scrollToSection } from "./scroll";
 import "./landing.css";
 
 export const NAV_LINKS: { label: string; id?: string; href?: string }[] = [
-  { label: "Product", id: "features" },
+  { label: "Product", href: "/product-offer" },
   { label: "How It Works", id: "how-it-works" },
   { label: "For Agencies", id: "agencies" },
   { label: "Pricing", id: "pricing" },
@@ -22,7 +23,15 @@ const slug = (s: string) => s.toLowerCase().replaceAll(" ", "-");
  * (scoped `.dark.marketing-dark` wrapper); other marketing routes, the global
  * theme provider and authenticated screens are unaffected.
  */
-export function MarketingLayout({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
+export function MarketingLayout({
+  children,
+  dark = false,
+  logoSurface = "theme",
+}: {
+  children: ReactNode;
+  dark?: boolean;
+  logoSurface?: "theme" | "dark";
+}) {
   const [location, setLocation] = useLocation();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -112,8 +121,8 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
     <div className={`min-h-[100dvh] font-sans antialiased ${dark ? "dark marketing-dark" : "bg-slate-50 text-zinc-900 dark:bg-slate-950 dark:text-zinc-100"}`} data-testid="marketing-root">
       <header data-marketing-header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${isScrolled ? "border-b border-border/80 bg-background/90 backdrop-blur-xl" : "bg-background/70 backdrop-blur-sm"}`}>
         <div className="mx-auto flex h-[4.75rem] max-w-[80rem] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
-          <Link href="/" data-testid="link-home" aria-label="5-Star.AI home" className="flex shrink-0 items-center">
-            <BrandLogo className="h-9 w-auto max-w-[11.5rem] object-contain sm:h-10" />
+          <Link href="/" data-testid="link-home" aria-label="5-STAR.AI home" className="flex shrink-0 items-center">
+            <BrandLogo surface={logoSurface} className="h-9 w-auto max-w-[11.5rem] object-contain sm:h-10" />
           </Link>
 
           <nav className="hidden items-center gap-7 lg:flex" aria-label="Main navigation">
@@ -129,7 +138,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
           <div className="hidden items-center gap-3 lg:flex">
             <BookDemoDialog marketingDark={dark} placement="header_desktop">
               <Button data-testid="button-header-trial" className="h-10 rounded-full bg-foreground px-5 text-sm font-semibold text-background hover:bg-foreground/90">
-                Start 7-Day Trial <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden />
+                Request a Call <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden />
               </Button>
             </BookDemoDialog>
           </div>
@@ -152,7 +161,7 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
             )}
             <BookDemoDialog marketingDark={dark} placement="header_mobile">
               <Button data-testid="button-mobile-trial" className="mt-7 h-12 w-full rounded-full bg-foreground text-background hover:bg-foreground/90">
-                Start 7-Day Trial <ArrowUpRight className="ml-2 h-4 w-4" aria-hidden />
+                Request a Call <ArrowUpRight className="ml-2 h-4 w-4" aria-hidden />
               </Button>
             </BookDemoDialog>
           </nav>
@@ -165,11 +174,14 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
         <div className="mx-auto max-w-[80rem] px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
           <div className="grid gap-12 md:grid-cols-[1.35fr_0.65fr_0.65fr_0.65fr]">
             <div>
-              <BrandLogo className="mb-5 h-10 w-auto max-w-[12rem] object-contain" />
+              <BrandLogo surface={logoSurface} className="mb-5 h-10 w-auto max-w-[12rem] object-contain" />
               <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">A hands-on reputation partner for local businesses and the agencies that help them grow.</p>
               <BookDemoDialog marketingDark={dark} placement="footer_team">
-                <button type="button" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-foreground underline decoration-primary/50 underline-offset-4 transition-colors hover:text-primary">Talk with our team <ArrowUpRight className="h-4 w-4" /></button>
+              <BookDemoDialog marketingDark={dark} placement="footer_team">
+                <button type="button" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-foreground underline decoration-primary/50 underline-offset-4 transition-colors hover:text-primary">Request a Call <ArrowUpRight className="h-4 w-4" /></button>
               </BookDemoDialog>
+              </BookDemoDialog>
+              <BrandSocialLinks className="mt-5" tone={dark ? "dark" : "default"} />
             </div>
             <FooterColumn title="Explore" links={[
               { label: "Product", href: "/#features", anchor: "features" },
@@ -181,17 +193,17 @@ export function MarketingLayout({ children, dark = false }: { children: ReactNod
             <FooterColumn title="Resources" links={[
               { label: "Resource library", href: "/resources" },
               { label: "Blog", href: "/blog" },
-              { label: "About 5-Star.AI", href: "/about" },
+              { label: "About 5-STAR.AI", href: "/about" },
               { label: "Docs", href: "https://docs.5-star.ai/" },
             ]} goToSection={goToSection} />
             <FooterColumn title="Legal" links={[
               { label: "Privacy", href: "/privacy" },
               { label: "Terms", href: "/terms" },
-               { label: "Contact", href: "mailto:hello@5-star.ai" },
+              { label: "Contact", href: "/contactus" },
             ]} goToSection={goToSection} />
           </div>
           <div className="mt-16 flex flex-col gap-3 border-t border-border pt-6 text-xs font-medium text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} 5-Star.AI. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} 5-STAR.AI. All rights reserved.</p>
             <p>Good work deserves to be found.</p>
           </div>
         </div>

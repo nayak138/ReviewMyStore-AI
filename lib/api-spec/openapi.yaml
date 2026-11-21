@@ -39,6 +39,278 @@ tags:
   - name: teams
     description: Business teammate invitations, memberships, and permissions
 paths:
+  /v1/product-offer:
+    get:
+      operationId: getProductOffer
+      tags: [products]
+      responses:
+        "200":
+          description: Server prices and checkout availability
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOffer" } } }
+  /v1/product-offer/promotions:
+    post:
+      operationId: fetchProductOfferPromotions
+      tags: [products]
+      description: Public Razorpay Magic Checkout callback. Accepts JSON with the Razorpay order receipt and optional customer details.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductOfferPromotionsInput" }
+      responses:
+        "200":
+          description: Promotions available for this product order
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionList" } } }
+    get:
+      operationId: getProductOfferPromotions
+      tags: [products]
+      description: Backward-compatible public Razorpay Magic Checkout callback.
+      parameters:
+        - { name: order_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: contact, in: query, schema: { type: string, maxLength: 30 } }
+        - { name: email, in: query, schema: { type: string, maxLength: 254 } }
+      responses:
+        "200":
+          description: Promotions available for this product order
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionList" } } }
+  /v1/product-offer/apply-promotion:
+    post:
+      operationId: validateProductOfferPromotion
+      tags: [products]
+      description: Public Razorpay Magic Checkout callback. Validates a coupon code and returns the discount in paise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductOfferPromotionInput" }
+      responses:
+        "200":
+          description: Coupon application result
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionResult" } } }
+    get:
+      operationId: applyProductOfferPromotion
+      tags: [products]
+      description: Backward-compatible public Razorpay Magic Checkout callback.
+      parameters:
+        - { name: order_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: code, in: query, required: true, schema: { type: string, maxLength: 40 } }
+        - { name: contact, in: query, schema: { type: string, maxLength: 30 } }
+        - { name: email, in: query, schema: { type: string, maxLength: 254 } }
+      responses:
+        "200":
+          description: Coupon application result
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductPromotionResult" } } }
+  /v1/product-offer/shipping-info:
+    get:
+      operationId: getProductOfferShippingInfo
+      tags: [products]
+      description: Public Razorpay Magic Checkout shipping callback. Accepts order_id, razorpay_order_id, contact, email, and addresses in the GET body or query string.
+      responses:
+        "200":
+          description: Per-address product shipping rates
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductShippingInfoResponse" } } }
+  /v1/product-orders:
+    post:
+      operationId: createProductOrder
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderInput" } } }
+      responses:
+        "200":
+          description: Durable order and Razorpay checkout details
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductCheckout" } } }
+  /v1/product-orders/razorpay/webhook:
+    post:
+      operationId: receiveRazorpayWebhook
+      tags: [products]
+      description: Razorpay only. HMAC-SHA256 over exact raw request bytes; no browser authorization.
+      parameters:
+        - { name: X-Razorpay-Signature, in: header, required: true, schema: { type: string, pattern: "^[a-f0-9]{64}$" } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductWebhookEnvelope" } } }
+      responses:
+        "200":
+          description: Verified event acknowledged
+        "400":
+          description: Invalid signature or payload
+  /v1/product-orders/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: readProductOrder
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductGuestAccess" } } }
+      responses:
+        "200":
+          description: Private confirmation accessible only with the guest credential
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderStatus" } } }
+  /v1/product-orders/{id}/verify:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: verifyProductPayment
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductPaymentInput" } } }
+      responses:
+        "200":
+          description: Server-verified payment and provisioning status
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderStatus" } } }
+  /v1/product-orders/{id}/reconcile:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reconcileProductPayment
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductGuestAccess" } } }
+      responses:
+        "200":
+          description: Recover a missed payment callback without paying again
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderStatus" } } }
+  /v1/admin/product-orders:
+    get:
+      operationId: listProductOrders
+      tags: [admin]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+      responses:
+        "200":
+          description: Platform-team order and fulfilment workspace
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderList" } } }
+  /v1/admin/product-orders/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateProductFulfilment
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductFulfilmentInput" } } }
+      responses:
+        "200":
+          description: Saved manual fulfilment
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminProductOrder" } } }
+  /v1/admin/product-orders/{id}/retry:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: retryProductProvisioning
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductProvisioningInput" } } }
+      responses:
+        "200":
+          description: Reconciled payment and retried provisioning without another charge
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminProductOrder" } } }
+  /v1/admin/managed-business-access:
+    get:
+      operationId: getManagedBusinessAccess
+      tags: [admin]
+      responses:
+        "200":
+          description: Explicit platform management permissions
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessAccess" } } }
+  /v1/admin/managed-businesses:
+    get:
+      operationId: listManagedBusinesses
+      tags: [admin]
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+      responses:
+        "200":
+          description: Platform-owned businesses, newest first, 20 per page
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessList" } } }
+    post:
+      operationId: createManagedBusiness
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessCreateInput" } } }
+      responses:
+        "201":
+          description: Business and initial campaign created atomically
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessDetail" } } }
+        "400": { description: Invalid details }
+        "403": { description: Platform access required }
+        "409": { description: Business already exists }
+  /v1/admin/managed-businesses/{id}:
+    get:
+      operationId: getManagedBusiness
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Business with its initial campaign
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessDetail" } } }
+        "404": { description: Managed business not found }
+    put:
+      operationId: updateManagedBusiness
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessSaveInput" } } }
+      responses:
+        "200":
+          description: Saved business, campaign and keywords; URL remains unchanged
+          content: { application/json: { schema: { $ref: "#/components/schemas/ManagedBusinessDetail" } } }
+        "400": { description: Invalid details }
+        "403": { description: Platform access required }
+        "404": { description: Managed business not found }
+        "409": { description: Google place already connected }
+  /v1/admin/managed-businesses/{id}/qr.pdf:
+    get:
+      operationId: downloadManagedBusinessQr
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Internal QR PDF for the configuration team, not automatic buyer delivery
+          content: { application/pdf: { schema: { type: string, format: binary } } }
+        "503": { description: Public origin not configured }
+  /v1/admin/platform-business-staff:
+    get:
+      operationId: listPlatformBusinessStaff
+      tags: [admin]
+      responses:
+        "200":
+          description: Explicit staff grants, Super Admin only
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformBusinessStaffList" } } }
+    post:
+      operationId: grantPlatformBusinessStaff
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PlatformBusinessStaffInput" } } }
+      responses:
+        "200":
+          description: Existing active account granted business-management access only
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformBusinessStaffList" } } }
+        "404": { description: Active account not found; no invitation or email is sent }
+        "409": { description: Super Admin already has access }
+  /v1/admin/platform-business-staff/{userId}:
+    delete:
+      operationId: revokePlatformBusinessStaff
+      tags: [admin]
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Grant revoked
+          content: { application/json: { schema: { $ref: "#/components/schemas/PlatformBusinessStaffList" } } }
   /v1/teams:
     get:
       operationId: listBusinessTeam
@@ -1059,6 +1331,42 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/admin/product-analytics:
+    get:
+      operationId: getAdminProductAnalytics
+      tags: [admin]
+      summary: Product business analytics and recent private feedback (Super Admin only)
+      parameters:
+        - name: businessId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Selected product business analytics and recent feedback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProductAnalytics"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Product business not found
           content:
             application/json:
               schema:
@@ -2422,13 +2730,13 @@ paths:
       description: >
         Public (unauthenticated). Uses the same review-writing AI as a live
         campaign, but does not consume organization quota or create business
-        analytics. Requests are rate limited by IP.
+        analytics. Requests are rate limited by IP and a shared global budget.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PublicGenerateReviewInput"
+              $ref: "#/components/schemas/PublicDemoGenerateReviewInput"
       responses:
         "200":
           description: Generated demo review text
@@ -2438,6 +2746,18 @@ paths:
                 $ref: "#/components/schemas/PublicGenerateReviewResult"
         "400":
           description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Per-IP or global demo generation budget exhausted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Request protection is temporarily unavailable
           content:
             application/json:
               schema:
@@ -2575,46 +2895,6 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-
-  /v1/feedback/{id}/resend-alert:
-    post:
-      operationId: resendPrivateFeedbackAlert
-      tags: [feedback]
-      summary: Resend a failed private-feedback owner alert
-      description: Only agency owners can resend alerts, and only after a failed or partial delivery.
-      security:
-        - clerkAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Updated feedback item with the final resend delivery status
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PrivateFeedbackItem"
-        "403":
-          description: Not authorized to resend this alert
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Feedback not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: Alert delivery is not eligible for resend
           content:
             application/json:
               schema:
@@ -2842,6 +3122,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /v1/public/redirect/{code}/destination:
+    get:
+      operationId: lookupRedirect
+      tags: [redirect]
+      summary: Look up a live QR destination without recording a scan
+      description: >
+        Read-only public lookup for server-rendered short-link previews.
+        Does not log QR_SCAN events or issue customer tracking tokens.
+        HEAD has the same status and headers without a response body.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Current live destination
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [targetPath]
+                properties:
+                  targetPath:
+                    type: string
+        "404":
+          description: Unknown or inactive destination
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /v1/public/redirect/{code}/resolve:
     post:
       operationId: resolveRedirect
@@ -2882,7 +3195,11 @@ paths:
     post:
       operationId: trackGoogleRedirect
       tags: [public-review]
-      summary: Log that a customer clicked through to post their review on Google
+      summary: Record an estimated Google click-through from a QR visit
+      description: >
+        Best-effort analytics. Requires the single-use token returned when a
+        live QR short link is resolved. Invalid or reused tokens receive the
+        same empty response and do not create an event.
       parameters:
         - name: businessSlug
           in: path
@@ -2894,15 +3211,15 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleRedirectTrackingInput"
       responses:
         "204":
-          description: Event logged
-        "404":
-          description: Campaign not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
+          description: Tracking accepted or ignored without disclosing token validation
 
   /v1/public/review/{businessSlug}/{campaignSlug}/track-action:
     post:
@@ -3157,6 +3474,7 @@ components:
       required:
         - name
         - leadType
+        - email
 
     DemoRequestStatus:
       type: string
@@ -3765,6 +4083,81 @@ components:
         - businesses
         - usageTierAlerts
 
+    AdminProductAnalytics:
+      type: object
+      properties:
+        businesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminProductBusinessOption"
+        selectedBusinessId:
+          type: ["string", "null"]
+          format: uuid
+        summary:
+          anyOf:
+            - $ref: "#/components/schemas/AdminProductBusinessMetrics"
+            - type: "null"
+        recentFeedback:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminProductPrivateFeedback"
+      required:
+        - businesses
+        - selectedBusinessId
+        - summary
+        - recentFeedback
+
+    AdminProductBusinessOption:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+      required: [id, name]
+
+    AdminProductBusinessMetrics:
+      type: object
+      properties:
+        businessId: { type: string, format: uuid }
+        periodStart: { type: string, format: date-time }
+        periodEnd: { type: string, format: date-time }
+        estimatedQrScans: { type: integer }
+        googleClickThroughs: { type: integer }
+        reviewsGenerated: { type: integer }
+        calls: { type: integer }
+        contactsSaved: { type: integer }
+        privateFeedback: { type: integer }
+      required:
+        - businessId
+        - periodStart
+        - periodEnd
+        - estimatedQrScans
+        - googleClickThroughs
+        - reviewsGenerated
+        - calls
+        - contactsSaved
+        - privateFeedback
+
+    AdminProductPrivateFeedback:
+      type: object
+      properties:
+        id: { type: string }
+        businessId: { type: string, format: uuid }
+        businessName: { type: string }
+        campaignName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        message: { type: string }
+        status: { type: string, enum: [NEW, VIEWED, RESOLVED] }
+        createdAt: { type: string, format: date-time }
+      required:
+        - id
+        - businessId
+        - businessName
+        - campaignName
+        - rating
+        - message
+        - status
+        - createdAt
+
     AdminUsageTierAlert:
       type: object
       properties:
@@ -4037,6 +4430,306 @@ components:
       enum: [7, 14, 30, 60]
       description: Number of days before renewal to send the reminder email; defaults to 30.
 
+    ManagedBusinessAccess:
+      type: object
+      required: [canManageBusinesses, canManageStaff]
+      properties:
+        canManageBusinesses: { type: boolean }
+        canManageStaff: { type: boolean }
+    ProductOfferItem:
+      type: object
+      required: [id, name, price, shipping, total]
+      properties:
+        id: { type: string, enum: [QR_PDF, NFC_STANDEE] }
+        name: { type: string }
+        price: { type: integer }
+        shipping: { type: integer }
+        total: { type: integer }
+    ProductWebhookEnvelope:
+      type: object
+      required: [event, payload]
+      properties:
+        event: { type: string, maxLength: 100 }
+        payload: { type: object, additionalProperties: true }
+    ProductOffer:
+      type: object
+      required: [products, currency, checkoutEnabled, mode, message, shippingArea, deliveryEstimate, razorpayKeyId, affordabilityOffer]
+      properties:
+        products: { type: array, items: { $ref: "#/components/schemas/ProductOfferItem" } }
+        currency: { type: string, enum: [INR] }
+        checkoutEnabled: { type: boolean }
+        mode: { type: string, enum: [TEST, LIVE, UNAVAILABLE] }
+        message: { type: string }
+        shippingArea: { type: string }
+        deliveryEstimate: { type: string }
+        razorpayKeyId:
+          anyOf:
+            - { type: string }
+            - { type: "null" }
+        affordabilityOffer:
+          anyOf:
+            - { $ref: "#/components/schemas/ProductAffordabilityOffer" }
+            - { type: "null" }
+    ProductAffordabilityOffer:
+      type: object
+      required: [offerId, discountAmount]
+      properties:
+        offerId: { type: string }
+        discountAmount: { type: integer }
+    ProductPromotionList:
+      type: object
+      required: [promotions]
+      properties:
+        promotions: { type: array, items: { $ref: "#/components/schemas/ProductPromotionOption" } }
+    ProductPromotionOption:
+      type: object
+      required: [code, summary, description]
+      properties:
+        code: { type: string }
+        summary: { type: string }
+        description: { type: string }
+    ProductPromotionResult:
+      type: object
+      required: [failure_code, failure_reason]
+      properties:
+        failure_code: { type: string, enum: [INVALID_PROMOTION, LOGIN_REQUIRED, REQUIREMENT_NOT_MET] }
+        failure_reason: { type: string }
+    ProductOfferPromotionsInput:
+      type: object
+      required: [order_id]
+      properties:
+        order_id: { type: string, format: uuid }
+        contact: { type: string, maxLength: 30 }
+        email: { type: string, maxLength: 254 }
+    ProductOfferPromotionInput:
+      type: object
+      required: [order_id, code]
+      properties:
+        order_id: { type: string, format: uuid }
+        code: { type: string, maxLength: 40 }
+        contact: { type: string, maxLength: 30 }
+        email: { type: string, maxLength: 254 }
+    ProductShippingInfoResponse:
+      type: object
+      required: [addresses]
+      properties:
+        addresses:
+          type: array
+          items: { $ref: "#/components/schemas/ProductShippingAddressResult" }
+    ProductShippingAddressResult:
+      type: object
+      required: [id, zipcode, country, shipping_methods]
+      properties:
+        id: { type: string }
+        zipcode: { type: string }
+        state_code: { type: string }
+        country: { type: string }
+        shipping_methods:
+          type: array
+          items: { $ref: "#/components/schemas/ProductShippingMethod" }
+    ProductShippingMethod:
+      type: object
+      required: [id, description, name, serviceable, shipping_fee, cod, cod_fee]
+      properties:
+        id: { type: string }
+        description: { type: string }
+        name: { type: string }
+        serviceable: { type: boolean }
+        shipping_fee: { type: integer }
+        cod: { type: boolean }
+        cod_fee: { type: integer }
+    ProductShipping:
+      type: object
+      required: [recipient, phone, line1, city, state, postalCode, country]
+      properties:
+        recipient: { type: string, minLength: 1, maxLength: 120 }
+        phone: { type: string, minLength: 7, maxLength: 30 }
+        line1: { type: string, minLength: 5, maxLength: 250 }
+        line2: { type: string, maxLength: 250 }
+        city: { type: string, minLength: 1, maxLength: 100 }
+        state: { type: string, minLength: 1, maxLength: 100 }
+        postalCode: { type: string, pattern: "^[1-9][0-9]{5}$" }
+        country: { type: string, enum: [IN] }
+    ProductGuestAccess:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+    ProductOrderInput:
+      type: object
+      required: [requestId, accessToken, productId, business, acceptedTerms]
+      properties:
+        requestId: { type: string, format: uuid }
+        accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+        productId: { type: string, enum: [QR_PDF, NFC_STANDEE] }
+        buyerEmail:
+          type: string
+          format: email
+          maxLength: 254
+          deprecated: true
+          description: Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.
+        business: { $ref: "#/components/schemas/ManagedBusinessFields" }
+        shipping: { $ref: "#/components/schemas/ProductShipping" }
+        acceptedTerms: { type: boolean, enum: [true] }
+    ProductPaymentInput:
+      type: object
+      required: [accessToken, razorpayOrderId, razorpayPaymentId, razorpaySignature]
+      properties:
+        accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+        razorpayOrderId: { type: string, pattern: "^order_[a-zA-Z0-9]+$", maxLength: 100 }
+        razorpayPaymentId: { type: string, pattern: "^pay_[a-zA-Z0-9]+$", maxLength: 100 }
+        razorpaySignature: { type: string, pattern: "^[a-f0-9]{64}$" }
+    ProductOrderStatus:
+      type: object
+      required: [id, productId, productName, amount, shippingAmount, currency, mode, paymentStatus, provisioningStatus, fulfilmentStatus, reviewPath, message, createdAt]
+      properties:
+        id: { type: string }
+        productId: { type: string, enum: [QR_PDF, NFC_STANDEE] }
+        productName: { type: string }
+        amount: { type: integer }
+        shippingAmount: { type: integer }
+        currency: { type: string }
+        mode: { type: string, enum: [TEST, LIVE] }
+        paymentStatus: { type: string, enum: [PENDING, AUTHORIZED, PAID, FAILED, REFUNDED, REVIEW_REQUIRED] }
+        provisioningStatus: { type: string, enum: [PENDING, READY, NEEDS_REVIEW] }
+        fulfilmentStatus: { type: string, enum: [CONFIGURATION_PENDING, CONFIGURING, READY_TO_DELIVER, SHIPPED, COMPLETED] }
+        reviewPath: { type: [string, "null"] }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+    ProductCheckout:
+      type: object
+      required: [order, keyId, razorpayOrderId, magicCheckout]
+      properties:
+        order: { $ref: "#/components/schemas/ProductOrderStatus" }
+        keyId: { type: string }
+        razorpayOrderId: { type: string }
+        magicCheckout: { type: boolean }
+    AdminProductOrder:
+      allOf:
+        - $ref: "#/components/schemas/ProductOrderStatus"
+        - type: object
+          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, personalDataScrubbedAt, emailStatus, emailSentAt, emailErrorCode, emailAttempts]
+          properties:
+            buyerEmail: { type: ["string", "null"] }
+            paymentEmail: { type: [string, "null"] }
+            businessDetails: { anyOf: [{ $ref: "#/components/schemas/ManagedBusinessFields" }, { type: "null" }] }
+            shipping: { anyOf: [{ $ref: "#/components/schemas/ProductShipping" }, { type: "null" }] }
+            businessId: { type: [string, "null"] }
+            campaignId: { type: [string, "null"] }
+            razorpayOrderId: { type: [string, "null"] }
+            paymentId: { type: [string, "null"] }
+            issue: { type: [string, "null"] }
+            fulfilmentNotes: { type: string }
+            personalDataScrubbedAt: { type: [string, "null"], format: date-time }
+            emailStatus: { type: string, enum: [DEFERRED, WAITING_FOR_PAYMENT, WAITING_FOR_SETUP, SENDING, SENT, FAILED, MISSING_EMAIL] }
+            emailSentAt: { type: [string, "null"], format: date-time }
+            emailErrorCode: { type: [string, "null"] }
+            emailAttempts: { type: integer }
+    ProductOrderList:
+      type: object
+      required: [orders, total, pageSize]
+      properties:
+        orders: { type: array, items: { $ref: "#/components/schemas/AdminProductOrder" } }
+        total: { type: integer }
+        pageSize: { type: integer }
+    ProductFulfilmentInput:
+      type: object
+      required: [fulfilmentStatus, fulfilmentNotes]
+      properties:
+        fulfilmentStatus: { type: string, enum: [CONFIGURATION_PENDING, CONFIGURING, READY_TO_DELIVER, SHIPPED, COMPLETED] }
+        fulfilmentNotes: { type: string, maxLength: 2000 }
+    ProductProvisioningInput:
+      type: object
+      properties:
+        allowSeparateBusiness: { type: boolean, default: false }
+    ManagedBusinessFields:
+      type: object
+      required: [name, category, phone]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, minLength: 1, maxLength: 120 }
+        phone: { type: string, minLength: 7, maxLength: 32 }
+        googlePlaceId: { type: ["string", "null"], maxLength: 300 }
+        address: { type: ["string", "null"], maxLength: 1000 }
+        website: { type: ["string", "null"], maxLength: 2000 }
+        instagramUrl: { type: ["string", "null"], maxLength: 2000 }
+        facebookUrl: { type: ["string", "null"], maxLength: 2000 }
+        whatsappNumber: { type: ["string", "null"], maxLength: 32 }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        googleRating: { type: ["number", "null"], minimum: 0, maximum: 5 }
+        googleReviewCount: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
+        defaultLanguage: { $ref: "#/components/schemas/SupportedLanguage" }
+    ManagedCampaignKeyword:
+      type: object
+      required: [label, category]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 80 }
+        category: { $ref: "#/components/schemas/KeywordCategory" }
+    ManagedCampaignFields:
+      type: object
+      required: [name, status, keywords]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: ["string", "null"], maxLength: 2000 }
+        status: { type: string, enum: [DRAFT, ACTIVE, DISABLED] }
+        keywords:
+          type: array
+          maxItems: 40
+          items: { $ref: "#/components/schemas/ManagedCampaignKeyword" }
+    ManagedBusinessSaveInput:
+      type: object
+      required: [business, campaign]
+      properties:
+        business: { $ref: "#/components/schemas/ManagedBusinessFields" }
+        campaign: { $ref: "#/components/schemas/ManagedCampaignFields" }
+    ManagedBusinessCreateInput:
+      allOf:
+        - $ref: "#/components/schemas/ManagedBusinessSaveInput"
+        - type: object
+          required: [requestId]
+          properties:
+            requestId: { type: string, format: uuid, description: Stable client-generated identifier for safe retries }
+    ManagedBusinessDetail:
+      type: object
+      required: [business, campaign, keywords, reviewPath]
+      properties:
+        business: { $ref: "#/components/schemas/Business" }
+        campaign: { $ref: "#/components/schemas/Campaign" }
+        keywords:
+          type: array
+          items: { $ref: "#/components/schemas/Keyword" }
+        reviewPath: { type: string }
+    ManagedBusinessList:
+      type: object
+      required: [businesses, total, pageSize]
+      properties:
+        businesses:
+          type: array
+          items: { $ref: "#/components/schemas/ManagedBusinessDetail" }
+        total: { type: integer }
+        pageSize: { type: integer }
+    PlatformBusinessStaff:
+      type: object
+      required: [userId, name, email, status, grantedAt]
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+        grantedAt: { type: string, format: date-time }
+    PlatformBusinessStaffList:
+      type: object
+      required: [staff]
+      properties:
+        staff:
+          type: array
+          items: { $ref: "#/components/schemas/PlatformBusinessStaff" }
+    PlatformBusinessStaffInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
     Business:
       type: object
       properties:
@@ -4181,7 +4874,7 @@ components:
         website:
           type: ["string", "null"]
           format: uri
-          pattern: '^[Hh][Tt][Tt][Pp][Ss]://\S+$'
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]?://\S+$'
         instagramUrl:
           type: ["string", "null"]
           format: uri
@@ -4237,7 +4930,7 @@ components:
         website:
           type: ["string", "null"]
           format: uri
-          pattern: '^[Hh][Tt][Tt][Pp][Ss]://\S+$'
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]?://\S+$'
         instagramUrl:
           type: ["string", "null"]
           format: uri
@@ -4739,6 +5432,43 @@ components:
         - rating
         - tone
 
+    PublicDemoGenerateReviewInput:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        keywords:
+          type: array
+          minItems: 0
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 60
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        tone:
+          $ref: "#/components/schemas/ReviewTone"
+        language:
+          $ref: "#/components/schemas/SupportedLanguage"
+        mentionDetail:
+          type: ["string", "null"]
+          maxLength: 60
+        customerName:
+          type: ["string", "null"]
+          maxLength: 60
+        occasion:
+          type: ["string", "null"]
+          maxLength: 60
+      required:
+        - sessionId
+        - keywords
+        - rating
+        - tone
+
     PublicGenerateReviewResult:
       type: object
       properties:
@@ -4818,11 +5548,6 @@ components:
           type: boolean
         spamReason:
           type: ["string", "null"]
-        alertDeliveryStatus:
-          type: ["string", "null"]
-          enum: [PENDING, SENT, PARTIAL, FAILED, SKIPPED, null]
-        alertDeliveryError:
-          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -4839,8 +5564,6 @@ components:
         - status
         - spamFlag
         - spamReason
-        - alertDeliveryStatus
-        - alertDeliveryError
         - createdAt
 
     ListPrivateFeedbackResult:
@@ -5209,8 +5932,24 @@ components:
         targetPath:
           type: string
           description: Relative path of the public review page to redirect to.
+        trackingToken:
+          type: string
+          description: >
+            Optional opaque, 30-minute, single-use Google click-through token.
+            It is omitted if best-effort tracking-token persistence is unavailable.
       required:
         - targetPath
+
+    GoogleRedirectTrackingInput:
+      type: object
+      properties:
+        trackingToken:
+          type: string
+          minLength: 40
+          maxLength: 128
+          description: Opaque token from resolving this review campaign's QR link.
+      required:
+        - trackingToken
 
     SocialMediaPlatform:
       type: string

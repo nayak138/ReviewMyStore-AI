@@ -35,7 +35,7 @@ export interface DemoRequestInput {
   /** Whether the prospect represents an agency or a single shop. */
   leadType: DemoRequestInputLeadType;
   /** @maxLength 320 */
-  email?: string;
+  email: string;
   /** @maxLength 200 */
   company?: string;
   /** @maxLength 50 */
@@ -482,6 +482,55 @@ export interface AdminPortal {
   usageTierAlerts: AdminUsageTierAlert[];
 }
 
+export interface AdminProductBusinessOption {
+  id: string;
+  name: string;
+}
+
+export interface AdminProductBusinessMetrics {
+  businessId: string;
+  periodStart: string;
+  periodEnd: string;
+  estimatedQrScans: number;
+  googleClickThroughs: number;
+  reviewsGenerated: number;
+  calls: number;
+  contactsSaved: number;
+  privateFeedback: number;
+}
+
+export type AdminProductPrivateFeedbackStatus = typeof AdminProductPrivateFeedbackStatus[keyof typeof AdminProductPrivateFeedbackStatus];
+
+
+export const AdminProductPrivateFeedbackStatus = {
+  NEW: 'NEW',
+  VIEWED: 'VIEWED',
+  RESOLVED: 'RESOLVED',
+} as const;
+
+export interface AdminProductPrivateFeedback {
+  id: string;
+  businessId: string;
+  businessName: string;
+  campaignName: string;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  message: string;
+  status: AdminProductPrivateFeedbackStatus;
+  createdAt: string;
+}
+
+export interface AdminProductAnalytics {
+  businesses: AdminProductBusinessOption[];
+  /** @nullable */
+  selectedBusinessId: string | null;
+  summary: AdminProductBusinessMetrics | null;
+  recentFeedback: AdminProductPrivateFeedback[];
+}
+
 export type AdminSharedReviewImportProviderAttemptStatus = typeof AdminSharedReviewImportProviderAttemptStatus[keyof typeof AdminSharedReviewImportProviderAttemptStatus];
 
 
@@ -678,6 +727,185 @@ export const BusinessRenewalReminderDays = {
   NUMBER_60: 60,
 } as const;
 
+export interface ManagedBusinessAccess {
+  canManageBusinesses: boolean;
+  canManageStaff: boolean;
+}
+
+export type ProductOfferItemId = typeof ProductOfferItemId[keyof typeof ProductOfferItemId];
+
+
+export const ProductOfferItemId = {
+  QR_PDF: 'QR_PDF',
+  NFC_STANDEE: 'NFC_STANDEE',
+} as const;
+
+export interface ProductOfferItem {
+  id: ProductOfferItemId;
+  name: string;
+  price: number;
+  shipping: number;
+  total: number;
+}
+
+export type ProductWebhookEnvelopePayload = { [key: string]: unknown };
+
+export interface ProductWebhookEnvelope {
+  /** @maxLength 100 */
+  event: string;
+  payload: ProductWebhookEnvelopePayload;
+}
+
+export type ProductOfferCurrency = typeof ProductOfferCurrency[keyof typeof ProductOfferCurrency];
+
+
+export const ProductOfferCurrency = {
+  INR: 'INR',
+} as const;
+
+export type ProductOfferMode = typeof ProductOfferMode[keyof typeof ProductOfferMode];
+
+
+export const ProductOfferMode = {
+  TEST: 'TEST',
+  LIVE: 'LIVE',
+  UNAVAILABLE: 'UNAVAILABLE',
+} as const;
+
+export interface ProductAffordabilityOffer {
+  offerId: string;
+  discountAmount: number;
+}
+
+export interface ProductOffer {
+  products: ProductOfferItem[];
+  currency: ProductOfferCurrency;
+  checkoutEnabled: boolean;
+  mode: ProductOfferMode;
+  message: string;
+  shippingArea: string;
+  deliveryEstimate: string;
+  razorpayKeyId: string | null;
+  affordabilityOffer: ProductAffordabilityOffer | null;
+}
+
+export interface ProductPromotionOption {
+  code: string;
+  summary: string;
+  description: string;
+}
+
+export interface ProductPromotionList {
+  promotions: ProductPromotionOption[];
+}
+
+export type ProductPromotionResultFailureCode = typeof ProductPromotionResultFailureCode[keyof typeof ProductPromotionResultFailureCode];
+
+
+export const ProductPromotionResultFailureCode = {
+  INVALID_PROMOTION: 'INVALID_PROMOTION',
+  LOGIN_REQUIRED: 'LOGIN_REQUIRED',
+  REQUIREMENT_NOT_MET: 'REQUIREMENT_NOT_MET',
+} as const;
+
+export interface ProductPromotionResult {
+  failure_code: ProductPromotionResultFailureCode;
+  failure_reason: string;
+}
+
+export interface ProductOfferPromotionsInput {
+  order_id: string;
+  /** @maxLength 30 */
+  contact?: string;
+  /** @maxLength 254 */
+  email?: string;
+}
+
+export interface ProductOfferPromotionInput {
+  order_id: string;
+  /** @maxLength 40 */
+  code: string;
+  /** @maxLength 30 */
+  contact?: string;
+  /** @maxLength 254 */
+  email?: string;
+}
+
+export interface ProductShippingMethod {
+  id: string;
+  description: string;
+  name: string;
+  serviceable: boolean;
+  shipping_fee: number;
+  cod: boolean;
+  cod_fee: number;
+}
+
+export interface ProductShippingAddressResult {
+  id: string;
+  zipcode: string;
+  state_code?: string;
+  country: string;
+  shipping_methods: ProductShippingMethod[];
+}
+
+export interface ProductShippingInfoResponse {
+  addresses: ProductShippingAddressResult[];
+}
+
+export type ProductShippingCountry = typeof ProductShippingCountry[keyof typeof ProductShippingCountry];
+
+
+export const ProductShippingCountry = {
+  IN: 'IN',
+} as const;
+
+export interface ProductShipping {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  recipient: string;
+  /**
+     * @minLength 7
+     * @maxLength 30
+     */
+  phone: string;
+  /**
+     * @minLength 5
+     * @maxLength 250
+     */
+  line1: string;
+  /** @maxLength 250 */
+  line2?: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  city: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  state: string;
+  /** @pattern ^[1-9][0-9]{5}$ */
+  postalCode: string;
+  country: ProductShippingCountry;
+}
+
+export interface ProductGuestAccess {
+  /** @pattern ^[a-f0-9]{64}$ */
+  accessToken: string;
+}
+
+export type ProductOrderInputProductId = typeof ProductOrderInputProductId[keyof typeof ProductOrderInputProductId];
+
+
+export const ProductOrderInputProductId = {
+  QR_PDF: 'QR_PDF',
+  NFC_STANDEE: 'NFC_STANDEE',
+} as const;
+
 export type SupportedLanguage = typeof SupportedLanguage[keyof typeof SupportedLanguage];
 
 
@@ -706,6 +934,304 @@ export const SupportedLanguage = {
   sa: 'sa',
   brx: 'brx',
 } as const;
+
+export interface ManagedBusinessFields {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  category: string;
+  /**
+     * @minLength 7
+     * @maxLength 32
+     */
+  phone: string;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  googlePlaceId?: string | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  address?: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  website?: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  instagramUrl?: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  facebookUrl?: string | null;
+  /**
+     * @maxLength 32
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 5
+     * @nullable
+     */
+  googleRating?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  googleReviewCount?: number | null;
+  defaultLanguage?: SupportedLanguage;
+}
+
+export interface ProductOrderInput {
+  requestId: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  accessToken: string;
+  productId: ProductOrderInputProductId;
+  /**
+     * Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.
+     * @deprecated
+     * @maxLength 254
+     */
+  buyerEmail?: string;
+  business: ManagedBusinessFields;
+  shipping?: ProductShipping;
+  acceptedTerms: true;
+}
+
+export interface ProductPaymentInput {
+  /** @pattern ^[a-f0-9]{64}$ */
+  accessToken: string;
+  /**
+     * @maxLength 100
+     * @pattern ^order_[a-zA-Z0-9]+$
+     */
+  razorpayOrderId: string;
+  /**
+     * @maxLength 100
+     * @pattern ^pay_[a-zA-Z0-9]+$
+     */
+  razorpayPaymentId: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  razorpaySignature: string;
+}
+
+export type ProductOrderStatusProductId = typeof ProductOrderStatusProductId[keyof typeof ProductOrderStatusProductId];
+
+
+export const ProductOrderStatusProductId = {
+  QR_PDF: 'QR_PDF',
+  NFC_STANDEE: 'NFC_STANDEE',
+} as const;
+
+export type ProductOrderStatusMode = typeof ProductOrderStatusMode[keyof typeof ProductOrderStatusMode];
+
+
+export const ProductOrderStatusMode = {
+  TEST: 'TEST',
+  LIVE: 'LIVE',
+} as const;
+
+export type ProductOrderStatusPaymentStatus = typeof ProductOrderStatusPaymentStatus[keyof typeof ProductOrderStatusPaymentStatus];
+
+
+export const ProductOrderStatusPaymentStatus = {
+  PENDING: 'PENDING',
+  AUTHORIZED: 'AUTHORIZED',
+  PAID: 'PAID',
+  FAILED: 'FAILED',
+  REFUNDED: 'REFUNDED',
+  REVIEW_REQUIRED: 'REVIEW_REQUIRED',
+} as const;
+
+export type ProductOrderStatusProvisioningStatus = typeof ProductOrderStatusProvisioningStatus[keyof typeof ProductOrderStatusProvisioningStatus];
+
+
+export const ProductOrderStatusProvisioningStatus = {
+  PENDING: 'PENDING',
+  READY: 'READY',
+  NEEDS_REVIEW: 'NEEDS_REVIEW',
+} as const;
+
+export type ProductOrderStatusFulfilmentStatus = typeof ProductOrderStatusFulfilmentStatus[keyof typeof ProductOrderStatusFulfilmentStatus];
+
+
+export const ProductOrderStatusFulfilmentStatus = {
+  CONFIGURATION_PENDING: 'CONFIGURATION_PENDING',
+  CONFIGURING: 'CONFIGURING',
+  READY_TO_DELIVER: 'READY_TO_DELIVER',
+  SHIPPED: 'SHIPPED',
+  COMPLETED: 'COMPLETED',
+} as const;
+
+export interface ProductOrderStatus {
+  id: string;
+  productId: ProductOrderStatusProductId;
+  productName: string;
+  amount: number;
+  shippingAmount: number;
+  currency: string;
+  mode: ProductOrderStatusMode;
+  paymentStatus: ProductOrderStatusPaymentStatus;
+  provisioningStatus: ProductOrderStatusProvisioningStatus;
+  fulfilmentStatus: ProductOrderStatusFulfilmentStatus;
+  /** @nullable */
+  reviewPath: string | null;
+  message: string;
+  createdAt: string;
+}
+
+export interface ProductCheckout {
+  order: ProductOrderStatus;
+  keyId: string;
+  razorpayOrderId: string;
+  magicCheckout: boolean;
+}
+
+export type AdminProductOrderEmailStatus = typeof AdminProductOrderEmailStatus[keyof typeof AdminProductOrderEmailStatus];
+
+
+export const AdminProductOrderEmailStatus = {
+  DEFERRED: 'DEFERRED',
+  WAITING_FOR_PAYMENT: 'WAITING_FOR_PAYMENT',
+  WAITING_FOR_SETUP: 'WAITING_FOR_SETUP',
+  SENDING: 'SENDING',
+  SENT: 'SENT',
+  FAILED: 'FAILED',
+  MISSING_EMAIL: 'MISSING_EMAIL',
+} as const;
+
+export type AdminProductOrder = ProductOrderStatus & ({
+  /** @nullable */
+  buyerEmail: string | null;
+  /** @nullable */
+  paymentEmail: string | null;
+  businessDetails: ManagedBusinessFields | null;
+  shipping: ProductShipping | null;
+  /** @nullable */
+  businessId: string | null;
+  /** @nullable */
+  campaignId: string | null;
+  /** @nullable */
+  razorpayOrderId: string | null;
+  /** @nullable */
+  paymentId: string | null;
+  /** @nullable */
+  issue: string | null;
+  fulfilmentNotes: string;
+  /** @nullable */
+  personalDataScrubbedAt: string | null;
+  emailStatus: AdminProductOrderEmailStatus;
+  /** @nullable */
+  emailSentAt: string | null;
+  /** @nullable */
+  emailErrorCode: string | null;
+  emailAttempts: number;
+});
+
+export interface ProductOrderList {
+  orders: AdminProductOrder[];
+  total: number;
+  pageSize: number;
+}
+
+export type ProductFulfilmentInputFulfilmentStatus = typeof ProductFulfilmentInputFulfilmentStatus[keyof typeof ProductFulfilmentInputFulfilmentStatus];
+
+
+export const ProductFulfilmentInputFulfilmentStatus = {
+  CONFIGURATION_PENDING: 'CONFIGURATION_PENDING',
+  CONFIGURING: 'CONFIGURING',
+  READY_TO_DELIVER: 'READY_TO_DELIVER',
+  SHIPPED: 'SHIPPED',
+  COMPLETED: 'COMPLETED',
+} as const;
+
+export interface ProductFulfilmentInput {
+  fulfilmentStatus: ProductFulfilmentInputFulfilmentStatus;
+  /** @maxLength 2000 */
+  fulfilmentNotes: string;
+}
+
+export interface ProductProvisioningInput {
+  allowSeparateBusiness?: boolean;
+}
+
+export type KeywordCategory = typeof KeywordCategory[keyof typeof KeywordCategory];
+
+
+export const KeywordCategory = {
+  PRODUCT_SERVICE: 'PRODUCT_SERVICE',
+  EXPERIENCE: 'EXPERIENCE',
+} as const;
+
+export interface ManagedCampaignKeyword {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  category: KeywordCategory;
+}
+
+export type ManagedCampaignFieldsStatus = typeof ManagedCampaignFieldsStatus[keyof typeof ManagedCampaignFieldsStatus];
+
+
+export const ManagedCampaignFieldsStatus = {
+  DRAFT: 'DRAFT',
+  ACTIVE: 'ACTIVE',
+  DISABLED: 'DISABLED',
+} as const;
+
+export interface ManagedCampaignFields {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  description?: string | null;
+  status: ManagedCampaignFieldsStatus;
+  /** @maxItems 40 */
+  keywords: ManagedCampaignKeyword[];
+}
+
+export interface ManagedBusinessSaveInput {
+  business: ManagedBusinessFields;
+  campaign: ManagedCampaignFields;
+}
+
+export type ManagedBusinessCreateInput = ManagedBusinessSaveInput & {
+  /** Stable client-generated identifier for safe retries */
+  requestId: string;
+};
 
 export interface Business {
   id: string;
@@ -775,6 +1301,82 @@ export interface Business {
   updatedAt: string;
 }
 
+export type CampaignStatus = typeof CampaignStatus[keyof typeof CampaignStatus];
+
+
+export const CampaignStatus = {
+  DRAFT: 'DRAFT',
+  ACTIVE: 'ACTIVE',
+  ARCHIVED: 'ARCHIVED',
+  DISABLED: 'DISABLED',
+} as const;
+
+export interface Campaign {
+  id: string;
+  businessId: string;
+  name: string;
+  slug: string;
+  /** @nullable */
+  description: string | null;
+  type: string;
+  status: CampaignStatus;
+  /** @nullable */
+  archivedAt: string | null;
+  /** @nullable */
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Keyword {
+  id: string;
+  campaignId: string;
+  label: string;
+  category: KeywordCategory;
+  enabled: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ManagedBusinessDetail {
+  business: Business;
+  campaign: Campaign;
+  keywords: Keyword[];
+  reviewPath: string;
+}
+
+export interface ManagedBusinessList {
+  businesses: ManagedBusinessDetail[];
+  total: number;
+  pageSize: number;
+}
+
+export type PlatformBusinessStaffStatus = typeof PlatformBusinessStaffStatus[keyof typeof PlatformBusinessStaffStatus];
+
+
+export const PlatformBusinessStaffStatus = {
+  ACTIVE: 'ACTIVE',
+  SUSPENDED: 'SUSPENDED',
+} as const;
+
+export interface PlatformBusinessStaff {
+  userId: string;
+  name: string;
+  email: string;
+  status: PlatformBusinessStaffStatus;
+  grantedAt: string;
+}
+
+export interface PlatformBusinessStaffList {
+  staff: PlatformBusinessStaff[];
+}
+
+export interface PlatformBusinessStaffInput {
+  /** @maxLength 320 */
+  email: string;
+}
+
 export interface BusinessListResult {
   businesses: Business[];
 }
@@ -802,7 +1404,7 @@ export interface BusinessCreateInput {
   phone?: string | null;
   /**
      * @nullable
-     * @pattern ^[Hh][Tt][Tt][Pp][Ss]://\S+$
+     * @pattern ^[Hh][Tt][Tt][Pp][Ss]?://\S+$
      */
   website?: string | null;
   /**
@@ -858,7 +1460,7 @@ export interface BusinessUpdateInput {
   phone?: string | null;
   /**
      * @nullable
-     * @pattern ^[Hh][Tt][Tt][Pp][Ss]://\S+$
+     * @pattern ^[Hh][Tt][Tt][Pp][Ss]?://\S+$
      */
   website?: string | null;
   /**
@@ -922,33 +1524,6 @@ export interface BusinessStatusInput {
   status: BusinessStatus;
 }
 
-export type CampaignStatus = typeof CampaignStatus[keyof typeof CampaignStatus];
-
-
-export const CampaignStatus = {
-  DRAFT: 'DRAFT',
-  ACTIVE: 'ACTIVE',
-  ARCHIVED: 'ARCHIVED',
-  DISABLED: 'DISABLED',
-} as const;
-
-export interface Campaign {
-  id: string;
-  businessId: string;
-  name: string;
-  slug: string;
-  /** @nullable */
-  description: string | null;
-  type: string;
-  status: CampaignStatus;
-  /** @nullable */
-  archivedAt: string | null;
-  /** @nullable */
-  deletedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface CampaignListResult {
   campaigns: Campaign[];
 }
@@ -989,14 +1564,6 @@ export interface CampaignTemplateListResult {
   templates: CampaignTemplate[];
 }
 
-export type KeywordCategory = typeof KeywordCategory[keyof typeof KeywordCategory];
-
-
-export const KeywordCategory = {
-  PRODUCT_SERVICE: 'PRODUCT_SERVICE',
-  EXPERIENCE: 'EXPERIENCE',
-} as const;
-
 export type ReviewTone = typeof ReviewTone[keyof typeof ReviewTone];
 
 
@@ -1015,17 +1582,6 @@ export const PrivateFeedbackStatus = {
   VIEWED: 'VIEWED',
   RESOLVED: 'RESOLVED',
 } as const;
-
-export interface Keyword {
-  id: string;
-  campaignId: string;
-  label: string;
-  category: KeywordCategory;
-  enabled: boolean;
-  sortOrder: number;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface KeywordListResult {
   keywords: Keyword[];
@@ -1155,6 +1711,42 @@ export interface PublicGenerateReviewInput {
   occasion?: string | null;
 }
 
+export interface PublicDemoGenerateReviewInput {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  sessionId: string;
+  /**
+     * @minItems 0
+     * @maxItems 8
+     * @items.maxLength 60
+     */
+  keywords: string[];
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  tone: ReviewTone;
+  language?: SupportedLanguage;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  mentionDetail?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  customerName?: string | null;
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  occasion?: string | null;
+}
+
 export interface PublicGenerateReviewResult {
   reviewText: string;
   remainingGenerations: number;
@@ -1187,20 +1779,6 @@ export interface PrivateFeedbackResult {
   success: boolean;
 }
 
-/**
- * @nullable
- */
-export type PrivateFeedbackItemAlertDeliveryStatus = typeof PrivateFeedbackItemAlertDeliveryStatus[keyof typeof PrivateFeedbackItemAlertDeliveryStatus] | null;
-
-
-export const PrivateFeedbackItemAlertDeliveryStatus = {
-  PENDING: 'PENDING',
-  SENT: 'SENT',
-  PARTIAL: 'PARTIAL',
-  FAILED: 'FAILED',
-  SKIPPED: 'SKIPPED',
-} as const;
-
 export interface PrivateFeedbackItem {
   id: string;
   businessId: string;
@@ -1216,10 +1794,6 @@ export interface PrivateFeedbackItem {
   spamFlag: boolean;
   /** @nullable */
   spamReason: string | null;
-  /** @nullable */
-  alertDeliveryStatus: PrivateFeedbackItemAlertDeliveryStatus;
-  /** @nullable */
-  alertDeliveryError: string | null;
   createdAt: string;
 }
 
@@ -1411,6 +1985,17 @@ export interface RedirectResolveRequest {
 export interface RedirectResolveResult {
   /** Relative path of the public review page to redirect to. */
   targetPath: string;
+  /** Optional opaque, 30-minute, single-use Google click-through token. It is omitted if best-effort tracking-token persistence is unavailable. */
+  trackingToken?: string;
+}
+
+export interface GoogleRedirectTrackingInput {
+  /**
+     * Opaque token from resolving this review campaign's QR link.
+     * @minLength 40
+     * @maxLength 128
+     */
+  trackingToken: string;
 }
 
 export type SocialMediaPlatform = typeof SocialMediaPlatform[keyof typeof SocialMediaPlatform];
@@ -1947,6 +2532,58 @@ export interface TeamMemberActionResult {
   businessId?: string;
 }
 
+export type GetProductOfferPromotionsParams = {
+order_id: string;
+/**
+ * @maxLength 30
+ */
+contact?: string;
+/**
+ * @maxLength 254
+ */
+email?: string;
+};
+
+export type ApplyProductOfferPromotionParams = {
+order_id: string;
+/**
+ * @maxLength 40
+ */
+code: string;
+/**
+ * @maxLength 30
+ */
+contact?: string;
+/**
+ * @maxLength 254
+ */
+email?: string;
+};
+
+export type ListProductOrdersParams = {
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
+/**
+ * @maxLength 120
+ */
+search?: string;
+};
+
+export type ListManagedBusinessesParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
+};
+
 export type ListBusinessTeamParams = {
 businessId: string;
 };
@@ -1995,6 +2632,10 @@ businessId: string;
 postId?: string;
 };
 
+export type GetAdminProductAnalyticsParams = {
+businessId?: string;
+};
+
 export type ListBusinessesParams = {
 includeArchived?: boolean;
 };
@@ -2033,5 +2674,9 @@ status?: PrivateFeedbackStatus;
  * @maximum 200
  */
 limit?: number;
+};
+
+export type LookupRedirect200 = {
+  targetPath: string;
 };
 

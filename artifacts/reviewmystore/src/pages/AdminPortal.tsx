@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Redirect } from "wouter";
+import { Link, Redirect } from "wouter";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  getGetAdminProductAnalyticsQueryKey,
   getGetAdminPortalQueryKey,
   getGetCurrentUserQueryKey,
   getListAdminDeactivationRequestsQueryKey,
@@ -10,6 +11,7 @@ import {
   useCheckAdminSharedReviewImport,
   useCreateAdminAgency,
   useCreateAdminAgencyInvitation,
+  useGetAdminProductAnalytics,
   useGetAdminPortal,
   useGetCurrentUser,
   useListAdminDeactivationRequests,
@@ -20,6 +22,7 @@ import {
   useReviewAdminDeactivationRequest,
   useUpdateAdminAgency,
   type AdminAgency,
+  type AdminProductAnalytics,
   type AdminPortal as AdminPortalData,
   type AdminDeactivationRequest,
   type AdminSharedReviewImport,
@@ -30,7 +33,7 @@ import {
 import { AppLayout } from "@/components/layout/app-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -633,12 +636,133 @@ function SharedReviewImportQueue({
   );
 }
 
+function ProductAnalyticsSection({
+  data,
+  isLoading,
+  isError,
+  isFetching,
+  selectedBusinessId,
+  onBusinessChange,
+  onRetry,
+}: {
+  data: AdminProductAnalytics | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  selectedBusinessId: string;
+  onBusinessChange: (businessId: string) => void;
+  onRetry: () => void;
+}) {
+  const metrics = data?.summary
+    ? [
+        ["Estimated QR scans", data.summary.estimatedQrScans],
+        ["Google click-throughs", data.summary.googleClickThroughs],
+        ["Reviews generated", data.summary.reviewsGenerated],
+        ["Calls", data.summary.calls],
+        ["Contacts saved", data.summary.contactsSaved],
+        ["Private feedback", data.summary.privateFeedback],
+      ] as const
+    : [];
+
+  return (
+    <section className="space-y-4" aria-labelledby="admin-product-analytics-title" data-testid="admin-product-analytics">
+      <Card className="border-border shadow-sm">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle id="admin-product-analytics-title">Product business analytics</CardTitle>
+            <CardDescription className="mt-1">Counts for the last 30 days, shown separately for each product business.</CardDescription>
+          </div>
+          {data?.businesses.length ? (
+            <Select value={selectedBusinessId} onValueChange={onBusinessChange}>
+              <SelectTrigger className="w-full sm:max-w-xs" aria-label="Select product business" data-testid="select-analytics-business">
+                <SelectValue placeholder="Select a business" />
+              </SelectTrigger>
+              <SelectContent>
+                {data.businesses.map((business) => (
+                  <SelectItem key={business.id} value={business.id}>{business.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+        </CardHeader>
+      </Card>
+
+      {isLoading ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="admin-product-analytics-loading">
+          {Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-24 w-full" />)}
+        </div>
+      ) : isError ? (
+        <Card className="border-destructive/30 bg-destructive/5">
+          <CardContent className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-destructive" role="alert">Product analytics could not be loaded.</p>
+            <Button type="button" size="sm" variant="outline" onClick={onRetry} disabled={isFetching} data-testid="button-retry-product-analytics">
+              {isFetching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
+      ) : data?.summary ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="admin-product-analytics-metrics">
+            {metrics.map(([label, value]) => (
+              <Card key={label} className="border-border shadow-sm">
+                <CardContent className="p-5">
+                  <p className="text-sm font-medium text-muted-foreground">{label}</p>
+                  <p className="mt-2 text-3xl font-bold tracking-tight text-foreground">{value.toLocaleString()}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <Card className="border-border shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Recent private feedback</CardTitle>
+              <CardDescription>Latest submissions for this business, newest first.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {data.recentFeedback.length ? data.recentFeedback.map((feedback) => (
+                <article key={feedback.id} className="rounded-xl border border-border bg-card p-4" data-testid="admin-private-feedback-item">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{feedback.rating}-star feedback</Badge>
+                      <Badge variant={feedback.status === "NEW" ? "default" : "secondary"}>
+                        {feedback.status === "NEW" ? "New" : feedback.status === "VIEWED" ? "Viewed" : "Resolved"}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">{feedback.campaignName}</span>
+                    </div>
+                    <time className="text-xs text-muted-foreground" dateTime={feedback.createdAt}>
+                      {new Date(feedback.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                    </time>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm text-foreground">{feedback.message}</p>
+                </article>
+              )) : (
+                <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                  No private feedback has been submitted for this business yet.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      ) : (
+        <Card className="border-border shadow-sm">
+          <CardContent className="py-10 text-center">
+            <p className="font-medium text-foreground">No product businesses yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">Businesses created through product orders will appear here with their analytics and private feedback.</p>
+          </CardContent>
+        </Card>
+      )}
+    </section>
+  );
+}
+
 export default function AdminPortal() {
   const { isLoaded, isSignedIn } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<"agencies" | "businesses" | "deactivation" | "sharedImports">("agencies");
+  const [view, setView] = useState<"agencies" | "businesses" | "analytics" | "deactivation" | "sharedImports">("agencies");
+  const [analyticsBusinessId, setAnalyticsBusinessId] = useState<string | undefined>();
   const [createOpen, setCreateOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetConfirmation, setResetConfirmation] = useState("");
@@ -659,8 +783,29 @@ export default function AdminPortal() {
     query: { enabled: !!isSignedIn, queryKey: getGetCurrentUserQueryKey() },
   });
   const isSuperAdmin = session?.user.role === "SUPER_ADMIN";
-  const { data, isLoading } = useGetAdminPortal({
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useGetAdminPortal({
     query: { enabled: !!isSignedIn && isSuperAdmin, queryKey: getGetAdminPortalQueryKey() },
+  });
+  const analyticsParams = analyticsBusinessId
+    ? { businessId: analyticsBusinessId }
+    : undefined;
+  const {
+    data: productAnalytics,
+    isLoading: productAnalyticsLoading,
+    isError: productAnalyticsError,
+    isFetching: productAnalyticsFetching,
+    refetch: refetchProductAnalytics,
+  } = useGetAdminProductAnalytics(analyticsParams, {
+    query: {
+      enabled: !!isSignedIn && isSuperAdmin && view === "analytics",
+      queryKey: getGetAdminProductAnalyticsQueryKey(analyticsParams),
+    },
   });
   const { data: deactivationData, isLoading: deactivationLoading, refetch: refetchDeactivation } =
     useListAdminDeactivationRequests({
@@ -815,6 +960,37 @@ export default function AdminPortal() {
   if (!isSignedIn) return <Redirect to="/sign-in" />;
   if (!isSuperAdmin) return <Redirect to="/businesses" />;
 
+  if (isError) {
+    return (
+      <AppLayout title="Master Admin">
+        <div className="mx-auto flex min-h-[60vh] max-w-xl items-center justify-center p-4 md:p-8">
+          <div
+            className="w-full rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center"
+            role="alert"
+            data-testid="status-admin-overview-error"
+          >
+            <TriangleAlert className="mx-auto h-8 w-8 text-destructive" aria-hidden="true" />
+            <h2 className="mt-4 text-lg font-semibold text-foreground">Admin dashboard could not be loaded</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              We couldn&apos;t load the platform overview. Please try again.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-5 gap-2"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              data-testid="button-retry-admin-overview"
+            >
+              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+              {isFetching ? "Retrying…" : "Try again"}
+            </Button>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout title="Master Admin">
       <div className="mx-auto max-w-7xl space-y-8 p-4 md:p-8">
@@ -828,7 +1004,12 @@ export default function AdminPortal() {
               Manage agencies, access links, and every business on your platform.
             </p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" /> Onboard agency</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" data-testid="link-managed-businesses">
+              <Link href="/admin/businesses"><Building2 className="mr-2 h-4 w-4" /> Managed businesses</Link>
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" /> Onboard agency</Button>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -843,11 +1024,14 @@ export default function AdminPortal() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="inline-flex rounded-lg border border-border bg-card p-1">
+          <div className="inline-flex flex-wrap rounded-lg border border-border bg-card p-1">
             <Button size="sm" variant={view === "agencies" ? "secondary" : "ghost"} onClick={() => setView("agencies")}>Agencies</Button>
              <Button size="sm" variant={view === "businesses" ? "secondary" : "ghost"} onClick={() => setView("businesses")}>
                All businesses
                {(data?.usageTierAlerts.length ?? 0) > 0 && <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 text-xs text-amber-700 dark:text-amber-300">{data?.usageTierAlerts.length}</span>}
+             </Button>
+             <Button size="sm" variant={view === "analytics" ? "secondary" : "ghost"} onClick={() => setView("analytics")}>
+               Analytics
              </Button>
              <Button size="sm" variant={view === "deactivation" ? "secondary" : "ghost"} onClick={() => setView("deactivation")}>
                Review requests
@@ -858,7 +1042,7 @@ export default function AdminPortal() {
                {(sharedImportsData?.attempts.length ?? 0) > 0 && <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 text-xs text-amber-700 dark:text-amber-300">{sharedImportsData?.attempts.length}</span>}
              </Button>
           </div>
-          {view !== "deactivation" && <div className="relative w-full sm:max-w-sm">
+          {view !== "deactivation" && view !== "analytics" && <div className="relative w-full sm:max-w-sm">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={view === "agencies" ? "Search agencies or owners…" : "Search businesses or agencies…"} />
           </div>}
@@ -891,6 +1075,16 @@ export default function AdminPortal() {
               filteredBusinesses.map((business) => <BusinessUsageCard key={business.id} business={business} />)
             )}
           </div>
+        ) : view === "analytics" ? (
+          <ProductAnalyticsSection
+            data={productAnalytics}
+            isLoading={productAnalyticsLoading}
+            isError={productAnalyticsError}
+            isFetching={productAnalyticsFetching}
+            selectedBusinessId={analyticsBusinessId ?? productAnalytics?.selectedBusinessId ?? ""}
+            onBusinessChange={(businessId) => setAnalyticsBusinessId(businessId)}
+            onRetry={() => void refetchProductAnalytics()}
+          />
         ) : view === "sharedImports" ? (
           <div className="space-y-4">
             <Card className="border-amber-300/70 bg-amber-50/70 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/20">

@@ -24,7 +24,7 @@ function serializeDemoRequest(row: DemoRequest) {
 export async function createDemoRequest(input: {
   name: string;
   leadType: "AGENCY" | "SINGLE_SHOP";
-  email?: string;
+  email: string;
   company?: string;
   phone?: string;
   locations?: string;
@@ -35,7 +35,7 @@ export async function createDemoRequest(input: {
     .values({
       name: input.name.trim(),
       leadType: input.leadType,
-      email: input.email?.trim() || null,
+      email: input.email.trim(),
       company: input.company?.trim() || null,
       phone: input.phone?.trim() || null,
       locations: input.locations?.trim() || null,
@@ -50,7 +50,7 @@ export async function createDemoRequest(input: {
     id: row.id,
     name: input.name.trim(),
     leadType: input.leadType,
-    email: input.email?.trim() || null,
+    email: input.email.trim(),
     company: input.company?.trim() || null,
     phone: input.phone?.trim() || null,
     locations: input.locations?.trim() || null,
@@ -74,7 +74,7 @@ export async function createDemoRequest(input: {
     leadType: input.leadType,
     company: input.company?.trim() || null,
     phone: input.phone?.trim() || null,
-    email: input.email?.trim() || null,
+    email: input.email.trim(),
   });
 
   return { id: row.id };

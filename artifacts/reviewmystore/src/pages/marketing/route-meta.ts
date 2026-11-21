@@ -8,15 +8,24 @@ export interface RouteMeta {
 }
 
 export const DEFAULT_META: RouteMeta = {
-  title: "5-Star.AI — Google Review & Reputation Management",
+  title: "5-Star.AI — Reviews and Replies powered by Google",
   description:
-    "Help customers share genuine experiences with QR codes and AI-assisted drafts. Manage Google reviews, replies, and business activity. Request a guided 7-day free trial.",
+    "Invite genuine Google reviews at the natural moment of delight, collect private feedback when things fall short, and draft thoughtful replies. Customers keep 100% control over their wording and always decide what gets shared.",
+  socialImage: "/social/landing-hero-card-2026.png",
+  socialImageAlt:
+    "5-Star.AI homepage hero: Reviews and Replies powered by Google, with an illustrative editable customer review workflow.",
 };
 
 export const ABOUT_META: RouteMeta = {
   title: "About Us — 5-Star.AI",
   description:
-    "5-Star.AI helps local businesses turn happy customers into 5-star Google reviews — without the awkward asking. Learn about our mission and values.",
+    "Learn how 5-Star.AI uses QR links and editable AI-assisted drafts to help customers share honest Google reviews while keeping control over every word.",
+};
+
+export const CONTACT_META: RouteMeta = {
+  title: "Contact Us — 5-Star.AI",
+  description:
+    "Contact ODICHAT AI LAB PRIVATE LIMITED, the company behind 5-Star.AI. Email, call, or find our registered and operational office in Bhubaneswar, India.",
 };
 
 export const BLOG_META: RouteMeta = {
@@ -32,26 +41,33 @@ export const RESOURCES_META: RouteMeta = {
 };
 
 export const PRIVACY_META: RouteMeta = {
-  title: "Privacy Policy — 5-Star.AI",
+  title: "Privacy Policy — 5-STAR.AI",
   description:
-    "Learn how 5-Star.AI collects, uses, and protects information for businesses and their customers.",
+    "Learn how 5-STAR.AI collects, uses, and protects information for businesses and their customers.",
 };
 
 export const TERMS_META: RouteMeta = {
-  title: "Terms of Service — 5-Star.AI",
+  title: "Terms of Service — 5-STAR.AI",
   description:
-    "Read the Terms of Service for 5-Star.AI, the AI-powered Google review platform for local businesses.",
+    "Read the Terms of Service for 5-STAR.AI, the AI-powered Google review platform for local businesses.",
+};
+
+export const PRODUCT_OFFER_META: RouteMeta = {
+  title: "Buy a Google Review QR for Your Shop — 5-STAR.AI",
+  description:
+    "Choose a standard, personalized QR PDF to print yourself, or get the same QR PDF with an NFC standee.",
 };
 
 export function blogPostMeta(post: {
   slug: string;
   title: string;
   excerpt: string;
+  socialImage?: string;
 }): RouteMeta {
   return {
     title: `${post.title} — 5-Star.AI Blog`,
     description: post.excerpt,
-    socialImage: `/social/blog/${post.slug}.png`,
+    socialImage: post.socialImage ?? "/social/social-card.png",
     socialImageAlt: `${post.title} — 5-Star.AI`,
   };
 }
@@ -61,10 +77,12 @@ export function marketingRouteMeta(): Record<string, RouteMeta> {
   const meta: Record<string, RouteMeta> = {
     "/": DEFAULT_META,
     "/about": ABOUT_META,
+    "/contactus": CONTACT_META,
     "/blog": BLOG_META,
     "/resources": RESOURCES_META,
     "/privacy": PRIVACY_META,
     "/terms": TERMS_META,
+    "/product-offer": PRODUCT_OFFER_META,
   };
   for (const post of blogPosts) {
     meta[`/blog/${post.slug}`] = blogPostMeta(post);

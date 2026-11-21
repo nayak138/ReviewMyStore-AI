@@ -8,7 +8,12 @@ import {
   redirectLinksTable,
   type RedirectLink,
 } from "@workspace/db";
-import { logScanEvent, type RequestMeta } from "./scanEventService";
+import {
+  issueGoogleRedirectTrackingToken,
+  logScanEvent,
+  type RequestMeta,
+} from "./scanEventService";
+import { logger } from "../lib/logger";
 
 export class RedirectNotFoundError extends Error {
   constructor(code: string) {
@@ -94,13 +99,8 @@ export function isLiveRedirect(input: {
   );
 }
 
-/** Resolves a short code to its review page path and logs the scan event.
- * Failures (paused campaign, disabled device/link) are still logged with
- * redirectSuccess=false so owners can see demand on a paused surface. */
-export async function resolveRedirect(
-  code: string,
-  meta: RequestMeta,
-): Promise<{ targetPath: string }> {
+/** Shared read-only lookup. Neither scans nor tracking sessions are written. */
+async function findRedirect(code: string) {
   const [row] = await db
     .select({
       link: redirectLinksTable,
@@ -127,10 +127,11 @@ export async function resolveRedirect(
     .limit(1);
 
   if (!row) throw new RedirectNotFoundError(code);
+  return row;
+}
 
-  const { link, campaign, business, organization } = row;
-
-  const success = isLiveRedirect({
+function redirectIsLive({ link, campaign, business, organization }: Awaited<ReturnType<typeof findRedirect>>) {
+  return isLiveRedirect({
     linkActive: link.active,
     campaignStatus: campaign.status,
     businessStatus: business.status,
@@ -140,19 +141,69 @@ export async function resolveRedirect(
     businessDeletedAt: business.deletedAt,
     businessArchivedAt: business.archivedAt,
   });
+}
 
-  await logScanEvent({
-    eventType: "QR_SCAN",
-    organizationId: business.organizationId,
-    businessId: business.id,
-    businessName: business.name,
-    campaignId: campaign.id,
-    campaignName: campaign.name,
-    redirectLinkId: link.id,
-    redirectSuccess: success,
-    meta,
-  });
+/** Safe for crawler GET/HEAD requests; intentionally performs no writes. */
+export async function lookupRedirect(code: string): Promise<{ targetPath: string }> {
+  const row = await findRedirect(code);
+  if (!redirectIsLive(row)) throw new RedirectNotFoundError(code);
+  return {
+    targetPath: `/review/${encodeURIComponent(row.business.slug)}/${encodeURIComponent(row.campaign.slug)}`,
+  };
+}
+
+/** Browser-only scan operation. Unavailable destinations still log a failed
+ * scan so owners can see demand on a paused surface. */
+export async function resolveRedirect(
+  code: string,
+  meta: RequestMeta,
+): Promise<{ targetPath: string; trackingToken?: string }> {
+  const row = await findRedirect(code);
+  const { link, campaign, business, organization } = row;
+
+  const success = redirectIsLive(row);
+
+  try {
+    await logScanEvent({
+      eventType: "QR_SCAN",
+      organizationId: business.organizationId,
+      businessId: business.id,
+      businessName: business.name,
+      campaignId: campaign.id,
+      campaignName: campaign.name,
+      redirectLinkId: link.id,
+      redirectSuccess: success,
+      meta,
+    });
+  } catch (error) {
+    // Analytics persistence is best-effort and must not interrupt navigation.
+    logger.warn(
+      { err: error, redirectLinkId: link.id },
+      "Could not record public QR scan analytics",
+    );
+  }
 
   if (!success) throw new RedirectNotFoundError(code);
-  return { targetPath: `/review/${business.slug}/${campaign.slug}` };
+
+  let trackingToken: string | undefined;
+  if (link.sourceType === "QR") {
+    try {
+      trackingToken = await issueGoogleRedirectTrackingToken({
+        redirectLinkId: link.id,
+        campaignId: campaign.id,
+      });
+    } catch (error) {
+      // The review page still loads; a missing token only disables this
+      // best-effort click-through measurement.
+      logger.warn(
+        { err: error, redirectLinkId: link.id },
+        "Could not issue public Google click-through token",
+      );
+    }
+  }
+
+  return {
+    targetPath: `/review/${business.slug}/${campaign.slug}`,
+    ...(trackingToken ? { trackingToken } : {}),
+  };
 }

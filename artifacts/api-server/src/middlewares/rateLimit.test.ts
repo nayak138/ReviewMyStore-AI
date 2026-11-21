@@ -165,7 +165,9 @@ test("fixed-window expiry allows requests in the next window", async () => {
 test("a shared-store failure fails closed with a safe 503 response", async () => {
   const failedStore: RateLimitCounterStore = {
     async increment() {
-      throw new Error("private backend detail");
+      throw new Error(
+        "private backend detail: provider=redis authorization=Bearer test-token",
+      );
     },
   };
   const limiter = createLimiter(failedStore);
@@ -178,7 +180,10 @@ test("a shared-store failure fails closed with a safe 503 response", async () =>
     code: "RATE_LIMIT_STORE_UNAVAILABLE",
     message: "Request protection is temporarily unavailable. Please try again.",
   });
-  assert.equal(JSON.stringify(blocked.out.body).includes("private backend"), false);
+  const serializedBody = JSON.stringify(blocked.out.body);
+  assert.equal(serializedBody.includes("private backend"), false);
+  assert.equal(serializedBody.includes("redis"), false);
+  assert.equal(serializedBody.includes("test-token"), false);
 });
 
 test("production with no shared store fails closed instead of using local memory", async () => {

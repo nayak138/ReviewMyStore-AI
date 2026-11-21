@@ -105,16 +105,51 @@ export default function BlogPost() {
               ))}
             </div>
 
+            {post.sources && post.sources.length > 0 && (
+              <aside
+                className="mt-12 rounded-2xl border border-border bg-muted/30 p-6"
+                aria-labelledby="blog-sources-heading"
+                data-testid="blog-comparison-sources"
+              >
+                <h2
+                  id="blog-sources-heading"
+                  className="text-lg font-bold tracking-tight text-foreground mb-2"
+                >
+                  Sources &amp; comparison scope
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground mb-4">
+                  This guide summarizes public product information checked on October 4, 2026.
+                  It is not a hands-on product test; features and availability can vary by plan,
+                  region, and integration.
+                </p>
+                <ul className="space-y-2">
+                  {post.sources.map((source, index) => (
+                    <li key={source.href}>
+                      <a
+                        href={source.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                        data-testid={`link-blog-source-${post.slug}-${index}`}
+                      >
+                        {source.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
+
             {/* CTA */}
             <div className="mt-16 p-8 rounded-2xl border border-primary/20 bg-primary/5 text-center">
               <h3 className="text-xl font-bold text-foreground mb-2">
                 Ready to grow your Google reviews?
               </h3>
               <p className="text-sm text-muted-foreground mb-6">
-                Set up your first campaign in minutes. Free during early access.
+                Talk with our team about setting up your first campaign.
               </p>
               <BookDemoDialog placement="blog_post_cta">
-                <Button className="h-10 px-6">Start the 7-day trial</Button>
+                <Button className="h-10 px-6">Request a Call</Button>
               </BookDemoDialog>
             </div>
           </div>

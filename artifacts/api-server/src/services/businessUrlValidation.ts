@@ -17,9 +17,11 @@ export class InvalidBusinessContactError extends Error {
   }
 }
 
-function normalizeHttpsUrl(
+function normalizeUrl(
   value: string | null | undefined,
   label: string,
+  protocols: readonly string[],
+  protocolDescription: string,
 ): string | null | undefined {
   if (value === undefined || value === null) return value;
   const trimmed = value.trim();
@@ -29,18 +31,36 @@ function normalizeHttpsUrl(
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new InvalidBusinessContactError(`${label} must be a valid HTTPS URL.`);
+    throw new InvalidBusinessContactError(
+      `${label} must be a valid ${protocolDescription} URL.`,
+    );
   }
 
   if (
-    parsed.protocol !== "https:" ||
+    !protocols.includes(parsed.protocol) ||
     !parsed.hostname ||
     parsed.username ||
     parsed.password
   ) {
-    throw new InvalidBusinessContactError(`${label} must be a valid HTTPS URL.`);
+    throw new InvalidBusinessContactError(
+      `${label} must be a valid ${protocolDescription} URL.`,
+    );
   }
   return parsed.toString();
+}
+
+function normalizeHttpsUrl(
+  value: string | null | undefined,
+  label: string,
+): string | null | undefined {
+  return normalizeUrl(value, label, ["https:"], "HTTPS");
+}
+
+function normalizeWebsiteUrl(
+  value: string | null | undefined,
+  label: string,
+): string | null | undefined {
+  return normalizeUrl(value, label, ["http:", "https:"], "HTTP or HTTPS");
 }
 
 function normalizePhoneNumber(
@@ -108,7 +128,7 @@ export function normalizeBusinessUrls<T extends BusinessUrlFields>(
   return {
     ...input,
     ...(input.website !== undefined
-      ? { website: normalizeHttpsUrl(input.website, "Website") }
+      ? { website: normalizeWebsiteUrl(input.website, "Website") }
       : {}),
     ...(input.instagramUrl !== undefined
       ? {
@@ -146,7 +166,7 @@ export function normalizeBusinessUrls<T extends BusinessUrlFields>(
 
 export function safePublicHttpUrl(value: string | null): string | null {
   try {
-    return normalizeHttpsUrl(value, "Website") ?? null;
+    return normalizeWebsiteUrl(value, "Website") ?? null;
   } catch {
     return null;
   }

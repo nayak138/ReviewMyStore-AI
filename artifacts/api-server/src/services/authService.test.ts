@@ -331,6 +331,53 @@ test("promotes an already-linked owner on their next authenticated request", asy
   }
 });
 
+test("revokes and suspends an already-linked Super Admin after allowlist removal", async () => {
+  const email = `revoked-admin-${runId}@example.com`;
+  const clerkUserId = `user_revoked_admin_${runId}`;
+  const originalSuperAdminEmails = process.env.SUPER_ADMIN_EMAILS;
+  process.env.SUPER_ADMIN_EMAILS = "";
+
+  try {
+    const [existing] = await db
+      .insert(usersTable)
+      .values({
+        organizationId: null,
+        clerkUserId,
+        name: "Former Super Admin",
+        email,
+        role: "SUPER_ADMIN",
+        status: "ACTIVE",
+      })
+      .returning();
+    createdUserIds.push(existing.id);
+
+    const revoked = await getOrCreateUserForClerkId(clerkUserId);
+
+    assert.equal(revoked.role, "OWNER");
+    assert.equal(revoked.organizationId, null);
+    assert.equal(revoked.status, "SUSPENDED");
+
+    const [stored] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, existing.id));
+    assert.equal(stored.role, "OWNER");
+    assert.equal(stored.organizationId, null);
+    assert.equal(stored.status, "SUSPENDED");
+
+    // A subsequent authenticated lookup must not restore the revoked grant.
+    const lookedUpAgain = await getOrCreateUserForClerkId(clerkUserId);
+    assert.equal(lookedUpAgain.role, "OWNER");
+    assert.equal(lookedUpAgain.status, "SUSPENDED");
+  } finally {
+    if (originalSuperAdminEmails === undefined) {
+      delete process.env.SUPER_ADMIN_EMAILS;
+    } else {
+      process.env.SUPER_ADMIN_EMAILS = originalSuperAdminEmails;
+    }
+  }
+});
+
 test("concurrent first-login requests for the same brand-new Clerk user provision exactly one account", async () => {
   const fixture = await createAgencyFixture(testAdminId, "race-same");
   const clerkUserId = `user_race_same_${runId}`;
