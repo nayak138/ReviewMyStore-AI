@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  getProductOrderOrigin,
   parsePublicAppOrigin,
   validatePublicAppOriginConfiguration,
 } from "./publicAppOrigin";
@@ -17,46 +16,6 @@ test("public app origin allows an unset value outside production", () => {
   assert.equal(
     validatePublicAppOriginConfiguration({ NODE_ENV: "development" }),
     undefined,
-  );
-});
-
-test("product-order links use the dev host rather than the live origin in test mode", () => {
-  assert.equal(
-    getProductOrderOrigin({
-      NODE_ENV: "test",
-      PUBLIC_APP_ORIGIN: "https://5-star.ai",
-      REPLIT_DOMAINS: "5-star.ai",
-      REPLIT_DEV_DOMAIN: "reviewmystore-test.replit.dev",
-    }),
-    "https://reviewmystore-test.replit.dev",
-  );
-});
-
-test("product-order links fail closed if a dev host is missing or malformed", () => {
-  assert.equal(
-    getProductOrderOrigin({
-      NODE_ENV: "development",
-      PUBLIC_APP_ORIGIN: "https://5-star.ai",
-    }),
-    undefined,
-  );
-  assert.equal(
-    getProductOrderOrigin({
-      NODE_ENV: "development",
-      REPLIT_DEV_DOMAIN: "https://reviewmystore-test.replit.dev/path",
-    }),
-    undefined,
-  );
-});
-
-test("published product-order links use the canonical configured origin", () => {
-  assert.equal(
-    getProductOrderOrigin({
-      NODE_ENV: "production",
-      PUBLIC_APP_ORIGIN: "https://5-star.ai/",
-      REPLIT_DEV_DOMAIN: "reviewmystore-test.replit.dev",
-    }),
-    "https://5-star.ai",
   );
 });
 

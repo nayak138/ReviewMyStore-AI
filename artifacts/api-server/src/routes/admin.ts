@@ -7,8 +7,6 @@ import {
   CreateAdminAgencyResponse,
   CheckAdminSharedReviewImportParams,
   CheckAdminSharedReviewImportResponse,
-  GetAdminProductAnalyticsQueryParams,
-  GetAdminProductAnalyticsResponse,
   ListAdminSharedReviewImportsResponse,
   ListAdminDeactivationRequestsResponse,
   GetAdminOverviewResponse,
@@ -41,7 +39,6 @@ import {
   createAgency,
   createAgencyInvitation,
   getAdminOverview,
-  getAdminProductAnalytics,
   getAdminPortal,
   listAdminSharedReviewImports,
   getPublicAgencyInvitation,
@@ -94,38 +91,6 @@ router.get(
   async (_req, res) => {
     const data = GetAdminPortalResponse.parse(await getAdminPortal());
     res.json(data);
-  },
-);
-
-router.get(
-  "/admin/product-analytics",
-  requireAuth,
-  requireRole("SUPER_ADMIN"),
-  async (req, res): Promise<void> => {
-    const parsed = GetAdminProductAnalyticsQueryParams.safeParse(req.query);
-    if (!parsed.success) {
-      res.status(400).json({
-        success: false,
-        code: "INVALID_QUERY",
-        message: parsed.error.message,
-      });
-      return;
-    }
-
-    try {
-      const result = await getAdminProductAnalytics(parsed.data.businessId);
-      res.json(GetAdminProductAnalyticsResponse.parse(result));
-    } catch (error) {
-      if (error instanceof AdminBusinessNotFoundError) {
-        res.status(404).json({
-          success: false,
-          code: "NOT_FOUND",
-          message: error.message,
-        });
-        return;
-      }
-      throw error;
-    }
   },
 );
 

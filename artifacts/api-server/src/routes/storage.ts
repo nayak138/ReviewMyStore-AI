@@ -187,15 +187,9 @@ router.get(
       }
 
       const response = await objectStorageService.downloadObject(file);
-      const responseContentType = response.headers.get('content-type') ?? '';
-      const serveInlineImage = req.query.inline === 'true' &&
-        /^image\/(jpeg|png|webp|gif)$/i.test(responseContentType);
 
       res.status(response.status);
       response.headers.forEach((value, key) => res.setHeader(key, value));
-      // Public assets are downloads by default. Product-gallery images opt in
-      // to inline display without changing the behavior of existing downloads.
-      if (serveInlineImage) res.setHeader('Content-Disposition', 'inline');
 
       if (response.body) {
         const nodeStream = Readable.fromWeb(

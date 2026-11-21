@@ -2,10 +2,8 @@ import { useState } from "react";
 import { Check, Loader2, MessageCircleWarning, X } from "lucide-react";
 import { useSubmitPrivateFeedback, type SupportedLanguage } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
-import { ModalSurface } from "@/components/ui/dialog";
-import "./customer-review.css";
 import { isRtlLanguage } from "@/lib/languages";
-import type { CompleteReviewPageStrings } from "@/lib/reviewPageTranslations";
+import type { ReviewPageStrings } from "@/lib/reviewPageTranslations";
 
 interface PrivateFeedbackModalProps {
   businessSlug: string;
@@ -13,7 +11,7 @@ interface PrivateFeedbackModalProps {
   sessionId: string;
   rating: number;
   language: string;
-  strings: CompleteReviewPageStrings;
+  strings: ReviewPageStrings;
   onClose: () => void;
 }
 
@@ -51,15 +49,15 @@ export function PrivateFeedbackModal({
   };
 
   return (
-    <ModalSurface
-      label={strings.feedbackModalTitle}
-      onClose={onClose}
-      lang={language}
-      className="rv-navy rv-overlay fixed inset-0 z-50 flex items-end justify-center !bg-[#020c1f]/80 backdrop-blur-sm sm:items-center sm:p-4"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="private-feedback-title"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/60 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
         dir={rtl ? "rtl" : "ltr"}
-        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rv-glass rv-sheet rounded-t-[1.75rem] p-6 sm:rounded-[1.75rem] sm:p-7"
+        className="w-full max-w-md rounded-t-[1.75rem] border border-border bg-card p-6 shadow-[0_-24px_70px_-32px_hsl(var(--foreground)/0.5)] sm:rounded-[1.75rem] sm:p-7"
       >
         {submitted ? (
           <div className="flex flex-col items-center py-4 text-center">
@@ -67,8 +65,8 @@ export function PrivateFeedbackModal({
               <Check className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="text-sm font-medium text-foreground">{strings.feedbackThanks}</p>
-            <Button autoFocus className="rv-cta mt-6 min-h-12 w-full rounded-full text-base font-bold" onClick={onClose}>
-              {strings.feedbackClose}
+            <Button className="mt-6 w-full rounded-xl" onClick={onClose}>
+              Close
             </Button>
           </div>
         ) : (
@@ -88,7 +86,7 @@ export function PrivateFeedbackModal({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label={strings.feedbackCloseDialog}
+                aria-label="Close"
                 className="shrink-0 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -102,7 +100,7 @@ export function PrivateFeedbackModal({
               onChange={(event) => setMessage(event.target.value)}
               placeholder={strings.feedbackPlaceholder}
               maxLength={1000}
-              className="min-h-32 w-full resize-y rounded-2xl border border-input bg-[#061a3a]/80 p-3.5 text-sm leading-6 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
+              className="min-h-32 w-full resize-y rounded-2xl border border-input bg-background/70 p-3.5 text-sm leading-6 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
             />
             <label htmlFor="feedback-contact" className="sr-only">{strings.feedbackContactPlaceholder}</label>
             <input
@@ -112,22 +110,22 @@ export function PrivateFeedbackModal({
               onChange={(event) => setContact(event.target.value)}
               placeholder={strings.feedbackContactPlaceholder}
               maxLength={200}
-              className="mt-3 w-full rounded-2xl border border-input bg-[#061a3a]/80 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
+              className="mt-3 w-full rounded-2xl border border-input bg-background/70 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/30"
             />
 
             {submitFeedback.isError && (
               <p className="mt-3 rounded-xl bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive" role="alert">
-                {strings.feedbackSendError}
+                We couldn't send that just now. Please try again.
               </p>
             )}
 
             <Button
-              className="rv-cta mt-5 h-auto min-h-12 w-full whitespace-normal rounded-full py-3 text-base font-bold leading-snug"
+              className="mt-5 h-12 w-full rounded-xl text-sm font-semibold"
               disabled={!message.trim() || submitFeedback.isPending}
               onClick={handleSubmit}
             >
               {submitFeedback.isPending ? (
-                <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
               ) : null}
               {strings.feedbackSubmit}
             </Button>
@@ -141,6 +139,6 @@ export function PrivateFeedbackModal({
           </>
         )}
       </div>
-    </ModalSurface>
+    </div>
   );
 }

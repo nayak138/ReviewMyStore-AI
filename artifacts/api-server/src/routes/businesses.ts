@@ -205,7 +205,6 @@ router.get("/businesses/:id", requireAuth, async (req, res) => {
     );
   } catch (err) {
     if (err instanceof BusinessNotFoundError) return notFound(res, err);
-    if (err instanceof BusinessResourceNotFoundError) return resourceNotFound(res, err);
     if (err instanceof BusinessAccessDeniedError) {
       res.status(403).json({ success: false, code: "FORBIDDEN", message: err.message });
       return;

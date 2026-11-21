@@ -15,12 +15,6 @@ An email on the super-admin allowlist must reconcile to `SUPER_ADMIN` with no or
 
 **How to apply:** on authenticated lookup, promote an allowlisted local user to `SUPER_ADMIN` and clear organization membership; when Clerk replaces the subject, restrict normalized-email reconciliation to the allowlisted branch. Non-allowlisted owners still require their existing Clerk subject or the normal active-invitation flow.
 
-When a `SUPER_ADMIN` email is removed from the allowlist, revoke the role on the next authenticated lookup and suspend the account. Promotion has already cleared its former organization, so do not assign it to a tenant without an explicit, verified membership.
-
-**Why:** restoring tenant access from an absent or ambiguous prior organization could grant access to the wrong agency; leaving the elevated role intact defeats allowlist revocation.
-
-**How to apply:** use the current allowlist as the source of truth on every authenticated lookup, and preserve suspension even if the email is later re-added so allowlisting cannot silently reactivate a suspended account.
-
 For agency onboarding, first-login JIT provisioning must require a matching active invitation for non-SUPER_ADMIN users, attach the new owner to the invitation's pre-created organization, and consume the invitation in the same transaction. Public signup must not be able to create an uninvited organization.
 
 **Why:** the platform is invitation-only after moving to a B2B agency model; falling back to creating an organization silently reopens public signup and can place an owner in the wrong tenant.

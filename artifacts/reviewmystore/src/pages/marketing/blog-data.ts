@@ -1,14 +1,7 @@
-import { competitorBlogPosts } from "./competitor-blog-data";
-
 export interface BlogSection {
   heading?: string;
   paragraphs: string[];
   bullets?: string[];
-}
-
-export interface BlogSource {
-  label: string;
-  href: string;
 }
 
 export interface BlogPost {
@@ -21,11 +14,9 @@ export interface BlogPost {
   readTime: string;
   author: { name: string; role: string };
   sections: BlogSection[];
-  sources?: BlogSource[];
-  socialImage?: string;
 }
 
-const evergreenBlogPosts: BlogPost[] = [
+export const blogPosts: BlogPost[] = [
   {
     slug: "why-google-reviews-matter-2026",
     title: "Why Google Reviews Matter More Than Ever in 2026",
@@ -35,7 +26,6 @@ const evergreenBlogPosts: BlogPost[] = [
     date: "July 28, 2026",
     readTime: "6 min read",
     author: { name: "The 5-Star.AI Team", role: "Editorial" },
-    socialImage: "/social/blog/why-google-reviews-matter-2026.png",
     sections: [
       {
         paragraphs: [
@@ -78,7 +68,6 @@ const evergreenBlogPosts: BlogPost[] = [
     date: "July 14, 2026",
     readTime: "5 min read",
     author: { name: "The 5-Star.AI Team", role: "Editorial" },
-    socialImage: "/social/blog/ai-review-replies-best-practices.png",
     sections: [
       {
         paragraphs: [
@@ -120,7 +109,6 @@ const evergreenBlogPosts: BlogPost[] = [
     date: "June 12, 2026",
     readTime: "7 min read",
     author: { name: "The 5-Star.AI Team", role: "Editorial" },
-    socialImage: "/social/blog/turning-happy-customers-into-reviewers.png",
     sections: [
       {
         paragraphs: [
@@ -152,8 +140,6 @@ const evergreenBlogPosts: BlogPost[] = [
     ],
   },
 ];
-
-export const blogPosts: BlogPost[] = [...evergreenBlogPosts, ...competitorBlogPosts];
 
 export function getBlogPost(slug: string): BlogPost | undefined {
   return blogPosts.find((p) => p.slug === slug);

@@ -4,13 +4,13 @@ import type { TrialDialogPlacement } from "@/components/book-demo-dialog";
 import { scrollToSection } from "./scroll";
 import { BookDemoDialog } from "@/components/book-demo-dialog-lazy";
 
-export const REASSURANCE = ["Personalized Call", "No Commitment", "Real Team"] as const;
+export const REASSURANCE = ["7-Day Free Trial", "No Credit Card", "No Sign Up"] as const;
 export const DOCS_URL = "https://docs.5-star.ai/";
 export const USAGE_GUIDE_URL = "https://docs.5-star.ai/usage-and-social";
 
 export function ReassuranceGroup({ className = "" }: { className?: string }) {
   return (
-    <ul className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-foreground/80 ${className}`} aria-label="Call request details">
+    <ul className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-foreground/80 ${className}`} aria-label="Trial terms">
       {REASSURANCE.map((item) => (
         <li key={item} className="inline-flex items-center gap-1.5">
           <Check className="h-4 w-4 text-primary" aria-hidden /> {item}
@@ -24,7 +24,7 @@ export function TrialCta({ testId, placement }: { testId: string; placement: Tri
   return (
     <BookDemoDialog marketingDark placement={placement}>
       <Button data-testid={testId} className="h-12 rounded-full bg-foreground px-6 text-[15px] font-semibold text-background shadow-[0_10px_30px_-14px_hsl(var(--primary)/0.9)] transition-[opacity,transform] hover:bg-foreground/90 active:scale-[0.98]">
-        Request a Call <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+        Start 7-Day Free Trial <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
       </Button>
     </BookDemoDialog>
   );
@@ -61,8 +61,8 @@ export function HeroSection() {
             <HowItWorksLink testId="link-hero-how-it-works" />
           </div>
           <div className="vr-terms">
-            <strong>Request a Call · No Commitment</strong>
-            Share your contact details and our team will call to learn about your business and discuss setup.
+            <strong>7-Day Free Trial · No Credit Card · No Sign Up</strong>
+            Request a guided trial without creating a 5-Star.AI account. Share your contact details and our team will follow up to arrange setup.
           </div>
         </div>
         <div className="vr-hero-art" aria-hidden="true">

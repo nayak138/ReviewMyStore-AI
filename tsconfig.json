@@ -4,9 +4,6 @@
   "files": [],
   "references": [
     {
-      "path": "./lib/product-catalog"
-    },
-    {
       "path": "./lib/db"
     },
     {

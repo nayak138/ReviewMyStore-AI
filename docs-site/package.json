@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vitepress dev docs --host 0.0.0.0",
     "build": "vitepress build docs",
-    "test": "pnpm run build && node --test tests/*.test.mjs",
     "preview": "vitepress preview docs --host 0.0.0.0"
   },
   "devDependencies": {

@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@clerk/themes/shadcn.css";
@@ -360,11 +361,6 @@
   --color-google-yellow: hsl(var(--google-yellow));
   --color-google-green: hsl(var(--google-green));
 
-  --color-star: hsl(var(--star));
-  --color-star-foreground: hsl(var(--star-foreground));
-  --color-surface-tint: hsl(var(--surface-tint));
-  --color-surface-tint-border: hsl(var(--surface-tint-border));
-
   --font-sans: var(--app-font-sans);
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -414,11 +410,6 @@
   --google-red: 5 75% 56%;
   --google-yellow: 39 93% 51%;
   --google-green: 157 48% 43%;
-
-  --star: 42 96% 50%;
-  --star-foreground: 222 35% 15%;
-  --surface-tint: 221 82% 96%;
-  --surface-tint-border: 221 60% 86%;
 }
 
 .dark {
@@ -452,11 +443,6 @@
   --google-red: 5 75% 64%;
   --google-yellow: 39 93% 60%;
   --google-green: 157 48% 56%;
-
-  --star: 43 96% 60%;
-  --star-foreground: 222 31% 11%;
-  --surface-tint: 220 48% 19%;
-  --surface-tint-border: 218 50% 32%;
 }
 
 @layer base {
@@ -622,4 +608,3 @@
     transform: translateX(300%);
   }
 }
-

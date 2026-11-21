@@ -181,14 +181,14 @@ export default function Resources() {
           {/* CTA */}
           <div className="text-center mt-20">
             <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground mb-4">
-              Want to see how it works for your business?
+              The best guide is trying it yourself
             </h2>
             <p className="text-muted-foreground max-w-xl mx-auto mb-8">
-              Talk with our team about your goals and get a tailored walkthrough.
+              Free during early access — set up your first campaign in minutes.
             </p>
               <BookDemoDialog placement="resources_cta">
                <Button size="lg" className="h-12 px-8 text-base shadow-sm transition-all hover:shadow">
-                  Request a Call
+                 Start the 7-day trial
                </Button>
              </BookDemoDialog>
           </div>

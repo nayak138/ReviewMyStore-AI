@@ -8,7 +8,6 @@ import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
-import { razorpayWebhook } from "./routes/razorpayWebhook";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -166,9 +165,7 @@ app.use(
     },
   }),
 );
-app.post("/api/v1/product-orders/razorpay/webhook",
-  express.raw({ type: "application/json", limit: "64kb" }), razorpayWebhook);
-app.use(express.json({ limit: "64kb" }));
+app.use(express.json({ limit: "256kb" }));
 app.use(express.urlencoded({ extended: false, limit: "64kb" }));
 
 // Resolve the publishable key from the incoming request host so the same

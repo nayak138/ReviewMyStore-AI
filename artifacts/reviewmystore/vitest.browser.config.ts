@@ -35,7 +35,6 @@ export default defineConfig({
     include: [
       "src/pages/SocialMedia.viewport.test.tsx",
       "src/auth/SessionExpiryWatcher.browser.test.tsx",
-      "src/pages/QrReviewJourney.browser.test.tsx",
     ],
     css: true,
   },

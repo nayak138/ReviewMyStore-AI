@@ -7,14 +7,14 @@ const sections = [
     body: (
       <>
         <p>
-          ODICHAT AI LAB PVT LTD ("Company", "we", "us", or "our") operates the 5-STAR.AI
-          platform ("5-STAR.AI"), which helps businesses collect Google reviews from their
-          customers via QR codes, short links, and AI-assisted review drafting. This Privacy Policy
-          explains what information we collect, how we use it, and the choices you have.
+          5-Star.AI ("5-Star.AI", "we", "us") provides a platform that helps businesses
+          collect Google reviews from their customers via QR codes, short links, and AI-assisted review
+          drafting. This Privacy Policy explains what information we collect, how we use it, and the
+          choices you have.
         </p>
         <p>
           This policy covers both business users who create an account with us and customers of
-          those businesses who use a review link or QR code powered by 5-STAR.AI.
+          those businesses who use a review link or QR code powered by 5-Star.AI.
         </p>
       </>
     ),
@@ -23,24 +23,6 @@ const sections = [
     title: "Information we collect",
     body: (
       <>
-        <p>
-          <strong className="text-foreground">QR product orders.</strong> We collect the
-          buyer email, business and contact details, chosen product and payment references.
-          Standee orders also require a separate delivery name, phone number and postal
-          address. Razorpay processes payment details; we do not collect or store card
-          numbers or payment passwords. We receive payment status and the email supplied
-          with the verified payment. Authorized platform staff use order details for
-          configuration, delivery and support; agency accounts do not receive access.
-          Delivery details may be shared with the delivery provider for fulfilment.
-          For an unpaid checkout, we remove buyer contact, business contact, guest
-          access, and shipping details after 30 days once we have checked the payment
-          provider's current order and payment status. Active authorizations and provider
-          records that need review retain their details. An authorization is eligible for
-          cleanup only after Razorpay confirms it was fully refunded without being captured.
-          Captured payments, including captured payments later refunded, remain in the
-          financial record. A payment captured after details have been removed is retained
-          for financial review and does not automatically create a business account.
-        </p>
         <p>
           <strong className="text-foreground">Account information.</strong> When a business signs
           up, we collect a name, email address, and business details such as business name, Google
@@ -71,7 +53,7 @@ const sections = [
       <>
         <p>We use the information we collect to:</p>
         <ul className="list-disc pl-6 space-y-2">
-          <li>Provide, operate, and improve the 5-STAR.AI platform;</li>
+          <li>Provide, operate, and improve the 5-Star.AI platform;</li>
           <li>Generate AI-assisted review drafts at the customer's request;</li>
           <li>Show businesses analytics about their review campaigns;</li>
           <li>Send service-related communications, such as account and security notices;</li>
@@ -122,46 +104,12 @@ const sections = [
     ),
   },
   {
-    title: "Cookies, browser storage, and marketing tags",
-    body: (
-      <>
-        <p>
-          Some site flows use temporary session storage to carry QR attribution, review-session,
-          checkout, selected-business, and invitation details between pages in the same browser
-          tab. The signed-in dashboard may also use a{" "}
-          <code className="mx-1 rounded bg-secondary px-1.5 py-0.5 text-sm">sidebar_state</code>
-          cookie for up to seven days to remember whether the sidebar is open.
-        </p>
-        <p>
-          Our hosting layer sets a first-party{" "}
-          <code className="mx-1 rounded bg-secondary px-1.5 py-0.5 text-sm">GAESA</code>
-          {" "}cookie to route requests to the correct hosted app instance. It contains an opaque
-          routing identifier and is controlled by the hosting infrastructure, not by the
-          application. The site loads Google Tag Manager and Google Fonts. The application does not
-          directly install Google Analytics or Meta Pixel code. Google Tag Manager is configured
-          separately from the website and may change independently; which third-party tags run, what
-          information they collect, and whether they use cookies or similar technologies depends on
-          its current configuration.
-        </p>
-        <p>
-          Product-offer checkout may load Razorpay's checkout script. We have not verified whether
-          it sets cookies or other browser storage, so this policy makes no claim about that.
-        </p>
-      </>
-    ),
-  },
-  {
     title: "Data retention",
     body: (
       <p>
         We keep account information for as long as your account is active and as needed to comply
         with legal obligations. Campaign analytics are retained so businesses can track performance
-        over time. For unpaid QR product checkouts, personal contact and shipping snapshots are
-        removed after 30 days following a payment-provider status check. Active authorizations keep
-        their details until Razorpay confirms a full refund before capture; captured payments and
-        refunds of captured payments retain their financial and audit records. Businesses and
-        entitlements created from paid orders are not removed by abandoned-checkout cleanup. You can
-        request deletion of your account and associated data at any time by
+        over time. You can request deletion of your account and associated data at any time by
         contacting us.
       </p>
     ),
@@ -194,7 +142,7 @@ const sections = [
     title: "Children",
     body: (
       <p>
-        5-STAR.AI is intended for business use and is not directed at children under 16. We do
+        5-Star.AI is intended for business use and is not directed at children under 16. We do
         not knowingly collect personal information from children.
       </p>
     ),
@@ -228,8 +176,8 @@ export default function Privacy() {
     <LegalPage
       badge="Legal"
       title="Privacy Policy"
-      intro="How 5-STAR.AI collects, uses, and protects your information."
-      lastUpdated="November 19, 2026"
+      intro="How 5-Star.AI collects, uses, and protects your information."
+      lastUpdated="August 6, 2026"
       sections={sections}
       metaTitle={PRIVACY_META.title}
       metaDescription={PRIVACY_META.description}

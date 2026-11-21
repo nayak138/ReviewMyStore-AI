@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export type ReviewGenerationReservationStatus =
   "PENDING" | "SUCCEEDED" | "FAILED";
@@ -20,7 +20,6 @@ export const reviewGenerationReservationsTable = pgTable(
     sessionId: text("session_id").notNull(),
     campaignId: text("campaign_id").notNull(),
     organizationId: text("organization_id").notNull(),
-    organizationQuotaDebited: boolean("organization_quota_debited").notNull().default(true),
     status: text("status")
       .notNull()
       .default("PENDING")

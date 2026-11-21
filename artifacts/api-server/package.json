@@ -7,16 +7,13 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
-    "typecheck": "pnpm -w run typecheck:libs && tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "cleanup:business-images": "tsx src/scripts/cleanupBusinessImages.ts",
-    "cleanup:abandoned-product-orders": "tsx src/scripts/cleanupAbandonedProductOrders.ts",
     "check:bundle-social-import-history": "tsx src/scripts/checkBundleSocialImportHistory.ts",
-    "check:rate-limit-integration": "tsx src/scripts/rateLimitIntegration.ts",
     "cleanup:invalid-business-links": "tsx src/scripts/cleanupInvalidBusinessLinks.ts",
-    "test": "pnpm --filter @workspace/scripts run ensure-api-test-schema && pnpm --filter @workspace/scripts run ensure-platform-business-schema && tsx --test \"src/**/*.test.ts\""
+    "test": "pnpm --filter @workspace/scripts run ensure-api-test-schema && tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
-    "@workspace/product-catalog": "workspace:*",
     "@clerk/express": "^2.1.49",
     "@clerk/shared": "^4.25.10",
     "@google-cloud/storage": "^7.21.0",

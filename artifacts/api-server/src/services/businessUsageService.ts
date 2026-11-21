@@ -25,7 +25,6 @@ import {
   type BusinessUsageMetric,
 } from "@workspace/db";
 import type { PgTransaction } from "drizzle-orm/pg-core";
-import { hasLifetimeReviewEntitlement } from "./productEntitlementService";
 
 type UsageWindow = "DAILY" | "MONTHLY";
 
@@ -695,8 +694,6 @@ export async function reserveBusinessUsage(input: {
     throw new Error("Business usage reservation amount must be a positive integer.");
   }
   const now = input.now ?? new Date();
-  const lifetimePublicReviews = input.metric === "PUBLIC_AI_GENERATIONS" &&
-    await hasLifetimeReviewEntitlement(input.businessId);
 
   return db.transaction(async (tx) => {
     const period = await ensurePeriod(
@@ -715,8 +712,8 @@ export async function reserveBusinessUsage(input: {
       .where(
         and(
           eq(businessUsagePeriodsTable.id, period.id),
-          ...(lifetimePublicReviews || (input.allowMonthlyOverage &&
-          BUSINESS_USAGE_CONFIG[input.metric].allowMonthlyOverage)
+          ...(input.allowMonthlyOverage &&
+          BUSINESS_USAGE_CONFIG[input.metric].allowMonthlyOverage
             ? []
             : [
                 sql`${businessUsagePeriodsTable.used} + ${businessUsagePeriodsTable.reserved} + ${amount} <= ${businessUsagePeriodsTable.limit}`,

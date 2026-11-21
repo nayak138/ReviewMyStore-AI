@@ -27,11 +27,6 @@ try {
     ALTER TYPE "notification_delivery_status" ADD VALUE IF NOT EXISTS 'FAILED';
     ALTER TYPE "notification_delivery_status" ADD VALUE IF NOT EXISTS 'SKIPPED';
   `);
-  // The development database may lag the event enum in the Drizzle schema.
-  await pool.query(`
-    ALTER TYPE "scan_event_type" ADD VALUE IF NOT EXISTS 'CALL_CLICK';
-    ALTER TYPE "scan_event_type" ADD VALUE IF NOT EXISTS 'CONTACT_SAVED';
-  `);
 
   await pool.query(`
     ALTER TABLE "private_feedback"
@@ -110,45 +105,6 @@ try {
       ON "business_subscription_reminders" ("business_id", "user_id", "renewal_date");
     CREATE INDEX IF NOT EXISTS "business_subscription_reminders_status_idx"
       ON "business_subscription_reminders" ("status");
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS "google_redirect_tracking_tokens" (
-      "token_hash" text PRIMARY KEY,
-      "redirect_link_id" text NOT NULL
-        CONSTRAINT "google_redirect_tracking_tokens_redirect_link_id_redirect_links_id_fk"
-        REFERENCES "redirect_links"("id") ON DELETE cascade,
-      "campaign_id" text NOT NULL
-        CONSTRAINT "google_redirect_tracking_tokens_campaign_id_campaigns_id_fk"
-        REFERENCES "campaigns"("id") ON DELETE cascade,
-      "action" text NOT NULL,
-      "expires_at" timestamp with time zone NOT NULL,
-      "consumed_at" timestamp with time zone,
-      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-      CONSTRAINT "google_redirect_tracking_tokens_action_check"
-        CHECK ("action" = 'GOOGLE_REDIRECT')
-    );
-    CREATE INDEX IF NOT EXISTS "google_redirect_tracking_tokens_expires_at_idx"
-      ON "google_redirect_tracking_tokens" ("expires_at");
-
-    CREATE TABLE IF NOT EXISTS "qr_scan_dedupe_fingerprints" (
-      "fingerprint" text PRIMARY KEY,
-      "expires_at" timestamp with time zone NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS "qr_scan_dedupe_fingerprints_expires_at_idx"
-      ON "qr_scan_dedupe_fingerprints" ("expires_at");
-
-    CREATE TABLE IF NOT EXISTS "public_traffic_diagnostics" (
-      "id" text PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      "redirect_link_id" text
-        CONSTRAINT "public_traffic_diagnostics_redirect_link_id_redirect_links_id_fk"
-        REFERENCES "redirect_links"("id") ON DELETE set null,
-      "event_type" text NOT NULL,
-      "reason" text NOT NULL,
-      "created_at" timestamp with time zone DEFAULT now() NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS "public_traffic_diagnostics_created_at_idx"
-      ON "public_traffic_diagnostics" ("created_at");
   `);
 
   console.log(

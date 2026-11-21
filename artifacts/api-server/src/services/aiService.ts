@@ -14,7 +14,6 @@ const REVIEW_MODEL = "openai/gpt-4o-mini";
 /** Keep provider calls bounded so a stalled upstream cannot exhaust request
  * workers or leave a quota reservation pending indefinitely. */
 export const AI_REQUEST_TIMEOUT_MS = 45_000;
-const DEFAULT_REVIEW_MAX_TOKENS = 8192;
 
 export class AIGenerationError extends Error {
   constructor(
@@ -49,18 +48,7 @@ export async function generateReviewText(
     businessId?: string;
     campaignId?: string;
   },
-  options: { maxTokens?: number } = {},
 ): Promise<string> {
-  const maxTokens = options.maxTokens ?? DEFAULT_REVIEW_MAX_TOKENS;
-  if (
-    !Number.isSafeInteger(maxTokens) ||
-    maxTokens < 1 ||
-    maxTokens > DEFAULT_REVIEW_MAX_TOKENS
-  ) {
-    throw new RangeError(
-      `maxTokens must be an integer between 1 and ${DEFAULT_REVIEW_MAX_TOKENS}.`,
-    );
-  }
   const { system, user } = buildReviewGenerationPrompt(input);
   const startedAt = Date.now();
   const context = {
@@ -74,7 +62,7 @@ export async function generateReviewText(
     const completion = await openrouter.chat.completions.create(
       {
         model: REVIEW_MODEL,
-        max_tokens: maxTokens,
+        max_tokens: 8192,
         temperature: 0.9,
         messages: [
           { role: "system", content: system },

@@ -5,10 +5,13 @@ import {
   campaignsTable,
   businessMembershipsTable,
   privateFeedbackTable,
+  usersTable,
   type PrivateFeedback,
+  type NotificationDeliveryStatus,
   type User,
 } from "@workspace/db";
 import { findActivePublicCampaign } from "./publicReviewService";
+import { sendPrivateFeedbackAlert } from "./notificationService";
 
 export class InvalidFeedbackRatingError extends Error {
   constructor() {
@@ -21,6 +24,13 @@ export class FeedbackNotFoundError extends Error {
   constructor(id: string) {
     super(`Feedback ${id} not found`);
     this.name = "FeedbackNotFoundError";
+  }
+}
+
+export class PrivateFeedbackAlertResendUnavailableError extends Error {
+  constructor() {
+    super("Only failed or partially delivered alerts can be resent.");
+    this.name = "PrivateFeedbackAlertResendUnavailableError";
   }
 }
 
@@ -79,7 +89,7 @@ export async function submitPrivateFeedback(
   );
   const quality = assessFeedbackQuality(input.message, input.contact);
 
-  await db.insert(privateFeedbackTable).values({
+  const [feedback] = await db.insert(privateFeedbackTable).values({
     organizationId: business.organizationId,
     businessId: business.id,
     campaignId: campaign.id,
@@ -90,6 +100,43 @@ export async function submitPrivateFeedback(
     language: input.language ?? business.defaultLanguage ?? "en",
     spamFlag: quality.isSpam,
     spamReason: quality.reason,
+    alertDeliveryStatus: "PENDING",
+  }).returning({
+    id: privateFeedbackTable.id,
+    createdAt: privateFeedbackTable.createdAt,
+  });
+
+  const owners = await db
+    .select({ email: usersTable.email })
+    .from(usersTable)
+    .where(
+      and(
+        eq(usersTable.organizationId, business.organizationId),
+        eq(usersTable.role, "OWNER"),
+        eq(usersTable.status, "ACTIVE"),
+      ),
+    );
+  const recipients = owners
+    .map((owner) => owner.email?.trim())
+    .filter((email): email is string => Boolean(email));
+  void sendPrivateFeedbackAlert({
+    recipients,
+    businessName: business.name,
+    rating: input.rating,
+    message: input.message,
+    contact: input.contact ?? null,
+    createdAt: feedback.createdAt.toISOString(),
+    isSpam: quality.isSpam,
+  }).then(async (result) => {
+    await db
+      .update(privateFeedbackTable)
+      .set({
+        alertDeliveryStatus: result.status,
+        alertDeliveryError: result.error ?? null,
+      })
+      .where(eq(privateFeedbackTable.id, feedback.id));
+  }).catch((error) => {
+    console.error("[privateFeedbackService] Failed to persist alert delivery status:", error);
   });
 }
 
@@ -113,6 +160,8 @@ export interface PrivateFeedbackListItem {
   status: PrivateFeedback["status"];
   spamFlag: boolean;
   spamReason: string | null;
+  alertDeliveryStatus: NotificationDeliveryStatus | null;
+  alertDeliveryError: string | null;
   createdAt: Date;
 }
 
@@ -156,6 +205,8 @@ export async function listPrivateFeedback(
       status: privateFeedbackTable.status,
       spamFlag: privateFeedbackTable.spamFlag,
       spamReason: privateFeedbackTable.spamReason,
+      alertDeliveryStatus: privateFeedbackTable.alertDeliveryStatus,
+      alertDeliveryError: privateFeedbackTable.alertDeliveryError,
       createdAt: privateFeedbackTable.createdAt,
     })
     .from(privateFeedbackTable)
@@ -224,12 +275,126 @@ export async function updatePrivateFeedbackStatus(
       status: privateFeedbackTable.status,
       spamFlag: privateFeedbackTable.spamFlag,
       spamReason: privateFeedbackTable.spamReason,
+      alertDeliveryStatus: privateFeedbackTable.alertDeliveryStatus,
+      alertDeliveryError: privateFeedbackTable.alertDeliveryError,
       createdAt: privateFeedbackTable.createdAt,
     })
     .from(privateFeedbackTable)
     .innerJoin(businessesTable, eq(privateFeedbackTable.businessId, businessesTable.id))
     .innerJoin(campaignsTable, eq(privateFeedbackTable.campaignId, campaignsTable.id))
     .where(eq(privateFeedbackTable.id, id))
+    .limit(1);
+  if (!item) throw new FeedbackNotFoundError(id);
+  return item;
+}
+
+export async function resendPrivateFeedbackAlert(
+  organizationId: string,
+  id: string,
+): Promise<PrivateFeedbackListItem> {
+  const [feedback] = await db
+    .select({
+      id: privateFeedbackTable.id,
+      businessName: businessesTable.name,
+      rating: privateFeedbackTable.rating,
+      message: privateFeedbackTable.message,
+      contact: privateFeedbackTable.contact,
+      createdAt: privateFeedbackTable.createdAt,
+      spamFlag: privateFeedbackTable.spamFlag,
+    })
+    .from(privateFeedbackTable)
+    .innerJoin(businessesTable, eq(privateFeedbackTable.businessId, businessesTable.id))
+    .where(
+      and(
+        eq(privateFeedbackTable.id, id),
+        eq(privateFeedbackTable.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  if (!feedback) throw new FeedbackNotFoundError(id);
+
+  const [claimed] = await db
+    .update(privateFeedbackTable)
+    .set({
+      alertDeliveryStatus: "PENDING",
+      alertDeliveryError: null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(privateFeedbackTable.id, id),
+        eq(privateFeedbackTable.organizationId, organizationId),
+        inArray(privateFeedbackTable.alertDeliveryStatus, ["FAILED", "PARTIAL"]),
+      ),
+    )
+    .returning({ id: privateFeedbackTable.id });
+  if (!claimed) throw new PrivateFeedbackAlertResendUnavailableError();
+
+  const owners = await db
+    .select({ email: usersTable.email })
+    .from(usersTable)
+    .where(
+      and(
+        eq(usersTable.organizationId, organizationId),
+        eq(usersTable.role, "OWNER"),
+        eq(usersTable.status, "ACTIVE"),
+      ),
+    );
+  const recipients = owners
+    .map((owner) => owner.email?.trim())
+    .filter((email): email is string => Boolean(email));
+  const result = await sendPrivateFeedbackAlert({
+    recipients,
+    businessName: feedback.businessName,
+    rating: feedback.rating,
+    message: feedback.message,
+    contact: feedback.contact,
+    createdAt: feedback.createdAt.toISOString(),
+    isSpam: feedback.spamFlag,
+  });
+  const [updated] = await db
+    .update(privateFeedbackTable)
+    .set({
+      alertDeliveryStatus: result.status,
+      alertDeliveryError: result.error ?? null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(privateFeedbackTable.id, id),
+        eq(privateFeedbackTable.organizationId, organizationId),
+      ),
+    )
+    .returning({ id: privateFeedbackTable.id });
+  if (!updated) throw new FeedbackNotFoundError(id);
+
+  const [item] = await db
+    .select({
+      id: privateFeedbackTable.id,
+      businessId: privateFeedbackTable.businessId,
+      businessName: businessesTable.name,
+      campaignId: privateFeedbackTable.campaignId,
+      campaignName: campaignsTable.name,
+      rating: privateFeedbackTable.rating,
+      message: privateFeedbackTable.message,
+      contact: privateFeedbackTable.contact,
+      language: privateFeedbackTable.language,
+      status: privateFeedbackTable.status,
+      spamFlag: privateFeedbackTable.spamFlag,
+      spamReason: privateFeedbackTable.spamReason,
+      alertDeliveryStatus: privateFeedbackTable.alertDeliveryStatus,
+      alertDeliveryError: privateFeedbackTable.alertDeliveryError,
+      createdAt: privateFeedbackTable.createdAt,
+    })
+    .from(privateFeedbackTable)
+    .innerJoin(businessesTable, eq(privateFeedbackTable.businessId, businessesTable.id))
+    .innerJoin(campaignsTable, eq(privateFeedbackTable.campaignId, campaignsTable.id))
+    .where(
+      and(
+        eq(privateFeedbackTable.id, id),
+        eq(privateFeedbackTable.organizationId, organizationId),
+      ),
+    )
     .limit(1);
   if (!item) throw new FeedbackNotFoundError(id);
   return item;

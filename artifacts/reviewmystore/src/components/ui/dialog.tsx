@@ -105,44 +105,7 @@ const DialogDescription = React.forwardRef<
 ));
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
-// Unstyled modal surface for public flows with bespoke layouts. Callers mount
-// this only while open; Radix supplies focus entry, trapping, Escape and isolation.
-function ModalSurface({
-  label,
-  onClose,
-  children,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement> & { label: string; onClose: () => void }) {
-  const opener = React.useRef<HTMLElement | null>(null);
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogPortal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50" />
-        <DialogPrimitive.Content
-          asChild
-          aria-describedby={undefined}
-          onOpenAutoFocus={() => {
-            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            // A closing navigation panel may have opened the call-request dialog.
-            const activeDialog = document.activeElement?.closest('[role="dialog"]');
-            if (!activeDialog && opener.current?.isConnected) opener.current.focus();
-          }}
-        >
-          <div {...props}>
-            <DialogTitle className="sr-only">{label}</DialogTitle>
-            {children}
-          </div>
-        </DialogPrimitive.Content>
-      </DialogPortal>
-    </Dialog>
-  );
-}
-
 export {
-  ModalSurface,
   Dialog,
   DialogPortal,
   DialogOverlay,

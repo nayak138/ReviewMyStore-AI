@@ -217,16 +217,6 @@ test("invalid body returns 400 INVALID_BODY", async () => {
   assert.equal(json.code, "INVALID_BODY");
 });
 
-test("valid lead without an email is rejected", async () => {
-  const res = await post(
-    { name: "Lead", leadType: "AGENCY" },
-    "203.0.113.15",
-  );
-  assert.equal(res.status, 400);
-  const json = (await res.json()) as { code: string };
-  assert.equal(json.code, "INVALID_BODY");
-});
-
 test("6th request from the same IP within the window returns 429", async () => {
   const ip = "203.0.113.14";
   // The valid/honeypot/invalid tests used other IPs; this IP is fresh.

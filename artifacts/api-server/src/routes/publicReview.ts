@@ -5,7 +5,6 @@ import {
   GetPublicReviewPageResponse,
   SubmitPrivateFeedbackBody,
   SubmitPrivateFeedbackResponse,
-  TrackGoogleRedirectBody,
   TrackCustomerActionBody,
 } from "@workspace/api-zod";
 import {
@@ -26,8 +25,6 @@ import { requestMeta } from "../services/scanEventService";
 import { AIGenerationError } from "../services/aiService";
 import { rateLimit } from "../middlewares/rateLimit";
 import { BusinessUsageLimitError } from "../services/businessUsageService";
-import { logger } from "../lib/logger";
-import { hasLifetimeReviewSlug } from "../services/productEntitlementService";
 
 const router: IRouter = Router();
 
@@ -44,12 +41,6 @@ const generateRateLimit = rateLimit({
   category: "public-review:generate",
   windowMs: 60 * 1000,
   max: 10,
-});
-// Shared, fail-closed safety budget for the new quota-free paid review flow.
-// This is an aggregate anti-abuse ceiling, not a monthly per-buyer allowance.
-const lifetimeGlobalRateLimit = rateLimit({
-  category: "public-review:lifetime-global", windowMs: 86400_000,
-  max: 10000, identity: () => "all",
 });
 const googleRedirectRateLimit = rateLimit({
   category: "public-review:google-redirect",
@@ -99,11 +90,6 @@ router.get(
 router.post(
   "/public/review/:businessSlug/:campaignSlug/generate",
   generateRateLimit,
-  async (req, res, next) => {
-    if (await hasLifetimeReviewSlug(slugParam(req, "businessSlug"))) {
-      await lifetimeGlobalRateLimit(req, res, next);
-    } else next();
-  },
   async (req, res) => {
     const parsed = GeneratePublicReviewBody.safeParse(req.body);
     if (!parsed.success) {
@@ -236,22 +222,24 @@ router.post(
   "/public/review/:businessSlug/:campaignSlug/track-redirect",
   googleRedirectRateLimit,
   async (req, res) => {
-    const parsed = TrackGoogleRedirectBody.safeParse(req.body);
     try {
       await trackGoogleRedirect(
         slugParam(req, "businessSlug"),
         slugParam(req, "campaignSlug"),
-        parsed.success ? parsed.data.trackingToken : null,
         requestMeta(req),
       );
+      res.status(204).end();
     } catch (err) {
-      // Tracking is deliberately opaque and best-effort. Do not distinguish
-      // missing, expired, replayed, mismatched, or persistence-failure cases.
-      if (!(err instanceof PublicCampaignNotFoundError)) {
-        logger.warn({ err }, "Public Google click-through tracking failed");
+      if (err instanceof PublicCampaignNotFoundError) {
+        res.status(404).json({
+          success: false,
+          code: "NOT_FOUND",
+          message: err.message,
+        });
+        return;
       }
+      throw err;
     }
-    res.status(204).end();
   },
 );
 

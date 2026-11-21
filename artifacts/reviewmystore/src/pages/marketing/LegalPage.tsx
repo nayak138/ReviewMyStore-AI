@@ -18,7 +18,6 @@ export function LegalPage({
   metaTitle,
   metaDescription,
   path,
-  showLegalDisclaimer = false,
 }: {
   badge: string;
   title: string;
@@ -28,7 +27,6 @@ export function LegalPage({
   metaTitle: string;
   metaDescription: string;
   path: string;
-  showLegalDisclaimer?: boolean;
 }) {
   usePageMeta(metaTitle, metaDescription, path);
 
@@ -52,15 +50,6 @@ export function LegalPage({
       <section className="pb-24 bg-background">
         <div className="container mx-auto px-4 lg:px-8">
           <article className="max-w-3xl mx-auto space-y-10">
-            {showLegalDisclaimer && (
-              <aside
-                className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-                role="note"
-              >
-                This document is provided for general information and does not constitute legal
-                advice. Consult a qualified lawyer for advice about your specific circumstances.
-              </aside>
-            )}
             {sections.map((section, i) => (
               <section key={i}>
                 <h2 className="text-xl md:text-2xl font-semibold text-foreground mb-3">

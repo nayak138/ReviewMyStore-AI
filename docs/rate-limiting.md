@@ -47,20 +47,9 @@ platform users without an organization are isolated by local user ID.
 | Public demo/contact submissions | 5 requests / 10 minutes |
 | Authenticated account data export | 3 requests / hour |
 | Authenticated account deactivation requests | 3 requests / day |
-| QR order creation | 10 requests / hour / IP; 1,000 / hour aggregate |
-| Private order status | 40 requests / minute / IP |
-| QR payment verification and reconciliation | 10 requests / minute / IP |
-| Paid lifetime AI generation safety budget | 10,000 requests / UTC day aggregate |
 
 Each category has an independent fixed-window counter. In particular, Google
 redirect tracking and customer-action tracking do not share a budget.
-
-Paid QR entitlements bypass the business's monthly commercial AI allowance and
-the legacy organization quota, but retain per-IP/session safeguards. Their
-aggregate daily budget is an anti-abuse circuit breaker, not a per-buyer
-subscription allowance. Outputs are capped at 800 tokens. The pending generation
-record remembers whether organization quota was debited so compensation never
-adds quota for an entitled request that did not consume it.
 
 ## Outages and client responses
 

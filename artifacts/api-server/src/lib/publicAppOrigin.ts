@@ -48,42 +48,6 @@ export function getConfiguredPublicAppOrigin(): string | undefined {
 }
 
 /**
- * Product orders need links for the environment that owns the order data.
- * Test/dev orders use the Replit development host, while published orders use
- * the validated canonical domain. Never fall back to the live domain in dev:
- * test-created businesses do not exist in the production database.
- */
-export function getProductOrderOrigin(
-  env: NodeJS.ProcessEnv = process.env,
-): string | undefined {
-  if (env.NODE_ENV === "production") {
-    return parsePublicAppOrigin(env[PUBLIC_APP_ORIGIN_ENV]);
-  }
-
-  const domain = env.REPLIT_DEV_DOMAIN?.trim();
-  if (!domain) return undefined;
-
-  try {
-    const parsed = new URL(`https://${domain}`);
-    if (
-      parsed.protocol !== "https:" ||
-      parsed.username ||
-      parsed.password ||
-      parsed.pathname !== "/" ||
-      parsed.search ||
-      parsed.hash ||
-      parsed.port ||
-      parsed.hostname !== domain.toLowerCase()
-    ) {
-      return undefined;
-    }
-    return parsed.origin;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Validate the public-origin setting at startup. Local development may omit
  * it, but production must provide a valid canonical HTTPS origin.
  */

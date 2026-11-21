@@ -27,8 +27,8 @@ import { Button } from "@/components/ui/button";
 const metricCards = [
   { key: "locations", label: "Locations", icon: Store, color: "text-primary", background: "bg-primary/10" },
   { key: "campaigns", label: "Active campaigns", icon: Megaphone, color: "text-amber-600 dark:text-amber-400", background: "bg-amber-500/10" },
-  { key: "scans", label: "Estimated QR scans", icon: QrCode, color: "text-blue-600 dark:text-blue-400", background: "bg-blue-500/10" },
-  { key: "redirects", label: "Google click-throughs", icon: ExternalLink, color: "text-emerald-600 dark:text-emerald-400", background: "bg-emerald-500/10" },
+  { key: "scans", label: "QR scans", icon: QrCode, color: "text-blue-600 dark:text-blue-400", background: "bg-blue-500/10" },
+  { key: "redirects", label: "Google actions", icon: ExternalLink, color: "text-emerald-600 dark:text-emerald-400", background: "bg-emerald-500/10" },
 ] as const;
 
 export default function Analytics() {
@@ -96,7 +96,7 @@ export default function Analytics() {
             </div>
             <h2 className="text-3xl font-bold tracking-tight text-foreground">Your reputation at a glance</h2>
             <p className="mt-2 max-w-2xl text-muted-foreground">
-              A combined view of every location, campaign and customer action across the agency. QR scans are estimates; a Google click-through does not prove a Google visit or published review.
+              A combined view of every location, campaign and customer action across the agency.
             </p>
           </div>
           <Badge variant="secondary" className="w-fit gap-1.5 px-3 py-1.5 text-xs">
@@ -116,7 +116,7 @@ export default function Analytics() {
                     <p className="mt-1 text-xs text-muted-foreground">{summary?.activeBusinesses ?? 0} active now</p>
                   )}
                   {metric.key === "scans" && (
-                    <p className="mt-1 text-xs text-muted-foreground">{summary?.scansToday ?? 0} estimated today</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{summary?.scansToday ?? 0} today</p>
                   )}
                 </div>
                 <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${metric.background} ${metric.color}`}>
@@ -131,7 +131,7 @@ export default function Analytics() {
           <Card className="border-border shadow-sm">
             <CardHeader>
               <CardTitle>Campaign performance</CardTitle>
-              <CardDescription>Top campaigns across all agency locations, ranked by estimated QR scans.</CardDescription>
+              <CardDescription>Top campaigns across all agency locations, ranked by QR scans.</CardDescription>
             </CardHeader>
             <CardContent>
               {isLoading ? (
@@ -154,7 +154,7 @@ export default function Analytics() {
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-bold">{campaign.scans}</p>
-                        <p className="text-[10px] text-muted-foreground">Estimated QR scans</p>
+                        <p className="text-[10px] text-muted-foreground">QR scans</p>
                       </div>
                     </div>
                   ))}
@@ -168,13 +168,13 @@ export default function Analytics() {
           <Card className="border-border shadow-sm">
             <CardHeader>
               <CardTitle>Agency conversion</CardTitle>
-              <CardDescription>Estimated QR scans compared with Google click-throughs.</CardDescription>
+              <CardDescription>How customer scans turn into Google actions.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="rounded-2xl bg-primary/5 p-5">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground">Estimated scan-to-click-through rate</p>
+                    <p className="text-sm font-medium text-muted-foreground">Scan to Google action rate</p>
                     <p className="mt-2 text-4xl font-bold tracking-tight text-primary">{scanToGoogleRate}%</p>
                   </div>
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -186,12 +186,12 @@ export default function Analytics() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <PerformanceStat icon={MousePointerClick} label="Google click-throughs" value={summary?.googleRedirects ?? 0} />
+                <PerformanceStat icon={MousePointerClick} label="Google actions" value={summary?.googleRedirects ?? 0} />
                 <PerformanceStat icon={Sparkles} label="AI drafts" value={summary?.reviewsGenerated ?? 0} />
               </div>
               <div className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-muted-foreground">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <span>Metrics combine all active locations. A click-through is not proof of a Google visit or published review.</span>
+                <span>Metrics combine all active locations in this agency.</span>
               </div>
             </CardContent>
           </Card>

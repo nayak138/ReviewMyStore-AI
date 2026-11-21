@@ -6,7 +6,7 @@ import './index.css';
 
 const root = document.getElementById('root')!;
 
-if (root.hasChildNodes() && root.dataset.ssrMetaOnly !== "true") {
+if (root.hasChildNodes()) {
   hydrateRoot(root, <App />);
 } else {
   createRoot(root).render(<App />);

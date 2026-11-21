@@ -13,10 +13,6 @@ import {
   COMPLETED_RESERVATION_CLEANUP_BATCH_SIZE,
   recoverStalePendingGenerationReservations,
 } from "./services/publicReviewService";
-import {
-  cleanupAbandonedProductOrderPersonalData,
-  ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE,
-} from "./services/productOrderService";
 import { processBusinessSubscriptionRenewalReminders } from "./services/businessSubscriptionReminderService";
 
 const rawPort = process.env["PORT"];
@@ -147,36 +143,6 @@ const reservationCleanupTimer = setInterval(
   RESERVATION_CLEANUP_INTERVAL_MS,
 );
 reservationCleanupTimer.unref();
-
-const ABANDONED_PRODUCT_ORDER_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
-
-async function runAbandonedProductOrderPersonalDataCleanup(): Promise<void> {
-  try {
-    const result = await cleanupAbandonedProductOrderPersonalData();
-    if (result.scrubbed > 0 || result.errors > 0) {
-      logger.info(
-        {
-          ...result,
-          batchSize: ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE,
-          operation: "abandoned_product_order_personal_data_retention_cleanup",
-        },
-        "Processed abandoned QR checkout retention batch",
-      );
-    }
-  } catch (err) {
-    logger.error(
-      { err, operation: "abandoned_product_order_personal_data_retention_cleanup" },
-      "Failed to process abandoned QR checkout retention batch",
-    );
-  }
-}
-
-void runAbandonedProductOrderPersonalDataCleanup();
-const abandonedProductOrderCleanupTimer = setInterval(
-  runAbandonedProductOrderPersonalDataCleanup,
-  ABANDONED_PRODUCT_ORDER_CLEANUP_INTERVAL_MS,
-);
-abandonedProductOrderCleanupTimer.unref();
 
 const PENDING_RESERVATION_RECOVERY_INTERVAL_MS = 5 * 60 * 1000;
 const BUSINESS_SUBSCRIPTION_REMINDER_INTERVAL_MS = 6 * 60 * 60 * 1000;

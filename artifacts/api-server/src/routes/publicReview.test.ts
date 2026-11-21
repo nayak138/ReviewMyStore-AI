@@ -1,20 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
-import { and, count, eq } from "drizzle-orm";
 import express, { type NextFunction, type Request, type Response } from "express";
 import type { Server } from "node:http";
-import {
-  businessesTable,
-  campaignsTable,
-  db,
-  googleRedirectTrackingTokensTable,
-  organizationsTable,
-  pool,
-  redirectLinksTable,
-  scanEventsTable,
-} from "@workspace/db";
-import { issueGoogleRedirectTrackingToken } from "../services/scanEventService";
 
 /**
  * Endpoint-level tests for the public review routes:
@@ -57,7 +44,6 @@ before(async () => {
 
 after(() => {
   server?.close();
-  return pool.end();
 });
 
 // ---------------------------------------------------------------------------
@@ -81,21 +67,14 @@ function postGenerate(xff: string) {
   });
 }
 
-function postTrackRedirect(
-  xff: string,
-  businessSlug = "some-biz",
-  campaignSlug = "some-campaign",
-  trackingToken?: string,
-) {
-  return fetch(`${base}/public/review/${businessSlug}/${campaignSlug}/track-redirect`, {
+function postTrackRedirect(xff: string) {
+  return fetch(`${base}/public/review/some-biz/some-campaign/track-redirect`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "X-Forwarded-For": xff,
     },
-    body: JSON.stringify(
-      trackingToken === undefined ? {} : { trackingToken },
-    ),
+    body: JSON.stringify({}),
   });
 }
 
@@ -355,197 +334,5 @@ test("rate-limited review-page IP is unblocked after the window expires", async 
   } finally {
     // Always restore the real Date.now even if an assertion throws.
     Date.now = realDateNow;
-  }
-});
-
-test("Google click-through tokens are one-use, campaign-scoped, expiring, and opaque on rejection", async (t) => {
-  const runId = randomUUID().replaceAll("-", "").slice(0, 12);
-  let organizationId: string | undefined;
-
-  try {
-    const [organization] = await db
-      .insert(organizationsTable)
-      .values({
-        name: `Tracking Test ${runId}`,
-        slug: `tracking-test-${runId}`,
-        status: "ACTIVE",
-      })
-      .returning();
-    organizationId = organization.id;
-    const businessSlug = `tracking-business-${runId}`;
-    const [business] = await db
-      .insert(businessesTable)
-      .values({
-        organizationId,
-        name: "Tracking Test Business",
-        category: "Retail",
-        slug: businessSlug,
-        status: "ACTIVE",
-      })
-      .returning();
-    const [campaign] = await db
-      .insert(campaignsTable)
-      .values({
-        businessId: business.id,
-        name: "Tracking Campaign",
-        slug: "tracking-campaign",
-        status: "ACTIVE",
-      })
-      .returning();
-    const [otherCampaign] = await db
-      .insert(campaignsTable)
-      .values({
-        businessId: business.id,
-        name: "Other Tracking Campaign",
-        slug: "other-campaign",
-        status: "ACTIVE",
-      })
-      .returning();
-    const [redirectLink] = await db
-      .insert(redirectLinksTable)
-      .values({
-        code: `track${runId}`,
-        sourceType: "QR",
-        campaignId: campaign.id,
-      })
-      .returning();
-
-    const validToken = await issueGoogleRedirectTrackingToken({
-      redirectLinkId: redirectLink.id,
-      campaignId: campaign.id,
-    });
-    const expiredToken = await issueGoogleRedirectTrackingToken({
-      redirectLinkId: redirectLink.id,
-      campaignId: campaign.id,
-    });
-    const mismatchedToken = await issueGoogleRedirectTrackingToken({
-      redirectLinkId: redirectLink.id,
-      campaignId: campaign.id,
-    });
-    const expiredHash = createHash("sha256")
-      .update(expiredToken)
-      .digest("hex");
-    await db
-      .update(googleRedirectTrackingTokensTable)
-      .set({ expiresAt: new Date(Date.now() - 1_000) })
-      .where(eq(googleRedirectTrackingTokensTable.tokenHash, expiredHash));
-
-    const [before] = await db
-      .select({ value: count() })
-      .from(scanEventsTable)
-      .where(
-        and(
-          eq(scanEventsTable.campaignId, campaign.id),
-          eq(scanEventsTable.eventType, "GOOGLE_REDIRECT"),
-        ),
-      );
-    const ip = `198.51.100.${Math.floor(Math.random() * 200) + 20}`;
-    const rejectedResponses = await Promise.all([
-      postTrackRedirect(ip, businessSlug, campaign.slug),
-      postTrackRedirect(ip, businessSlug, campaign.slug, "not-a-token"),
-      postTrackRedirect(ip, businessSlug, otherCampaign.slug, mismatchedToken),
-      postTrackRedirect(ip, businessSlug, campaign.slug, expiredToken),
-    ]);
-    for (const response of rejectedResponses) {
-      assert.equal(response.status, 204);
-      assert.equal(await response.text(), "");
-    }
-
-    // The next QR token issuance safely prunes the expired row in a bounded
-    // batch without retaining the bearer token itself.
-    await issueGoogleRedirectTrackingToken({
-      redirectLinkId: redirectLink.id,
-      campaignId: campaign.id,
-    });
-    const expiredTokenRow = await db
-      .select({ tokenHash: googleRedirectTrackingTokensTable.tokenHash })
-      .from(googleRedirectTrackingTokensTable)
-      .where(eq(googleRedirectTrackingTokensTable.tokenHash, expiredHash));
-    assert.equal(expiredTokenRow.length, 0);
-
-    const accepted = await postTrackRedirect(
-      ip,
-      businessSlug,
-      campaign.slug,
-      validToken,
-    );
-    assert.equal(accepted.status, 204);
-    assert.equal(await accepted.text(), "");
-    const replay = await postTrackRedirect(
-      ip,
-      businessSlug,
-      campaign.slug,
-      validToken,
-    );
-    assert.equal(replay.status, 204);
-    assert.equal(await replay.text(), "");
-
-    const [afterEvents] = await db
-      .select({ value: count() })
-      .from(scanEventsTable)
-      .where(
-        and(
-          eq(scanEventsTable.campaignId, campaign.id),
-          eq(scanEventsTable.eventType, "GOOGLE_REDIRECT"),
-        ),
-      );
-    assert.equal(afterEvents.value, before.value + 1);
-
-    const [mismatchedSession] = await db
-      .select()
-      .from(googleRedirectTrackingTokensTable)
-      .where(
-        eq(
-          googleRedirectTrackingTokensTable.tokenHash,
-          createHash("sha256").update(mismatchedToken).digest("hex"),
-        ),
-      )
-      .limit(1);
-    assert.equal(mismatchedSession.consumedAt, null);
-
-    const concurrentToken = await issueGoogleRedirectTrackingToken({
-      redirectLinkId: redirectLink.id,
-      campaignId: campaign.id,
-    });
-    const concurrentResponses = await Promise.all([
-      postTrackRedirect(ip, businessSlug, campaign.slug, concurrentToken),
-      postTrackRedirect(ip, businessSlug, campaign.slug, concurrentToken),
-    ]);
-    for (const response of concurrentResponses) {
-      assert.equal(response.status, 204);
-      assert.equal(await response.text(), "");
-    }
-    const [afterConcurrent] = await db
-      .select({ value: count() })
-      .from(scanEventsTable)
-      .where(
-        and(
-          eq(scanEventsTable.campaignId, campaign.id),
-          eq(scanEventsTable.eventType, "GOOGLE_REDIRECT"),
-        ),
-      );
-    assert.equal(afterConcurrent.value, before.value + 2);
-
-    const persistenceFailureToken = await issueGoogleRedirectTrackingToken({
-      redirectLinkId: redirectLink.id,
-      campaignId: campaign.id,
-    });
-    t.mock.method(db, "transaction", async () => {
-      throw new Error("injected click-through persistence failure");
-    });
-    const persistenceFailure = await postTrackRedirect(
-      ip,
-      businessSlug,
-      campaign.slug,
-      persistenceFailureToken,
-    );
-    assert.equal(persistenceFailure.status, 204);
-    assert.equal(await persistenceFailure.text(), "");
-  } finally {
-    if (organizationId) {
-      await db
-        .delete(organizationsTable)
-        .where(eq(organizationsTable.id, organizationId));
-    }
   }
 });

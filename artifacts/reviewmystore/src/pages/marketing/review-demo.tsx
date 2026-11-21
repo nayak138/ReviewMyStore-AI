@@ -263,7 +263,7 @@ export function InteractiveReviewDemo({ active = true, onStatusChange }: { activ
               )}
               <div className="absolute inset-0 rounded-xl bg-gradient-to-t from-[#050713]/90 via-[#050713]/25 to-[#050713]/10" />
               <div className="absolute right-3 top-3 z-10 sm:right-4 sm:top-4">
-                <LanguageSelector value={language} onChange={setLanguage} strings={strings} />
+                <LanguageSelector value={language} onChange={setLanguage} />
               </div>
               <div className="absolute inset-x-4 bottom-4 text-white sm:inset-x-5 sm:bottom-5">
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#d4dcff]">Fictional demo business</p>
@@ -276,17 +276,17 @@ export function InteractiveReviewDemo({ active = true, onStatusChange }: { activ
             <div className="vr-demo-contact">
               <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
                 <Button asChild size="sm" className="min-h-[44px] w-full rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white shadow-md shadow-indigo-200 transition-all duration-150 hover:bg-indigo-700 active:scale-95 sm:px-5 sm:text-sm">
-                  <a href="tel:+6566888888"><Phone className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />{strings.call}</a>
+                  <a href="tel:+6566888888"><Phone className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Call</a>
                 </Button>
                 <Button variant="outline" size="sm" className="min-h-[44px] w-full rounded-xl border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition-all duration-150 hover:bg-indigo-100 active:scale-95 sm:px-4 sm:text-sm" onClick={() => downloadVCard({ name: "Marina Bay Sands Singapore", phone: "+65 6688 8888", address: "10 Bayfront Avenue, Singapore 018956", website: "https://www.marinabaysands.com/" })}>
-                  <IdCard className="me-1.5 h-4 w-4 text-[#5b83ff]" aria-hidden="true" />{strings.saveContact}
+                  <IdCard className="mr-1.5 h-4 w-4 text-[#5b83ff]" aria-hidden="true" />Save Contact
                 </Button>
               </div>
               <div className="vr-demo-shortcuts">
-                <Button asChild variant="outline" size="sm" aria-label={strings.directions} title={strings.directions} className="min-h-[44px] min-w-[44px] rounded-xl border-emerald-200 bg-emerald-50 p-0 text-emerald-700 transition-all duration-150 hover:bg-emerald-100 active:scale-95">
+                <Button asChild variant="outline" size="sm" aria-label="Directions" title="Directions" className="min-h-[44px] min-w-[44px] rounded-xl border-emerald-200 bg-emerald-50 p-0 text-emerald-700 transition-all duration-150 hover:bg-emerald-100 active:scale-95">
                   <a href="https://www.google.com/maps/dir/?api=1&destination=Marina%20Bay%20Sands%20Singapore" target="_blank" rel="noopener noreferrer"><MapPin className="h-5 w-5 text-[#19b892]" aria-hidden="true" /></a>
                 </Button>
-                <Button variant="outline" size="sm" aria-label={shared ? strings.linkCopied : strings.share} title={shared ? strings.linkCopied : strings.share} className="min-h-[44px] min-w-[44px] rounded-xl border-indigo-200 bg-indigo-50 p-0 text-indigo-600 transition-all duration-150 hover:bg-indigo-100 active:scale-95" onClick={() => void shareDemo()}>
+                <Button variant="outline" size="sm" aria-label={shared ? "Link copied" : "Share"} title={shared ? "Link copied" : "Share"} className="min-h-[44px] min-w-[44px] rounded-xl border-indigo-200 bg-indigo-50 p-0 text-indigo-600 transition-all duration-150 hover:bg-indigo-100 active:scale-95" onClick={() => void shareDemo()}>
                   {shared ? <Check className="h-5 w-5 text-[#19d7a5]" aria-hidden="true" /> : <Share2 className="h-5 w-5 text-[#9f7aea]" aria-hidden="true" />}
                 </Button>
                 <a href="https://www.marinabaysands.com/" target="_blank" rel="noopener noreferrer" aria-label="Website" title="Website" className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600 transition-all duration-150 hover:bg-indigo-100 active:scale-95"><Globe className="h-5 w-5" aria-hidden="true" /></a>

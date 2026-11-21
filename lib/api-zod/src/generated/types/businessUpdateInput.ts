@@ -33,7 +33,7 @@ export interface BusinessUpdateInput {
   phone?: string | null;
   /**
      * @nullable
-     * @pattern ^[Hh][Tt][Tt][Pp][Ss]?://\S+$
+     * @pattern ^[Hh][Tt][Tt][Pp][Ss]://\S+$
      */
   website?: string | null;
   /**

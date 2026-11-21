@@ -1,7 +1,6 @@
 # Memory Index
 
 - [Sprint-gated build process](sprint-gated-builds.md) — this project requires explicit user approval between sprints; never start next-sprint scope without sign-off.
-- [Project task activation](project-task-activation.md) — chat approval may leave a proposed task inactive; check its state before relying on completion tracking.
 - [Clerk JIT provisioning + SUPER_ADMIN](clerk-jit-provisioning.md) — local User/Organization rows are created on first authenticated request; SUPER_ADMIN has no organization.
 - [Orval generated schema naming](orval-schema-naming.md) — runtime zod schemas are named after the operationId, not the OpenAPI component ref name.
 - [Object storage upload flow (web)](object-storage-upload-flow.md) — two-step presigned URL pattern via `useUpload`/`FileUpload`; store only the returned objectPath.
@@ -13,11 +12,7 @@
 - [esbuild bundling breaks pdfkit/fontkit](esbuild-cjs-helper-externals.md) — deps that runtime-require @swc/helpers (pdfkit) must be in build.mjs externals or the server crashes on start.
 - [VitePress with the workspace esbuild override](vitepress-esbuild-target.md) — when VitePress hits the esbuild destructuring-transform failure, target esnext for the static docs bundle.
 - [Replit proxy overwrites X-Forwarded-For](replit-proxy-xff.md) — use `trust proxy` + `req.ip` for per-IP controls; XFF is proxy-authenticated and unspoofable here.
-- [Public checkout order limits](public-checkout-order-limits.md) — allow repeat product orders from the same IP; retain the aggregate abuse ceiling.
 - [Marketing SEO prerender](marketing-seo-prerender.md) — per-route meta must be baked into HTML (vite prerender plugin); client-only meta hooks fail completion review.
-- [Short-link preview analytics](short-link-preview-analytics.md) — crawler previews must not count as customer scans; business-specific HTML preserves the browser scan flow.
-- [Marketing route code splitting](marketing-route-code-splitting.md) — prerender the same app/router tree with streaming so lazy route Suspense boundaries hydrate without mismatch.
-- [Marketing tracking policy](marketing-consent-policy.md) — the custom consent UI is removed by owner approval; GTM remains the sole Meta integration.
 - [Tailwind v4: transform-none doesn't reset translate](tailwind-v4-translate-vs-transform-none.md) — `translate-x-*` uses the standalone `translate` property; cancel with `md:translate-x-0`, never `md:transform-none`.
 - [bundle.social (BNDLE) review provider API](zernio-bndle-api-key.md) — provider is bundle.social (NOT Zernio); x-api-key auth, team-per-org, async review imports; 401/403 = our key, not the user's Google connection.
 - [OAuth callback public host](oauth-callback-hosts.md) — provider callbacks and public asset URLs must use the browser-facing forwarded origin, not workspace domain environment variables.
@@ -28,7 +23,6 @@
 - [Clerk dev-mode Google consent screen branding](clerk-google-consent-branding.md) — Development's shared Google OAuth app can't be renamed/rebranded in code; only Production's custom-credentials option (Auth pane) fixes the app name shown by Google.
 - [Object upload visibility boundary](object-upload-visibility.md) — generic uploads default private after server finalization; branding is public only through an ACL-gated proxy.
 - [AI generation reservation accounting](ai-generation-reservations.md) — quota/session increments are per-request pending reservations and must be finalized or compensated atomically.
-- [Unauthenticated AI cost boundaries](unauthenticated-ai-cost-boundaries.md) — per-IP limits alone do not bound provider spend; public AI routes need shared aggregate budgets and strict input/output caps.
 - [Video artifact promotion](video-artifact-lifecycle.md) — preserve the registered video package's canonical recording hook and manifest when transferring a composition.
 - [Generated API hook test mocks](generated-api-hook-test-mocks.md) — page-level Vitest mocks must include every generated hook the component calls.
 - [Business branding removal](business-branding-removal.md) — branding is gone from runtime contracts and usage; legacy nullable columns remain to avoid destructive data loss.
@@ -41,8 +35,6 @@
 - [Clerk dashboard hydration](clerk-dashboard-hydration.md) — gate protected queries on Clerk `isLoaded` and show a loader; sign-in can redirect before the session-backed API is ready.
 - [Clerk component appearance overrides](clerk-component-appearance-overrides.md) — merge shared appearance and avoid blanket non-submit rules that flatten recovery button variants.
 - [Clerk transactional email verification](clerk-transactional-email-verification.md) — `emails.create` uses Clerk's experimental `/email` endpoint; development may return 404, so verify delivery in production.
-- [Product-order campaign email](product-order-campaign-email.md) — Resend attaches the standard buyer-specific PDF for ₹999; custom design is exclusive to the ₹1,799 standee.
-- [Payment key isolation](payment-key-isolation.md) — development checkout must use isolated test credentials and ignore shared live credentials.
 - [Clerk onboarding invitations](clerk-onboarding-invitations.md) — use Clerk’s supported instance invitation API for agency and teammate onboarding; the transactional email API returns 404 in production.
 - [Drizzle push and legacy schema drift](drizzle-push-legacy-drift.md) — full pushes are blocked by legacy constraint drift; do not assume `--force` makes reconciliation non-interactive.
 - [Browser regression checks](browser-regression-checks.md) — the authenticated browser tester may be unavailable in Free mode; keep deterministic UI-state coverage in the artifact tests.
@@ -54,19 +46,7 @@
 - [Replit feedback widget](replit-feedback-widget.md) — the published-app feedback panel and badge are platform-injected, not application source.
 - [Clerk branding replacement](clerk-branding-replacement.md) — replace the logo directly; the Remove flow can report missing organization permission even when dashboard access is authorized.
 - [Notion public-page publishing](notion-public-page-publishing.md) — the API can create/edit pages but cannot toggle Notion’s “Publish to web” setting.
-- [Landing marketing claims](landing-marketing-claims.md) — use Request a Call, not free-trial CTAs; demonstration businesses are not endorsement evidence.
-- [Legal page naming](legal-page-naming.md) — legal entity is ODICHAT AI LAB PVT LTD; SaaS brand is 5-STAR.AI, with no ReviewMyStore name.
-- [Pricing rollout boundary](pricing-rollout-boundary.md) — general pricing stays sales-led; separately requested one-time QR products do not authorize unrelated subscription billing.
-- [Direct-sale ownership](direct-business-ownership.md) — keep platform-managed buyers outside agency access; scoped staff grants are not global admin roles or proof of payment.
+- [Landing marketing claims](landing-marketing-claims.md) — “No Sign Up” means no account to request the guided trial; demonstration businesses are not endorsement evidence.
 - [Dialog focus after animation](dialog-focus-after-animation.md) — browser checks should wait for a Radix dialog’s close autofocus transition before asserting restored focus.
 - [Workspace Chromium for browser checks](playwright-system-chromium.md) — use system Chromium and wait for Clerk to hydrate before screenshot-based auth checks.
-- [Vitest resource contention](vitest-resource-contention.md) — rerun timeout-sensitive UI tests alone before changing code when workspace builds are running concurrently.
 - [Post-merge setup runtime](post-merge-setup-runtime.md) — dependency sync and schema checks take about two minutes; retain a 300-second timeout unless the pipeline is shortened and remeasured.
-- [Temporary Python tooling](temporary-python-tooling.md) — one-off Python installs can initialize a root uv project and add native dependencies to `.replit`.
-- [Private feedback inbox-only](private-feedback-inbox-only.md) — private customer feedback belongs in the inbox; do not email owners for each submission or add resend alerts.
-- [Test database event enum alignment](scan-event-test-enum.md) — when dev tests reject a valid scan event, sync the test database enum with the app schema before changing runtime analytics.
-- [Docs security overrides](docs-security-overrides.md) — prefer patched, parent-scoped Vite over prerelease VitePress; verify the docs production build.
-- [Vite lazy-route dependency optimization](vite-lazy-route-optimizer.md) — seed critical lazy routes in `optimizeDeps.entries` when dependency optimization causes stale chunks and preview 504s.
-- [QR template personalization](qr-template-personalization.md) — only the name and QR may change; keep both inside the supplied Canva template frame.
-- [Gradient button edge patches](gradient-button-borders.md) — opposite-color slivers at pill edges come from background tiling beneath borders, not shadows or overlays.
-- [Customer review design](customer-review-design.md) — navy background, Google-inspired accents, multicolour card frame, and white AI button are the requested visual direction.

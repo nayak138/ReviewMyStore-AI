@@ -9,7 +9,6 @@ import {
   businessesTable,
   campaignsTable,
   db,
-  keywordsTable,
   organizationsTable,
   pool,
   reviewGenerationReservationsTable,
@@ -121,43 +120,6 @@ before(async () => {
     .returning();
   activeCampaignId = activeCampaign.id;
   secondCampaignId = secondCampaign.id;
-});
-
-test("every public review page includes generic keywords without replacing campaign keywords", async () => {
-  const genericPage = await getPublicReviewPage(
-    `security-test-store-${runId}`,
-    `active-${runId}`,
-  );
-  assert.deepEqual(
-    genericPage.keywords.map((keyword) => keyword.label),
-    ["Good quality", "Good value", "Friendly service", "Would recommend"],
-  );
-  assert.deepEqual(
-    genericPage.keywords.map((keyword) => keyword.category),
-    ["PRODUCT_SERVICE", "PRODUCT_SERVICE", "EXPERIENCE", "EXPERIENCE"],
-  );
-  assert.ok(genericPage.keywords.every((keyword) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(keyword.id)));
-
-  await db.insert(keywordsTable).values([
-    {
-      campaignId: activeCampaignId,
-      label: "My store's signature item",
-      category: "PRODUCT_SERVICE",
-    },
-    {
-      campaignId: activeCampaignId,
-      label: "good QUALITY",
-      category: "PRODUCT_SERVICE",
-    },
-  ]);
-  const customizedPage = await getPublicReviewPage(
-    `security-test-store-${runId}`,
-    `active-${runId}`,
-  );
-  assert.deepEqual(
-    customizedPage.keywords.map((keyword) => keyword.label),
-    ["My store's signature item", "good QUALITY", "Good value", "Friendly service", "Would recommend"],
-  );
 });
 
 beforeEach(async () => {

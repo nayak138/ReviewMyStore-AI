@@ -8,11 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Marketing from "./Marketing";
 
-vi.mock("@/components/brand-logo", () => ({
-  BRAND_LOGO_DARK: "/brand/light-logo.png",
-  BRAND_LOGO_LIGHT: "/brand/dark-logo.png",
-  BrandLogo: () => <span>5-Star.AI</span>,
-}));
+vi.mock("@/components/brand-logo", () => ({ BrandLogo: () => <span>5-Star.AI</span> }));
 vi.mock("@/lib/vcard", () => ({ downloadVCard: vi.fn() }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) => <a href={href} {...props}>{children}</a>,

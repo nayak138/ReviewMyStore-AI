@@ -11,7 +11,7 @@ type LeadSheetRow = {
   leadType: "AGENCY" | "SINGLE_SHOP";
   company?: string | null;
   phone?: string | null;
-  email: string;
+  email?: string | null;
 };
 
 function displayLeadType(leadType: LeadSheetRow["leadType"]) {
@@ -42,7 +42,7 @@ export async function appendLeadToGoogleSheet(data: LeadSheetRow): Promise<void>
             displayLeadType(data.leadType),
             data.company ?? "",
             data.phone ?? "",
-            data.email,
+            data.email ?? "",
             "Website",
             "New Lead",
             "No",

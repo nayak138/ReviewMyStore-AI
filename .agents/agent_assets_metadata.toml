@@ -14,17 +14,3 @@ mtime_ms = 1790299250084
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9e15fb02-925e-43e4-af62-98068925c04f/44024bd5-a8e0-4059-bfdf-95356284024f"
 storage_version_token = "1790299301067917"
 content_type = "text/markdown"
-
-[[outputs]]
-id = "qVqT-ESKKjhaUUOmAo3DV"
-uri = "file://artifacts/reviewmystore/public/social/landing-hero-card-2026.png"
-type = "image"
-title = "5-Star.AI landing-page share card"
-description = "1200 × 630 Open Graph image showing the current landing-page hero section."
-logical_id = "971685e1-a2bd-447d-878f-fff6e251d414"
-content_hash = "sha256:ff3875bd8e177581fa8915b0ed3c43a8456471de51610a86d295d53eba7ef90c"
-size = 412878
-mtime_ms = 1791903440959
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/971685e1-a2bd-447d-878f-fff6e251d414/cb4349e8-4981-4b14-8a80-fd4dfac5bdcf"
-storage_version_token = "1791903561417772"
-content_type = "image/png"

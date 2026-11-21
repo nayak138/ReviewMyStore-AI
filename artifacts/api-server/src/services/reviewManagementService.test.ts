@@ -50,7 +50,6 @@ import {
   ReviewProviderError,
   deleteManagedReviewReply,
   bndleRequest,
-  createSocialMediaProviderTeam,
   disconnectReviewProvider,
   generateManagedReviewDraft,
   getReviewDashboard,
@@ -94,26 +93,6 @@ const recoveryTestNow = new Date(
   Date.UTC(2700, Number.parseInt(runId.slice(0, 3), 16), 15),
 );
 const createdOrgIds: string[] = [];
-
-test("social provider team names are short, stable, and business-specific", async () => {
-  const names: string[] = [];
-  providerFetch.handler = (_url, init) => {
-    const body = JSON.parse(String(init.body)) as { name: string };
-    names.push(body.name);
-    return { body: { id: `social-team-${names.length}` } };
-  };
-
-  const orgId = "organization-12345678-1234-1234-1234-123456789012";
-  const businessId = "business-87654321-4321-4321-4321-210987654321";
-  const teamId = await createSocialMediaProviderTeam(orgId, businessId);
-  await createSocialMediaProviderTeam(orgId, businessId);
-  await createSocialMediaProviderTeam(orgId, `${businessId}-other`);
-
-  assert.equal(teamId, "social-team-1");
-  assert.ok(names.every((name) => name.length <= 80));
-  assert.equal(names[0], names[1], "the same business should have a stable provider name");
-  assert.notEqual(names[0], names[2], "different businesses need distinct provider names");
-});
 
 test("review-import evidence distinguishes unique, ambiguous, and no-match history", () => {
   const attempt = {

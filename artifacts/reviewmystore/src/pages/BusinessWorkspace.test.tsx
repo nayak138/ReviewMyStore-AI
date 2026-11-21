@@ -197,8 +197,6 @@ vi.mock("@/components/business-search", () => ({
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
-  getGetManagedBusinessAccessQueryKey: () => ["managed-business-access"],
-  useGetManagedBusinessAccess: () => ({ data: undefined }),
   getGetDashboardSummaryQueryKey: () => ["dashboard-summary"],
   useGetDashboardSummary: () => ({
     data: { needsOnboarding: true },
@@ -397,14 +395,10 @@ describe("authenticated business workspace", () => {
     mocks.businesses[0].instagramUrl = unsafeInstagram;
     renderWithQueryClient(<Businesses />);
 
-    expect(
-      screen.queryByRole("heading", { name: "Review missing business links" }),
-    ).not.toBeInTheDocument();
-    const businessCard = screen.getByRole("link", {
-      name: "Open Northstar Coffee workspace",
-    });
-    await user.click(within(businessCard).getByRole("button"));
-    await user.click(await screen.findByRole("menuitem", { name: /Edit Details/i }));
+    expect(screen.getByText("Missing: Website, Instagram, Facebook")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Review links for Northstar Coffee" }),
+    );
 
     const dialog = screen.getByRole("dialog", { name: "Edit Business" });
     const websiteInput = within(dialog).getByRole("textbox", { name: "Website" });

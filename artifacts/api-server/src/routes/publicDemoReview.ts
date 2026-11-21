@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import {
-  GenerateDemoReviewBody,
+  GeneratePublicReviewBody,
   GeneratePublicReviewResponse,
 } from "@workspace/api-zod";
 import { AIGenerationError, generateReviewText } from "../services/aiService";
@@ -8,32 +8,19 @@ import { rateLimit } from "../middlewares/rateLimit";
 
 const router: IRouter = Router();
 
-const perIpRateLimit = rateLimit({
-  category: "public-demo-review:generate",
-  windowMs: 60 * 1000,
-  max: 10,
-});
-
-// The shared counter is a service-wide ceiling, so rotating source IPs cannot
-// turn the demo into unbounded provider spend.
-const globalRateLimit = rateLimit({
-  category: "public-demo-review:global",
-  windowMs: 60 * 60 * 1000,
-  max: 100,
-  identity: () => "all-demo-visitors",
-});
-
 /**
  * The landing-page demo uses the same AI review writer as a real campaign,
- * but deliberately skips organization quota and analytics. Its provider
- * usage is bounded by shared rate limits and a small completion-token cap.
+ * but deliberately skips organization quota, sessions, and analytics.
  */
 router.post(
   "/public/demo-review/generate",
-  perIpRateLimit,
-  globalRateLimit,
+  rateLimit({
+    category: "public-demo-review:generate",
+    windowMs: 60 * 1000,
+    max: 10,
+  }),
   async (req, res) => {
-    const parsed = GenerateDemoReviewBody.safeParse(req.body);
+    const parsed = GeneratePublicReviewBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
         success: false,
@@ -44,20 +31,17 @@ router.post(
     }
 
     try {
-      const result = await generateReviewText(
-        {
-          businessName: "Marina Bay Sands Singapore",
-          category: "5-star hotel",
-          keywords: parsed.data.keywords,
-          rating: parsed.data.rating,
-          tone: parsed.data.tone,
-          language: parsed.data.language,
-          mentionDetail: parsed.data.mentionDetail,
-          customerName: parsed.data.customerName,
-          occasion: parsed.data.occasion,
-        },
-        { maxTokens: 350 },
-      );
+      const result = await generateReviewText({
+        businessName: "Marina Bay Sands Singapore",
+        category: "5-star hotel",
+        keywords: parsed.data.keywords,
+        rating: parsed.data.rating,
+        tone: parsed.data.tone,
+        language: parsed.data.language,
+        mentionDetail: parsed.data.mentionDetail,
+        customerName: parsed.data.customerName,
+        occasion: parsed.data.occasion,
+      });
 
       res.json(
         GeneratePublicReviewResponse.parse({

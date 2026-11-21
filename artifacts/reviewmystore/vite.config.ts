@@ -16,20 +16,17 @@ import {
   type RouteMeta,
 } from "./src/pages/marketing/route-meta";
 import { resolveSiteUrl } from "./src/lib/site-url";
-import { productSchemas } from "./src/pages/product-offer/product-schema";
 
 /** All indexable marketing routes, including each blog post slug. */
 function marketingRoutes(): string[] {
   return [
     "/",
     "/about",
-    "/contactus",
     "/blog",
     ...blogPosts.map((p) => `/blog/${p.slug}`),
     "/resources",
     "/privacy",
     "/terms",
-    "/product-offer",
   ];
 }
 
@@ -88,10 +85,7 @@ function buildLlmsTxt(siteUrl: string): string {
     {
       heading: "Policies",
       routes: routes.filter(
-        (route) =>
-          route === "/privacy" ||
-          route === "/terms" ||
-          route === "/contactus",
+        (route) => route === "/privacy" || route === "/terms",
       ),
     },
   ];
@@ -99,7 +93,7 @@ function buildLlmsTxt(siteUrl: string): string {
   const lines = [
     "# 5-Star.AI",
     "",
-    "> 5-Star.AI helps customers share genuine experiences with QR codes and editable AI-assisted drafts, and helps businesses manage Google reviews and reply drafts. Request a call to discuss your business needs.",
+    "> 5-Star.AI helps customers share genuine experiences with QR codes and editable AI-assisted drafts, and helps businesses manage Google reviews and reply drafts. Guided trial requests require contact details but no account or credit card.",
     "",
     "Use the canonical pages below for product information, setup guidance, and educational content about Google reviews, local SEO, and reputation management.",
   ];
@@ -169,53 +163,6 @@ function buildBlogPostingJsonLd(post: BlogPost, siteUrl: string): string {
   return `    <script type="application/ld+json">\n${serializeJsonLd(schema)}\n    </script>\n`;
 }
 
-function buildSiteJsonLd(siteUrl: string): string {
-  const siteRoot = `${siteUrl}/`;
-  const organizationId = `${siteUrl}/#organization`;
-  const websiteId = `${siteUrl}/#website`;
-  const applicationId = `${siteUrl}/#webapplication`;
-  const schema = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "Organization",
-        "@id": organizationId,
-        name: "ODICHAT AI LAB PVT LTD",
-        legalName: "ODICHAT AI LAB PVT LTD",
-        url: siteRoot,
-        brand: {
-          "@type": "Brand",
-          name: "5-Star.AI",
-        },
-        logo: {
-          "@type": "ImageObject",
-          url: `${siteUrl}/brand/light-logo.png`,
-        },
-      },
-      {
-        "@type": "WebSite",
-        "@id": websiteId,
-        url: siteRoot,
-        name: "5-Star.AI",
-        publisher: { "@id": organizationId },
-      },
-      {
-        "@type": "WebApplication",
-        "@id": applicationId,
-        name: "5-Star.AI",
-        url: siteRoot,
-        applicationCategory: "BusinessApplication",
-        operatingSystem: "Web",
-        description:
-          "QR campaign links, customer-controlled AI-assisted Google review drafts, private feedback, and review reply drafts.",
-        publisher: { "@id": organizationId },
-        isPartOf: { "@id": websiteId },
-      },
-    ],
-  };
-  return `    <script type="application/ld+json" data-site-schema>\n${serializeJsonLd(schema)}\n    </script>\n`;
-}
-
 /**
  * Rewrites the HTML shell's title/description/OG/Twitter tags for a specific
  * marketing route and adds canonical + og:url, so crawlers and social bots
@@ -243,7 +190,6 @@ function injectRouteMeta(
   let out = html
     .replace(/\s*<link rel="canonical"[^>]*>/g, "")
     .replace(/\s*<meta property="og:url"[^>]*>/g, "")
-    .replace(/\s*<script type="application\/ld\+json" data-site-schema>[\s\S]*?<\/script>/g, "")
     .replace(/\s*<script type="application\/ld\+json" data-route-schema>[\s\S]*?<\/script>/g, "")
     .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
     .replace(
@@ -273,12 +219,7 @@ function injectRouteMeta(
   const articleJsonLd = blogPost
     ? buildBlogPostingJsonLd(blogPost, siteUrl).replace('type="application/ld+json"', 'type="application/ld+json" data-route-schema')
     : "";
-  const productsJsonLd = route === "/product-offer"
-    ? productSchemas(siteUrl).map((schema) =>
-      `    <script type="application/ld+json" data-route-schema>\n${serializeJsonLd(schema)}\n    </script>\n`,
-    ).join("")
-    : "";
-  const extra = `    <meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n${buildSiteJsonLd(siteUrl)}${articleJsonLd}${productsJsonLd}  </head>`;
+  const extra = `    <meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n${articleJsonLd}  </head>`;
   out = out.replace("</head>", extra);
   return out;
 }
@@ -300,52 +241,6 @@ function injectRouteBody(
   // while leaving the crawler-visible markup intact for the real route.
   const guard = `<script>(function(){var b=${JSON.stringify(base.replace(/\/$/, ""))};var p=location.pathname;if(b&&p.indexOf(b)===0){p=p.slice(b.length)||"/";}if(p.length>1){p=p.replace(/\\/+$/,"")||"/";}if(p!==${JSON.stringify(route)}){var r=document.getElementById("root");if(r){r.innerHTML="";}}})();</script>`;
   return html.replace(root, `<div id="root">${body}</div>${guard}`);
-}
-
-function injectReviewMeta(
-  html: string,
-  page: {
-    business: { name: string; category?: string | null; address?: string | null; headerImageUrl?: string | null };
-    campaign: { name: string };
-  },
-  route: string,
-  siteUrl: string,
-): string {
-  const { business, campaign } = page;
-  const title = `${business.name} — ${campaign.name} | 5-Star.AI`;
-  const description = [
-    `Share your experience at ${business.name}.`,
-    business.category ? `${business.category}.` : "",
-    business.address ? `Located at ${business.address}.` : "",
-  ].filter(Boolean).join(" ");
-  const canonicalRoute = route.replace(/\/+$/, "") || "/";
-  const url = `${siteUrl}${canonicalRoute}`;
-  let image = `${siteUrl}/social/social-card.png`;
-  if (business.headerImageUrl) {
-    try {
-      const candidate = new URL(business.headerImageUrl, `${siteUrl}/`);
-      if (candidate.protocol === "https:") image = candidate.href;
-    } catch {}
-  }
-  let out = html
-    .replace(/\s*<link rel="canonical"[^>]*>/gi, "")
-    .replace(/\s*<meta property="og:url"[^>]*>/gi, "")
-    .replace(/\s*<meta property="og:image:(?:width|height|type)"[^>]*>/gi, "")
-    .replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtml(title)}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*(")/i, `$1${escapeHtml(description)}$2`)
-    .replace(/(<meta property="og:title" content=")[^"]*(")/i, `$1${escapeHtml(title)}$2`)
-    .replace(/(<meta property="og:description" content=")[^"]*(")/i, `$1${escapeHtml(description)}$2`)
-    .replace(/(<meta property="og:image" content=")[^"]*(")/i, `$1${escapeHtml(image)}$2`)
-    .replace(/(<meta name="twitter:title" content=")[^"]*(")/i, `$1${escapeHtml(title)}$2`)
-    .replace(/(<meta name="twitter:description" content=")[^"]*(")/i, `$1${escapeHtml(description)}$2`)
-    .replace(/(<meta name="twitter:image" content=")[^"]*(")/i, `$1${escapeHtml(image)}$2`);
-  const body = `<main><h1>${escapeHtml(business.name)}</h1><h2>${escapeHtml(campaign.name)}</h2><p>${escapeHtml(description)}</p><p>Choose what stood out and share your review with ${escapeHtml(business.name)}.</p></main>`;
-  out = out.replace("</head>", `    <meta property="og:url" content="${escapeHtml(url)}" />\n    <link rel="canonical" href="${escapeHtml(url)}" />\n  </head>`);
-  return out.replace('<div id="root"></div>', `<div id="root" data-ssr-meta-only="true">${body}</div>`);
-}
-
-function reviewRoute(pathname: string) {
-  return pathname.match(/^\/review\/([^/]+)\/([^/]+)\/?$/);
 }
 
 async function renderMarketingBodies(): Promise<Record<string, string>> {
@@ -372,15 +267,14 @@ async function renderMarketingBodies(): Promise<Record<string, string>> {
     const module = (await server.ssrLoadModule(
       "/src/marketing-prerender.tsx",
     )) as {
-      renderMarketingRoute: (route: string) => Promise<string>;
+      renderMarketingRoute: (route: string) => string;
     };
-    const renderedRoutes = await Promise.all(
-      marketingRoutes().map(async (route) => [
+    return Object.fromEntries(
+      marketingRoutes().map((route) => [
         route,
-        await module.renderMarketingRoute(route),
-      ] as const),
+        module.renderMarketingRoute(route),
+      ]),
     );
-    return Object.fromEntries(renderedRoutes);
   } finally {
     await server.close();
   }
@@ -389,10 +283,6 @@ async function renderMarketingBodies(): Promise<Record<string, string>> {
 /** Serves SEO discovery files in dev and emits them into the build. */
 function seoFilesPlugin(siteUrl: string): Plugin {
   const files: Record<string, { content: () => string; type: string }> = {
-    "marketing-routes.json": {
-      content: () => JSON.stringify(marketingRoutes()),
-      type: "application/json",
-    },
     "sitemap.xml": {
       content: () => buildSitemap(siteUrl),
       type: "application/xml",
@@ -421,7 +311,7 @@ function seoFilesPlugin(siteUrl: string): Plugin {
     },
     transformIndexHtml: {
       order: "post",
-        async handler(html, ctx) {
+      handler(html, ctx) {
         // Dev-server per-request injection so raw HTTP requests (crawlers,
         // social bots) see route-specific metadata before any JS runs.
         const rawPath = (ctx.originalUrl ?? ctx.path ?? "/").split("?")[0];
@@ -429,27 +319,6 @@ function seoFilesPlugin(siteUrl: string): Plugin {
           rawPath.length > 1 && rawPath.endsWith("/")
             ? rawPath.slice(0, -1)
             : rawPath;
-        const reviewMatch = reviewRoute(route);
-        if (reviewMatch) {
-          try {
-            const apiResponse = await fetch(
-              `http://127.0.0.1:${process.env.API_SERVER_PORT || "8080"}/api/v1/public/review/${encodeURIComponent(reviewMatch[1])}/${encodeURIComponent(reviewMatch[2])}`,
-            );
-            if (!apiResponse.ok) {
-              if (apiResponse.status === 404) {
-                return `<!doctype html><html><head><meta name="robots" content="noindex, nofollow"><title>Review link not found | 5-Star.AI</title></head><body><h1>Review link not found</h1><p>This business or campaign is unavailable.</p></body></html>`;
-              }
-              return html;
-            }
-            const payload = await apiResponse.json();
-            return injectReviewMeta(html, payload?.data ?? payload, route, siteUrl);
-          } catch {
-            return html;
-          }
-        }
-        if (route.startsWith("/review/")) {
-          return `<!doctype html><html><head><meta name="robots" content="noindex, nofollow"><title>Review link not found | 5-Star.AI</title></head><body><h1>Review link not found</h1><p>This business or campaign is unavailable.</p></body></html>`;
-        }
         const meta = marketingRouteMeta()[route || "/"];
         if (!meta) return html;
         return injectRouteMeta(html, route || "/", meta, siteUrl);
@@ -540,16 +409,6 @@ export default defineConfig(async ({ mode }) => {
     build: {
       outDir: path.resolve(import.meta.dirname, "dist/public"),
       emptyOutDir: true,
-    },
-    optimizeDeps: {
-      // Product checkout is a nested lazy route; scan it during startup so
-      // newly discovered checkout dependencies do not invalidate chunks while
-      // the preview is loading.
-      entries: [
-        "index.html",
-        "src/pages/marketing/ProductOffer.tsx",
-        "src/pages/product-offer/offer-island.tsx",
-      ],
     },
     server: {
       port,

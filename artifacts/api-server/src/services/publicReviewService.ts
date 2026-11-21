@@ -10,7 +10,6 @@ import {
   reviewSessionsTable,
 } from "@workspace/db";
 import { AIGenerationError, generateReviewText } from "./aiService";
-import { hasLifetimeReviewEntitlement } from "./productEntitlementService";
 import {
   safePublicHttpUrl,
   safePublicPhoneNumber,
@@ -18,24 +17,13 @@ import {
   safePublicWhatsappNumber,
 } from "./businessUrlValidation";
 import { logger } from "../lib/logger";
-import {
-  consumeGoogleRedirectTrackingToken,
-  logScanEvent,
-  type RequestMeta,
-} from "./scanEventService";
+import { logScanEvent, type RequestMeta } from "./scanEventService";
 import { getPlaceDetails } from "./googleBusinessService";
 import {
   completeBusinessUsageReservationInTransaction,
   releaseBusinessUsageReservation,
   reserveBusinessUsage,
 } from "./businessUsageService";
-
-const GENERIC_REVIEW_KEYWORDS = [
-  { id: "00000000-0000-4000-8000-000000000001", label: "Good quality", category: "PRODUCT_SERVICE" as const },
-  { id: "00000000-0000-4000-8000-000000000002", label: "Good value", category: "PRODUCT_SERVICE" as const },
-  { id: "00000000-0000-4000-8000-000000000003", label: "Friendly service", category: "EXPERIENCE" as const },
-  { id: "00000000-0000-4000-8000-000000000004", label: "Would recommend", category: "EXPERIENCE" as const },
-];
 
 export class PublicCampaignNotFoundError extends Error {
   constructor(businessSlug: string, campaignSlug: string) {
@@ -272,19 +260,6 @@ export async function getPublicReviewPage(
       ),
     )
     .orderBy(asc(keywordsTable.sortOrder), asc(keywordsTable.createdAt));
-  const existingKeywordLabels = new Set(
-    keywords.map((keyword) => keyword.label.trim().toLocaleLowerCase()),
-  );
-  const publicKeywords = [
-    ...keywords.map((keyword) => ({
-      id: keyword.id,
-      label: keyword.label,
-      category: keyword.category,
-    })),
-    ...GENERIC_REVIEW_KEYWORDS.filter(
-      (keyword) => !existingKeywordLabels.has(keyword.label.toLocaleLowerCase()),
-    ),
-  ];
 
   let headerImageUrl = business.placeImageUrl ?? null;
   if (!headerImageUrl && business.googlePlaceId) {
@@ -319,7 +294,11 @@ export async function getPublicReviewPage(
       defaultLanguage: business.defaultLanguage,
     },
     campaign: { id: campaign.id, name: campaign.name },
-    keywords: publicKeywords,
+    keywords: keywords.map((k) => ({
+      id: k.id,
+      label: k.label,
+      category: k.category,
+    })),
     googleReviewUrl: buildGoogleReviewUrl(business.googlePlaceId),
   };
 }
@@ -352,7 +331,6 @@ export async function generatePublicReview(
     campaignSlug,
   );
   const language = options.language ?? business.defaultLanguage ?? "en";
-  const lifetimeReviews = await hasLifetimeReviewEntitlement(business.id);
   const businessUsageReservation = await reserveBusinessUsage({
     organizationId: business.organizationId,
     businessId: business.id,
@@ -376,7 +354,6 @@ export async function generatePublicReview(
     // billing counter. The business-scoped reservation above is the plan
     // allowance that prevents one business from consuming another business's
     // capacity.
-    if (!lifetimeReviews) {
     const [organization] = await tx
       .update(organizationsTable)
       .set({ aiQuota: sql`${organizationsTable.aiQuota} - 1` })
@@ -388,7 +365,6 @@ export async function generatePublicReview(
       )
       .returning({ aiQuota: organizationsTable.aiQuota });
     if (!organization) throw new OrganizationQuotaExhaustedError();
-    }
 
     let generationCount: number;
     if (existingSession) {
@@ -442,7 +418,6 @@ export async function generatePublicReview(
       sessionId,
       campaignId: campaign.id,
       organizationId: business.organizationId,
-      organizationQuotaDebited: !lifetimeReviews,
       status: PENDING_RESERVATION,
     });
 
@@ -467,7 +442,7 @@ export async function generatePublicReview(
       organizationId: business.organizationId,
       businessId: business.id,
       campaignId: campaign.id,
-    }, lifetimeReviews ? { maxTokens: 800 } : {});
+    });
 
     const finalizedGenerationCount = await db.transaction(async (tx) => {
       const [updatedSession] = await tx
@@ -604,7 +579,6 @@ async function releaseGenerationReservation(
         sessionId: reviewGenerationReservationsTable.sessionId,
         organizationId: reviewGenerationReservationsTable.organizationId,
         campaignId: reviewGenerationReservationsTable.campaignId,
-        organizationQuotaDebited: reviewGenerationReservationsTable.organizationQuotaDebited,
       });
 
     if (!reservation) return false;
@@ -623,7 +597,7 @@ async function releaseGenerationReservation(
         ),
       );
 
-    if (reservation.organizationQuotaDebited) await tx
+    await tx
       .update(organizationsTable)
       .set({
         aiQuota: sql`GREATEST(${organizationsTable.aiQuota} + 1, 0)`,
@@ -640,7 +614,6 @@ async function releaseGenerationReservation(
 export async function trackGoogleRedirect(
   businessSlug: string,
   campaignSlug: string,
-  trackingToken: string | null,
   meta: RequestMeta,
 ): Promise<void> {
   const { business, campaign } = await findActivePublicCampaign(
@@ -648,13 +621,14 @@ export async function trackGoogleRedirect(
     campaignSlug,
   );
 
-  await consumeGoogleRedirectTrackingToken({
-    token: trackingToken,
-    campaignId: campaign.id,
+  await logScanEvent({
+    eventType: "GOOGLE_REDIRECT",
     organizationId: business.organizationId,
     businessId: business.id,
     businessName: business.name,
+    campaignId: campaign.id,
     campaignName: campaign.name,
+    redirectSuccess: true,
     meta,
   });
 }

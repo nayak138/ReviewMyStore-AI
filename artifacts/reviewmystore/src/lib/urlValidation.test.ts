@@ -5,7 +5,7 @@ import {
   instagramUrlSchema,
   normalizeBusinessContactFields,
   phoneNumberSchema,
-  safeWebsiteUrl,
+  safeHttpsUrl,
   safePhoneHref,
   safePhoneNumber,
   safeSocialUrl,
@@ -16,15 +16,13 @@ import {
 } from "./urlValidation";
 
 describe("public URL validation", () => {
-  it("allows HTTP and HTTPS websites while rejecting unsafe URLs", () => {
-    expect(safeWebsiteUrl("https://example.com")).toBe("https://example.com/");
-    expect(safeWebsiteUrl("http://example.com")).toBe("http://example.com/");
-    expect(safeWebsiteUrl("//example.com")).toBeNull();
-    expect(safeWebsiteUrl("javascript:alert(1)")).toBeNull();
-    expect(safeWebsiteUrl("ftp://example.com")).toBeNull();
-    expect(safeWebsiteUrl("https://user:password@example.com")).toBeNull();
-    expect(websiteUrlSchema.safeParse("http://example.com").success).toBe(true);
-    expect(websiteUrlSchema.safeParse("javascript:alert(1)").success).toBe(false);
+  it("allows only HTTPS website URLs", () => {
+    expect(safeHttpsUrl("https://example.com")).toBe("https://example.com/");
+    expect(safeHttpsUrl("http://example.com")).toBeNull();
+    expect(safeHttpsUrl("//example.com")).toBeNull();
+    expect(safeHttpsUrl("javascript:alert(1)")).toBeNull();
+    expect(safeHttpsUrl("https://user:password@example.com")).toBeNull();
+    expect(websiteUrlSchema.safeParse("http://example.com").success).toBe(false);
   });
 
   it("restricts social links to their expected HTTPS hosts", () => {
@@ -52,7 +50,7 @@ describe("public URL validation", () => {
     ).toEqual(["Website", "Instagram", "Facebook"]);
     expect(
       getMissingBusinessLinks({
-        website: "http://northstar.example",
+        website: "https://northstar.example",
         instagramUrl: "https://instagram.com/northstar",
         facebookUrl: "https://facebook.com/northstar",
       }),
