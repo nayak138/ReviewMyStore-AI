@@ -1,5 +1,5 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import {
   db, businessesTable, campaignsTable, productOrdersTable, productEntitlementsTable,
   platformBusinessAuditTable, productPaymentValidationAlertsTable, type ProductOrder,
@@ -813,10 +813,16 @@ export async function cleanupAbandonedProductOrderPersonalData(options: {
 
 export async function listProductOrders(actorId: string, page = 1, search = "") {
   await requirePlatformBusinessAccess(actorId);
-  const escaped = `%${search.trim().replace(/[\\%_]/g, "\\$&")}%`;
-  const where = search.trim() ? or(ilike(productOrdersTable.id, escaped),
-    ilike(productOrdersTable.buyerEmail, escaped), ilike(productOrdersTable.paymentEmail, escaped),
-    sql`${productOrdersTable.businessDetails}->>'name' ILIKE ${escaped}`) : undefined;
+  const normalizedSearch = search.trim();
+  const escaped = `%${normalizedSearch.replace(/[\\%_]/g, "\\$&")}%`;
+  const where = normalizedSearch
+    ? or(ilike(productOrdersTable.id, escaped),
+      ilike(productOrdersTable.buyerEmail, escaped), ilike(productOrdersTable.paymentEmail, escaped),
+      sql`${productOrdersTable.businessDetails}->>'name' ILIKE ${escaped}`)
+    : or(
+      gt(productOrdersTable.createdAt, new Date(Date.now() - DAY_MS)),
+      notInArray(productOrdersTable.paymentStatus, ["PENDING", "FAILED"]),
+    );
   const [total] = await db.select({ value: count() }).from(productOrdersTable).where(where);
   const rows = await db.select().from(productOrdersTable).where(where).orderBy(desc(productOrdersTable.createdAt))
     .limit(20).offset((page - 1) * 20);

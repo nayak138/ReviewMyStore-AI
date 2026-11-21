@@ -48,6 +48,13 @@ describe("AdminProductOrders", () => {
     expect(screen.getByTestId("status-access-denied")).toBeInTheDocument();
   });
 
+  it("explains that stale unpaid orders are hidden but retained", () => {
+    renderPage();
+    expect(screen.getByTestId("text-stale-order-policy")).toHaveTextContent(
+      "older than 24 hours are hidden from this active list but retained for payment reconciliation",
+    );
+  });
+
   it("shows order details and only a safe retry without staff rights", async () => {
     renderPage();
     await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));

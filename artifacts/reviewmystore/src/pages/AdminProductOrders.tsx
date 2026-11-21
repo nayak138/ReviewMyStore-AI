@@ -40,7 +40,9 @@ function OrderList({ enabled, canManageStaff }: { enabled: boolean; canManageSta
           (o) => o.paymentStatus === "PENDING" || o.paymentStatus === "AUTHORIZED" || (o.paymentStatus === "PAID" && o.provisioningStatus !== "READY"),
         )
           ? 15000
-          : false,
+          : q.state.data
+            ? 60000
+            : false,
     },
   });
   const total = list.data?.total ?? 0;
@@ -48,6 +50,12 @@ function OrderList({ enabled, canManageStaff }: { enabled: boolean; canManageSta
 
   return (
     <div className="space-y-4">
+      <p
+        className="rounded-xl border border-border bg-card/60 px-4 py-3 text-sm text-muted-foreground"
+        data-testid="text-stale-order-policy"
+      >
+        Unpaid pending or failed orders older than 24 hours are hidden from this active list but retained for payment reconciliation. Search by business, email, or order ID to find them.
+      </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

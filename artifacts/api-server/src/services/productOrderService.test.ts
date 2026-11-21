@@ -23,6 +23,7 @@ import {
   cleanupAbandonedProductOrderPersonalData,
   createProductOrder,
   applyVerifiedPayment,
+  listProductOrders,
   monitorUnconfirmedProductPayments,
   PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
   PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS,
@@ -807,6 +808,45 @@ test("scheduled reconciliation alerts once on a captured payment blocked by loca
       eq(productPaymentValidationAlertsTable.paymentId, payment.id),
     ));
   assert.equal(alert.status, "SENT");
+});
+
+test("active product-order queue hides stale unpaid orders but keeps them searchable and retained", async () => {
+  const recentPending = await create(input());
+  const stalePending = await create(input());
+  const staleFailed = await create(input());
+  const staleAuthorized = await create(input());
+  const stalePaid = await create(input());
+  const staleCreatedAt = new Date(Date.now() - 25 * 60 * 60 * 1000);
+
+  for (const checkout of [stalePending, staleFailed, staleAuthorized, stalePaid]) {
+    await db.update(productOrdersTable).set({
+      createdAt: staleCreatedAt,
+      updatedAt: staleCreatedAt,
+    }).where(eq(productOrdersTable.id, checkout.order.id));
+  }
+  await db.update(productOrdersTable).set({ paymentStatus: "FAILED" })
+    .where(eq(productOrdersTable.id, staleFailed.order.id));
+  await db.update(productOrdersTable).set({ paymentStatus: "AUTHORIZED" })
+    .where(eq(productOrdersTable.id, staleAuthorized.order.id));
+  await db.update(productOrdersTable).set({ paymentStatus: "PAID" })
+    .where(eq(productOrdersTable.id, stalePaid.order.id));
+
+  const active = await listProductOrders(adminId);
+  const activeIds = active.orders.map(order => order.id);
+  assert.ok(activeIds.includes(recentPending.order.id));
+  assert.ok(!activeIds.includes(stalePending.order.id));
+  assert.ok(!activeIds.includes(staleFailed.order.id));
+  assert.ok(activeIds.includes(staleAuthorized.order.id));
+  assert.ok(activeIds.includes(stalePaid.order.id));
+
+  const searched = await listProductOrders(adminId, 1, stalePending.order.id);
+  assert.ok(searched.orders.some(order => order.id === stalePending.order.id));
+  const retained = await db.select()
+    .from(productOrdersTable)
+    .where(inArray(productOrdersTable.id, [stalePending.order.id, staleFailed.order.id]));
+  const retainedById = new Map(retained.map(order => [order.id, order]));
+  assert.equal(retainedById.get(stalePending.order.id)?.paymentStatus, "PENDING");
+  assert.equal(retainedById.get(staleFailed.order.id)?.paymentStatus, "FAILED");
 });
 
 test("concurrent validation failures claim only one operator alert", async () => {
