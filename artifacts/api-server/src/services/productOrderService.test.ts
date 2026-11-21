@@ -387,6 +387,40 @@ test("standard QR PDF is attached to the Razorpay-email order message and retrie
     else process.env.REPLIT_DEV_DOMAIN = originalDevDomain;
   }
 });
+
+test("captured payments with Razorpay's placeholder email use the buyer email for the QR PDF", async () => {
+  const data = input("QR_PDF", false);
+  const checkout = await create(data);
+  const payment = makePayment(checkout);
+  payment.email = "void@razorpay.com";
+  payments.set(payment.id, payment);
+  const providerOrder = orders.get(checkout.razorpayOrderId)!;
+  orders.set(providerOrder.id, {
+    ...providerOrder,
+    customer_details: { email: "void@razorpay.com" },
+  });
+
+  const response = await verify(checkout, data.accessToken, payment);
+  assert.equal(response.status, 200);
+  const status = await response.json() as ProductOrderStatus;
+  assert.equal(status.paymentStatus, "PAID");
+  assert.equal(status.provisioningStatus, "READY");
+
+  const [saved] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(saved.paymentEmail, data.buyerEmail);
+
+  let sent: ProductOrderEmailPayload | undefined;
+  await sendProductOrderConfirmationEmail(checkout.order.id, async payload => {
+    sent = payload;
+    return { id: "email_buyer_fixture" };
+  });
+  assert.equal(sent?.to, data.buyerEmail);
+  assert.equal(sent?.attachments?.length, 1);
+  assert.equal(sent?.attachments?.[0].content_type, "application/pdf");
+  assert.ok(sent?.attachments?.[0].content.length);
+  const [emailed] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(emailed.emailStatus, "SENT");
+});
 test("standee total and free shipping persist; reconcile recovers a missed callback", async () => {
   const data = input("NFC_STANDEE"); standee = await create(data);
   assert.equal(standee.order.amount, 199900); assert.equal(standee.order.shippingAmount, 0);

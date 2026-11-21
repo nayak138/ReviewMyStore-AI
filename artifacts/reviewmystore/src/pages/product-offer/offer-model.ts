@@ -231,7 +231,11 @@ export function clearAttempt(): void {
 /** Reuse the stored IDs for identical input; otherwise mint a fresh attempt. */
 export function attemptFor(input: StoredAttempt["input"], existing: StoredAttempt | null): StoredAttempt {
   const fingerprint = fingerprintOf(input);
-  if (existing && existing.fingerprint === fingerprint) return existing;
+  const { buyerEmail, ...legacyInput } = input;
+  const resumesLegacyEmailAttempt = !!existing?.legacyBuyerEmail && !!buyerEmail &&
+    existing.legacyBuyerEmail.trim().toLowerCase() === buyerEmail.trim().toLowerCase() &&
+    existing.fingerprint === fingerprintOf(legacyInput);
+  if (existing && (existing.fingerprint === fingerprint || resumesLegacyEmailAttempt)) return existing;
   return { requestId: crypto.randomUUID(), accessToken: newAccessToken(), fingerprint, input };
 }
 

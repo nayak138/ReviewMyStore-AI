@@ -220,7 +220,12 @@ function Island({
       name: "5-STAR.AI",
       description: checkout.order.productName,
       ...(checkout.magicCheckout ? { one_click_checkout: true, show_coupons: true } : {}),
-      prefill: { email: a.input.buyerEmail, contact: a.input.business.phone },
+      prefill: {
+        ...(a.input.buyerEmail || a.legacyBuyerEmail
+          ? { email: a.input.buyerEmail ?? a.legacyBuyerEmail }
+          : {}),
+        contact: a.input.business.phone,
+      },
       theme: { color: "#2a62de" },
       handler: (res) => {
         paymentResultReceived = true;

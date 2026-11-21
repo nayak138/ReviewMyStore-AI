@@ -27,7 +27,7 @@ vi.mock("./checkout-dialog", () => ({
   }) => open ? (
     <div>
       <button onClick={() => setDraft((draft) => ({
-        ...draft, business: { ...draft.business, name: "Fixture shop", category: "Cafe", phone: "+919876543210" },
+        ...draft, buyerEmail: "buyer@example.com", business: { ...draft.business, name: "Fixture shop", category: "Cafe", phone: "+919876543210" },
       }))}>Fill fixture details</button>
       <button disabled={submitting} onClick={() => onSubmit(true)}>Submit fixture checkout</button>
       {submitError && <p role="alert">{submitError}</p>}
