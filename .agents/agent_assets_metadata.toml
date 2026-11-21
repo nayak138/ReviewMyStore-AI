@@ -14,3 +14,17 @@ mtime_ms = 1790299250084
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9e15fb02-925e-43e4-af62-98068925c04f/44024bd5-a8e0-4059-bfdf-95356284024f"
 storage_version_token = "1790299301067917"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "r3l0vtPmCpzPrgWtbuXOF"
+uri = "file://generated-artifacts/5-star-ai-whatsapp-customer-assistant-reference.pdf"
+type = "pdf"
+title = "5-STAR.AI WhatsApp AI Customer Reference"
+description = "A six-page PDF with verified product and pricing facts, support policies, launch cautions, and a copy-ready WhatsApp AI system prompt."
+logical_id = "e197fd47-d3a0-4fca-8028-3dc0d569e101"
+content_hash = "sha256:db4a047b9c8420815bd5ad074709c668765c0a5d9a63829204dc5bf34f2ce1e3"
+size = 43197
+mtime_ms = 1795260620738
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/e197fd47-d3a0-4fca-8028-3dc0d569e101/98360528-f531-4f2b-9192-707734506dca"
+storage_version_token = "1795260686176589"
+content_type = "application/pdf"
