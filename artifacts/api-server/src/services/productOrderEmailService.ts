@@ -10,6 +10,7 @@ import {
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
 import { logger } from "../lib/logger";
 import { generateQrPdf } from "./qrService";
+import { normalizeProductOrderEmail } from "./productOrderEmailAddress";
 
 export type ProductOrderEmailPayload = {
   from: string;
@@ -153,8 +154,9 @@ export async function sendProductOrderConfirmationEmail(
   if (!order || order.paymentStatus !== "PAID" || order.provisioningStatus !== "READY") return;
   if (!RETRYABLE_STATUSES.includes(order.emailStatus as typeof RETRYABLE_STATUSES[number])) return;
 
-  const recipient = order.paymentEmail?.trim() ?? "";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.length > 254) {
+  const recipient = normalizeProductOrderEmail(order.paymentEmail) ??
+    normalizeProductOrderEmail(order.buyerEmail) ?? "";
+  if (!recipient) {
     await db.update(productOrdersTable).set({
       emailStatus: "MISSING_EMAIL",
       emailErrorCode: "MISSING_PAYMENT_EMAIL",

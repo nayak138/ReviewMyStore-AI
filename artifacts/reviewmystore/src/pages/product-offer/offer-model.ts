@@ -44,6 +44,7 @@ export interface BusinessDraft {
 }
 
 export interface CheckoutDraft {
+  buyerEmail: string;
   business: BusinessDraft;
 }
 
@@ -63,7 +64,7 @@ export const emptyBusiness = (): BusinessDraft => ({
   googleReviewCount: null,
 });
 
-export const emptyDraft = (): CheckoutDraft => ({ business: emptyBusiness() });
+export const emptyDraft = (): CheckoutDraft => ({ buyerEmail: "", business: emptyBusiness() });
 
 /**
  * Replace everything Google-derived with the newly selected place. Fields
@@ -104,10 +105,16 @@ const withScheme = (v: string) => (/^https?:\/\//i.test(v.trim()) ? v.trim() : `
 
 export function validateDraft(
   draft: CheckoutDraft,
-): { errors: FieldErrors; business?: ManagedBusinessFields } {
+): { errors: FieldErrors; buyerEmail?: string; business?: ManagedBusinessFields } {
   const errors: FieldErrors = {};
+  const buyerEmail = draft.buyerEmail.trim().toLowerCase();
   const b = draft.business;
 
+  if (!buyerEmail) errors.buyerEmail = "Email address is required for your order confirmation and QR PDF";
+  else if (buyerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail) ||
+      buyerEmail === "void@razorpay.com") {
+    errors.buyerEmail = "Enter a valid email address";
+  }
   if (!b.name.trim()) errors.name = "Business name is required";
   else if (b.name.trim().length > 200) errors.name = "Keep it under 200 characters";
   if (!b.category.trim()) errors.category = "Category is required";
@@ -132,6 +139,7 @@ export function validateDraft(
   if (Object.keys(errors).length) return { errors };
   return {
     errors,
+    buyerEmail,
     business: {
       name: b.name.trim(),
       category: b.category.trim(),
@@ -184,8 +192,11 @@ export function loadAttempt(): StoredAttempt | null {
     const parsed = JSON.parse(raw) as StoredAttempt & { input?: Record<string, unknown> };
     if (!parsed?.requestId || !/^[a-f0-9]{64}$/.test(parsed.accessToken ?? "")) return null;
     const input = { ...(parsed.input ?? {}) };
-    const legacyBuyerEmail = typeof input.buyerEmail === "string" ? input.buyerEmail : parsed.legacyBuyerEmail;
-    delete input.buyerEmail;
+    const storedBuyerEmail = typeof input.buyerEmail === "string" ? input.buyerEmail : undefined;
+    const legacyBuyerEmail = parsed.orderId
+      ? storedBuyerEmail ?? parsed.legacyBuyerEmail
+      : parsed.legacyBuyerEmail;
+    if (parsed.orderId) delete input.buyerEmail;
     const cleanedInput = input as StoredAttempt["input"];
     return {
       ...parsed,

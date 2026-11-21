@@ -235,6 +235,21 @@ export function CheckoutDialog({
                 </p>
               )}
 
+              <Field
+                id={f("buyerEmail")}
+                label="Email for your order confirmation and QR PDF"
+                error={errors.buyerEmail}
+                hint="We’ll send your receipt and print-ready QR PDF to this address."
+              >
+                {input("buyerEmail", draft.buyerEmail, (value) => setDraft((d) => ({ ...d, buyerEmail: value })), {
+                  type: "email",
+                  inputMode: "email",
+                  autoComplete: "email",
+                  required: true,
+                  placeholder: "you@example.com",
+                })}
+              </Field>
+
               <section className="space-y-4">
                 <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business</h3>
                 <div className="grid gap-4 sm:grid-cols-2">

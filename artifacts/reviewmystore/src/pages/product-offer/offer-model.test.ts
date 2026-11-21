@@ -18,6 +18,7 @@ import {
 
 const filled = (): CheckoutDraft => {
   const d = emptyDraft();
+  d.buyerEmail = "owner@sharmasweets.in";
   d.business = { ...d.business, name: "Sharma Sweets", category: "Sweet shop", phone: "+91 98290 12345" };
   return d;
 };
@@ -63,15 +64,16 @@ describe("totals", () => {
 });
 
 describe("validateDraft", () => {
-  it("requires business name, category and phone only", () => {
+  it("requires buyer email and business name, category and phone", () => {
     const d = emptyDraft();
     const { errors } = validateDraft(d);
-    expect(Object.keys(errors).sort()).toEqual(["category", "name", "phone"]);
+    expect(Object.keys(errors).sort()).toEqual(["buyerEmail", "category", "name", "phone"]);
   });
 
-  it("validates business details without collecting checkout or shipping details", () => {
+  it("accepts a buyer email and valid business details", () => {
     const r = validateDraft(filled());
     expect(r.errors).toEqual({});
+    expect(r.buyerEmail).toBe("owner@sharmasweets.in");
     expect(validateDraft(emptyDraft()).errors).toMatchObject({
       name: expect.any(String), category: expect.any(String), phone: expect.any(String),
     });
@@ -83,6 +85,12 @@ describe("validateDraft", () => {
     const result = validateDraft(draft);
     expect(result.errors.website).toBeUndefined();
     expect(result.business?.website).toBe("http://sharmasweets.example/");
+  });
+
+  it("rejects Razorpay's empty-email placeholder", () => {
+    const draft = filled();
+    draft.buyerEmail = "void@razorpay.com";
+    expect(validateDraft(draft).errors.buyerEmail).toBe("Enter a valid email address");
   });
 });
 
@@ -104,7 +112,7 @@ describe("applyPlace", () => {
 describe("attempt persistence", () => {
   beforeEach(() => sessionStorage.clear());
   it("reuses IDs for identical input and mints new ones when details change", () => {
-    const input = { productId: "QR_PDF" as const, business: { name: "X", category: "Y", phone: "+919829012345" }, acceptedTerms: true as const };
+    const input = { productId: "QR_PDF" as const, buyerEmail: "buyer@example.com", business: { name: "X", category: "Y", phone: "+919829012345" }, acceptedTerms: true as const };
     const a = attemptFor(input, null);
     expect(a.accessToken).toMatch(/^[a-f0-9]{64}$/);
     saveAttempt({ ...a, orderId: "ord_1" });

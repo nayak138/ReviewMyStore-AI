@@ -4566,8 +4566,7 @@ components:
           type: string
           format: email
           maxLength: 254
-          deprecated: true
-          description: Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.
+          description: Required for new orders so confirmations and QR PDFs reach the buyer; omitted only when resuming an existing legacy order.
         business: { $ref: "#/components/schemas/ManagedBusinessFields" }
         shipping: { $ref: "#/components/schemas/ProductShipping" }
         acceptedTerms: { type: boolean, enum: [true] }

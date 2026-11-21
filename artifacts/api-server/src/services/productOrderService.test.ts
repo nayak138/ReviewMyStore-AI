@@ -78,7 +78,7 @@ const restoreLimiter = setRateLimitStoreForTesting({ async increment(_key, ttlMs
 function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF", track = true): ProductOrderInput {
   const value: ProductOrderInput = {
     requestId: randomUUID(), accessToken: randomBytes(32).toString("hex"),
-    productId, acceptedTerms: true,
+    productId, buyerEmail: `buyer-${run}@example.com`, acceptedTerms: true,
     business: { name: `Checkout fixture ${randomUUID()}`, category: "Cafe", phone: "+919876543210",
       googlePlaceId: `fixture-${randomUUID()}`, website: "https://example.com" },
   };
@@ -270,12 +270,14 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
   assert.equal(nativeOffer.razorpayKeyId, developmentLiveEnv.RAZORPAY_KEY_ID);
 });
 
-test("business details and consent are server enforced; Razorpay collects checkout email", async () => {
+test("business details, consent, and a deliverable buyer email are server enforced", async () => {
   const valid = input("NFC_STANDEE");
   for (const patch of [{ acceptedTerms: false }, { business: { ...valid.business, phone: "" } },
     { business: { ...valid.business, name: "" } }]) {
     const r = await req("/product-orders", { ...valid, ...patch }); assert.equal(r.status, 400);
   }
+  assert.equal((await req("/product-orders", { ...valid, buyerEmail: undefined })).status, 400);
+  assert.equal((await req("/product-orders", { ...valid, buyerEmail: "void@razorpay.com" })).status, 400);
   assert.equal((await req("/product-orders", valid)).status, 200);
   const data = input();
   const response = await req("/product-orders", { ...data, amount: 1 });
@@ -285,7 +287,7 @@ test("business details and consent are server enforced; Razorpay collects checko
   assert.equal(pdf.order.amount, 99900);
   assert.equal((await db.select().from(businessesTable).where(eq(businessesTable.id, pdf.order.id))).length, 0);
   assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, pdf.order.id))).length, 0);
-  assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].buyerEmail, null);
+  assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].buyerEmail, data.buyerEmail);
 });
 test("retries use one local/provider order and reject changed details or credentials", async () => {
   const data = inputs[1];
@@ -489,7 +491,7 @@ test("active authorizations retain details until an uncaptured refund confirms e
   assert.deepEqual(active, { examined: 1, scrubbed: 0, preserved: 1, errors: 0 });
   const [stillAuthorized] = await db.select().from(productOrdersTable)
     .where(eq(productOrdersTable.id, checkout.order.id));
-  assert.equal(stillAuthorized.buyerEmail, null);
+  assert.equal(stillAuthorized.buyerEmail, data.buyerEmail);
   assert.ok(stillAuthorized.businessDetails);
   assert.equal(stillAuthorized.providerAuthorizationExpiredAt, null);
 
@@ -547,7 +549,7 @@ test("a capture racing with expiry cleanup keeps checkout and financial records"
   assert.equal(captured.paymentId, payment.id);
   assert.equal(captured.providerAuthorizationExpiredAt, null);
   assert.equal(captured.personalDataScrubbedAt, null);
-  assert.equal(captured.buyerEmail, null);
+  assert.equal(captured.buyerEmail, data.buyerEmail);
   assert.ok(captured.businessDetails);
   assert.ok(captured.businessId);
   assert.ok(captured.campaignId);
@@ -581,7 +583,7 @@ test("abandoned checkout cleanup is bounded, reconciles ambiguous creation, and 
   const preview = await cleanupAbandonedProductOrderPersonalData({ now, batchSize: 1, dryRun: true });
   assert.deepEqual(preview, { examined: 1, scrubbed: 1, preserved: 0, errors: 0 });
   const [beforeApply] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, ambiguous.id));
-  assert.equal(beforeApply.buyerEmail, null);
+  assert.equal(beforeApply.buyerEmail, data.buyerEmail);
   assert.equal(beforeApply.razorpayOrderId, null);
   assert.ok(ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE >= 1);
 

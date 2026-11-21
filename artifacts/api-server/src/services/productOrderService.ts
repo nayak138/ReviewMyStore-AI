@@ -22,6 +22,7 @@ import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
 import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
+import { normalizeProductOrderEmail } from "./productOrderEmailAddress";
 import {
   sendCapturedPaymentValidationAlert,
   type CapturedPaymentValidationCode,
@@ -245,20 +246,32 @@ export async function createProductOrder(raw: ProductOrderInput) {
   if (!business.name || !business.category || !business.phone || !input.acceptedTerms) {
     throw new PlatformBusinessError(400, "INVALID_DETAILS", "Business name, category, phone and agreement to the terms are required.");
   }
-  const snapshot = { productId: input.productId, business };
+  const buyerEmail = normalizeProductOrderEmail(input.buyerEmail);
+  if (input.buyerEmail !== undefined && !buyerEmail) {
+    throw new PlatformBusinessError(400, "INVALID_BUYER_EMAIL", "Enter a valid email address for your order confirmation and QR PDF.");
+  }
+  const snapshot = { productId: input.productId, buyerEmail, business };
   const inputHash = hash(JSON.stringify(snapshot));
-  const legacyBuyerEmail = input.buyerEmail?.trim().toLowerCase();
-  const legacyInputHash = legacyBuyerEmail
-    ? hash(JSON.stringify({ productId: input.productId, buyerEmail: legacyBuyerEmail, business }))
-    : null;
+  const noEmailLegacyHash = hash(JSON.stringify({ productId: input.productId, business }));
   const [prior] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.requestId, input.requestId));
   let order: ProductOrder;
   if (prior) {
     order = await authorizeGuestOrder(prior.id, input.accessToken);
-    if ((order.inputHash !== inputHash && order.inputHash !== legacyInputHash) || order.mode !== mode) {
+    const sameExistingEmail = buyerEmail === order.buyerEmail;
+    const matchesLegacyNoEmailOrder = order.inputHash === noEmailLegacyHash &&
+      (!order.buyerEmail || sameExistingEmail);
+    if ((order.inputHash !== inputHash && !matchesLegacyNoEmailOrder) || order.mode !== mode) {
       throw new PlatformBusinessError(409, "ORDER_INPUT_CHANGED", "This checkout already has saved details. Resume it or start a new order explicitly.");
     }
+    if (buyerEmail && !order.buyerEmail && order.paymentStatus !== "PAID") {
+      const [updated] = await db.update(productOrdersTable).set({ buyerEmail, updatedAt: new Date() })
+        .where(and(eq(productOrdersTable.id, order.id), isNull(productOrdersTable.buyerEmail))).returning();
+      if (updated) order = updated;
+    }
   } else {
+    if (!buyerEmail) {
+      throw new PlatformBusinessError(400, "BUYER_EMAIL_REQUIRED", "Enter an email address so we can send your order confirmation and QR PDF.");
+    }
     if (await existingPlace(business.googlePlaceId)) {
       throw new PlatformBusinessError(409, "BUSINESS_REQUIRES_REVIEW", "This business needs a team check before purchase. Please request a call.");
     }
@@ -269,7 +282,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
       productId: product.id, productName: product.name,
       amount: product.price + product.shipping - offerDiscount, shippingAmount: product.shipping,
-      mode, buyerEmail: null, businessDetails: business, shipping: null,
+      mode, buyerEmail, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
       termsVersion: offerConfig.affordabilityOffer
         ? mode === "LIVE" ? SINGLE_AFFORDABILITY_TERMS_VERSION : TEST_AFFORDABILITY_TERMS_VERSION
@@ -410,11 +423,10 @@ export async function applyVerifiedPayment(
       // the same Razorpay order from being settled.
       paymentId: captured || reversed || disputed ? payment.id : current.paymentId,
       paymentEmail: current.personalDataScrubbedAt ? null
-        : typeof payment.email === "string" && payment.email.trim()
-          ? payment.email.trim().slice(0, 254)
-          : typeof providerOrder?.customer_details?.email === "string" && providerOrder.customer_details.email.trim()
-            ? providerOrder.customer_details.email.trim().slice(0, 254)
-            : current.paymentEmail,
+        : normalizeProductOrderEmail(payment.email) ??
+          normalizeProductOrderEmail(providerOrder?.customer_details?.email) ??
+          normalizeProductOrderEmail(current.buyerEmail) ??
+          normalizeProductOrderEmail(current.paymentEmail),
       providerAuthorizationExpiredAt: payment.captured === true ? null : current.providerAuthorizationExpiredAt,
       shipping: providerOrder ? providerShipping : current.shipping,
       issue: reversed || disputed ? "PAYMENT_REVERSAL_REQUIRES_REVIEW"

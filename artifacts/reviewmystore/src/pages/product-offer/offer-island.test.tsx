@@ -79,7 +79,7 @@ describe("cancelled payment recovery", () => {
     expect(m.reconcile).toHaveBeenCalledBefore(m.create);
     expect(m.create.mock.calls[0][0].data).toMatchObject({ requestId: "req-1", accessToken: "a".repeat(64) });
     expect(m.create.mock.calls[0][0].data.buyerEmail).toBe("o@s.in");
-    expect(m.ctor.mock.calls[0][0]).toMatchObject({ order_id: "order_ABC", prefill: { contact: "+919829012345" } });
+    expect(m.ctor.mock.calls[0][0]).toMatchObject({ order_id: "order_ABC", prefill: { email: "o@s.in", contact: "+919829012345" } });
     expect(m.ctor.mock.calls[0][0].readonly).toBeUndefined();
   });
 

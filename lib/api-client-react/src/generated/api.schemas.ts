@@ -1014,8 +1014,7 @@ export interface ProductOrderInput {
   accessToken: string;
   productId: ProductOrderInputProductId;
   /**
-     * Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.
-     * @deprecated
+     * Required for new orders so confirmations and QR PDFs reach the buyer; omitted only when resuming an existing legacy order.
      * @maxLength 254
      */
   buyerEmail?: string;

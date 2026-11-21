@@ -203,7 +203,7 @@ export const CreateProductOrderBody = zod.object({
   "requestId": zod.uuid(),
   "accessToken": zod.string().regex(createProductOrderBodyAccessTokenRegExp),
   "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
-  "buyerEmail": zod.email().max(createProductOrderBodyBuyerEmailMax).optional().describe('Legacy recovery only for checkouts created before Razorpay began collecting the buyer email.'),
+  "buyerEmail": zod.email().max(createProductOrderBodyBuyerEmailMax).optional().describe('Required for new orders so confirmations and QR PDFs reach the buyer; omitted only when resuming an existing legacy order.'),
   "business": zod.object({
   "name": zod.string().min(1).max(createProductOrderBodyBusinessNameMax),
   "category": zod.string().min(1).max(createProductOrderBodyBusinessCategoryMax),
