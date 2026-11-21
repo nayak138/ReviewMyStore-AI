@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   AFFORDABILITY_TERMS_VERSION,
+  STACKED_AFFORDABILITY_TERMS_VERSION,
+  RAZORPAY_STACKED_AFFORDABILITY_OFFERS,
   RAZORPAY_AFFORDABILITY_OFFER,
   getRazorpayAffordabilityOffer,
 } from "./productOfferPricing";
@@ -129,3 +131,34 @@ test("provider order must retain the configured native offer association", () =>
   assert.equal(providerOrderAmountMatches(order, { ...remote, offers: [] }), false);
   assert.ok(providerOrderAmountMatches(order, { ...remote, offers: undefined, offer_id: RAZORPAY_AFFORDABILITY_OFFER.offerId }));
 });
+
+for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
+  test(`${productId}: stacked net-price orders accept Razorpay's actual applied-offer subset`, () => {
+    const { order, remote, payment } = fixture(productId);
+    order.termsVersion = STACKED_AFFORDABILITY_TERMS_VERSION;
+    const ids = RAZORPAY_STACKED_AFFORDABILITY_OFFERS.map(offer => offer.offerId);
+    remote.offers = [...ids].reverse();
+    // Shape observed on a real captured Live payment: all configured offers
+    // on the order, but just one applied offer in the expanded payment.
+    for (const applied of [[], [ids[2]], ids]) {
+      const captured = { ...payment, offers: { count: applied.length, items: applied.map(id => ({ id })) } };
+      assert.ok(providerPaymentAmountMatches(order, remote, captured));
+      assert.ok(providerPaymentAmountMatches(order, remote, captured), "repeated confirmation stays valid");
+      assert.equal(providerPaymentAmountMatches(order, remote, { ...captured, amount: order.amount - 1 }), false);
+      assert.equal(providerPaymentAmountMatches(order, remote, { ...captured, amount: order.amount - 20_000 }), false);
+      assert.equal(providerPaymentAmountMatches(order, remote, { ...captured, currency: "USD" }), false);
+    }
+    const singleApplied = { ...payment, offers: { count: 1, items: [{ id: ids[2] }] } };
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: [] }, singleApplied), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: ids.slice(1) }, singleApplied), false);
+    assert.equal(providerPaymentAmountMatches(order, remote, {
+      ...singleApplied, offers: { count: 1, items: [{ id: "offer_unapproved" }] },
+    }), false);
+    assert.equal(providerPaymentAmountMatches(order, remote, {
+      ...singleApplied, offers: { count: 2, items: [{ id: ids[2] }, { id: ids[2] }] },
+    }), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, receipt: "wrong-order" }, singleApplied), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, amount: remote.amount + 100 }, singleApplied), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, shipping_fee: 100 }, singleApplied), false);
+  });
+}

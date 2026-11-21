@@ -77,10 +77,18 @@ export function providerPaymentAmountMatches(order: AmountOrder, remote: Razorpa
   const nativeOffer = getRazorpayAffordabilityOffer(order);
   const expectedOfferIds = nativeOffer?.offerIds ?? (nativeOffer?.offerId ? [nativeOffer.offerId] : []);
   if (!providerOrderAmountMatches(order, remote, appliedOfferIds)) return false;
+  // Order offers are the configured eligible offers, whereas payment.offers
+  // reports only the offers Razorpay applied to this payment. For an
+  // Already-Discounted order the merchant has already supplied the net amount;
+  // requiring every eligible offer here rejects genuine captured payments.
+  // providerOrderAmountMatches above still requires the complete configured
+  // set on the fetched order (or the complete set on the fetched payment).
   if (appliedOfferIds.length &&
-    (new Set(appliedOfferIds).size !== expectedOfferIds.length ||
-      expectedOfferIds.some(id => !appliedOfferIds.includes(id)) ||
-      !isRazorpayAffordabilityOrder(order))) return false;
+    (!isRazorpayAffordabilityOrder(order) ||
+      new Set(appliedOfferIds).size !== appliedOfferIds.length ||
+      appliedOfferIds.some(id => !expectedOfferIds.includes(id)) ||
+      (!isAlreadyDiscountedAffordabilityOrder(order) &&
+        expectedOfferIds.some(id => !appliedOfferIds.includes(id))))) return false;
   const expected = isAlreadyDiscountedAffordabilityOrder(order)
     ? (order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION ? order.amount : order.amount - discount)
     : originalOrderTotal(order) - discount -
