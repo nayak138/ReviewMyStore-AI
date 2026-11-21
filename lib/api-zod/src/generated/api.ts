@@ -151,6 +151,11 @@ export const GetProductOfferShippingInfoResponse = zod.object({
 export const createProductOrderBodyAccessTokenRegExp = new RegExp('^[a-f0-9]{64}$');
 export const createProductOrderBodyBuyerEmailMax = 254;
 
+export const createProductOrderBodyBuyerPhoneMin = 7;
+export const createProductOrderBodyBuyerPhoneMax = 32;
+
+
+export const createProductOrderBodyBuyerPhoneRegExp = new RegExp('^\\+?[0-9 ().-]+$');
 export const createProductOrderBodyBusinessNameMax = 200;
 
 export const createProductOrderBodyBusinessCategoryMax = 120;
@@ -204,10 +209,11 @@ export const CreateProductOrderBody = zod.object({
   "accessToken": zod.string().regex(createProductOrderBodyAccessTokenRegExp),
   "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
   "buyerEmail": zod.email().max(createProductOrderBodyBuyerEmailMax).optional().describe('Required for new orders so confirmations and QR PDFs reach the buyer; omitted only when resuming an existing legacy order.'),
+  "buyerPhone": zod.string().min(createProductOrderBodyBuyerPhoneMin).max(createProductOrderBodyBuyerPhoneMax).regex(createProductOrderBodyBuyerPhoneRegExp).optional().describe('Required for new orders and passed to Razorpay Checkout as the buyer contact; omitted only when resuming a legacy order.'),
   "business": zod.object({
   "name": zod.string().min(1).max(createProductOrderBodyBusinessNameMax),
   "category": zod.string().min(1).max(createProductOrderBodyBusinessCategoryMax),
-  "phone": zod.string().min(createProductOrderBodyBusinessPhoneMin).max(createProductOrderBodyBusinessPhoneMax),
+  "phone": zod.string().min(createProductOrderBodyBusinessPhoneMin).max(createProductOrderBodyBusinessPhoneMax).nullable(),
   "googlePlaceId": zod.string().max(createProductOrderBodyBusinessGooglePlaceIdMax).nullish(),
   "address": zod.string().max(createProductOrderBodyBusinessAddressMax).nullish(),
   "website": zod.string().max(createProductOrderBodyBusinessWebsiteMax).nullish(),
@@ -454,7 +460,7 @@ export const ListProductOrdersResponse = zod.object({
   "businessDetails": zod.union([zod.object({
   "name": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneNameMax),
   "category": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneCategoryMax),
-  "phone": zod.string().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsOnePhoneMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOnePhoneMax),
+  "phone": zod.string().min(listProductOrdersResponseOrdersItemTwoBusinessDetailsOnePhoneMin).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOnePhoneMax).nullable(),
   "googlePlaceId": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneGooglePlaceIdMax).nullish(),
   "address": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneAddressMax).nullish(),
   "website": zod.string().max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneWebsiteMax).nullish(),
@@ -575,7 +581,7 @@ export const UpdateProductFulfilmentResponse = zod.object({
   "businessDetails": zod.union([zod.object({
   "name": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsOneNameMax),
   "category": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsOneCategoryMax),
-  "phone": zod.string().min(updateProductFulfilmentResponseTwoBusinessDetailsOnePhoneMin).max(updateProductFulfilmentResponseTwoBusinessDetailsOnePhoneMax),
+  "phone": zod.string().min(updateProductFulfilmentResponseTwoBusinessDetailsOnePhoneMin).max(updateProductFulfilmentResponseTwoBusinessDetailsOnePhoneMax).nullable(),
   "googlePlaceId": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneGooglePlaceIdMax).nullish(),
   "address": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneAddressMax).nullish(),
   "website": zod.string().max(updateProductFulfilmentResponseTwoBusinessDetailsOneWebsiteMax).nullish(),
@@ -690,7 +696,7 @@ export const RetryProductProvisioningResponse = zod.object({
   "businessDetails": zod.union([zod.object({
   "name": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsOneNameMax),
   "category": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsOneCategoryMax),
-  "phone": zod.string().min(retryProductProvisioningResponseTwoBusinessDetailsOnePhoneMin).max(retryProductProvisioningResponseTwoBusinessDetailsOnePhoneMax),
+  "phone": zod.string().min(retryProductProvisioningResponseTwoBusinessDetailsOnePhoneMin).max(retryProductProvisioningResponseTwoBusinessDetailsOnePhoneMax).nullable(),
   "googlePlaceId": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneGooglePlaceIdMax).nullish(),
   "address": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneAddressMax).nullish(),
   "website": zod.string().max(retryProductProvisioningResponseTwoBusinessDetailsOneWebsiteMax).nullish(),
@@ -868,7 +874,7 @@ export const CreateManagedBusinessBody = zod.object({
   "business": zod.object({
   "name": zod.string().min(1).max(createManagedBusinessBodyOneBusinessNameMax),
   "category": zod.string().min(1).max(createManagedBusinessBodyOneBusinessCategoryMax),
-  "phone": zod.string().min(createManagedBusinessBodyOneBusinessPhoneMin).max(createManagedBusinessBodyOneBusinessPhoneMax),
+  "phone": zod.string().min(createManagedBusinessBodyOneBusinessPhoneMin).max(createManagedBusinessBodyOneBusinessPhoneMax).nullable(),
   "googlePlaceId": zod.string().max(createManagedBusinessBodyOneBusinessGooglePlaceIdMax).nullish(),
   "address": zod.string().max(createManagedBusinessBodyOneBusinessAddressMax).nullish(),
   "website": zod.string().max(createManagedBusinessBodyOneBusinessWebsiteMax).nullish(),
@@ -1095,7 +1101,7 @@ export const UpdateManagedBusinessBody = zod.object({
   "business": zod.object({
   "name": zod.string().min(1).max(updateManagedBusinessBodyBusinessNameMax),
   "category": zod.string().min(1).max(updateManagedBusinessBodyBusinessCategoryMax),
-  "phone": zod.string().min(updateManagedBusinessBodyBusinessPhoneMin).max(updateManagedBusinessBodyBusinessPhoneMax),
+  "phone": zod.string().min(updateManagedBusinessBodyBusinessPhoneMin).max(updateManagedBusinessBodyBusinessPhoneMax).nullable(),
   "googlePlaceId": zod.string().max(updateManagedBusinessBodyBusinessGooglePlaceIdMax).nullish(),
   "address": zod.string().max(updateManagedBusinessBodyBusinessAddressMax).nullish(),
   "website": zod.string().max(updateManagedBusinessBodyBusinessWebsiteMax).nullish(),

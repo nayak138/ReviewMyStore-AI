@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OfferIsland from "./offer-island";
-import { saveAttempt, type CheckoutDraft } from "./offer-model";
+import { clearAttempt, saveAttempt, type CheckoutDraft } from "./offer-model";
 
 const m = vi.hoisted(() => ({
   read: vi.fn(),
@@ -27,7 +27,8 @@ vi.mock("./checkout-dialog", () => ({
   }) => open ? (
     <div>
       <button onClick={() => setDraft((draft) => ({
-        ...draft, buyerEmail: "buyer@example.com", business: { ...draft.business, name: "Fixture shop", category: "Cafe", phone: "+919876543210" },
+        ...draft, buyerEmail: "buyer@example.com", buyerPhone: "+91911112222",
+        business: { ...draft.business, name: "Fixture shop", category: "Cafe", phone: "+919876543210" },
       }))}>Fill fixture details</button>
       <button disabled={submitting} onClick={() => onSubmit(true)}>Submit fixture checkout</button>
       {submitError && <p role="alert">{submitError}</p>}
@@ -56,6 +57,7 @@ const order = (paymentStatus: string, mode = "TEST", provisioningStatus = "PENDI
 });
 const attempt = {
   requestId: "req-1", accessToken: "a".repeat(64), fingerprint: "f", orderId: "po_9", razorpayOrderId: "order_ABC", paymentStarted: true,
+  buyerPhone: "+91911112222",
   input: { productId: "QR_PDF" as const, buyerEmail: "o@s.in", business: { name: "S", category: "C", phone: "+919829012345" }, acceptedTerms: true as const },
 };
 const props = { view: "status" as const, productId: "QR_PDF" as const, checkoutOpen: false, onCheckoutOpenChange: vi.fn(), onCatalog: vi.fn(), onViewChange: vi.fn() };
@@ -70,6 +72,27 @@ describe("cancelled payment recovery", () => {
     m.read.mockResolvedValue(order("PENDING"));
   });
 
+  it("sends the required buyer email and phone to Razorpay without using the business phone", async () => {
+    clearAttempt();
+    m.catalog.mockReturnValue({
+      data: { checkoutEnabled: true, products: [{ id: "QR_PDF", name: "QR PDF", price: 99900, shipping: 0, total: 99900 }] },
+      isError: false,
+    });
+    m.create.mockResolvedValue({ order: order("PENDING", "LIVE"), keyId: "rzp_live_key", razorpayOrderId: "order_ABC" });
+    render(<OfferIsland {...props} view="offer" checkoutOpen />);
+    await userEvent.click(screen.getByText("Fill fixture details"));
+    await userEvent.click(screen.getByText("Submit fixture checkout"));
+    await waitFor(() => expect(m.open).toHaveBeenCalled(), { timeout: 2000 });
+    expect(m.create.mock.calls[0][0].data).toMatchObject({
+      buyerEmail: "buyer@example.com",
+      buyerPhone: "+91911112222",
+    });
+    expect(m.ctor.mock.calls[0][0]).toMatchObject({
+      prefill: { email: "buyer@example.com", contact: "+91911112222" },
+    });
+    expect(m.ctor.mock.calls[0][0].prefill.contact).not.toBe("+919876543210");
+  });
+
   it("reconciles first, then reopens the SAME order without creating a new one", async () => {
     m.reconcile.mockResolvedValue(order("PENDING"));
     m.create.mockResolvedValue({ order: order("PENDING"), keyId: "rzp_test_x", razorpayOrderId: "order_ABC" });
@@ -79,7 +102,8 @@ describe("cancelled payment recovery", () => {
     expect(m.reconcile).toHaveBeenCalledBefore(m.create);
     expect(m.create.mock.calls[0][0].data).toMatchObject({ requestId: "req-1", accessToken: "a".repeat(64) });
     expect(m.create.mock.calls[0][0].data.buyerEmail).toBe("o@s.in");
-    expect(m.ctor.mock.calls[0][0]).toMatchObject({ order_id: "order_ABC", prefill: { email: "o@s.in", contact: "+919829012345" } });
+    expect(m.create.mock.calls[0][0].data.buyerPhone).toBe("+91911112222");
+    expect(m.ctor.mock.calls[0][0]).toMatchObject({ order_id: "order_ABC", prefill: { email: "o@s.in", contact: "+91911112222" } });
     expect(m.ctor.mock.calls[0][0].readonly).toBeUndefined();
   });
 

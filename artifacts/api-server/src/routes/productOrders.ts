@@ -144,7 +144,7 @@ const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
     }
     res.status(error instanceof PlatformBusinessError ? error.status : 400).json({ code: error instanceof PlatformBusinessError ? error.code : "INVALID_CONTACT", message: error.message });
   } else if (error?.name === "ZodError") {
-    res.status(400).json({ code: "INVALID_DETAILS", message: "Check the required business, email and shipping fields." });
+    res.status(400).json({ code: "INVALID_DETAILS", message: "Check the required buyer contact, business, and shipping fields." });
   } else next(error);
 };
 router.use(errorHandler);

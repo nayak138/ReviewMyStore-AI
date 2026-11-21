@@ -162,7 +162,7 @@ export function CheckoutDialog({
           {step === "lookup" ? (
             <div className="space-y-5" data-testid="step-lookup">
               <p className="text-sm text-muted-foreground">
-                Search Google for your business. We copy the name, category, phone and address so you only fix what is missing.
+                Search Google for your business. We copy the name, category, listed phone and address when available.
               </p>
               <BusinessSearch
                 value={query}
@@ -237,9 +237,9 @@ export function CheckoutDialog({
 
               <Field
                 id={f("buyerEmail")}
-                label="Email for your order confirmation and QR PDF"
+                label="Buyer email for receipts and QR PDF"
                 error={errors.buyerEmail}
-                hint="We’ll send your receipt and print-ready QR PDF to this address."
+                hint="Required. We’ll send the order confirmation and QR PDF here, and pass this email to Razorpay."
               >
                 {input("buyerEmail", draft.buyerEmail, (value) => setDraft((d) => ({ ...d, buyerEmail: value })), {
                   type: "email",
@@ -249,13 +249,27 @@ export function CheckoutDialog({
                   placeholder: "you@example.com",
                 })}
               </Field>
+              <Field
+                id={f("buyerPhone")}
+                label="Buyer phone number"
+                error={errors.buyerPhone}
+                hint="Required. We’ll pass this number to Razorpay with your email."
+              >
+                {input("buyerPhone", draft.buyerPhone, (value) => setDraft((d) => ({ ...d, buyerPhone: value })), {
+                  type: "tel",
+                  inputMode: "tel",
+                  autoComplete: "tel",
+                  required: true,
+                  placeholder: "+91 98765 43210",
+                })}
+              </Field>
 
               <section className="space-y-4">
                 <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field id={f("name")} label="Business name" error={errors.name}>{input("name", draft.business.name, (v) => setBiz("name", v), { autoComplete: "organization" })}</Field>
                   <Field id={f("category")} label="Category" error={errors.category} hint="For example: Sweet shop, Salon, Clinic">{input("category", draft.business.category, (v) => setBiz("category", v))}</Field>
-                  <Field id={f("phone")} label="Business phone" error={errors.phone}>{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
+                  <Field id={f("phone")} label="Business phone" optional error={errors.phone} hint="Filled from Google when available; otherwise you can leave it blank.">{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
                 </div>
                 <Field id={f("address")} label="Business address" optional>{input("address", draft.business.address, (v) => setBiz("address", v), { autoComplete: "street-address" })}</Field>
               </section>

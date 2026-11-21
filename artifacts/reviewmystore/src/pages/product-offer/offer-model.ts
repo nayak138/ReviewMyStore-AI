@@ -45,6 +45,7 @@ export interface BusinessDraft {
 
 export interface CheckoutDraft {
   buyerEmail: string;
+  buyerPhone: string;
   business: BusinessDraft;
 }
 
@@ -64,7 +65,7 @@ export const emptyBusiness = (): BusinessDraft => ({
   googleReviewCount: null,
 });
 
-export const emptyDraft = (): CheckoutDraft => ({ buyerEmail: "", business: emptyBusiness() });
+export const emptyDraft = (): CheckoutDraft => ({ buyerEmail: "", buyerPhone: "", business: emptyBusiness() });
 
 /**
  * Replace everything Google-derived with the newly selected place. Fields
@@ -94,7 +95,6 @@ export function missingFromPlace(place: PlaceDetails): string[] {
   const missing: string[] = [];
   if (!place.name?.trim()) missing.push("business name");
   if (!place.category?.trim()) missing.push("category");
-  if (!safePhoneNumber(place.phone)) missing.push("phone");
   return missing;
 }
 
@@ -105,9 +105,10 @@ const withScheme = (v: string) => (/^https?:\/\//i.test(v.trim()) ? v.trim() : `
 
 export function validateDraft(
   draft: CheckoutDraft,
-): { errors: FieldErrors; buyerEmail?: string; business?: ManagedBusinessFields } {
+): { errors: FieldErrors; buyerEmail?: string; buyerPhone?: string; business?: ManagedBusinessFields } {
   const errors: FieldErrors = {};
   const buyerEmail = draft.buyerEmail.trim().toLowerCase();
+  const buyerPhone = safePhoneNumber(draft.buyerPhone);
   const b = draft.business;
 
   if (!buyerEmail) errors.buyerEmail = "Email address is required for your order confirmation and QR PDF";
@@ -115,13 +116,13 @@ export function validateDraft(
       buyerEmail === "void@razorpay.com") {
     errors.buyerEmail = "Enter a valid email address";
   }
+  if (!buyerPhone) errors.buyerPhone = "Enter a valid phone number with 7 to 15 digits";
   if (!b.name.trim()) errors.name = "Business name is required";
   else if (b.name.trim().length > 200) errors.name = "Keep it under 200 characters";
   if (!b.category.trim()) errors.category = "Category is required";
   else if (b.category.trim().length > 120) errors.category = "Keep it under 120 characters";
   const phone = safePhoneNumber(b.phone);
-  if (!b.phone.trim()) errors.phone = "Business phone is required";
-  else if (!phone) errors.phone = "Enter a real phone number, 7 to 15 digits";
+  if (b.phone.trim() && !phone) errors.phone = "Enter a real phone number, 7 to 15 digits";
 
   const website = b.website.trim() ? safeWebsiteUrl(withScheme(b.website)) : null;
   if (b.website.trim() && !website) errors.website = "Use a full http:// or https:// address";
@@ -140,10 +141,11 @@ export function validateDraft(
   return {
     errors,
     buyerEmail,
+    buyerPhone: buyerPhone!,
     business: {
       name: b.name.trim(),
       category: b.category.trim(),
-      phone: phone!,
+      phone,
       googlePlaceId: opt(b.googlePlaceId),
       address: opt(b.address),
       website,
@@ -169,6 +171,8 @@ export interface StoredAttempt {
   input: Omit<ProductOrderInput, "requestId" | "accessToken">;
   /** Kept only to resume an older order whose input hash included a pre-checkout email. */
   legacyBuyerEmail?: string;
+  /** Kept in this tab only; sent as Razorpay prefill and never persisted on the server. */
+  buyerPhone?: string;
   orderId?: string;
   razorpayOrderId?: string;
   paymentStarted?: boolean;
@@ -229,14 +233,21 @@ export function clearAttempt(): void {
 }
 
 /** Reuse the stored IDs for identical input; otherwise mint a fresh attempt. */
-export function attemptFor(input: StoredAttempt["input"], existing: StoredAttempt | null): StoredAttempt {
+export function attemptFor(
+  input: StoredAttempt["input"],
+  existing: StoredAttempt | null,
+  buyerPhone?: string,
+): StoredAttempt {
   const fingerprint = fingerprintOf(input);
   const { buyerEmail, ...legacyInput } = input;
   const resumesLegacyEmailAttempt = !!existing?.legacyBuyerEmail && !!buyerEmail &&
     existing.legacyBuyerEmail.trim().toLowerCase() === buyerEmail.trim().toLowerCase() &&
     existing.fingerprint === fingerprintOf(legacyInput);
-  if (existing && (existing.fingerprint === fingerprint || resumesLegacyEmailAttempt)) return existing;
-  return { requestId: crypto.randomUUID(), accessToken: newAccessToken(), fingerprint, input };
+  if (existing && (existing.fingerprint === fingerprint || resumesLegacyEmailAttempt)) {
+    const nextBuyerPhone = buyerPhone ?? existing.buyerPhone;
+    return existing.buyerPhone === nextBuyerPhone ? existing : { ...existing, buyerPhone: nextBuyerPhone };
+  }
+  return { requestId: crypto.randomUUID(), accessToken: newAccessToken(), fingerprint, input, buyerPhone };
 }
 
 export function apiErrorMessage(error: unknown, fallback: string): string {

@@ -78,7 +78,7 @@ const restoreLimiter = setRateLimitStoreForTesting({ async increment(_key, ttlMs
 function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF", track = true): ProductOrderInput {
   const value: ProductOrderInput = {
     requestId: randomUUID(), accessToken: randomBytes(32).toString("hex"),
-    productId, buyerEmail: `buyer-${run}@example.com`, acceptedTerms: true,
+    productId, buyerEmail: `buyer-${run}@example.com`, buyerPhone: "+91911112222", acceptedTerms: true,
     business: { name: `Checkout fixture ${randomUUID()}`, category: "Cafe", phone: "+919876543210",
       googlePlaceId: `fixture-${randomUUID()}`, website: "https://example.com" },
   };
@@ -270,14 +270,16 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
   assert.equal(nativeOffer.razorpayKeyId, developmentLiveEnv.RAZORPAY_KEY_ID);
 });
 
-test("business details, consent, and a deliverable buyer email are server enforced", async () => {
+test("buyer contact, consent, and business details are server enforced; business phone is optional", async () => {
   const valid = input("NFC_STANDEE");
-  for (const patch of [{ acceptedTerms: false }, { business: { ...valid.business, phone: "" } },
+  for (const patch of [{ acceptedTerms: false },
     { business: { ...valid.business, name: "" } }]) {
     const r = await req("/product-orders", { ...valid, ...patch }); assert.equal(r.status, 400);
   }
   assert.equal((await req("/product-orders", { ...valid, buyerEmail: undefined })).status, 400);
+  assert.equal((await req("/product-orders", { ...valid, buyerPhone: undefined })).status, 400);
   assert.equal((await req("/product-orders", { ...valid, buyerEmail: "void@razorpay.com" })).status, 400);
+  assert.equal((await req("/product-orders", { ...valid, buyerPhone: "not a phone" })).status, 400);
   assert.equal((await req("/product-orders", valid)).status, 200);
   const data = input();
   const response = await req("/product-orders", { ...data, amount: 1 });
@@ -288,6 +290,11 @@ test("business details, consent, and a deliverable buyer email are server enforc
   assert.equal((await db.select().from(businessesTable).where(eq(businessesTable.id, pdf.order.id))).length, 0);
   assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, pdf.order.id))).length, 0);
   assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].buyerEmail, data.buyerEmail);
+  const noBusinessPhone = input("QR_PDF", false);
+  noBusinessPhone.business.phone = null;
+  const noPhoneCheckout = await create(noBusinessPhone);
+  const [noPhoneOrder] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, noPhoneCheckout.order.id));
+  assert.equal((noPhoneOrder.businessDetails as { phone?: string | null }).phone, null);
 });
 test("retries use one local/provider order and reject changed details or credentials", async () => {
   const data = inputs[1];
@@ -422,7 +429,7 @@ test("captured payments with Razorpay's placeholder email use the buyer email fo
   assert.equal(emailed.emailStatus, "SENT");
 });
 test("standee total and free shipping persist; reconcile recovers a missed callback", async () => {
-  const data = input("NFC_STANDEE"); standee = await create(data);
+  const data = input("NFC_STANDEE"); data.business.phone = null; standee = await create(data);
   assert.equal(standee.order.amount, 199900); assert.equal(standee.order.shippingAmount, 0);
   const shippingQuery = new URLSearchParams({
     order_id: standee.order.id,
@@ -443,6 +450,7 @@ test("standee total and free shipping persist; reconcile recovers a missed callb
   const response = await req(`/product-orders/${standee.order.id}/reconcile`, { accessToken: data.accessToken });
   assert.equal((await response.json() as ProductOrderStatus).provisioningStatus, "READY");
   const [row] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, standee.order.id));
+  assert.equal((await db.select().from(businessesTable).where(eq(businessesTable.id, row.businessId!)))[0].phone, null);
   assert.equal(row.shipping?.city, "Jaipur");
   const standeeEmails: ProductOrderEmailPayload[] = [];
   await sendProductOrderConfirmationEmail(standee.order.id, async (payload) => {

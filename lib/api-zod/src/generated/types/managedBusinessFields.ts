@@ -21,8 +21,9 @@ export interface ManagedBusinessFields {
   /**
      * @minLength 7
      * @maxLength 32
+     * @nullable
      */
-  phone: string;
+  phone: string | null;
   /**
      * @maxLength 300
      * @nullable

@@ -243,12 +243,18 @@ export async function createProductOrder(raw: ProductOrderInput) {
     ...input.business, name: input.business.name.trim(), category: input.business.category.trim(),
     googlePlaceId: input.business.googlePlaceId?.trim() || null,
   });
-  if (!business.name || !business.category || !business.phone || !input.acceptedTerms) {
-    throw new PlatformBusinessError(400, "INVALID_DETAILS", "Business name, category, phone and agreement to the terms are required.");
+  if (!business.name || !business.category || !input.acceptedTerms) {
+    throw new PlatformBusinessError(400, "INVALID_DETAILS", "Business name, category and agreement to the terms are required.");
   }
   const buyerEmail = normalizeProductOrderEmail(input.buyerEmail);
   if (input.buyerEmail !== undefined && !buyerEmail) {
     throw new PlatformBusinessError(400, "INVALID_BUYER_EMAIL", "Enter a valid email address for your order confirmation and QR PDF.");
+  }
+  const buyerPhone = input.buyerPhone === undefined
+    ? null
+    : normalizeBusinessUrls({ phone: input.buyerPhone }).phone ?? null;
+  if (input.buyerPhone !== undefined && !buyerPhone) {
+    throw new PlatformBusinessError(400, "INVALID_BUYER_PHONE", "Enter a valid buyer phone number with 7 to 15 digits.");
   }
   const snapshot = { productId: input.productId, buyerEmail, business };
   const inputHash = hash(JSON.stringify(snapshot));
@@ -271,6 +277,9 @@ export async function createProductOrder(raw: ProductOrderInput) {
   } else {
     if (!buyerEmail) {
       throw new PlatformBusinessError(400, "BUYER_EMAIL_REQUIRED", "Enter an email address so we can send your order confirmation and QR PDF.");
+    }
+    if (!buyerPhone) {
+      throw new PlatformBusinessError(400, "BUYER_PHONE_REQUIRED", "Enter the buyer’s phone number for Razorpay checkout.");
     }
     if (await existingPlace(business.googlePlaceId)) {
       throw new PlatformBusinessError(409, "BUSINESS_REQUIRES_REVIEW", "This business needs a team check before purchase. Please request a call.");
@@ -459,7 +468,7 @@ export async function provisionProductOrder(id: string, allowSeparateBusiness = 
       const result = await createPlatformBusinessInTransaction(tx, {
         requestId: order.id, business: details,
         campaign: { name: "Share your experience", status: "ACTIVE", description: null, keywords: [] },
-      }, actorId, allowSeparateBusiness);
+      }, actorId, allowSeparateBusiness, true);
       await tx.insert(productEntitlementsTable).values({ businessId: result.business.id, orderId: id, mode: order.mode });
       await tx.update(productOrdersTable).set({
         businessId: result.business.id, campaignId: result.campaign.id, provisioningStatus: "READY",

@@ -120,6 +120,11 @@ function Island({
   const recordServerStatus = (next: ProductOrderStatus) => {
     setStatus(next);
     const attempt = attemptRef.current;
+    if (next.paymentStatus === "PAID" && attempt?.buyerPhone) {
+      const scrubbed = { ...attempt, buyerPhone: undefined };
+      attemptRef.current = scrubbed;
+      saveAttempt(scrubbed);
+    }
     if (attempt?.orderId && attempt.orderId === next.id) {
       // Purchase is based only on the server-returned payment status, not the
       // Razorpay callback, checkout dismissal, or provisioning completion.
@@ -137,7 +142,7 @@ function Island({
     }
 
     // Store only a boolean locally; never include order or guest identifiers in analytics.
-    attemptRef.current = { ...attempt, analyticsReadyTracked: true };
+    attemptRef.current = { ...(attemptRef.current ?? attempt), analyticsReadyTracked: true };
     saveAttempt(attemptRef.current);
     trackEvent("qr_order_ready", { product_id: next.productId });
   };
@@ -203,6 +208,10 @@ function Island({
 
   const openPayment = async (checkout: ProductCheckout) => {
     const a = attemptRef.current!;
+    const buyerPhone = a.buyerPhone;
+    if (!buyerPhone) {
+      throw new Error("The buyer’s phone number is missing. Contact support before making this payment.");
+    }
     let Razorpay;
     try {
       Razorpay = await loadRazorpay();
@@ -224,7 +233,7 @@ function Island({
         ...(a.input.buyerEmail || a.legacyBuyerEmail
           ? { email: a.input.buyerEmail ?? a.legacyBuyerEmail }
           : {}),
-        contact: a.input.business.phone,
+        contact: buyerPhone,
       },
       theme: { color: "#2a62de" },
       handler: (res) => {
@@ -287,6 +296,7 @@ function Island({
       const checkout = await create.mutateAsync({
         data: {
           ...attempt.input,
+        ...(attempt.buyerPhone ? { buyerPhone: attempt.buyerPhone } : {}),
           ...(attempt.orderId && attempt.legacyBuyerEmail ? { buyerEmail: attempt.legacyBuyerEmail } : {}),
           requestId: attempt.requestId,
           accessToken: attempt.accessToken,
@@ -324,8 +334,8 @@ function Island({
       acceptedTerms: true,
     };
     const existing = attemptRef.current ?? loadAttempt();
-    const next = attemptFor(input, existing);
-    if (existing?.orderId && next !== existing) {
+    const next = attemptFor(input, existing, result.buyerPhone!);
+    if (existing?.orderId && next.requestId !== existing.requestId) {
       setConflict(next);
       return;
     }
@@ -343,10 +353,15 @@ function Island({
       const latest = await reconcileFn.current({ id: a.orderId!, data: { accessToken: a.accessToken } });
       recordServerStatus(latest);
       if (latest.paymentStatus !== "PENDING" && latest.paymentStatus !== "FAILED") return;
+      if (!a.buyerPhone) {
+        setStatusError("This saved checkout needs the buyer’s phone number before payment can reopen. Contact support with your order reference; do not pay again.");
+        return;
+      }
       // Same requestId + accessToken: the server returns the existing order, never a new one.
       const checkout = await create.mutateAsync({
         data: {
           ...a.input,
+          buyerPhone: a.buyerPhone,
           ...(a.legacyBuyerEmail ? { buyerEmail: a.legacyBuyerEmail } : {}),
           requestId: a.requestId,
           accessToken: a.accessToken,

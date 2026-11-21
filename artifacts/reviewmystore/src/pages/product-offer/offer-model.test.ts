@@ -11,6 +11,7 @@ import {
   formatInr,
   loadAttempt,
   isNetworkError,
+  missingFromPlace,
   saveAttempt,
   validateDraft,
   type CheckoutDraft,
@@ -19,6 +20,7 @@ import {
 const filled = (): CheckoutDraft => {
   const d = emptyDraft();
   d.buyerEmail = "owner@sharmasweets.in";
+  d.buyerPhone = "+91 98123 45678";
   d.business = { ...d.business, name: "Sharma Sweets", category: "Sweet shop", phone: "+91 98290 12345" };
   return d;
 };
@@ -64,19 +66,30 @@ describe("totals", () => {
 });
 
 describe("validateDraft", () => {
-  it("requires buyer email and business name, category and phone", () => {
+  it("requires buyer email and phone plus business name and category", () => {
     const d = emptyDraft();
     const { errors } = validateDraft(d);
-    expect(Object.keys(errors).sort()).toEqual(["buyerEmail", "category", "name", "phone"]);
+    expect(Object.keys(errors).sort()).toEqual(["buyerEmail", "buyerPhone", "category", "name"]);
   });
 
-  it("accepts a buyer email and valid business details", () => {
-    const r = validateDraft(filled());
+  it("accepts buyer contacts while leaving business phone blank", () => {
+    const draft = filled();
+    draft.business.phone = "";
+    const r = validateDraft(draft);
     expect(r.errors).toEqual({});
     expect(r.buyerEmail).toBe("owner@sharmasweets.in");
-    expect(validateDraft(emptyDraft()).errors).toMatchObject({
-      name: expect.any(String), category: expect.any(String), phone: expect.any(String),
+    expect(r.buyerPhone).toBe("+919812345678");
+    expect(r.business?.phone).toBeNull();
+  });
+
+  it("rejects an invalid buyer phone but accepts a missing business phone", () => {
+    const draft = filled();
+    draft.buyerPhone = "not a phone";
+    draft.business.phone = "";
+    expect(validateDraft(draft).errors).toMatchObject({
+      buyerPhone: expect.any(String),
     });
+    expect(validateDraft(emptyDraft()).errors.phone).toBeUndefined();
   });
 
   it("accepts an HTTP website URL", () => {
@@ -107,18 +120,24 @@ describe("applyPlace", () => {
     expect(second.website).toBe("");
     expect(second.instagramUrl).toBe("");
   });
+  it("does not require Google Places to return a business phone", () => {
+    expect(missingFromPlace(place("a"))).toEqual([]);
+  });
 });
 
 describe("attempt persistence", () => {
   beforeEach(() => sessionStorage.clear());
   it("reuses IDs for identical input and mints new ones when details change", () => {
     const input = { productId: "QR_PDF" as const, buyerEmail: "buyer@example.com", business: { name: "X", category: "Y", phone: "+919829012345" }, acceptedTerms: true as const };
-    const a = attemptFor(input, null);
+    const a = attemptFor(input, null, "+91911112222");
     expect(a.accessToken).toMatch(/^[a-f0-9]{64}$/);
     saveAttempt({ ...a, orderId: "ord_1" });
     const restored = loadAttempt();
     expect(restored?.orderId).toBe("ord_1");
     expect(attemptFor(input, restored)).toBe(restored);
+    const contactUpdated = attemptFor(input, restored, "+91933334444");
+    expect(contactUpdated.requestId).toBe(a.requestId);
+    expect(contactUpdated.buyerPhone).toBe("+91933334444");
     const changed = attemptFor({ ...input, business: { ...input.business, phone: "+91911112222" } }, restored);
     expect(changed.requestId).not.toBe(a.requestId);
   });

@@ -4567,6 +4567,12 @@ components:
           format: email
           maxLength: 254
           description: Required for new orders so confirmations and QR PDFs reach the buyer; omitted only when resuming an existing legacy order.
+        buyerPhone:
+          type: string
+          minLength: 7
+          maxLength: 32
+          pattern: "^\\+?[0-9 ().-]+$"
+          description: Required for new orders and passed to Razorpay Checkout as the buyer contact; omitted only when resuming a legacy order.
         business: { $ref: "#/components/schemas/ManagedBusinessFields" }
         shipping: { $ref: "#/components/schemas/ProductShipping" }
         acceptedTerms: { type: boolean, enum: [true] }
@@ -4647,7 +4653,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         category: { type: string, minLength: 1, maxLength: 120 }
-        phone: { type: string, minLength: 7, maxLength: 32 }
+        phone: { type: ["string", "null"], minLength: 7, maxLength: 32 }
         googlePlaceId: { type: ["string", "null"], maxLength: 300 }
         address: { type: ["string", "null"], maxLength: 1000 }
         website: { type: ["string", "null"], maxLength: 2000 }

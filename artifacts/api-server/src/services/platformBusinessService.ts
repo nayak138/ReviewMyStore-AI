@@ -62,7 +62,7 @@ async function detail(reader: Reader, id: string) {
   };
 }
 
-function normalizeInput(input: ManagedBusinessSaveInput) {
+function normalizeInput(input: ManagedBusinessSaveInput, allowMissingPhone = false) {
   const business = normalizeBusinessUrls({
     ...input.business,
     name: input.business.name.trim(),
@@ -76,7 +76,8 @@ function normalizeInput(input: ManagedBusinessSaveInput) {
     description: input.campaign.description?.trim() || null,
     keywords: input.campaign.keywords.map(keyword => ({ ...keyword, label: keyword.label.trim() })),
   };
-  if (!business.name || !business.category || !business.phone || !campaign.name || campaign.keywords.some(k => !k.label)) {
+  if (!business.name || !business.category || (!allowMissingPhone && !business.phone) ||
+      !campaign.name || campaign.keywords.some(k => !k.label)) {
     throw new PlatformBusinessError(400, "INVALID_DETAILS", "Business name, category, phone, campaign name and keyword labels must not be blank.");
   }
   if (new Set(campaign.keywords.map(k => `${k.category}:${k.label.toLowerCase()}`)).size !== campaign.keywords.length) {
@@ -142,8 +143,9 @@ export async function createManagedBusiness(actorId: string, input: ManagedBusin
 export async function createPlatformBusinessInTransaction(
   tx: Transaction, input: ManagedBusinessCreateInput, actorId: string | null,
   allowSeparateBusiness = false,
+  allowMissingBusinessPhone = false,
 ) {
-  const normalized = normalizeInput(input);
+  const normalized = normalizeInput(input, allowMissingBusinessPhone);
     // Transaction-scoped, released on commit/rollback; serializes admin writes
     // to keep workspace creation, place uniqueness and retry checks atomic.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(5301801)`);
