@@ -25,7 +25,11 @@ function couponDiscount(order: AmountOrder, remote: RazorpayOrder): number | nul
     promo.reference_id === LEGACY_COUPON.referenceId ? LEGACY_COUPON.discountAmount : null;
 }
 
-export function providerOrderAmountMatches(order: AmountOrder, remote: RazorpayOrder) {
+export function providerOrderAmountMatches(
+  order: AmountOrder,
+  remote: RazorpayOrder,
+  verifiedPaymentOfferId?: string,
+) {
   const discount = couponDiscount(order, remote);
   if (discount === null) return false;
   const offerIds = new Set([...(remote.offers ?? []), ...(remote.offer_id ? [remote.offer_id] : [])]);
@@ -33,7 +37,9 @@ export function providerOrderAmountMatches(order: AmountOrder, remote: RazorpayO
   const nativeOrder = nativeOffer !== null;
   const nativeOfferId = nativeOffer?.offerId;
   if (nativeOrder
-    ? !nativeOfferId || offerIds.size !== 1 || !offerIds.has(nativeOfferId)
+    ? !nativeOfferId || (offerIds.size === 0
+      ? verifiedPaymentOfferId !== nativeOfferId
+      : offerIds.size !== 1 || !offerIds.has(nativeOfferId))
     : offerIds.size !== 0) return false;
   const originalBase = originalOrderTotal(order) - order.shippingAmount;
   const couponBase = originalBase - discount;
@@ -61,13 +67,13 @@ export function providerOrderAmountMatches(order: AmountOrder, remote: RazorpayO
 }
 
 export function providerPaymentAmountMatches(order: AmountOrder, remote: RazorpayOrder, payment: RazorpayPayment) {
-  if (!providerOrderAmountMatches(order, remote)) return false;
   const discount = couponDiscount(order, remote)!;
   const offers = payment.offers;
   if (offers && (offers.count !== offers.items.length || offers.items.length > 1)) return false;
   const appliedOfferId = offers?.items[0]?.id;
   const nativeOffer = getRazorpayAffordabilityOffer(order);
   const expectedOfferId = nativeOffer?.offerId;
+  if (!providerOrderAmountMatches(order, remote, appliedOfferId)) return false;
   if (appliedOfferId && (!isRazorpayAffordabilityOrder(order) ||
     appliedOfferId !== expectedOfferId)) return false;
   const expected = isAlreadyDiscountedAffordabilityOrder(order)
