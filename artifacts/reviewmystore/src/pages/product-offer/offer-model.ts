@@ -235,5 +235,19 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 export function isNetworkError(error: unknown): boolean {
   if (!error || typeof error !== "object") return true;
   const status = (error as { status?: unknown }).status;
-  return typeof status !== "number" || status === 0 || status >= 500;
+  return typeof status !== "number" || status === 0;
+}
+
+export function checkoutErrorMessage(error: unknown): string {
+  if (isNetworkError(error)) {
+    // A plain Error may also come from loading/opening the Razorpay SDK.
+    if (error instanceof Error && !(error instanceof TypeError) && !("status" in error)) return error.message;
+    return "We could not reach the server. Press pay again; it safely continues the same order.";
+  }
+  const message = apiErrorMessage(error, "Your order could not be created. Please retry this same order or contact support.");
+  const code = (error as { data?: { code?: unknown } }).data?.code;
+  // Only append known, non-sensitive support references, never arbitrary data.
+  return code === "PAYMENT_ORDER_MISMATCH" || code === "PAYMENT_OFFER_MISMATCH"
+    ? `${message} Reference: ${code}.`
+    : message;
 }

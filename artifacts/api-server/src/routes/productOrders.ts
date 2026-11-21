@@ -135,8 +135,13 @@ router.post("/admin/product-orders/:id/retry", async (req, res) => {
   const input = RetryProductProvisioningBody.parse(req.body);
   res.json(RetryProductProvisioningResponse.parse(await retryProductOrder(req.appUser!.id, id(req.params), input.allowSeparateBusiness)));
 });
-const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   if (error instanceof PlatformBusinessError || error instanceof InvalidBusinessContactError) {
+    if (error instanceof PlatformBusinessError && error.status >= 500) {
+      // Correlate handled failures with the request without logging the error
+      // object, body, recovery token, customer details, or provider response.
+      req.log.warn({ event: "PRODUCT_CHECKOUT_REQUEST_FAILED", code: error.code, status: error.status }, "Product checkout request failed");
+    }
     res.status(error instanceof PlatformBusinessError ? error.status : 400).json({ code: error instanceof PlatformBusinessError ? error.code : "INVALID_CONTACT", message: error.message });
   } else if (error?.name === "ZodError") {
     res.status(400).json({ code: "INVALID_DETAILS", message: "Check the required business, email and shipping fields." });

@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OfferIsland from "./offer-island";
-import { saveAttempt } from "./offer-model";
+import { saveAttempt, type CheckoutDraft } from "./offer-model";
 
 const m = vi.hoisted(() => ({
   read: vi.fn(),
@@ -12,11 +12,28 @@ const m = vi.hoisted(() => ({
   open: vi.fn(),
   ctor: vi.fn(),
   trackEvent: vi.fn(),
+  catalog: vi.fn(),
 }));
 
 vi.mock("@/lib/analytics", () => ({ trackEvent: m.trackEvent }));
 vi.mock("@/components/app-providers", () => ({ AppProviders: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock("./checkout-dialog", () => ({ CheckoutDialog: () => null }));
+vi.mock("./checkout-dialog", () => ({
+  CheckoutDialog: ({ open, setDraft, onSubmit, submitError, submitting }: {
+    open: boolean;
+    setDraft: (update: (draft: CheckoutDraft) => CheckoutDraft) => void;
+    onSubmit: (accepted: boolean) => void;
+    submitError: string | null;
+    submitting: boolean;
+  }) => open ? (
+    <div>
+      <button onClick={() => setDraft((draft) => ({
+        ...draft, business: { ...draft.business, name: "Fixture shop", category: "Cafe", phone: "+919876543210" },
+      }))}>Fill fixture details</button>
+      <button disabled={submitting} onClick={() => onSubmit(true)}>Submit fixture checkout</button>
+      {submitError && <p role="alert">{submitError}</p>}
+    </div>
+  ) : null,
+}));
 vi.mock("./razorpay", () => ({
   loadRazorpay: async () =>
     function Razorpay(this: unknown, opts: unknown) {
@@ -26,7 +43,7 @@ vi.mock("./razorpay", () => ({
 }));
 vi.mock("@workspace/api-client-react", () => ({
   getGetProductOfferQueryKey: () => ["offer"],
-  useGetProductOffer: () => ({ data: undefined, isError: false }),
+  useGetProductOffer: () => m.catalog() ?? { data: undefined, isError: false },
   useCreateProductOrder: () => ({ mutateAsync: m.create, isPending: false }),
   useReadProductOrder: () => ({ mutateAsync: m.read, isPending: false }),
   useReconcileProductPayment: () => ({ mutateAsync: m.reconcile, isPending: false }),
@@ -191,5 +208,31 @@ describe("cancelled payment recovery", () => {
     render(<OfferIsland {...props} />);
     await waitFor(() => expect(m.read).toHaveBeenCalled());
     expect(m.trackEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { status: 502, data: { code: "PAYMENT_ORDER_MISMATCH", message: "The payment order could not be confirmed." } },
+    { status: 502, data: { code: "PAYMENT_OFFER_MISMATCH", message: "The Razorpay offer could not be confirmed." } },
+    { status: 503, data: { code: "PAYMENT_PROVIDER_UNAVAILABLE", message: "Razorpay could not complete this request." } },
+  ])("shows the server's $data.code failure and preserves retry identity", async (error) => {
+    sessionStorage.clear();
+    m.catalog.mockReturnValue({
+      data: { checkoutEnabled: true, products: [{ id: "QR_PDF", name: "QR PDF", price: 99900, shipping: 0, total: 99900 }] },
+      isError: false,
+    });
+    m.create.mockRejectedValue(error);
+    render(<OfferIsland {...props} view="offer" checkoutOpen />);
+    await userEvent.click(screen.getByText("Fill fixture details"));
+    await userEvent.click(screen.getByText("Submit fixture checkout"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(error.data.message);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("could not reach the server");
+    if (error.status === 502) expect(screen.getByRole("alert")).toHaveTextContent(error.data.code);
+    await userEvent.click(screen.getByText("Submit fixture checkout"));
+    await waitFor(() => expect(m.create).toHaveBeenCalledTimes(2));
+    expect(m.create.mock.calls[1][0].data).toEqual(m.create.mock.calls[0][0].data);
+    expect(m.open).not.toHaveBeenCalled();
+    expect(m.verify).not.toHaveBeenCalled();
+    expect(m.trackEvent).not.toHaveBeenCalled();
+    expect((window as Window & { dataLayer?: unknown[] }).dataLayer).toEqual([]);
   });
 });

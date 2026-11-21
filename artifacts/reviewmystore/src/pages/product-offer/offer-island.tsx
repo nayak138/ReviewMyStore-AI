@@ -29,6 +29,7 @@ import {
   apiErrorMessage,
   attemptFor,
   clearAttempt,
+  checkoutErrorMessage,
   emptyDraft,
   isNetworkError,
   loadAttempt,
@@ -295,13 +296,7 @@ function Island({
       }
       await openPayment(checkout);
     } catch (err) {
-      setSubmitError(
-        err instanceof Error && !("status" in err)
-          ? err.message
-          : isNetworkError(err)
-            ? "We could not reach the server. Press pay again; it safely continues the same order."
-            : apiErrorMessage(err, "Your order could not be created. Check the details and try again."),
-      );
+      setSubmitError(checkoutErrorMessage(err));
     } finally {
       busyRef.current = false;
       setSubmitting(false);

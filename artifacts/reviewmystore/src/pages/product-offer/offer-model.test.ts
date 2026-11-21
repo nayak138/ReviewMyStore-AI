@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlaceDetails } from "@workspace/api-client-react";
 import {
   applyPlace,
+  apiErrorMessage,
   attemptFor,
+  checkoutErrorMessage,
   emptyDraft,
   FALLBACK_PRODUCTS,
   fingerprintOf,
   formatInr,
   loadAttempt,
+  isNetworkError,
   saveAttempt,
   validateDraft,
   type CheckoutDraft,
@@ -18,6 +21,36 @@ const filled = (): CheckoutDraft => {
   d.business = { ...d.business, name: "Sharma Sweets", category: "Sweet shop", phone: "+91 98290 12345" };
   return d;
 };
+
+describe("checkout error diagnostics", () => {
+  it.each([502, 503, 504, 500])("does not mislabel HTTP %s as a network outage", (status) => {
+    const error = Object.assign(new Error("HTTP failure"), {
+      status, data: { message: "The payment provider could not complete this request." },
+    });
+    expect(isNetworkError(error)).toBe(false);
+    expect(checkoutErrorMessage(error)).toBe(error.data.message);
+    expect(apiErrorMessage(error, "fallback")).toBe(error.data.message);
+  });
+
+  it.each(["PAYMENT_ORDER_MISMATCH", "PAYMENT_OFFER_MISMATCH"])("shows the safe server message and %s reference", (code) => {
+    expect(checkoutErrorMessage({
+      status: 502, data: { code, message: "The payment order could not be confirmed." },
+    })).toBe(`The payment order could not be confirmed. Reference: ${code}.`);
+  });
+
+  it("keeps the same-order retry guidance for actual network failures", () => {
+    for (const error of [new TypeError("Failed to fetch"), { status: 0 }, null]) {
+      expect(isNetworkError(error)).toBe(true);
+      expect(checkoutErrorMessage(error)).toContain("safely continues the same order");
+    }
+  });
+
+  it("preserves SDK failures and uses a safe fallback for unstructured HTTP errors", () => {
+    expect(checkoutErrorMessage(new Error("The payment window could not load."))).toBe("The payment window could not load.");
+    expect(checkoutErrorMessage({ status: 502, data: "<html>Bad gateway</html>" })).not.toContain("could not reach");
+    expect(checkoutErrorMessage({ status: 500, data: { code: "private-token" } })).not.toContain("private-token");
+  });
+});
 
 describe("totals", () => {
   it("shows final INR totals from paise", () => {

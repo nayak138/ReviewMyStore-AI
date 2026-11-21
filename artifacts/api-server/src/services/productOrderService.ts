@@ -15,6 +15,7 @@ import {
   getRazorpayAffordabilityOfferId, isRazorpayAffordabilityOrder,
 } from "./productOfferPricing";
 import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
+import { productOrderSetupChecks } from "./productOrderSetupDiagnostics";
 import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
@@ -225,11 +226,23 @@ async function ensureRazorpayOrder(order: ProductOrder) {
         } : {}),
       });
     if (!/^order_[A-Za-z0-9]+$/.test(remote.id) || remote.amount !== baseAmount || remote.currency !== order.currency || remote.receipt !== order.id) {
+      logger.warn({
+        event: "PRODUCT_ORDER_SETUP_VALIDATION_FAILED",
+        code: "PAYMENT_ORDER_MISMATCH",
+        orderId: order.id,
+        checks: productOrderSetupChecks(remote, { amount: baseAmount, currency: order.currency, receipt: order.id, offerId: nativeOfferId }),
+      }, "Product checkout provider order validation failed");
       throw new PlatformBusinessError(502, "PAYMENT_ORDER_MISMATCH", "The payment order could not be confirmed. Contact the team.");
     }
     if (nativeOfferId &&
       !remote.offers?.includes(nativeOfferId) &&
       remote.offer_id !== nativeOfferId) {
+      logger.warn({
+        event: "PRODUCT_ORDER_SETUP_VALIDATION_FAILED",
+        code: "PAYMENT_OFFER_MISMATCH",
+        orderId: order.id,
+        checks: productOrderSetupChecks(remote, { amount: baseAmount, currency: order.currency, receipt: order.id, offerId: nativeOfferId }),
+      }, "Product checkout provider offer validation failed");
       throw new PlatformBusinessError(502, "PAYMENT_OFFER_MISMATCH", "The Razorpay offer could not be confirmed. Please contact the team.");
     }
     const [saved] = await db.update(productOrdersTable).set({ razorpayOrderId: remote.id, leaseUntil: null, issue: null, updatedAt: new Date() })
