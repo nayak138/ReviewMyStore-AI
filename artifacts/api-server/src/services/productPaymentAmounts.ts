@@ -2,7 +2,7 @@ import type { ProductOrder } from "@workspace/db";
 import {
   getRazorpayAffordabilityOffer, isLegacyCouponOrder, isMagicCheckoutOrder,
   isRazorpayAffordabilityOrder, isAlreadyDiscountedAffordabilityOrder, originalOrderTotal,
-  STACKED_AFFORDABILITY_TERMS_VERSION,
+  SINGLE_AFFORDABILITY_TERMS_VERSION,
 } from "./productOfferPricing";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
@@ -90,7 +90,9 @@ export function providerPaymentAmountMatches(order: AmountOrder, remote: Razorpa
       (!isAlreadyDiscountedAffordabilityOrder(order) &&
         expectedOfferIds.some(id => !appliedOfferIds.includes(id))))) return false;
   const expected = isAlreadyDiscountedAffordabilityOrder(order)
-    ? (order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION ? order.amount : order.amount - discount)
+    ? (order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION ||
+      order.termsVersion === "qr-offer-2026-11-stacked-already-discounted-v1"
+      ? order.amount : order.amount - discount)
     : originalOrderTotal(order) - discount -
       (appliedOfferIds.length ? nativeOffer!.discountAmount : 0);
   return expected > 0 && payment.amount === expected && payment.currency === order.currency;

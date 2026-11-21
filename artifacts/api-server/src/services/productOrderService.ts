@@ -10,7 +10,7 @@ import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platform
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { paymentMode, productOffer, requireCheckout } from "./productCatalog";
 import {
-  STACKED_AFFORDABILITY_TERMS_VERSION, getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder,
+  SINGLE_AFFORDABILITY_TERMS_VERSION, getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder,
   originalOrderTotal, isAlreadyDiscountedAffordabilityOrder, MAGIC_CHECKOUT_TERMS_VERSION, TEST_AFFORDABILITY_TERMS_VERSION,
   getRazorpayAffordabilityOffer, getRazorpayAffordabilityOfferId, isRazorpayAffordabilityOrder,
 } from "./productOfferPricing";
@@ -165,7 +165,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
       mode, buyerEmail: null, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
       termsVersion: offerConfig.affordabilityOffer
-        ? mode === "LIVE" ? STACKED_AFFORDABILITY_TERMS_VERSION : TEST_AFFORDABILITY_TERMS_VERSION
+        ? mode === "LIVE" ? SINGLE_AFFORDABILITY_TERMS_VERSION : TEST_AFFORDABILITY_TERMS_VERSION
         : input.productId === "NFC_STANDEE"
           ? MAGIC_CHECKOUT_TERMS_VERSION
           : "qr-offer-2026-11-india-7-10-days-no-email-v2",

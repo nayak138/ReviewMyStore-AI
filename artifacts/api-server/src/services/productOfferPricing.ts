@@ -5,6 +5,7 @@ export const MAGIC_CHECKOUT_TERMS_VERSION = "qr-offer-2026-11-magic-v2";
 export const AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-already-discounted-v1";
 export const TEST_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-test-already-discounted-v1";
 export const STACKED_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-stacked-already-discounted-v1";
+export const SINGLE_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-single-already-discounted-v1";
 
 // Keep the original terms and amount snapshots for orders already created
 // before the retired coupon was removed. New orders never use these versions.
@@ -26,6 +27,10 @@ export const RAZORPAY_STACKED_AFFORDABILITY_OFFERS = [
   { offerId: "offer_U2lzh47uDlQjNO", discountAmount: 5_000 },
   { offerId: "offer_U2lqxLtyf8j6cW", discountAmount: 10_000 },
 ] as const;
+export const RAZORPAY_SINGLE_AFFORDABILITY_OFFER = {
+  offerId: "offer_U2muEsRyFfU1R4",
+  discountAmount: 20_000,
+} as const;
 
 const LEGACY_LIVE_OFFER_TERMS = new Set([
   PRIOR_LIVE_AFFORDABILITY_TERMS,
@@ -51,6 +56,12 @@ export function getRazorpayAffordabilityOffer(
   env: NodeJS.ProcessEnv = process.env,
 ): RazorpayAffordabilityOffer | null {
   if (order.mode === "LIVE") {
+    if (order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION) {
+      return {
+        ...RAZORPAY_SINGLE_AFFORDABILITY_OFFER,
+        offerIds: [RAZORPAY_SINGLE_AFFORDABILITY_OFFER.offerId],
+      };
+    }
     if (order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION) {
       return {
         offerId: RAZORPAY_STACKED_AFFORDABILITY_OFFERS[0].offerId,
@@ -95,7 +106,8 @@ export function getProductPrice(productId: ProductId, legacyCouponOrder = false)
 
 export function isAlreadyDiscountedAffordabilityOrder(order: { termsVersion: string; mode?: string }) {
   return (order.mode === "LIVE" && (order.termsVersion === AFFORDABILITY_TERMS_VERSION ||
-    order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION)) ||
+    order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION ||
+    order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION)) ||
     (order.mode === "TEST" && order.termsVersion === TEST_AFFORDABILITY_TERMS_VERSION);
 }
 
