@@ -10,9 +10,9 @@ import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platform
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { paymentMode, productOffer, requireCheckout } from "./productCatalog";
 import {
-  AFFORDABILITY_TERMS_VERSION, getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder,
+  STACKED_AFFORDABILITY_TERMS_VERSION, getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder,
   originalOrderTotal, isAlreadyDiscountedAffordabilityOrder, MAGIC_CHECKOUT_TERMS_VERSION, TEST_AFFORDABILITY_TERMS_VERSION,
-  getRazorpayAffordabilityOfferId, isRazorpayAffordabilityOrder,
+  getRazorpayAffordabilityOffer, getRazorpayAffordabilityOfferId, isRazorpayAffordabilityOrder,
 } from "./productOfferPricing";
 import { providerOrderAmountMatches, providerPaymentAmountMatches } from "./productPaymentAmounts";
 import { productOrderSetupChecks } from "./productOrderSetupDiagnostics";
@@ -165,7 +165,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
       mode, buyerEmail: null, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
       termsVersion: offerConfig.affordabilityOffer
-        ? mode === "LIVE" ? AFFORDABILITY_TERMS_VERSION : TEST_AFFORDABILITY_TERMS_VERSION
+        ? mode === "LIVE" ? STACKED_AFFORDABILITY_TERMS_VERSION : TEST_AFFORDABILITY_TERMS_VERSION
         : input.productId === "NFC_STANDEE"
           ? MAGIC_CHECKOUT_TERMS_VERSION
           : "qr-offer-2026-11-india-7-10-days-no-email-v2",
@@ -199,7 +199,8 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     const alreadyDiscounted = isAlreadyDiscountedAffordabilityOrder(order);
     const product = getProductPrice(order.productId, isLegacyCouponOrder(order));
     const origin = order.productId === "NFC_STANDEE" ? getProductOrderOrigin() : undefined;
-    const nativeOfferId = getRazorpayAffordabilityOfferId(order);
+    const nativeOffer = getRazorpayAffordabilityOfferId(order);
+    const nativeOfferIds = nativeOffer ? getRazorpayAffordabilityOffer(order)?.offerIds ?? [nativeOffer] : [];
     if (order.productId === "NFC_STANDEE" && !origin) {
       throw new PlatformBusinessError(503, "PUBLIC_ORIGIN_NOT_CONFIGURED", "The standee checkout is not ready. Please contact the team.");
     }
@@ -207,7 +208,7 @@ async function ensureRazorpayOrder(order: ProductOrder) {
       await razorpayRequest<RazorpayOrder>("orders", {
         amount: baseAmount, currency: order.currency, receipt: order.id, partial_payment: false,
         notes: { product: order.productId, local_order: order.id },
-        ...(nativeOfferId ? { offers: [nativeOfferId] } : {}),
+        ...(nativeOfferIds.length ? { offers: nativeOfferIds } : {}),
         ...(isMagicCheckoutOrder(order) ? {
           line_items_total: baseAmount,
           line_items: [{
@@ -231,7 +232,7 @@ async function ensureRazorpayOrder(order: ProductOrder) {
         event: "PRODUCT_ORDER_SETUP_VALIDATION_FAILED",
         code: "PAYMENT_ORDER_MISMATCH",
         orderId: order.id,
-        checks: productOrderSetupChecks(remote, { amount: baseAmount, currency: order.currency, receipt: order.id, offerId: nativeOfferId }),
+        checks: productOrderSetupChecks(remote, { amount: baseAmount, currency: order.currency, receipt: order.id, offerId: nativeOfferIds[0] ?? null }),
       }, "Product checkout provider order validation failed");
       throw new PlatformBusinessError(502, "PAYMENT_ORDER_MISMATCH", "The payment order could not be confirmed. Contact the team.");
     }

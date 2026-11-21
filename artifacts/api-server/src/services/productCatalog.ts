@@ -1,7 +1,7 @@
 import { PlatformBusinessError } from "./platformBusinessAccess";
 import { configuredPaymentMode, getRazorpayCredentials } from "./razorpayConfig";
 import {
-  getProductPrice, getRazorpayAffordabilityOffer, AFFORDABILITY_TERMS_VERSION,
+  getProductPrice, getRazorpayAffordabilityOffer, STACKED_AFFORDABILITY_TERMS_VERSION,
   TEST_AFFORDABILITY_TERMS_VERSION,
 } from "./productOfferPricing";
 
@@ -24,7 +24,7 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
     ? env.NODE_ENV !== "production"
     : mode === "LIVE" && env.RAZORPAY_CHECKOUT_ENABLED === "true";
   const affordabilityOffer = mode === "LIVE"
-    ? getRazorpayAffordabilityOffer({ termsVersion: AFFORDABILITY_TERMS_VERSION, mode }, env)
+    ? getRazorpayAffordabilityOffer({ termsVersion: STACKED_AFFORDABILITY_TERMS_VERSION, mode }, env)
     : mode === "TEST"
       ? getRazorpayAffordabilityOffer({ termsVersion: TEST_AFFORDABILITY_TERMS_VERSION, mode }, env)
       : null;

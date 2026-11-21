@@ -106,7 +106,7 @@ test("pending v1 live and test orders retain their original offer IDs and ₹100
     { mode: "TEST", termsVersion: "qr-offer-2026-11-test-affordability-v1", offerId: "offer_TzqD938BC1n74A" },
   ] as const) {
     const offer = getRazorpayAffordabilityOffer({ mode, termsVersion });
-    assert.deepEqual(offer, { offerId, discountAmount: 10_000 });
+    assert.deepEqual(offer, { offerId, offerIds: [offerId], discountAmount: 10_000 });
     const order = {
       id: `legacy-${mode.toLowerCase()}`, productId: "NFC_STANDEE" as const, amount: 189_900,
       shippingAmount: 10_000, termsVersion, currency: "INR", mode,

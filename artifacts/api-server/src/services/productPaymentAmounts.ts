@@ -2,6 +2,7 @@ import type { ProductOrder } from "@workspace/db";
 import {
   getRazorpayAffordabilityOffer, isLegacyCouponOrder, isMagicCheckoutOrder,
   isRazorpayAffordabilityOrder, isAlreadyDiscountedAffordabilityOrder, originalOrderTotal,
+  STACKED_AFFORDABILITY_TERMS_VERSION,
 } from "./productOfferPricing";
 import type { RazorpayOrder, RazorpayPayment } from "./razorpayService";
 
@@ -28,18 +29,20 @@ function couponDiscount(order: AmountOrder, remote: RazorpayOrder): number | nul
 export function providerOrderAmountMatches(
   order: AmountOrder,
   remote: RazorpayOrder,
-  verifiedPaymentOfferId?: string,
+  verifiedPaymentOfferIds: string[] = [],
 ) {
   const discount = couponDiscount(order, remote);
   if (discount === null) return false;
   const offerIds = new Set([...(remote.offers ?? []), ...(remote.offer_id ? [remote.offer_id] : [])]);
   const nativeOffer = getRazorpayAffordabilityOffer(order);
   const nativeOrder = nativeOffer !== null;
-  const nativeOfferId = nativeOffer?.offerId;
+  const nativeOfferIds = nativeOffer?.offerIds ?? (nativeOffer?.offerId ? [nativeOffer.offerId] : []);
+  const matchesOfferSet = (actual: Set<string>) =>
+    actual.size === nativeOfferIds.length && nativeOfferIds.every(id => actual.has(id));
   if (nativeOrder
-    ? !nativeOfferId || (offerIds.size === 0
-      ? verifiedPaymentOfferId !== nativeOfferId
-      : offerIds.size !== 1 || !offerIds.has(nativeOfferId))
+    ? nativeOfferIds.length === 0 || (offerIds.size === 0
+      ? !matchesOfferSet(new Set(verifiedPaymentOfferIds))
+      : !matchesOfferSet(offerIds))
     : offerIds.size !== 0) return false;
   const originalBase = originalOrderTotal(order) - order.shippingAmount;
   const couponBase = originalBase - discount;
@@ -69,16 +72,18 @@ export function providerOrderAmountMatches(
 export function providerPaymentAmountMatches(order: AmountOrder, remote: RazorpayOrder, payment: RazorpayPayment) {
   const discount = couponDiscount(order, remote)!;
   const offers = payment.offers;
-  if (offers && (offers.count !== offers.items.length || offers.items.length > 1)) return false;
-  const appliedOfferId = offers?.items[0]?.id;
+  if (offers && offers.count !== offers.items.length) return false;
+  const appliedOfferIds = offers?.items.map(item => item.id) ?? [];
   const nativeOffer = getRazorpayAffordabilityOffer(order);
-  const expectedOfferId = nativeOffer?.offerId;
-  if (!providerOrderAmountMatches(order, remote, appliedOfferId)) return false;
-  if (appliedOfferId && (!isRazorpayAffordabilityOrder(order) ||
-    appliedOfferId !== expectedOfferId)) return false;
+  const expectedOfferIds = nativeOffer?.offerIds ?? (nativeOffer?.offerId ? [nativeOffer.offerId] : []);
+  if (!providerOrderAmountMatches(order, remote, appliedOfferIds)) return false;
+  if (appliedOfferIds.length &&
+    (new Set(appliedOfferIds).size !== expectedOfferIds.length ||
+      expectedOfferIds.some(id => !appliedOfferIds.includes(id)) ||
+      !isRazorpayAffordabilityOrder(order))) return false;
   const expected = isAlreadyDiscountedAffordabilityOrder(order)
-    ? order.amount - discount
+    ? (order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION ? order.amount : order.amount - discount)
     : originalOrderTotal(order) - discount -
-      (appliedOfferId ? nativeOffer!.discountAmount : 0);
+      (appliedOfferIds.length ? nativeOffer!.discountAmount : 0);
   return expected > 0 && payment.amount === expected && payment.currency === order.currency;
 }

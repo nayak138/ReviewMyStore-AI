@@ -4,6 +4,7 @@ export type { ProductId } from "@workspace/product-catalog";
 export const MAGIC_CHECKOUT_TERMS_VERSION = "qr-offer-2026-11-magic-v2";
 export const AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-already-discounted-v1";
 export const TEST_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-test-already-discounted-v1";
+export const STACKED_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-stacked-already-discounted-v1";
 
 // Keep the original terms and amount snapshots for orders already created
 // before the retired coupon was removed. New orders never use these versions.
@@ -19,6 +20,12 @@ export const RAZORPAY_AFFORDABILITY_OFFER = {
   offerId: "offer_U1PFuMK3lGkSE9",
   discountAmount: 20_000,
 } as const;
+
+export const RAZORPAY_STACKED_AFFORDABILITY_OFFERS = [
+  { offerId: "offer_U2m20JwenI0xgf", discountAmount: 5_000 },
+  { offerId: "offer_U2lzh47uDlQjNO", discountAmount: 5_000 },
+  { offerId: "offer_U2lqxLtyf8j6cW", discountAmount: 10_000 },
+] as const;
 
 const LEGACY_LIVE_OFFER_TERMS = new Set([
   PRIOR_LIVE_AFFORDABILITY_TERMS,
@@ -37,28 +44,35 @@ const LEGACY_COUPON_ORDER_TERMS = new Set([
 const LEGACY_LIVE_OFFER = { offerId: "offer_TzpGGJk9UroV6x", discountAmount: 10_000 } as const;
 const LEGACY_TEST_OFFER = { offerId: "offer_TzqD938BC1n74A", discountAmount: 10_000 } as const;
 
-export type RazorpayAffordabilityOffer = { offerId: string; discountAmount: number };
+export type RazorpayAffordabilityOffer = { offerId: string; offerIds: string[]; discountAmount: number };
 
 export function getRazorpayAffordabilityOffer(
   order: { termsVersion: string; mode?: string },
   env: NodeJS.ProcessEnv = process.env,
 ): RazorpayAffordabilityOffer | null {
   if (order.mode === "LIVE") {
+    if (order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION) {
+      return {
+        offerId: RAZORPAY_STACKED_AFFORDABILITY_OFFERS[0].offerId,
+        offerIds: RAZORPAY_STACKED_AFFORDABILITY_OFFERS.map(offer => offer.offerId),
+        discountAmount: RAZORPAY_STACKED_AFFORDABILITY_OFFERS.reduce((sum, offer) => sum + offer.discountAmount, 0),
+      };
+    }
     if (order.termsVersion === AFFORDABILITY_TERMS_VERSION ||
         order.termsVersion === PRIOR_LIVE_INSTANT_AFFORDABILITY_TERMS) {
-      return RAZORPAY_AFFORDABILITY_OFFER;
+      return { ...RAZORPAY_AFFORDABILITY_OFFER, offerIds: [RAZORPAY_AFFORDABILITY_OFFER.offerId] };
     }
-    if (LEGACY_LIVE_OFFER_TERMS.has(order.termsVersion)) return LEGACY_LIVE_OFFER;
+    if (LEGACY_LIVE_OFFER_TERMS.has(order.termsVersion)) return { ...LEGACY_LIVE_OFFER, offerIds: [LEGACY_LIVE_OFFER.offerId] };
   }
   if (order.mode === "TEST") {
     if (order.termsVersion === TEST_AFFORDABILITY_TERMS_VERSION ||
         order.termsVersion === PRIOR_TEST_INSTANT_AFFORDABILITY_TERMS) {
       const testId = env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID?.trim();
       return testId && /^offer_[A-Za-z0-9]+$/.test(testId)
-        ? { offerId: testId, discountAmount: RAZORPAY_AFFORDABILITY_OFFER.discountAmount }
+        ? { offerId: testId, offerIds: [testId], discountAmount: RAZORPAY_AFFORDABILITY_OFFER.discountAmount }
         : null;
     }
-    if (LEGACY_TEST_OFFER_TERMS.has(order.termsVersion)) return LEGACY_TEST_OFFER;
+    if (LEGACY_TEST_OFFER_TERMS.has(order.termsVersion)) return { ...LEGACY_TEST_OFFER, offerIds: [LEGACY_TEST_OFFER.offerId] };
   }
   return null;
 }
@@ -80,7 +94,8 @@ export function getProductPrice(productId: ProductId, legacyCouponOrder = false)
 }
 
 export function isAlreadyDiscountedAffordabilityOrder(order: { termsVersion: string; mode?: string }) {
-  return (order.mode === "LIVE" && order.termsVersion === AFFORDABILITY_TERMS_VERSION) ||
+  return (order.mode === "LIVE" && (order.termsVersion === AFFORDABILITY_TERMS_VERSION ||
+    order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION)) ||
     (order.mode === "TEST" && order.termsVersion === TEST_AFFORDABILITY_TERMS_VERSION);
 }
 
