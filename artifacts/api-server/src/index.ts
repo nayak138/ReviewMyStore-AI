@@ -16,6 +16,9 @@ import {
 import {
   cleanupAbandonedProductOrderPersonalData,
   ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE,
+  monitorUnconfirmedProductPayments,
+  PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
+  PRODUCT_PAYMENT_RECONCILIATION_INTERVAL_MS,
 } from "./services/productOrderService";
 import { processBusinessSubscriptionRenewalReminders } from "./services/businessSubscriptionReminderService";
 
@@ -177,6 +180,34 @@ const abandonedProductOrderCleanupTimer = setInterval(
   ABANDONED_PRODUCT_ORDER_CLEANUP_INTERVAL_MS,
 );
 abandonedProductOrderCleanupTimer.unref();
+
+async function runUnconfirmedProductPaymentMonitor(): Promise<void> {
+  try {
+    const result = await monitorUnconfirmedProductPayments();
+    if (result.attempted > 0 || result.errors > 0) {
+      logger.info(
+        {
+          ...result,
+          batchSize: PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
+          operation: "unconfirmed_product_payment_monitor",
+        },
+        "Checked existing unpaid product orders for captured payments",
+      );
+    }
+  } catch (err) {
+    logger.error(
+      { err, operation: "unconfirmed_product_payment_monitor" },
+      "Failed to check existing unpaid product orders",
+    );
+  }
+}
+
+void runUnconfirmedProductPaymentMonitor();
+const unconfirmedProductPaymentMonitorTimer = setInterval(
+  runUnconfirmedProductPaymentMonitor,
+  PRODUCT_PAYMENT_RECONCILIATION_INTERVAL_MS,
+);
+unconfirmedProductPaymentMonitorTimer.unref();
 
 const PENDING_RESERVATION_RECOVERY_INTERVAL_MS = 5 * 60 * 1000;
 const BUSINESS_SUBSCRIPTION_REMINDER_INTERVAL_MS = 6 * 60 * 60 * 1000;

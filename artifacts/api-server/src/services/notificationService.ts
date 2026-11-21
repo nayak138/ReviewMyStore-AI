@@ -32,6 +32,10 @@ export type AlertDeliveryResult = {
   error?: string;
 };
 
+export type CapturedPaymentValidationCode =
+  | "PAYMENT_MISMATCH"
+  | "SHIPPING_TOTAL_MISMATCH";
+
 function summarizeAlertDelivery(
   recipientCount: number,
   failedCount: number,
@@ -245,6 +249,45 @@ export async function sendDemoRequestAlert(data: {
       error: "Alert could not be submitted through Clerk.",
     };
   }
+}
+
+/** Alert configured platform operators without including customer or payment details. */
+export async function sendCapturedPaymentValidationAlert(data: {
+  orderReference: string;
+  validationCode: CapturedPaymentValidationCode;
+}): Promise<AlertDeliveryResult> {
+  const recipients = [...new Set(
+    (process.env.SUPER_ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((email) => email.trim())
+      .filter((email) => email.length > 0),
+  )];
+  if (recipients.length === 0) {
+    console.warn(
+      "[notificationService] SUPER_ADMIN_EMAILS is not configured — skipping captured-payment alert.",
+    );
+    return summarizeAlertDelivery(0, 0);
+  }
+
+  const subject = escSubject(
+    `Captured payment needs review — order ${data.orderReference}`,
+  );
+  const html = `<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#172033"><h2>Captured payment needs review</h2><p>A server-fetched captured payment could not pass local checkout validation.</p><p>Order reference: <strong>${esc(data.orderReference)}</strong></p><p>Validation code: <strong>${esc(data.validationCode)}</strong></p><p>Review the order and provider payment evidence before taking action. The order was not marked paid by this alert.</p></body></html>`;
+
+  const deliveries = await Promise.allSettled(
+    recipients.map((recipient) =>
+      clerkClient.emails.create({
+        from: { address: CLERK_FROM_EMAIL },
+        to: { address: recipient },
+        subject,
+        html,
+      }),
+    ),
+  );
+  const failures = deliveries.filter(
+    (delivery): delivery is PromiseRejectedResult => delivery.status === "rejected",
+  );
+  return summarizeAlertDelivery(recipients.length, failures.length);
 }
 
 /** Renewal emails are required account-service messages; product-update and

@@ -1,4 +1,5 @@
-import { pgTable, text, integer, timestamp, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { businessesTable } from "./businesses";
 import { campaignsTable } from "./campaigns";
@@ -39,6 +40,7 @@ export const productOrdersTable = pgTable("product_orders", {
   emailMessageId: text("email_message_id"),
   leaseUntil: timestamp("lease_until", { withTimezone: true }),
   providerAuthorizationExpiredAt: timestamp("provider_authorization_expired_at", { withTimezone: true }),
+  reconciliationCheckedAt: timestamp("reconciliation_checked_at", { withTimezone: true }),
   personalDataScrubbedAt: timestamp("personal_data_scrubbed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -53,6 +55,24 @@ export const productPaymentEventsTable = pgTable("product_payment_events", {
 });
 export const insertProductPaymentEventSchema = createInsertSchema(productPaymentEventsTable);
 export type ProductPaymentEvent = typeof productPaymentEventsTable.$inferSelect;
+
+export const productPaymentValidationAlertsTable = pgTable("product_payment_validation_alerts", {
+  id: text("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: text("order_id").notNull().references(() => productOrdersTable.id, { onDelete: "cascade" }),
+  paymentId: text("payment_id").notNull(),
+  validationCode: text("validation_code").notNull(),
+  status: text("status").notNull().default("CLAIMED")
+    .$type<"CLAIMED" | "SENT" | "FAILED">(),
+  attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  uniqueIndex("product_payment_validation_alerts_order_payment_idx").on(table.orderId, table.paymentId),
+  index("product_payment_validation_alerts_attempted_at_idx").on(table.attemptedAt),
+]);
+export const insertProductPaymentValidationAlertSchema = createInsertSchema(productPaymentValidationAlertsTable);
+export type ProductPaymentValidationAlert = typeof productPaymentValidationAlertsTable.$inferSelect;
 
 export const productEntitlementsTable = pgTable("product_entitlements", {
   businessId: text("business_id").primaryKey().references(() => businessesTable.id, { onDelete: "restrict" }),

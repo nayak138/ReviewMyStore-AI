@@ -151,6 +151,30 @@ try {
       ON "public_traffic_diagnostics" ("created_at");
   `);
 
+  await pool.query(`
+    ALTER TABLE "product_orders"
+      ADD COLUMN IF NOT EXISTS "reconciliation_checked_at" timestamp with time zone;
+
+    CREATE TABLE IF NOT EXISTS "product_payment_validation_alerts" (
+      "id" text PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "order_id" text NOT NULL
+        CONSTRAINT "product_payment_validation_alerts_order_id_product_orders_id_fk"
+        REFERENCES "product_orders"("id") ON DELETE cascade,
+      "payment_id" text NOT NULL,
+      "validation_code" text NOT NULL,
+      "status" text DEFAULT 'CLAIMED' NOT NULL,
+      "attempted_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "sent_at" timestamp with time zone,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+      "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS "product_payment_validation_alerts_order_payment_idx"
+      ON "product_payment_validation_alerts" ("order_id", "payment_id");
+    CREATE INDEX IF NOT EXISTS "product_payment_validation_alerts_attempted_at_idx"
+      ON "product_payment_validation_alerts" ("attempted_at");
+  `);
+
   console.log(
     "API test schema is ready in the development database.",
   );

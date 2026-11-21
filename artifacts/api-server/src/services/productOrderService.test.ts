@@ -3,9 +3,11 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { before, after, test } from "node:test";
 import express from "express";
 import type { Server } from "node:http";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { clerkClient } from "@clerk/express";
+import { and, count, eq, gte, inArray, lte, or } from "drizzle-orm";
 import {
   db, pool, productOrdersTable, productEntitlementsTable, productPaymentEventsTable,
+  productPaymentValidationAlertsTable,
   businessesTable, campaignsTable, organizationsTable, usersTable,
   platformBusinessWorkspaceTable, platformBusinessAuditTable, platformBusinessStaffTable,
   businessUsagePeriodsTable, reviewGenerationReservationsTable,
@@ -17,8 +19,13 @@ import { generatePublicReview } from "./publicReviewService";
 import { hasLifetimeReviewEntitlement } from "./productEntitlementService";
 import {
   ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE,
+  CAPTURED_PAYMENT_ALERTS_PER_HOUR,
   cleanupAbandonedProductOrderPersonalData,
   createProductOrder,
+  applyVerifiedPayment,
+  monitorUnconfirmedProductPayments,
+  PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
+  PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS,
   provisionProductOrder,
   retryProductOrder,
   updateProductFulfilment,
@@ -38,6 +45,10 @@ process.env.RAZORPAY_WEBHOOK_SECRET = "fixture-webhook-secret";
 process.env.SUPER_ADMIN_EMAILS = `qr-admin-${run}@example.com`;
 const originalFetch = globalThis.fetch;
 const originalAI = openrouter.chat.completions.create;
+type CreateEmail = typeof clerkClient.emails.create;
+type EmailPayload = Parameters<CreateEmail>[0];
+const originalClerkCreateEmail = clerkClient.emails.create.bind(clerkClient.emails);
+const operatorAlertEmails: EmailPayload[] = [];
 const orders = new Map<string, {
   id: string; amount: number; currency: string; receipt: string; status: string;
   line_items_total?: number; shipping_fee?: number; cod_fee?: number;
@@ -122,6 +133,10 @@ before(async () => {
     if (role === "SUPER_ADMIN") adminId = u.id; else if (!staffId) staffId = u.id; else ownerId = u.id;
   }
   await db.insert(platformBusinessStaffTable).values({ userId: staffId, grantedBy: adminId });
+  clerkClient.emails.create = (async (payload: EmailPayload) => {
+    operatorAlertEmails.push(payload);
+    return {} as Awaited<ReturnType<CreateEmail>>;
+  }) as CreateEmail;
   globalThis.fetch = async (url, init) => {
     const parsed = new URL(String(url));
     if (parsed.hostname !== "api.razorpay.com") throw new Error("Unexpected external network request in test");
@@ -189,6 +204,7 @@ before(async () => {
 });
 after(async () => {
   globalThis.fetch = originalFetch; openrouter.chat.completions.create = originalAI; restoreLimiter();
+  clerkClient.emails.create = originalClerkCreateEmail;
   server?.close();
   const orderFilters = [
     ...(inputs.length ? [inArray(productOrdersTable.requestId, inputs.map(i => i.requestId))] : []),
@@ -199,6 +215,7 @@ after(async () => {
     : [];
   const ids = testRows.map(r => r.id), businessIds = testRows.flatMap(r => r.businessId ? [r.businessId] : []);
   if (ids.length) {
+    await db.delete(productPaymentValidationAlertsTable).where(inArray(productPaymentValidationAlertsTable.orderId, ids));
     await db.delete(productEntitlementsTable).where(inArray(productEntitlementsTable.orderId, ids));
     await db.delete(productOrdersTable).where(inArray(productOrdersTable.id, ids));
     await db.delete(platformBusinessAuditTable).where(inArray(platformBusinessAuditTable.targetId, [...ids, ...businessIds]));
@@ -709,4 +726,100 @@ test("Already Discounted offers set both checkout orders to the net price", asyn
     if (oldTestOfferId === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
     else process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = oldTestOfferId;
   }
+});
+
+test("scheduled reconciliation alerts once on a captured payment blocked by local validation", async () => {
+  const checkout = await create(input());
+  const payment = makePayment(checkout);
+  payments.set(payment.id, { ...payment, amount: payment.amount + 100 });
+  const now = new Date();
+  await db.update(productOrdersTable).set({
+    createdAt: new Date(now.getTime() - PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS),
+    updatedAt: new Date(now.getTime() - PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS),
+  }).where(eq(productOrdersTable.id, checkout.order.id));
+  const orderCountBefore = orders.size;
+  const emailCountBefore = operatorAlertEmails.length;
+
+  const result = await monitorUnconfirmedProductPayments({ now, batchSize: 1 });
+  assert.deepEqual(result, { examined: 1, attempted: 1, errors: 1 });
+  assert.equal(orders.size, orderCountBefore, "monitoring must not create a Razorpay order");
+  const [stillUnconfirmed] = await db.select().from(productOrdersTable)
+    .where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(stillUnconfirmed.paymentStatus, "PENDING");
+  assert.equal(stillUnconfirmed.paymentId, null);
+  assert.equal(stillUnconfirmed.amount, checkout.order.amount);
+
+  assert.equal(operatorAlertEmails.length - emailCountBefore, 1);
+  const message = operatorAlertEmails.at(-1);
+  assert.match(message?.subject ?? "", /Captured payment needs review/);
+  assert.match(message?.html ?? "", /SHIPPING_TOTAL_MISMATCH/);
+  assert.doesNotMatch(message?.html ?? "", /payment-[^<]+@example\.com|Checkout fixture|Test Road|9876543210/);
+
+  await assert.rejects(applyVerifiedPayment(checkout.order.id, payment.id), /total does not match/);
+  assert.equal(operatorAlertEmails.length - emailCountBefore, 1, "reprocessing the same captured payment must not resend");
+  const [alert] = await db.select().from(productPaymentValidationAlertsTable)
+    .where(and(
+      eq(productPaymentValidationAlertsTable.orderId, checkout.order.id),
+      eq(productPaymentValidationAlertsTable.paymentId, payment.id),
+    ));
+  assert.equal(alert.status, "SENT");
+});
+
+test("concurrent validation failures claim only one operator alert", async () => {
+  const checkout = await create(input());
+  const payment = makePayment(checkout);
+  payments.set(payment.id, { ...payment, amount: payment.amount + 100 });
+  const now = new Date("2099-02-01T00:00:00.000Z");
+  const [before] = await db.select().from(productOrdersTable)
+    .where(eq(productOrdersTable.id, checkout.order.id));
+  const emailCountBefore = operatorAlertEmails.length;
+
+  const outcomes = await Promise.allSettled([
+    applyVerifiedPayment(checkout.order.id, payment.id, false, now),
+    applyVerifiedPayment(checkout.order.id, payment.id, false, now),
+  ]);
+  assert.ok(outcomes.every(outcome => outcome.status === "rejected"));
+  assert.equal(operatorAlertEmails.length - emailCountBefore, 1);
+  const [afterConcurrentAttempts] = await db.select().from(productOrdersTable)
+    .where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(afterConcurrentAttempts.paymentStatus, "PENDING");
+  assert.equal(afterConcurrentAttempts.amount, before.amount);
+});
+
+test("captured-payment alert attempts are capped across orders within one hour", async () => {
+  // Give every test process a distinct future window so retries from prior
+  // executions in the shared development database cannot consume this budget.
+  const syntheticHourOffset = Number.parseInt(run.replace(/-/g, "").slice(0, 6), 16);
+  const now = new Date(Date.now() +
+    (300 * 365.25 * 24 * 60 * 60 * 1000) +
+    syntheticHourOffset * 60 * 60 * 1000);
+  const checkDate = new Date(now.getTime() - PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS);
+  const checkouts: ProductCheckout[] = [];
+  for (let index = 0; index < PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE + 1; index++) {
+    const checkout = await create(input());
+    const payment = makePayment(checkout);
+    payments.set(payment.id, { ...payment, amount: payment.amount + 100 });
+    const createdAt = new Date(checkDate.getTime() + index * 1000);
+    await db.update(productOrdersTable).set({
+      createdAt,
+      updatedAt: createdAt,
+    }).where(eq(productOrdersTable.id, checkout.order.id));
+    checkouts.push(checkout);
+  }
+  const emailCountBefore = operatorAlertEmails.length;
+  const result = await monitorUnconfirmedProductPayments({
+    now,
+    batchSize: PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
+  });
+  assert.equal(result.examined, PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE);
+  assert.equal(result.attempted, PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE);
+  assert.equal(operatorAlertEmails.length - emailCountBefore, CAPTURED_PAYMENT_ALERTS_PER_HOUR);
+
+  const [recentAlerts] = await db.select({ value: count() })
+    .from(productPaymentValidationAlertsTable)
+    .where(and(
+      gte(productPaymentValidationAlertsTable.attemptedAt, new Date(now.getTime() - 60 * 60 * 1000)),
+      lte(productPaymentValidationAlertsTable.attemptedAt, now),
+    ));
+  assert.equal(recentAlerts.value, CAPTURED_PAYMENT_ALERTS_PER_HOUR);
 });

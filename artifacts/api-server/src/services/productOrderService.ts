@@ -1,8 +1,8 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
   db, businessesTable, campaignsTable, productOrdersTable, productEntitlementsTable,
-  platformBusinessAuditTable, type ProductOrder,
+  platformBusinessAuditTable, productPaymentValidationAlertsTable, type ProductOrder,
 } from "@workspace/db";
 import { CreateProductOrderBody, type ProductOrderInput, type ProductPaymentInput, type ProductFulfilmentInput } from "@workspace/api-zod";
 import { normalizeBusinessUrls } from "./businessUrlValidation";
@@ -20,6 +20,10 @@ import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
 import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
+import {
+  sendCapturedPaymentValidationAlert,
+  type CapturedPaymentValidationCode,
+} from "./notificationService";
 import { logger } from "../lib/logger";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -28,6 +32,96 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const STANDEE_IMAGE = "product-offer/mirchi-masala.webp?inline=true";
 export const ABANDONED_PRODUCT_ORDER_RETENTION_DAYS = 30;
 export const ABANDONED_PRODUCT_ORDER_CLEANUP_BATCH_SIZE = 20;
+export const PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE = 20;
+export const PRODUCT_PAYMENT_RECONCILIATION_INTERVAL_MS = 5 * 60 * 1000;
+export const PRODUCT_PAYMENT_RECONCILIATION_MIN_AGE_MS = 5 * 60 * 1000;
+export const PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS = 15 * 60 * 1000;
+export const CAPTURED_PAYMENT_ALERTS_PER_HOUR = 5;
+
+const CAPTURED_PAYMENT_ALERT_WINDOW_MS = 60 * 60 * 1000;
+const CAPTURED_PAYMENT_ALERT_RETRY_MS = CAPTURED_PAYMENT_ALERT_WINDOW_MS;
+
+async function claimCapturedPaymentAlert(
+  orderId: string,
+  paymentId: string,
+  validationCode: CapturedPaymentValidationCode,
+  now: Date,
+) {
+  return db.transaction(async tx => {
+    // The lock makes the hourly cap shared across API instances.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(5301888)`);
+    const windowStart = new Date(now.getTime() - CAPTURED_PAYMENT_ALERT_WINDOW_MS);
+    const [recent] = await tx.select({ value: count() })
+      .from(productPaymentValidationAlertsTable)
+      .where(and(
+        gte(productPaymentValidationAlertsTable.attemptedAt, windowStart),
+        lte(productPaymentValidationAlertsTable.attemptedAt, now),
+      ));
+    if (recent.value >= CAPTURED_PAYMENT_ALERTS_PER_HOUR) return null;
+
+    const [prior] = await tx.select().from(productPaymentValidationAlertsTable).where(and(
+      eq(productPaymentValidationAlertsTable.orderId, orderId),
+      eq(productPaymentValidationAlertsTable.paymentId, paymentId),
+    )).for("update");
+    if (prior?.status === "SENT" ||
+        (prior && now.getTime() - prior.attemptedAt.getTime() < CAPTURED_PAYMENT_ALERT_RETRY_MS)) {
+      return null;
+    }
+    if (prior) {
+      const [claimed] = await tx.update(productPaymentValidationAlertsTable).set({
+        validationCode,
+        status: "CLAIMED",
+        attemptedAt: now,
+        sentAt: null,
+        updatedAt: now,
+      }).where(eq(productPaymentValidationAlertsTable.id, prior.id)).returning();
+      return claimed ?? null;
+    }
+    const [claimed] = await tx.insert(productPaymentValidationAlertsTable).values({
+      orderId,
+      paymentId,
+      validationCode,
+      status: "CLAIMED",
+      attemptedAt: now,
+      updatedAt: now,
+    }).returning();
+    return claimed ?? null;
+  });
+}
+
+async function alertCapturedPaymentValidationBlocked(
+  order: ProductOrder,
+  payment: RazorpayPayment,
+  validationCode: CapturedPaymentValidationCode,
+  now = new Date(),
+): Promise<void> {
+  if (payment.status !== "captured" || payment.captured !== true ||
+      payment.order_id !== order.razorpayOrderId) return;
+  const claimed = await claimCapturedPaymentAlert(order.id, payment.id, validationCode, now);
+  if (!claimed) return;
+
+  let delivery: Awaited<ReturnType<typeof sendCapturedPaymentValidationAlert>>;
+  try {
+    delivery = await sendCapturedPaymentValidationAlert({
+      orderReference: order.id,
+      validationCode,
+    });
+  } catch {
+    delivery = { status: "FAILED", recipientCount: 0, deliveredCount: 0, failedCount: 0 };
+  }
+  const sent = delivery.status === "SENT" || delivery.status === "PARTIAL";
+  await db.update(productPaymentValidationAlertsTable).set({
+    status: sent ? "SENT" : "FAILED",
+    sentAt: sent ? now : null,
+    updatedAt: now,
+  }).where(eq(productPaymentValidationAlertsTable.id, claimed.id));
+  if (!sent) {
+    logger.warn(
+      { orderReference: order.id, validationCode, deliveryStatus: delivery.status },
+      "Captured payment validation alert was not delivered",
+    );
+  }
+}
 
 function providerBaseAmount(order: ProductOrder) {
   if (isAlreadyDiscountedAffordabilityOrder(order)) {
@@ -247,7 +341,12 @@ async function ensureRazorpayOrder(order: ProductOrder) {
 }
 
 /** Never trust checkout's success callback or the webhook's snapshot alone. */
-export async function applyVerifiedPayment(orderId: string, paymentId: string, disputed = false) {
+export async function applyVerifiedPayment(
+  orderId: string,
+  paymentId: string,
+  disputed = false,
+  alertNow = new Date(),
+) {
   const order = await loadProductOrder(orderId);
   if (order.mode !== paymentMode()) throw new PlatformBusinessError(503, "PAYMENT_MODE_CHANGED", "Payment configuration has changed. Team review is required.");
   if (!/^pay_[A-Za-z0-9]+$/.test(paymentId)) throw new PlatformBusinessError(400, "INVALID_PAYMENT", "Invalid payment reference.");
@@ -256,6 +355,7 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
   );
   if (payment.id !== paymentId || payment.order_id !== order.razorpayOrderId ||
       payment.currency !== order.currency) {
+    await alertCapturedPaymentValidationBlocked(order, payment, "PAYMENT_MISMATCH", alertNow);
     throw new PlatformBusinessError(400, "PAYMENT_MISMATCH", "Payment details do not match this order.");
   }
   const providerOrder = await razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(order.razorpayOrderId!)}`);
@@ -263,6 +363,7 @@ export async function applyVerifiedPayment(orderId: string, paymentId: string, d
        !providerPaymentAmountMatches(order, providerOrder, payment) ||
       (providerOrder.shipping_fee ?? 0) !== order.shippingAmount ||
       (providerOrder.cod_fee ?? 0) !== 0) {
+    await alertCapturedPaymentValidationBlocked(order, payment, "SHIPPING_TOTAL_MISMATCH", alertNow);
     throw new PlatformBusinessError(400, "SHIPPING_TOTAL_MISMATCH", "The Razorpay total does not match this standee order. Contact the team; do not pay again.");
   }
   const capturedPayment = payment.status === "captured" && payment.captured === true;
@@ -360,7 +461,8 @@ export async function verifyProductPayment(id: string, input: ProductPaymentInpu
   return productOrderStatus(await applyVerifiedPayment(id, input.razorpayPaymentId));
 }
 
-export async function reconcileProductOrder(id: string) {
+export async function reconcileProductOrder(id: string, options: { now?: Date } = {}) {
+  const alertNow = options.now ?? new Date();
   let order = await loadProductOrder(id);
   if (!order.razorpayOrderId && order.personalDataScrubbedAt) {
     const remote = await razorpayRequest<{ items: RazorpayOrder[] }>(
@@ -382,12 +484,74 @@ export async function reconcileProductOrder(id: string) {
     order = await ensureRazorpayOrder(order);
   }
   if (order.mode !== paymentMode()) throw new PlatformBusinessError(503, "PAYMENT_MODE_CHANGED", "This order needs team review after a payment configuration change.");
-  if (order.paymentId) return applyVerifiedPayment(id, order.paymentId);
+  if (order.paymentId) return applyVerifiedPayment(id, order.paymentId, false, alertNow);
   const remote = await razorpayRequest<{ items: RazorpayPayment[] }>(`orders/${order.razorpayOrderId}/payments`);
   const sorted = [...remote.items].sort((a, b) =>
     (["captured", "refunded"].includes(b.status) ? 2 : b.status === "authorized" ? 1 : 0) -
     (["captured", "refunded"].includes(a.status) ? 2 : a.status === "authorized" ? 1 : 0));
-  return sorted[0] ? applyVerifiedPayment(id, sorted[0].id) : order;
+  return sorted[0] ? applyVerifiedPayment(id, sorted[0].id, false, alertNow) : order;
+}
+
+/** Inspect a bounded number of existing checkouts; never create a Razorpay order here. */
+export async function monitorUnconfirmedProductPayments(options: {
+  now?: Date;
+  batchSize?: number;
+} = {}): Promise<{ examined: number; attempted: number; errors: number }> {
+  const {
+    now = new Date(),
+    batchSize = PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
+  } = options;
+  if (!Number.isInteger(batchSize) || batchSize <= 0) {
+    throw new RangeError("Product payment reconciliation batch size must be a positive integer");
+  }
+  const boundedBatchSize = Math.min(batchSize, PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE);
+  const ageCutoff = new Date(now.getTime() - PRODUCT_PAYMENT_RECONCILIATION_MIN_AGE_MS);
+  const retryCutoff = new Date(now.getTime() - PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS);
+  const candidates = await db.select({ id: productOrdersTable.id })
+    .from(productOrdersTable)
+    .where(and(
+      lte(productOrdersTable.createdAt, ageCutoff),
+      inArray(productOrdersTable.paymentStatus, ["PENDING", "AUTHORIZED", "FAILED"]),
+      eq(productOrdersTable.provisioningStatus, "PENDING"),
+      isNotNull(productOrdersTable.razorpayOrderId),
+      isNull(productOrdersTable.personalDataScrubbedAt),
+      isNull(productOrdersTable.leaseUntil),
+      or(
+        isNull(productOrdersTable.reconciliationCheckedAt),
+        lte(productOrdersTable.reconciliationCheckedAt, retryCutoff),
+      ),
+    ))
+    .orderBy(desc(productOrdersTable.createdAt))
+    .limit(boundedBatchSize);
+
+  const result = { examined: candidates.length, attempted: 0, errors: 0 };
+  for (const candidate of candidates) {
+    const [claim] = await db.update(productOrdersTable)
+      .set({ reconciliationCheckedAt: now })
+      .where(and(
+        eq(productOrdersTable.id, candidate.id),
+        inArray(productOrdersTable.paymentStatus, ["PENDING", "AUTHORIZED", "FAILED"]),
+        isNotNull(productOrdersTable.razorpayOrderId),
+        isNull(productOrdersTable.personalDataScrubbedAt),
+        isNull(productOrdersTable.leaseUntil),
+        or(
+          isNull(productOrdersTable.reconciliationCheckedAt),
+          lte(productOrdersTable.reconciliationCheckedAt, retryCutoff),
+        ),
+      ))
+      .returning({ id: productOrdersTable.id });
+    if (!claim) continue;
+
+    result.attempted++;
+    try {
+      await reconcileProductOrder(candidate.id, { now });
+    } catch {
+      // Provider errors and local validation failures are recoverable. Keep logs
+      // free of payment, buyer, and business data.
+      result.errors++;
+    }
+  }
+  return result;
 }
 
 type RetentionPaymentState = "scrub" | "keep" | "provider-missing";
@@ -451,11 +615,16 @@ async function inspectAbandonedOrderProviderState(
     const payment = await razorpayRequest<RazorpayPayment>(
       `payments/${encodeURIComponent(item.id)}${isRazorpayAffordabilityOrder(order) ? "?expand%5B%5D=offers" : ""}`,
     );
+    const amountMatches = isRazorpayAffordabilityOrder(order)
+      ? Boolean(remoteOrder && providerPaymentAmountMatches(order, remoteOrder, payment))
+      : payment.amount === (remoteOrder?.amount ?? providerBaseAmount(order));
     if (payment.id !== item.id || payment.order_id !== providerOrderId ||
-        (isRazorpayAffordabilityOrder(order)
-          ? !remoteOrder || !providerPaymentAmountMatches(order, remoteOrder, payment)
-          : payment.amount !== (remoteOrder?.amount ?? providerBaseAmount(order))) ||
-        payment.currency !== order.currency) {
+        !amountMatches || payment.currency !== order.currency) {
+      await alertCapturedPaymentValidationBlocked(
+        order,
+        payment,
+        amountMatches ? "PAYMENT_MISMATCH" : "SHIPPING_TOTAL_MISMATCH",
+      );
       throw new Error("Provider payment does not match the local checkout");
     }
     paymentIds.push(payment.id);
