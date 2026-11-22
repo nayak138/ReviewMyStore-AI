@@ -157,6 +157,11 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("link-review-demo").querySelectorAll(".rv-sparkles i")).toHaveLength(3);
     expect(screen.getByTestId("link-review-demo")).toHaveClass("whitespace-normal", "sm:whitespace-nowrap");
     expect(screen.getByTestId("link-whatsapp-support")).toHaveTextContent("WhatsApp Support");
+    const whatsappUrl = new URL(screen.getByTestId("link-whatsapp-support").getAttribute("href")!);
+    expect(`${whatsappUrl.origin}${whatsappUrl.pathname}`).toBe("https://wa.me/918260958168");
+    expect(whatsappUrl.searchParams.get("text")).toBe(
+      "Tell me more about 5-STAR.AI Google Reviews Product Offer",
+    );
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveClass("text-lg", "font-extrabold");
     expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent("One-Time-Payment");

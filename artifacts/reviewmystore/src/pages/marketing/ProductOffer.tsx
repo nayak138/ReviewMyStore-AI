@@ -31,6 +31,10 @@ import { WHATSAPP_SUPPORT_URL } from "@/components/brand-social-links";
 import { AiSparkle } from "@/components/customer-review/AiSparkle";
 import "./ProductOffer.css";
 
+const WHATSAPP_PRODUCT_OFFER_URL = `${WHATSAPP_SUPPORT_URL}?text=${encodeURIComponent(
+  "Tell me more about 5-STAR.AI Google Reviews Product Offer",
+)}`;
+
 class IslandBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -412,7 +416,7 @@ export default function ProductOffer() {
                 <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-md px-2.5 text-sm font-semibold text-primary-foreground transition duration-150 hover:bg-[#aaf0c9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm sm:whitespace-nowrap bg-[#ffffffe6]" data-testid="link-review-demo">
                   <AiSparkle /> <span>AI Review Demo</span> <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </a>
-                <a href={WHATSAPP_SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-success/45 bg-success/10 px-2.5 text-sm font-semibold text-foreground transition duration-150 hover:bg-success/15 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-whatsapp-support">
+                <a href={WHATSAPP_PRODUCT_OFFER_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-success/45 bg-success/10 px-2.5 text-sm font-semibold text-foreground transition duration-150 hover:bg-success/15 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm" data-testid="link-whatsapp-support">
                   <MessageSquareLock className="h-4 w-4 shrink-0 text-success" /> WhatsApp Support
                 </a>
               </div>
