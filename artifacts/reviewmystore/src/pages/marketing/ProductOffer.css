@@ -156,16 +156,6 @@
   line-height: 1.5;
 }
 
-.product-offer-page .po-selected-name {
-  margin: 1rem 0 0;
-  border: 0;
-  padding: 0;
-  color: #f7f9ff;
-  font-size: .88rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
 .product-offer-page .po-purchase .po-links {
   margin-top: 0;
 }
@@ -268,6 +258,14 @@
   border-radius: 1rem;
   background: #324662;
   color: #e3edff;
+}
+
+.product-offer-page .po-product-option .po-option-description {
+  min-height: 2.5rem;
+  max-width: 100%;
+  color: var(--po-muted);
+  font-size: .62rem;
+  line-height: 1.25;
 }
 
 .product-offer-page .po-product-option[aria-checked="true"] .po-option-icon {
@@ -594,7 +592,6 @@
   .product-offer-page .po-info-column .po-intro { margin-top: auto; }
   .product-offer-page .po-purchase { margin-top: 0; }
   .product-offer-page .po-purchase { padding: 1rem; }
-  .product-offer-page .po-selected-name { font-size: 1rem; }
   .product-offer-page .po-feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
   .product-offer-page .po-feature-card { min-height: 6.4rem; justify-content: flex-start; }
   .product-offer-page .po-feature-copy strong { font-size: .8rem; }
@@ -613,7 +610,7 @@
   .product-offer-page .po-product-option {
     display: grid;
     grid-template-columns: 3rem minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
+    grid-template-rows: auto auto auto;
     min-height: 0;
     gap: .35rem .7rem;
     justify-items: stretch;
@@ -622,6 +619,7 @@
   }
   .product-offer-page .po-product-option .po-option-icon { grid-column: 1; grid-row: 1 / 4; align-self: center; width: 2.75rem; height: 2.75rem; }
   .product-offer-page .po-product-option > span.text-xs { grid-column: 2; grid-row: 1; align-self: center; font-size: .78rem; }
+  .product-offer-page .po-product-option .po-option-description { grid-column: 2 / 4; grid-row: 2; min-height: 0; }
   .product-offer-page .po-product-option > strong { grid-column: 3; grid-row: 1; align-self: center; margin-right: 1.7rem; font-size: 1.45rem; }
   .product-offer-page .po-product-option .po-selected-check { right: .55rem; top: .55rem; width: 1.55rem; height: 1.55rem; }
   .product-offer-page .po-product-benefits { grid-column: 2 / 4; grid-row: 3; min-height: 0; margin-top: 0; gap: .25rem; font-size: .68rem; }

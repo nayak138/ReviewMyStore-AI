@@ -343,11 +343,6 @@ export default function ProductOffer() {
             <div className="po-info-column" data-product-type={productId === "QR_PDF" ? "pdf" : "standee"} data-testid="product-info-column">
               <div className="po-intro">
                 <h1>Unlimited AI Google Reviews</h1>
-                <h2 className="po-selected-name" data-testid="selected-product-name">
-                  {productId === "QR_PDF"
-                    ? "Unlimited AI Google Reviews QR (Only PDF File, Print Yourself)"
-                    : "Unlimited AI Google Reviews QR Scan & NFC Tap Table Standee"}
-                </h2>
               </div>
               <div className="po-purchase">
               <div role="radiogroup" aria-label="Choose PDF or NFC standee" className="po-product-options mt-3 grid grid-cols-2" data-testid="product-choice-group">
@@ -371,6 +366,9 @@ export default function ProductOffer() {
                       {active && <span className="po-selected-check absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full" aria-hidden="true"><Check className="h-3 w-3" strokeWidth={3} /></span>}
                       <span className="po-option-icon grid place-items-center"><Icon className="h-5 w-5" aria-hidden="true" /></span>
                       <span className="text-xs font-bold text-foreground sm:text-sm">{PRODUCT_CONTENT[p.id].label}</span>
+                      <span className="po-option-description" data-testid={`description-product-${p.id}`}>
+                        {PRODUCT_CONTENT[p.id].description}
+                      </span>
                       <strong className="text-lg font-extrabold tabular-nums leading-none sm:text-xl" data-testid={`text-product-price-${p.id}`}>
                         {formatInr(p.price)}
                       </strong>
@@ -382,13 +380,6 @@ export default function ProductOffer() {
                     </button>
                   );
                 })}
-              </div>
-              <div className="po-product-descriptions" aria-label="Product details" data-testid="product-details">
-                {products.map((p) => (
-                  <p key={p.id}>
-                    <strong>{PRODUCT_CONTENT[p.id].label}:</strong> {PRODUCT_CONTENT[p.id].description}
-                  </p>
-                ))}
               </div>
               <div className="po-offer-panel" data-testid={nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") ? "banner-razorpay-offer" : "panel-payment-offer"}>
                 <div className="po-offer-heading">
