@@ -163,8 +163,20 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveClass("text-lg", "font-extrabold");
     expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent("One-Time-Payment");
     expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent("Unlimited AI Reviews");
+    expect(screen.getByTestId("pill-product-QR_PDF")).not.toHaveTextContent(
+      "Google Reviews QR PDF file. Print it yourself for customers to scan.",
+    );
     expect(screen.getByTestId("pill-product-QR_PDF")).not.toHaveTextContent("FREE Delivery");
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Delivery");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).not.toHaveTextContent(
+      "Table standee for Google Reviews with QR scan and NFC tap.",
+    );
+    expect(screen.getByTestId("product-details")).toHaveTextContent(
+      "Google Reviews QR PDF file. Print it yourself for customers to scan.",
+    );
+    expect(screen.getByTestId("product-details")).toHaveTextContent(
+      "Table standee for Google Reviews with QR scan and NFC tap.",
+    );
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy Now"));
     expect(screen.getByTestId("button-banner-buy")).toHaveTextContent("Buy Now");
     expect(screen.getByTestId("button-buy-now")).toHaveClass("bg-success", "text-success-foreground");

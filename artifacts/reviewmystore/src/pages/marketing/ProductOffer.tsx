@@ -383,6 +383,13 @@ export default function ProductOffer() {
                   );
                 })}
               </div>
+              <div className="po-product-descriptions" aria-label="Product details" data-testid="product-details">
+                {products.map((p) => (
+                  <p key={p.id}>
+                    <strong>{PRODUCT_CONTENT[p.id].label}:</strong> {PRODUCT_CONTENT[p.id].description}
+                  </p>
+                ))}
+              </div>
               <div className="po-offer-panel" data-testid={nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") ? "banner-razorpay-offer" : "panel-payment-offer"}>
                 <div className="po-offer-heading">
                   <Tag className="h-5 w-5 shrink-0 text-yellow-300" aria-hidden="true" />
