@@ -141,13 +141,20 @@ const sections = [
           Standee delivery is available in India only, with an estimate of 7–10 days.
         </p>
         <p>
-          Orders are confirmed only after Razorpay confirms captured payment. Once confirmed,
-          an order is not refundable, subject to applicable consumer rights. Both products
-          include the same automatically generated, standard-layout QR PDF personalized with
-          the buyer's business name and review link. The ₹999 product is a digital PDF for the
-          buyer to print. The ₹1,999 product includes the NFC Standee and the same PDF. The PDF
-          and review-page link are emailed after setup; the NFC Standee will be dispatched soon
-          to the address provided at checkout.
+          Orders are confirmed only after Razorpay confirms captured payment. Confirmed orders
+          for these one-time QR products cannot be refunded, exchanged, or converted to cash,
+          except where applicable law requires otherwise. If an NFC Standee is received
+          defective on delivery, we will verify the issue, pick up the defective standee, and
+          send a brand-new standee personalized for the same business. This is a replacement
+          for a delivery defect, not a warranty; no warranty period is offered. Digital QR PDFs
+          are not eligible for physical replacement. Contact us with your order reference and
+          evidence of the defect so we can review the request. Nothing in this policy limits
+          consumer rights or remedies that cannot be excluded by law. Both
+          products include the same automatically generated, standard-layout QR PDF
+          personalized with the buyer's business name and review link. The ₹999 product is a
+          digital PDF for the buyer to print. The ₹1,999 product includes the NFC Standee and
+          the same PDF. The PDF and review-page link are emailed after setup; the NFC Standee
+          will be dispatched soon to the address provided at checkout.
         </p>
         <p>
           The one-time price includes lifetime hosting, AI-assisted review drafts and customer
@@ -165,7 +172,10 @@ const sections = [
     title: "Refunds",
     body: (
       <p>
-        If we cannot provide a service for which you have paid, you may claim a refund according
+        This section applies to subscriptions and other paid services; the One-time QR products
+        section above governs those product orders. Nothing in these Terms limits a consumer
+        right or remedy that cannot be excluded by applicable law. If we cannot provide a
+        service for which you have paid, you may claim a refund according
         to the timeframe specified for that service or in the applicable policy. You must submit
         your claim within that timeframe; a claim made after the stated deadline makes you
         ineligible for a refund. Any service-specific refund terms in your accepted quote or
@@ -355,7 +365,7 @@ export default function Terms() {
       badge="Legal"
       title="Terms of Service"
       intro="The rules for using 5-STAR.AI — plainly stated."
-      lastUpdated="October 3, 2026"
+      lastUpdated="November 22, 2026"
       sections={sections}
       showLegalDisclaimer
       metaTitle={TERMS_META.title}
