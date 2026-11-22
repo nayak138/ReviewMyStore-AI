@@ -69,7 +69,7 @@ describe("product-offer funnel analytics", () => {
     expect(banner).toHaveTextContent("Flat ₹200 OFF at Checkout");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("₹1,999");
-    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Shipping");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Delivery");
   });
 
   it("keeps checkout closed until a buyer opens it", async () => {
@@ -109,7 +109,7 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,999");
     expect(screen.queryByText(/SAVE200/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("banner-save200")).not.toBeInTheDocument();
-    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Shipping");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Delivery");
   });
 
   it("shows a compact feature checklist without the duplicate product walkthroughs", async () => {
@@ -138,8 +138,8 @@ describe("product-offer funnel analytics", () => {
     const orderedBlocks = [
       screen.getByTestId("gallery-product"),
       screen.getByTestId("selected-product-name"),
-      screen.getByTestId("product-quick-links"),
       screen.getByTestId("product-choice-group"),
+      screen.getByTestId("product-quick-links"),
       screen.getByTestId("button-buy-now"),
     ];
 
@@ -161,6 +161,10 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("link-whatsapp-support")).toHaveTextContent("WhatsApp Support");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveClass("text-lg", "font-extrabold");
+    expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent("One-Time-Payment");
+    expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent("Unlimited AI Reviews");
+    expect(screen.getByTestId("pill-product-QR_PDF")).not.toHaveTextContent("FREE Delivery");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Delivery");
     await waitFor(() => expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy Now"));
     expect(screen.getByTestId("button-banner-buy")).toHaveTextContent("Buy Now");
     expect(screen.getByTestId("button-buy-now")).toHaveClass("bg-success", "text-success-foreground");
