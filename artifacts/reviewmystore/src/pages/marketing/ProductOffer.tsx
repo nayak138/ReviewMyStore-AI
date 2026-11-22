@@ -375,6 +375,7 @@ export default function ProductOffer() {
                       <span className="po-product-benefits" aria-label={`${PRODUCT_CONTENT[p.id].label} benefits`}>
                         <span><Check aria-hidden="true" /> One-Time-Payment</span>
                         <span><Check aria-hidden="true" /> Unlimited AI Reviews</span>
+                        {p.id === "QR_PDF" && <span><Check aria-hidden="true" /> Print Ready Softcopy</span>}
                         {p.id === "NFC_STANDEE" && <span><Check aria-hidden="true" /> FREE Delivery</span>}
                       </span>
                     </button>

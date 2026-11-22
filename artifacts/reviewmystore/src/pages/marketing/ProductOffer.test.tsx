@@ -161,6 +161,7 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveClass("text-lg", "font-extrabold");
     expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent("One-Time-Payment");
     expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent("Unlimited AI Reviews");
+    expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent("Print Ready Softcopy");
     expect(screen.getByTestId("pill-product-QR_PDF")).toHaveTextContent(
       "Google Reviews QR PDF file. Print it yourself for customers to scan.",
     );
