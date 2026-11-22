@@ -21,7 +21,7 @@ const filled = (): CheckoutDraft => {
   const d = emptyDraft();
   d.buyerEmail = "owner@sharmasweets.in";
   d.buyerPhone = "+91 98123 45678";
-  d.business = { ...d.business, name: "Sharma Sweets", category: "Sweet shop", phone: "+91 98290 12345" };
+  d.business = { ...d.business, name: "Sharma Sweets", category: "Sweet shop", phone: "+91 98290 12345", googlePlaceId: "place-123" };
   return d;
 };
 
@@ -66,10 +66,21 @@ describe("totals", () => {
 });
 
 describe("validateDraft", () => {
-  it("requires buyer email and phone plus business name and category", () => {
+  it("requires buyer email and phone, but accepts blank optional business fields after a Google selection", () => {
     const d = emptyDraft();
+    d.business.googlePlaceId = "place-123";
     const { errors } = validateDraft(d);
-    expect(Object.keys(errors).sort()).toEqual(["buyerEmail", "buyerPhone", "category", "name"]);
+    expect(Object.keys(errors).sort()).toEqual(["buyerEmail", "buyerPhone"]);
+    const valid = filled();
+    valid.business.googlePlaceId = "place-123";
+    valid.business.name = "";
+    valid.business.category = "";
+    const result = validateDraft(valid);
+    expect(result.errors).toEqual({});
+    expect(result.business).toMatchObject({
+      name: "Google Maps business",
+      category: "Local business",
+    });
   });
 
   it("accepts buyer contacts while leaving business phone blank", () => {

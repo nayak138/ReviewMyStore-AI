@@ -464,7 +464,7 @@ function Island({
           setDraft={setDraft}
           errors={errors}
           submitting={submitting}
-          submitLabel="Pay"
+          submitLabel="Pay Now"
           submitError={submitError}
           checkoutEnabled={!!catalog.data?.checkoutEnabled}
           onSubmit={submit}

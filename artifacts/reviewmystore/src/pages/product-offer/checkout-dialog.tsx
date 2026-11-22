@@ -6,7 +6,7 @@ import {
   type ProductOfferItem,
   type ProductAffordabilityOffer,
 } from "@workspace/api-client-react";
-import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin, PencilLine } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin } from "lucide-react";
 import { BusinessSearch } from "@/components/business-search";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,7 +22,7 @@ import {
   type FieldErrors,
 } from "./offer-model";
 
-type Step = "lookup" | "details";
+type Step = "lookup" | "business" | "buyer";
 
 interface CheckoutDialogProps {
   open: boolean;
@@ -87,12 +87,13 @@ export function CheckoutDialog({
   onSubmit,
 }: CheckoutDialogProps) {
   const uid = useId();
-  const [step, setStep] = useState<Step>(draft.business.name ? "details" : "lookup");
+  const [step, setStep] = useState<Step>(draft.business.googlePlaceId ? "business" : "lookup");
   const [query, setQuery] = useState("");
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
   const [accepted, setAccepted] = useState(false);
   const appliedRef = useRef<string | null>(null);
+  const placeFallbacksRef = useRef({ name: draft.business.name, category: draft.business.category });
 
   const place = useGetPlaceDetails(placeId ?? "", {
     query: { enabled: !!placeId, queryKey: getGetPlaceDetailsQueryKey(placeId ?? ""), retry: false },
@@ -102,9 +103,13 @@ export function CheckoutDialog({
     if (place.data && placeId && appliedRef.current !== placeId) {
       appliedRef.current = placeId;
       const data = place.data;
+      placeFallbacksRef.current = {
+        name: data.name?.trim() || "",
+        category: data.category?.trim() || "",
+      };
       setDraft((d) => ({ ...d, business: applyPlace(d.business, data) }));
       setMissing(missingFromPlace(data));
-      setStep("details");
+      setStep("business");
     }
   }, [place.data, placeId, setDraft]);
 
@@ -115,6 +120,28 @@ export function CheckoutDialog({
 
   const setBiz = (key: keyof CheckoutDraft["business"], value: string) =>
     setDraft((d) => ({ ...d, business: { ...d.business, [key]: value } }));
+
+  const continueToBuyerDetails = () => {
+    if (!draft.business.googlePlaceId) {
+      setStep("lookup");
+      return;
+    }
+
+    // Name and category are required internally to create a business record.
+    // Keep those values sourced from the selected Place if the optional inputs
+    // are cleared, without making customers re-enter them.
+    const placeName = place.data?.name?.trim() || placeFallbacksRef.current.name || "Google Maps business";
+    const placeCategory = place.data?.category?.trim() || placeFallbacksRef.current.category || "Local business";
+    setDraft((d) => ({
+      ...d,
+      business: {
+        ...d.business,
+        name: d.business.name.trim() || placeName,
+        category: d.business.category.trim() || placeCategory,
+      },
+    }));
+    setStep("buyer");
+  };
 
   const input = (
     id: string,
@@ -147,10 +174,18 @@ export function CheckoutDialog({
       >
         <DialogHeader className="border-b border-border bg-card px-5 pb-4 pt-5 text-left sm:px-7">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
-            {step === "lookup" ? "Step 1 of 2 · Find your business" : "Step 2 of 2 · Details and payment"}
+            {step === "buyer"
+              ? "Step 2 of 2 · Buyer details and payment"
+              : step === "business"
+                ? "Step 1 of 2 · Business details"
+                : "Step 1 of 2 · Find your business"}
           </p>
           <DialogTitle className="font-display text-2xl font-semibold tracking-tight">
-            {step === "lookup" ? "Which shop is this for?" : "Check your details"}
+            {step === "lookup"
+              ? "Which shop is this for?"
+              : step === "business"
+                ? "Add business details"
+                : "Your details and payment"}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             {product.name} · <span className="font-semibold text-foreground">{formatInr(product.total)}</span> one-time
@@ -191,27 +226,20 @@ export function CheckoutDialog({
               )}
               {place.isError && (
                 <p className="flex items-center gap-2 text-sm text-destructive" role="alert">
-                  <AlertCircle className="h-4 w-4" /> Google details could not load. Pick again or enter details yourself.
+                  <AlertCircle className="h-4 w-4" /> Google details could not load. Search again and select your business.
                 </p>
               )}
-              <div className="rounded-xl border border-dashed border-border bg-muted/40 p-4">
-                <p className="text-sm font-medium text-foreground">Not on Google Maps yet?</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">That is fine. Type the details in and our team takes it from there.</p>
-                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setStep("details")} data-testid="button-enter-manually">
-                  <PencilLine className="mr-1.5 h-3.5 w-3.5" /> Enter details manually
-                </Button>
-              </div>
             </div>
-          ) : (
+          ) : step === "business" ? (
             <form
               id={`${uid}-form`}
               className="space-y-7"
               noValidate
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!submitting) onSubmit(accepted);
+                if (!submitting) continueToBuyerDetails();
               }}
-              data-testid="step-details"
+              data-testid="step-business"
             >
               {draft.business.googlePlaceId ? (
                 <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/20 bg-primary/[0.06] p-3.5">
@@ -224,17 +252,50 @@ export function CheckoutDialog({
                   </p>
                   <Button type="button" variant="ghost" size="sm" onClick={() => setStep("lookup")} data-testid="button-change-place">Change</Button>
                 </div>
-              ) : (
-                <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => setStep("lookup")} data-testid="button-back-lookup">
-                  <ArrowLeft className="mr-1.5 h-4 w-4" /> Search Google instead
-                </Button>
-              )}
+              ) : null}
               {missing.length > 0 && (
                 <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground" role="status" data-testid="text-missing-from-google">
-                  Google did not list a {missing.join(", ")} for this place. Please fill {missing.length === 1 ? "it" : "them"} in below.
+                  Google did not list a {missing.join(", ")} for this place. You can add {missing.length === 1 ? "it" : "them"} below or continue without it.
                 </p>
               )}
 
+              <section className="space-y-4">
+                <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field id={f("name")} label="Business name" optional error={errors.name}>{input("name", draft.business.name, (v) => setBiz("name", v), { autoComplete: "organization" })}</Field>
+                  <Field id={f("category")} label="Category" optional error={errors.category} hint="For example: Sweet shop, Salon, Clinic">{input("category", draft.business.category, (v) => setBiz("category", v))}</Field>
+                  <Field id={f("phone")} label="Business phone" optional error={errors.phone} hint="Filled from Google when available; otherwise you can leave it blank.">{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
+                </div>
+                <Field id={f("address")} label="Business address" optional>{input("address", draft.business.address, (v) => setBiz("address", v), { autoComplete: "street-address" })}</Field>
+              </section>
+
+              <section className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Links for your digital card</h3>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field id={f("website")} label="Website" optional error={errors.website}>{input("website", draft.business.website, (v) => setBiz("website", v), { inputMode: "url", placeholder: "https://" })}</Field>
+                  <Field id={f("whatsappNumber")} label="WhatsApp" optional error={errors.whatsappNumber}>{input("whatsappNumber", draft.business.whatsappNumber, (v) => setBiz("whatsappNumber", v), { type: "tel", inputMode: "tel", placeholder: "+91 98290 12345" })}</Field>
+                  <Field id={f("instagramUrl")} label="Instagram" optional error={errors.instagramUrl}>{input("instagramUrl", draft.business.instagramUrl, (v) => setBiz("instagramUrl", v), { inputMode: "url", placeholder: "instagram.com/yourshop" })}</Field>
+                  <Field id={f("facebookUrl")} label="Facebook" optional error={errors.facebookUrl}>{input("facebookUrl", draft.business.facebookUrl, (v) => setBiz("facebookUrl", v), { inputMode: "url", placeholder: "facebook.com/yourshop" })}</Field>
+                </div>
+              </section>
+
+            </form>
+          ) : (
+            <form
+              id={`${uid}-form`}
+              className="space-y-7"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!submitting) onSubmit(accepted);
+              }}
+              data-testid="step-buyer"
+            >
+              <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => setStep("business")} data-testid="button-back-business">
+                <ArrowLeft className="mr-1.5 h-4 w-4" /> Back to business details
+              </Button>
               <Field
                 id={f("buyerEmail")}
                 label="Buyer email for receipts and QR PDF"
@@ -264,27 +325,11 @@ export function CheckoutDialog({
                 })}
               </Field>
 
-              <section className="space-y-4">
-                <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field id={f("name")} label="Business name" error={errors.name}>{input("name", draft.business.name, (v) => setBiz("name", v), { autoComplete: "organization" })}</Field>
-                  <Field id={f("category")} label="Category" error={errors.category} hint="For example: Sweet shop, Salon, Clinic">{input("category", draft.business.category, (v) => setBiz("category", v))}</Field>
-                  <Field id={f("phone")} label="Business phone" optional error={errors.phone} hint="Filled from Google when available; otherwise you can leave it blank.">{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
-                </div>
-                <Field id={f("address")} label="Business address" optional>{input("address", draft.business.address, (v) => setBiz("address", v), { autoComplete: "street-address" })}</Field>
-              </section>
-
-              <section className="space-y-4">
-                <div>
-                  <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Links for your digital card</h3>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field id={f("website")} label="Website" optional error={errors.website}>{input("website", draft.business.website, (v) => setBiz("website", v), { inputMode: "url", placeholder: "https://" })}</Field>
-                  <Field id={f("whatsappNumber")} label="WhatsApp" optional error={errors.whatsappNumber}>{input("whatsappNumber", draft.business.whatsappNumber, (v) => setBiz("whatsappNumber", v), { type: "tel", inputMode: "tel", placeholder: "+91 98290 12345" })}</Field>
-                  <Field id={f("instagramUrl")} label="Instagram" optional error={errors.instagramUrl}>{input("instagramUrl", draft.business.instagramUrl, (v) => setBiz("instagramUrl", v), { inputMode: "url", placeholder: "instagram.com/yourshop" })}</Field>
-                  <Field id={f("facebookUrl")} label="Facebook" optional error={errors.facebookUrl}>{input("facebookUrl", draft.business.facebookUrl, (v) => setBiz("facebookUrl", v), { inputMode: "url", placeholder: "facebook.com/yourshop" })}</Field>
-                </div>
-              </section>
+              {product.total === 199_900 && (
+                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-300" data-testid="text-delivery-address-note">
+                  Fill Up your Delivery Address on the Next Razorpay Page
+                </p>
+              )}
 
               <section className="rounded-2xl border border-border bg-card p-4 sm:p-5" data-testid="section-summary">
                 <dl className="space-y-2 text-sm">
@@ -326,23 +371,37 @@ export function CheckoutDialog({
           )}
         </div>
 
-        {step === "details" && (
+        {step !== "lookup" && (
           <div className="border-t border-border bg-card px-5 py-4 sm:px-7">
-            <Button
-              type="submit"
-              form={`${uid}-form`}
-              className="h-12 w-full text-base"
-              disabled={submitting || !checkoutEnabled}
-              data-testid="button-pay"
-            >
-              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
-              {submitting ? "Please wait..." : `${submitLabel} ${formatInr(product.price)}`}
-            </Button>
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">
-              {product.id === "QR_PDF"
-                ? "Secure payment by Razorpay. Your standard, print-ready QR PDF will be emailed after setup."
-                : "Secure payment by Razorpay. Your standard QR PDF is included, and the NFC standee will be dispatched soon after your order is confirmed."}
-            </p>
+            {step === "business" ? (
+              <Button
+                type="submit"
+                form={`${uid}-form`}
+                className="h-12 w-full text-base"
+                disabled={submitting || !draft.business.googlePlaceId}
+                data-testid="button-next"
+              >
+                Next
+              </Button>
+            ) : (
+              <>
+                <Button
+                  type="submit"
+                  form={`${uid}-form`}
+                  className="h-12 w-full text-base"
+                  disabled={submitting || !checkoutEnabled}
+                  data-testid="button-pay"
+                >
+                  {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
+                  {submitting ? "Please wait..." : `${submitLabel} ${formatInr(product.price)}`}
+                </Button>
+                <p className="mt-2 text-center text-[11px] text-muted-foreground">
+                  {product.id === "QR_PDF"
+                    ? "Secure payment by Razorpay. Your standard, print-ready QR PDF will be emailed after setup."
+                    : "Secure payment by Razorpay. Your standard QR PDF is included, and the NFC standee will be dispatched soon after your order is confirmed."}
+                </p>
+              </>
+            )}
           </div>
         )}
       </DialogContent>

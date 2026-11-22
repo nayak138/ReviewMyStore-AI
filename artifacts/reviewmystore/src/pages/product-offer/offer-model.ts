@@ -117,10 +117,9 @@ export function validateDraft(
     errors.buyerEmail = "Enter a valid email address";
   }
   if (!buyerPhone) errors.buyerPhone = "Enter a valid phone number with 7 to 15 digits";
-  if (!b.name.trim()) errors.name = "Business name is required";
-  else if (b.name.trim().length > 200) errors.name = "Keep it under 200 characters";
-  if (!b.category.trim()) errors.category = "Category is required";
-  else if (b.category.trim().length > 120) errors.category = "Keep it under 120 characters";
+  if (!b.googlePlaceId) errors.googlePlaceId = "Select your business from Google Places";
+  if (b.name.trim().length > 200) errors.name = "Keep it under 200 characters";
+  if (b.category.trim().length > 120) errors.category = "Keep it under 120 characters";
   const phone = safePhoneNumber(b.phone);
   if (b.phone.trim() && !phone) errors.phone = "Enter a real phone number, 7 to 15 digits";
 
@@ -143,8 +142,10 @@ export function validateDraft(
     buyerEmail,
     buyerPhone: buyerPhone!,
     business: {
-      name: b.name.trim(),
-      category: b.category.trim(),
+      // These form fields are optional. Keep values acceptable to the existing
+      // business-order API even if the buyer clears Google's prefilled values.
+      name: b.name.trim() || "Google Maps business",
+      category: b.category.trim() || "Local business",
       phone,
       googlePlaceId: opt(b.googlePlaceId),
       address: opt(b.address),
