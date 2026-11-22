@@ -139,8 +139,8 @@ describe("product-offer funnel analytics", () => {
       screen.getByTestId("gallery-product"),
       screen.getByTestId("selected-product-name"),
       screen.getByTestId("product-choice-group"),
-      screen.getByTestId("product-quick-links"),
       screen.getByTestId("button-buy-now"),
+      screen.getByTestId("product-quick-links"),
     ];
 
     for (let index = 0; index < orderedBlocks.length - 1; index += 1) {
