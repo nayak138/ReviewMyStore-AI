@@ -681,7 +681,7 @@ export default function CustomerReview() {
               </div>
             )}
             {business.address && (
-              <p className="mt-3 flex items-start justify-center gap-1.5 text-sm text-white/80">
+              <p className="mx-auto mt-3 flex w-fit max-w-full items-start gap-1.5 text-start text-sm text-white/80">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 break-words">{business.address}</span>
               </p>
