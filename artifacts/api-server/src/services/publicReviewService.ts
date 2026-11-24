@@ -10,6 +10,7 @@ import {
   reviewSessionsTable,
 } from "@workspace/db";
 import { AIGenerationError, generateReviewText } from "./aiService";
+import { selectReviewStyleVariation } from "./promptService";
 import { hasLifetimeReviewEntitlement } from "./productEntitlementService";
 import {
   safePublicHttpUrl,
@@ -360,8 +361,9 @@ export async function generatePublicReview(
   });
 
   const reservationId = randomUUID();
+  let generationCount: number;
   try {
-    await db.transaction(async (tx) => {
+    generationCount = await db.transaction(async (tx) => {
     const [existingSession] = await tx
       .select()
       .from(reviewSessionsTable)
@@ -460,6 +462,7 @@ export async function generatePublicReview(
       keywords,
       rating: options.rating,
       tone: options.tone,
+      variationIndex: selectReviewStyleVariation(sessionId, generationCount),
       language,
       mentionDetail: options.mentionDetail,
       customerName: options.customerName,
