@@ -8,12 +8,12 @@ export interface RouteMeta {
 }
 
 export const DEFAULT_META: RouteMeta = {
-  title: "5-Star.AI — Reviews and Replies powered by Google",
+  title: "AI powered Google Reviews | 5-Star.AI",
   description:
-    "Invite genuine Google reviews at the natural moment of delight, collect private feedback when things fall short, and draft thoughtful replies. Customers keep 100% control over their wording and always decide what gets shared.",
+    "QR campaign links and customer-controlled AI-assisted Google review drafts help turn every in-store visit into an invitation to leave a Google review. 5-Star.AI pairs smart QR & NFC standees with customer-controlled AI review drafts, private negative-feedback routing, automated AI reply suggestions, and social media scheduling—all in one mobile-first platform.",
   socialImage: "/social/landing-hero-card-2026.png",
   socialImageAlt:
-    "5-Star.AI homepage hero: Reviews and Replies powered by Google, with an illustrative editable customer review workflow.",
+    "5-Star.AI — AI powered Google Reviews with QR campaigns, customer-controlled AI drafts, and review-management tools.",
 };
 
 export const ABOUT_META: RouteMeta = {

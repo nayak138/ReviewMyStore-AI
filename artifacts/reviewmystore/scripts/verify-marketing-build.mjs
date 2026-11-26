@@ -218,8 +218,11 @@ for (const file of files) {
   }
   assert.equal(content.querySelector("h1")?.textContent.trim().length > 5, true, `${route}: meaningful H1`);
   if (route === "/") {
-    assert.equal(document.title, "5-Star.AI — Reviews and Replies powered by Google");
-    assert(content.querySelector("h1").textContent.includes("Reviews and Replies."), "Homepage hero headline");
+    assert.equal(document.title, "AI powered Google Reviews | 5-Star.AI");
+    assert.match(document.querySelector('meta[name="description"]').content, /AI-assisted Google review drafts/);
+    assert.equal(document.querySelector('meta[name="description"]').content, document.querySelector('meta[property="og:description"]').content);
+    assert.equal(document.querySelector('meta[name="description"]').content, document.querySelector('meta[name="twitter:description"]').content);
+    assert(content.querySelector("h1").textContent.includes("AI powered Google Reviews"), "Homepage hero headline");
     const shareImage = new URL(document.querySelector('meta[property="og:image"]').content);
     assert.equal(shareImage.pathname, "/social/landing-hero-card-2026.png");
     const shareImageBytes = await readFile(path.join(root, shareImage.pathname));

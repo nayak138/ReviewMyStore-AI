@@ -99,7 +99,7 @@ function buildLlmsTxt(siteUrl: string): string {
   const lines = [
     "# 5-Star.AI",
     "",
-    "> 5-Star.AI helps customers share genuine experiences with QR codes and editable AI-assisted drafts, and helps businesses manage Google reviews and reply drafts. Request a call to discuss your business needs.",
+    "> AI powered Google Reviews. 5-Star.AI pairs smart QR and NFC standees with customer-controlled AI-assisted review drafts, private negative-feedback routing, automated AI reply suggestions, and social media scheduling in one mobile-first platform.",
     "",
     "Use the canonical pages below for product information, setup guidance, and educational content about Google reviews, local SEO, and reputation management.",
   ];
@@ -212,7 +212,7 @@ function buildSiteJsonLd(siteUrl: string): string {
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
         description:
-          "QR campaign links, customer-controlled AI-assisted Google review drafts, private feedback, and review reply drafts.",
+          "QR campaign links and customer-controlled AI-assisted Google review drafts help turn every in-store visit into an invitation to leave a Google review. 5-Star.AI pairs smart QR & NFC standees with customer-controlled AI review drafts, private negative-feedback routing, automated AI reply suggestions, and social media scheduling—all in one mobile-first platform.",
         publisher: { "@id": organizationId },
         isPartOf: { "@id": websiteId },
       },
@@ -238,7 +238,7 @@ function injectRouteMeta(
   const image = `${siteUrl}${meta.socialImage ?? "/social/social-card.png"}`;
   const imageAlt = escapeHtml(
     meta.socialImageAlt ??
-      "5-Star.AI — Practical reputation support for local businesses",
+      "5-Star.AI — AI powered Google Reviews with QR campaigns and customer-controlled AI drafts.",
   );
   const blogPost = route.startsWith("/blog/")
     ? blogPosts.find((post) => `/blog/${post.slug}` === route)

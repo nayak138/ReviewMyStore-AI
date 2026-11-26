@@ -20,7 +20,7 @@ describe("marketing prerender contract", () => {
     const html = await renderMarketingRoute("/");
     const document = new DOMParser().parseFromString(html, "text/html");
     expect(document.querySelector("h1")?.textContent).toContain(
-      "Reviews and Replies.",
+      "AI powered Google Reviews",
     );
     expect(document.querySelectorAll("#demo-generator")).toHaveLength(1);
     expect(document.querySelector('[data-testid="button-hero-request-trial"]')).not.toBeNull();
@@ -40,10 +40,11 @@ describe("marketing prerender contract", () => {
     ).toBe("true");
     expect(document.body.textContent).toContain("Request a Call");
     expect(document.body.textContent).not.toMatch(/7\s*[- ]?day.{0,20}free trial|free.{0,20}trial/i);
-    expect(DEFAULT_META.title).toBe("5-Star.AI — Reviews and Replies powered by Google");
-    expect(DEFAULT_META.description).toContain("Customers keep 100% control over their wording");
+    expect(DEFAULT_META.title).toBe("AI powered Google Reviews | 5-Star.AI");
+    expect(DEFAULT_META.description).toContain("social media scheduling");
+    expect(DEFAULT_META.description).toContain("customer-controlled AI-assisted Google review drafts");
     expect(DEFAULT_META.socialImage).toBe("/social/landing-hero-card-2026.png");
-    expect(DEFAULT_META.socialImageAlt).toContain("Reviews and Replies");
+    expect(DEFAULT_META.socialImageAlt).toContain("AI powered Google Reviews");
   });
 
   it("prerenders the public contact details and direct contact links", async () => {
