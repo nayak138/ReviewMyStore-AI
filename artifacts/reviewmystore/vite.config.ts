@@ -180,13 +180,18 @@ function buildSiteJsonLd(siteUrl: string): string {
       {
         "@type": "Organization",
         "@id": organizationId,
-        name: "ODICHAT AI LAB PVT LTD",
+        name: "5-Star.AI",
         legalName: "ODICHAT AI LAB PVT LTD",
+        alternateName: ["5-Star AI", "5 Star AI"],
         url: siteRoot,
         brand: {
           "@type": "Brand",
           name: "5-Star.AI",
         },
+        sameAs: [
+          "https://www.facebook.com/p/5-StarAI-61594646582019/",
+          "https://www.instagram.com/5_star.ai/",
+        ],
         logo: {
           "@type": "ImageObject",
           url: `${siteUrl}/brand/light-logo.png`,

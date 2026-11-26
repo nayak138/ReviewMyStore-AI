@@ -161,7 +161,17 @@ for (const file of files) {
   const website = schemas.find((schema) => schema["@type"] === "WebSite");
   const application = schemas.find((schema) => schema["@type"] === "WebApplication");
   assert(organization, `${route}: Organization structured data`);
-  assert.equal(organization.name, "ODICHAT AI LAB PVT LTD", `${route}: verified legal organization name`);
+  assert.equal(organization.name, "5-Star.AI", `${route}: organization uses the public brand name`);
+  assert.equal(organization.legalName, "ODICHAT AI LAB PVT LTD", `${route}: verified legal organization name`);
+  assert.deepEqual(organization.alternateName, ["5-Star AI", "5 Star AI"], `${route}: brand spelling variants`);
+  assert.deepEqual(
+    organization.sameAs,
+    [
+      "https://www.facebook.com/p/5-StarAI-61594646582019/",
+      "https://www.instagram.com/5_star.ai/",
+    ],
+    `${route}: verified social profiles`,
+  );
   assert.equal(organization.url, `${canonical.origin}/`, `${route}: organization uses canonical origin`);
   assert(website, `${route}: WebSite structured data`);
   assert.equal(website.url, `${canonical.origin}/`, `${route}: WebSite uses canonical origin`);
