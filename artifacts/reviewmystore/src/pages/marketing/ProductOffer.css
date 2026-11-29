@@ -426,11 +426,25 @@
 }
 
 .product-offer-page .po-flash-sale-prices s {
+  position: relative;
+  display: inline-block;
   margin-top: .25rem;
   color: #cfbfc4;
   font-size: .86rem;
-  text-decoration-color: #ff5361;
-  text-decoration-thickness: 2px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.product-offer-page .po-flash-sale-prices s::before {
+  position: absolute;
+  top: 50%;
+  left: -.04em;
+  width: calc(100% + .08em);
+  height: 2px;
+  transform: rotate(12deg);
+  background: #ff5361;
+  content: "";
+  pointer-events: none;
 }
 
 .product-offer-page .po-flash-sale-timer {
