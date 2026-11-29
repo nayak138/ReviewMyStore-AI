@@ -112,8 +112,9 @@ describe("product-offer funnel analytics", () => {
     await renderProductOfferReady();
 
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
-    expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,499");
     expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,999");
+    expect(screen.getByTestId("text-product-price-NFC_STANDEE")).not.toHaveTextContent("₹1,499");
+    expect(screen.getByTestId("text-product-price-NFC_STANDEE").querySelector("s")).toHaveTextContent("₹1,999");
     expect(screen.queryByText(/SAVE200/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("banner-save200")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Delivery");

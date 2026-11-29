@@ -380,10 +380,9 @@ export default function ProductOffer() {
                       </span>
                       <strong className="text-lg font-extrabold tabular-nums leading-none sm:text-xl" data-testid={`text-product-price-${p.id}`}>
                         {p.id === "NFC_STANDEE" ? (
-                          <span className="po-price-line" aria-label={`Current price ${formatInr(p.price)}, originally ${formatInr(199_900)}`}>
-                            <span className="po-current-price">{formatInr(p.price)}</span>
-                            <s className="po-original-price">{formatInr(199_900)}</s>
-                          </span>
+                          <s className="po-original-price" aria-label={`Original price ${formatInr(199_900)}`}>
+                            {formatInr(199_900)}
+                          </s>
                         ) : formatInr(p.price)}
                       </strong>
                       <span className="po-product-benefits" aria-label={`${PRODUCT_CONTENT[p.id].label} benefits`}>

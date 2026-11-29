@@ -204,12 +204,19 @@ for (const file of files) {
       assert(content.textContent.includes(schema.description), "Description is visible before JavaScript");
       const price = content.querySelector(`[data-testid="text-product-price-${product.id}"]`);
       assert(price, "Product has a visible prerendered price");
-      const currentPrice = price.querySelector(".po-current-price") ?? price;
-      assert.equal(currentPrice.textContent.trim(), new Intl.NumberFormat("en-IN", {
+      const visiblePrice = product.id === "NFC_STANDEE"
+        ? price.querySelector(".po-original-price")
+        : price;
+      const expectedVisiblePrice = product.id === "NFC_STANDEE" ? 199_900 : product.price;
+      assert(visiblePrice, "NFC original price remains visible in the product card");
+      assert.equal(visiblePrice.textContent.trim(), new Intl.NumberFormat("en-IN", {
         style: "currency", currency: "INR",
-        minimumFractionDigits: product.price % 100 === 0 ? 0 : 2,
+        minimumFractionDigits: expectedVisiblePrice % 100 === 0 ? 0 : 2,
         maximumFractionDigits: 2,
-      }).format(product.price / 100), "Visible price matches checkout catalog");
+      }).format(expectedVisiblePrice / 100), "Product card shows its required visible price");
+      if (product.id === "NFC_STANDEE") {
+        assert.equal(price.querySelector(".po-original-price")?.tagName, "S", "NFC displayed list price is struck through");
+      }
       const image = new URL(schema.image);
       assert.equal(image.origin, canonical.origin, "Absolute canonical product image");
       assert((await readFile(path.join(root, image.pathname))).length > 0, "Representative product image exists");
