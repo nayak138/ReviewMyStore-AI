@@ -43,6 +43,22 @@ describe("FlashSaleBanner", () => {
     expect(screen.queryByTestId("banner-flash-sale")).not.toBeInTheDocument();
   });
 
+  it("shows only total hours, minutes, and seconds", () => {
+    const receivedAt = Date.now();
+    render(
+      <FlashSaleBanner
+        endsAt={new Date(receivedAt + 26 * 60 * 60 * 1_000).toISOString()}
+        serverNow={new Date(receivedAt).toISOString()}
+        receivedAt={receivedAt}
+        salePrice={129_900}
+        originalPrice={199_900}
+      />,
+    );
+    expect(screen.getByTestId("countdown-hrs")).toHaveTextContent("26");
+    expect(screen.queryByTestId("countdown-days")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(/^countdown-/)).toHaveLength(3);
+  });
+
   it("stays hidden with no configured deadline", () => {
     const now = new Date().toISOString();
     const { container } = render(

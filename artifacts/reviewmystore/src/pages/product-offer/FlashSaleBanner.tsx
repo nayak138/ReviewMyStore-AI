@@ -13,8 +13,7 @@ type FlashSaleBannerProps = {
 function countdownParts(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
   return {
-    days: Math.floor(seconds / 86_400),
-    hours: Math.floor((seconds % 86_400) / 3_600),
+    hours: Math.floor(seconds / 3_600),
     minutes: Math.floor((seconds % 3_600) / 60),
     seconds: seconds % 60,
   };
@@ -44,7 +43,6 @@ export function FlashSaleBanner({
 
   const time = countdownParts(remainingMs);
   const blocks = [
-    ["DAYS", time.days],
     ["HRS", time.hours],
     ["MIN", time.minutes],
     ["SEC", time.seconds],
@@ -53,7 +51,7 @@ export function FlashSaleBanner({
   return (
     <section
       className="po-flash-sale"
-      aria-label={`Flash sale. Limited offer ${formatInr(salePrice)}. Offer ends in ${time.days} days, ${time.hours} hours, ${time.minutes} minutes, ${time.seconds} seconds.`}
+      aria-label={`Flash sale. Limited offer ${formatInr(salePrice)}. Offer ends in ${time.hours} hours, ${time.minutes} minutes, ${time.seconds} seconds.`}
       data-testid="banner-flash-sale"
       data-ends-at={endsAt}
     >
