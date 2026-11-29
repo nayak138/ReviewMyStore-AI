@@ -22,12 +22,13 @@ describe("FlashSaleBanner", () => {
         endsAt={endsAt}
         serverNow={serverNow}
         receivedAt={receivedAt}
-        salePrice={149_900}
+        salePrice={129_900}
         originalPrice={199_900}
       />,
     );
 
     expect(screen.getByTestId("banner-flash-sale")).toBeInTheDocument();
+    expect(screen.getByTestId("text-flash-sale-price")).toHaveTextContent("₹1,299");
     expect(screen.getByTestId("countdown-sec")).toHaveTextContent("03");
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     rerender(
@@ -35,7 +36,7 @@ describe("FlashSaleBanner", () => {
         endsAt={endsAt}
         serverNow={serverNow}
         receivedAt={receivedAt}
-        salePrice={149_900}
+        salePrice={129_900}
         originalPrice={199_900}
       />,
     );
@@ -49,7 +50,7 @@ describe("FlashSaleBanner", () => {
         endsAt={null}
         serverNow={now}
         receivedAt={Date.now()}
-        salePrice={149_900}
+        salePrice={129_900}
         originalPrice={199_900}
       />,
     );

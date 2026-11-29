@@ -400,7 +400,7 @@ export default function ProductOffer() {
                   endsAt={catalog.flashSaleEndsAt}
                   serverNow={catalog.serverNow}
                   receivedAt={catalogFetchedAt}
-                  salePrice={selectedProduct.price}
+                  salePrice={129_900}
                   originalPrice={199_900}
                 />
               )}

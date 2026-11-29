@@ -127,7 +127,8 @@ describe("product-offer funnel analytics", () => {
     const banner = screen.getByTestId("banner-flash-sale");
     expect(banner).toHaveTextContent("FLASH SALE");
     expect(banner).toHaveTextContent("Limited Offer");
-    expect(banner).toHaveTextContent("₹1,499");
+    expect(banner).toHaveTextContent("₹1,299");
+    expect(banner).not.toHaveTextContent("₹1,499");
     expect(banner).toHaveTextContent("₹1,999");
     const savedDeadline = banner.getAttribute("data-ends-at");
 
