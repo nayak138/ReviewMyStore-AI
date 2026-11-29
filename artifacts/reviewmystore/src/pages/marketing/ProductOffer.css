@@ -270,8 +270,7 @@
   white-space: nowrap;
 }
 
-.product-offer-page .po-product-option .po-original-price::before,
-.product-offer-page .po-product-option .po-original-price::after {
+.product-offer-page .po-product-option .po-original-price::before {
   position: absolute;
   top: 50%;
   left: -.04em;
@@ -280,14 +279,7 @@
   background: #ff384f;
   content: "";
   pointer-events: none;
-}
-
-.product-offer-page .po-product-option .po-original-price::before {
   transform: rotate(12deg);
-}
-
-.product-offer-page .po-product-option .po-original-price::after {
-  transform: rotate(-12deg);
 }
 
 .product-offer-page .po-product-option .po-option-icon {
