@@ -252,6 +252,22 @@
   line-height: 1;
 }
 
+.product-offer-page .po-price-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+
+.product-offer-page .po-original-price {
+  color: #ff6877;
+  font-size: clamp(.72rem, 1.3vw, .9rem);
+  font-weight: 800;
+  text-decoration-color: #ff384f;
+  text-decoration-thickness: 2px;
+}
+
 .product-offer-page .po-product-option .po-option-icon {
   width: 3.75rem;
   height: 3.75rem;
@@ -332,6 +348,130 @@
   background: #2be465;
   color: #063723;
   stroke-width: 3;
+}
+
+.product-offer-page .po-flash-sale {
+  width: 100%;
+  margin-top: .85rem;
+  padding: .85rem;
+  border: 1px solid transparent;
+  border-radius: 1.1rem;
+  background:
+    linear-gradient(135deg, #130d13 0%, #260d17 55%, #170d13 100%) padding-box,
+    linear-gradient(115deg, #ef394f 0%, #f28b27 52%, #ef394f 100%) border-box;
+  box-shadow: 0 0 22px rgb(241 53 67 / .18), 0 14px 36px -26px #000;
+  animation: po-flash-sale-enter 220ms ease-out both;
+}
+
+.product-offer-page .po-flash-sale-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.product-offer-page .po-flash-sale-copy h2 {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin: 0;
+  color: #ff6871;
+  font-size: clamp(.94rem, 2vw, 1.15rem);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: .015em;
+}
+
+.product-offer-page .po-flash-sale-copy h2 svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  color: #ffdb3e;
+  fill: rgb(255 219 62 / .12);
+}
+
+.product-offer-page .po-flash-sale-copy p {
+  margin: .3rem 0 0;
+  color: #d7c9cf;
+  font-size: .83rem;
+}
+
+.product-offer-page .po-flash-sale-prices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.05;
+}
+
+.product-offer-page .po-flash-sale-prices strong {
+  color: #ffd348;
+  font-size: clamp(1.5rem, 4.2vw, 2.1rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.product-offer-page .po-flash-sale-prices s {
+  margin-top: .25rem;
+  color: #cfbfc4;
+  font-size: .86rem;
+  text-decoration-color: #ff5361;
+  text-decoration-thickness: 2px;
+}
+
+.product-offer-page .po-flash-sale-timer {
+  margin-top: .65rem;
+  border-top: 1px solid rgb(244 124 113 / .2);
+  padding-top: .6rem;
+}
+
+.product-offer-page .po-flash-sale-timer > p {
+  margin: 0 0 .55rem;
+  color: #cdbec5;
+  font-size: .79rem;
+  text-align: center;
+}
+
+.product-offer-page .po-flash-sale-countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .45rem;
+}
+
+.product-offer-page .po-flash-sale-time-block {
+  display: flex;
+  min-width: 0;
+  min-height: 3.7rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .1rem;
+  border-radius: .65rem;
+  background: linear-gradient(150deg, #511b29, #401622);
+  color: #fff;
+}
+
+.product-offer-page .po-flash-sale-time-block strong {
+  font-size: clamp(1.15rem, 3vw, 1.45rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.product-offer-page .po-flash-sale-time-block span {
+  color: #e7cbd2;
+  font-size: .64rem;
+  letter-spacing: .035em;
+}
+
+@keyframes po-flash-sale-enter {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-offer-page .po-flash-sale {
+    animation: none;
+  }
 }
 
 .product-offer-page .po-purchase .po-links {
@@ -443,6 +583,8 @@
   }
   .product-offer-page .po-hero { padding-bottom: .65rem; }
   .product-offer-page .po-features { padding-top: .65rem; }
+  .product-offer-page .po-price-line { flex-wrap: nowrap; gap: .25rem; }
+  .product-offer-page .po-original-price { font-size: .66rem; }
 }
 
 .product-offer-page .po-feature-card {
@@ -621,6 +763,7 @@
   .product-offer-page .po-product-option > span.text-xs { grid-column: 2; grid-row: 1; align-self: center; font-size: .78rem; }
   .product-offer-page .po-product-option .po-option-description { grid-column: 2 / 4; grid-row: 2; min-height: 0; }
   .product-offer-page .po-product-option > strong { grid-column: 3; grid-row: 1; align-self: center; margin-right: 1.7rem; font-size: 1.45rem; }
+  .product-offer-page .po-original-price { font-size: .62rem; }
   .product-offer-page .po-product-option .po-selected-check { right: .55rem; top: .55rem; width: 1.55rem; height: 1.55rem; }
   .product-offer-page .po-product-benefits { grid-column: 2 / 4; grid-row: 3; min-height: 0; margin-top: 0; gap: .25rem; font-size: .68rem; }
   .product-offer-page .po-product-descriptions { grid-template-columns: minmax(0, 1fr); gap: .4rem; }

@@ -37,6 +37,7 @@ import type {
   AdminPlatformResetResult,
   AdminPortal,
   AdminProductAnalytics,
+  AdminProductOfferSettings,
   AdminProductOrder,
   AdminSharedReviewImportCheck,
   AdminSharedReviewImportList,
@@ -115,6 +116,7 @@ import type {
   ProductOffer,
   ProductOfferPromotionInput,
   ProductOfferPromotionsInput,
+  ProductOfferSettingsUpdate,
   ProductOrderInput,
   ProductOrderList,
   ProductOrderStatus,
@@ -265,6 +267,142 @@ export function useGetProductOffer<TData = Awaited<ReturnType<typeof getProductO
 
 
 
+
+export const getGetAdminProductOfferSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/product-offer-settings`
+}
+
+export const getAdminProductOfferSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminProductOfferSettings> => {
+
+  return customFetch<AdminProductOfferSettings>(getGetAdminProductOfferSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminProductOfferSettingsQueryKey = () => {
+    return [
+    `/api/v1/admin/product-offer-settings`
+    ] as const;
+    }
+
+
+export const getGetAdminProductOfferSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminProductOfferSettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminProductOfferSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminProductOfferSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminProductOfferSettings>>> = ({ signal }) => getAdminProductOfferSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminProductOfferSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminProductOfferSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminProductOfferSettings>>>
+export type GetAdminProductOfferSettingsQueryError = ErrorType<unknown>
+
+
+
+export function useGetAdminProductOfferSettings<TData = Awaited<ReturnType<typeof getAdminProductOfferSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminProductOfferSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminProductOfferSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateAdminProductOfferSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/product-offer-settings`
+}
+
+export const updateAdminProductOfferSettings = async (productOfferSettingsUpdate: ProductOfferSettingsUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AdminProductOfferSettings> => {
+
+  return customFetch<AdminProductOfferSettings>(getUpdateAdminProductOfferSettingsUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(productOfferSettingsUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminProductOfferSettingsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminProductOfferSettings>>, TError,{data: BodyType<ProductOfferSettingsUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminProductOfferSettings>>, TError,{data: BodyType<ProductOfferSettingsUpdate>}, TContext> => {
+
+const mutationKey = ['updateAdminProductOfferSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminProductOfferSettings>>, {data: BodyType<ProductOfferSettingsUpdate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateAdminProductOfferSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminProductOfferSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminProductOfferSettings>>>
+    export type UpdateAdminProductOfferSettingsMutationBody = BodyType<ProductOfferSettingsUpdate>
+    export type UpdateAdminProductOfferSettingsMutationError = ErrorType<void>
+
+    export const useUpdateAdminProductOfferSettings = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminProductOfferSettings>>, TError,{data: BodyType<ProductOfferSettingsUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminProductOfferSettings>>,
+        TError,
+        {data: BodyType<ProductOfferSettingsUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateAdminProductOfferSettingsMutationOptions(options));
+    }
 
 export const getFetchProductOfferPromotionsUrl = () => {
 

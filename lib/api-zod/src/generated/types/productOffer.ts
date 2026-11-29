@@ -20,4 +20,6 @@ export interface ProductOffer {
   deliveryEstimate: string;
   razorpayKeyId: string | null;
   affordabilityOffer: ProductAffordabilityOffer | null;
+  flashSaleEndsAt: Date | null;
+  serverNow: Date;
 }

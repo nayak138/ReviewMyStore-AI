@@ -4,6 +4,8 @@ import {
   AFFORDABILITY_TERMS_VERSION,
   STACKED_AFFORDABILITY_TERMS_VERSION,
   SINGLE_AFFORDABILITY_TERMS_VERSION,
+  getProductPrice,
+  originalOrderTotal,
   RAZORPAY_STACKED_AFFORDABILITY_OFFERS,
   RAZORPAY_SINGLE_AFFORDABILITY_OFFER,
   RAZORPAY_AFFORDABILITY_OFFER,
@@ -111,6 +113,50 @@ test("orders issued with the previous Instant-offer terms keep their original pa
     offers: { count: 1, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
   };
   assert.ok(providerPaymentAmountMatches(order, remote, payment));
+});
+
+test("new standee orders use ₹1,499 while pending old-price orders retain ₹1,999", () => {
+  const newOrder = {
+    id: "new-sale-order", productId: "NFC_STANDEE" as const, amount: 129_900,
+    shippingAmount: 0, termsVersion: SINGLE_AFFORDABILITY_TERMS_VERSION,
+    currency: "INR", mode: "LIVE" as const,
+  };
+  assert.equal(getProductPrice("NFC_STANDEE").price, 149_900);
+  assert.equal(originalOrderTotal(newOrder), 149_900);
+  const newRemote: RazorpayOrder = {
+    id: "order_new_sale", amount: 129_900, currency: "INR", receipt: newOrder.id,
+    status: "paid", shipping_fee: 0, cod_fee: 0, line_items_total: 129_900,
+    offers: [RAZORPAY_SINGLE_AFFORDABILITY_OFFER.offerId],
+  };
+  const newPayment: RazorpayPayment = {
+    id: "pay_new_sale", order_id: newRemote.id, amount: 129_900,
+    currency: "INR", status: "captured", captured: true, amount_refunded: 0,
+    email: "fixture@example.com",
+    offers: { count: 1, items: [{ id: RAZORPAY_SINGLE_AFFORDABILITY_OFFER.offerId }] },
+  };
+  assert.ok(providerPaymentAmountMatches(newOrder, newRemote, newPayment));
+
+  const pendingOldOrder = {
+    ...newOrder,
+    id: "pending-old-price-order",
+    amount: 179_900,
+    termsVersion: "qr-offer-2026-11-single-already-discounted-v1",
+  };
+  assert.equal(originalOrderTotal(pendingOldOrder), 199_900);
+  const oldRemote: RazorpayOrder = {
+    ...newRemote,
+    id: "order_old_price",
+    amount: 179_900,
+    receipt: pendingOldOrder.id,
+    line_items_total: 179_900,
+  };
+  const oldPayment: RazorpayPayment = {
+    ...newPayment,
+    id: "pay_old_price",
+    order_id: oldRemote.id,
+    amount: 179_900,
+  };
+  assert.ok(providerPaymentAmountMatches(pendingOldOrder, oldRemote, oldPayment));
 });
 
 test("an existing pending order keeps the exact terms it was created with", () => {

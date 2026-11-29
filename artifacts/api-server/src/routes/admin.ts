@@ -13,6 +13,7 @@ import {
   ListAdminDeactivationRequestsResponse,
   GetAdminOverviewResponse,
   GetAdminPortalResponse,
+  GetAdminProductOfferSettingsResponse,
   GetPublicAgencyInvitationParams,
   GetPublicAgencyInvitationResponse,
   RevokeAdminAgencyInvitationParams,
@@ -20,6 +21,8 @@ import {
   UpdateAdminAgencyBody,
   UpdateAdminAgencyParams,
   UpdateAdminAgencyResponse,
+  UpdateAdminProductOfferSettingsBody,
+  UpdateAdminProductOfferSettingsResponse,
   UpdateAdminBusinessUsagePricingBody,
   UpdateAdminBusinessUsagePricingParams,
   UpdateAdminBusinessUsagePricingResponse,
@@ -52,6 +55,10 @@ import {
   updateAgency,
   updateAdminBusinessUsagePricing,
 } from "../services/adminService";
+import {
+  getProductOfferSettings,
+  updateProductOfferSettings,
+} from "../services/productOfferSettingsService";
 import { recoverUncertainSharedReviewImport } from "../services/reviewManagementService";
 
 const router: IRouter = Router();
@@ -94,6 +101,34 @@ router.get(
   async (_req, res) => {
     const data = GetAdminPortalResponse.parse(await getAdminPortal());
     res.json(data);
+  },
+);
+
+router.get(
+  "/admin/product-offer-settings",
+  requireAuth,
+  requireRole("SUPER_ADMIN"),
+  async (_req, res): Promise<void> => {
+    res.json(GetAdminProductOfferSettingsResponse.parse(await getProductOfferSettings()));
+  },
+);
+
+router.patch(
+  "/admin/product-offer-settings",
+  requireAuth,
+  requireRole("SUPER_ADMIN"),
+  async (req, res): Promise<void> => {
+    const parsed = UpdateAdminProductOfferSettingsBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        code: "INVALID_REQUEST",
+        message: parsed.error.message,
+      });
+      return;
+    }
+    const result = await updateProductOfferSettings(parsed.data.flashSaleEndsAt);
+    res.json(UpdateAdminProductOfferSettingsResponse.parse(result));
   },
 );
 

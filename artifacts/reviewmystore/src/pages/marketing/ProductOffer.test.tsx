@@ -7,6 +7,7 @@ import ProductOffer from "./ProductOffer";
 const mockState = vi.hoisted(() => ({
   mode: "LIVE" as "LIVE" | "TEST",
   nativeOffer: false,
+  flashSaleEndsAt: null as string | null,
   trackEvent: vi.fn(),
   fetch: vi.fn(),
 }));
@@ -17,6 +18,7 @@ vi.mock("./use-page-meta", () => ({ usePageMeta: vi.fn() }));
 beforeEach(() => {
   mockState.mode = "LIVE";
   mockState.nativeOffer = false;
+  mockState.flashSaleEndsAt = null;
   mockState.trackEvent.mockReset();
   sessionStorage.clear();
   localStorage.clear();
@@ -26,7 +28,7 @@ beforeEach(() => {
     json: async () => ({
       products: [
         { id: "QR_PDF", name: "Standard QR PDF", price: 99900, shipping: 0, total: 99900 },
-        { id: "NFC_STANDEE", name: "NFC Standee", price: 199900, shipping: 0, total: 199900 },
+        { id: "NFC_STANDEE", name: "NFC Standee", price: 149900, shipping: 0, total: 149900 },
       ],
       currency: "INR",
       checkoutEnabled: true,
@@ -36,6 +38,8 @@ beforeEach(() => {
       deliveryEstimate: "7–10 days",
       razorpayKeyId: "rzp_live_fixture",
       affordabilityOffer: mockState.nativeOffer ? { offerId: "offer_fixture", discountAmount: 20000 } : null,
+      flashSaleEndsAt: mockState.flashSaleEndsAt,
+      serverNow: new Date().toISOString(),
     }),
   });
   vi.stubGlobal("fetch", mockState.fetch);
@@ -59,14 +63,14 @@ describe("product-offer funnel analytics", () => {
     mockState.nativeOffer = true;
     await renderProductOfferReady();
     const banner = await screen.findByTestId("banner-razorpay-offer");
-    expect(banner).toHaveTextContent("Flat ₹200 OFF at Checkout");
+    expect(banner).toHaveTextContent("Flat ₹200 extra Discount at Checkout");
     expect(screen.queryByText(/Subject to Razorpay’s offer validity/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
-    expect(banner).toHaveTextContent("Flat ₹200 OFF at Checkout");
+    expect(banner).toHaveTextContent("Flat ₹200 extra Discount at Checkout");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("₹1,999");
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Delivery");
@@ -98,7 +102,7 @@ describe("product-offer funnel analytics", () => {
     mockState.nativeOffer = true;
     await renderProductOfferReady();
     await screen.findByTestId("banner-test-mode");
-    expect(await screen.findByTestId("banner-razorpay-offer")).toHaveTextContent("Flat ₹200 OFF at Checkout");
+    expect(await screen.findByTestId("banner-razorpay-offer")).toHaveTextContent("Flat ₹200 extra Discount at Checkout");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
   });
 
@@ -106,10 +110,28 @@ describe("product-offer funnel analytics", () => {
     await renderProductOfferReady();
 
     expect(screen.getByTestId("text-product-price-QR_PDF")).toHaveTextContent("₹999");
+    expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,499");
     expect(screen.getByTestId("text-product-price-NFC_STANDEE")).toHaveTextContent("₹1,999");
     expect(screen.queryByText(/SAVE200/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("banner-save200")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Delivery");
+  });
+
+  it("shows the persisted flash-sale deadline only while the NFC standee is selected", async () => {
+    mockState.flashSaleEndsAt = new Date(Date.now() + 120_000).toISOString();
+    await renderProductOfferReady();
+
+    const banner = screen.getByTestId("banner-flash-sale");
+    expect(banner).toHaveTextContent("FLASH SALE");
+    expect(banner).toHaveTextContent("Limited Offer");
+    expect(banner).toHaveTextContent("₹1,499");
+    expect(banner).toHaveTextContent("₹1,999");
+    const savedDeadline = banner.getAttribute("data-ends-at");
+
+    await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
+    expect(screen.queryByTestId("banner-flash-sale")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
+    expect(screen.getByTestId("banner-flash-sale")).toHaveAttribute("data-ends-at", savedDeadline);
   });
 
   it("shows a compact feature checklist without the duplicate product walkthroughs", async () => {

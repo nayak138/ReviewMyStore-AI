@@ -16,7 +16,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
 import { InvalidBusinessContactError } from "../services/businessUrlValidation";
 import { PlatformBusinessError } from "../services/platformBusinessAccess";
-import { productOffer } from "../services/productCatalog";
+import { publicProductOffer } from "../services/productCatalog";
 import {
   createProductOrder, authorizeGuestOrder, productOrderStatus, verifyProductPayment,
   reconcileProductOrder, listProductOrders, updateProductFulfilment, retryProductOrder,
@@ -74,9 +74,9 @@ function parseShippingInfoRequest(value: Record<string, unknown>): MagicShipping
   };
 }
 
-router.get("/product-offer", (_req, res) => {
+router.get("/product-offer", async (_req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
-  res.json(GetProductOfferResponse.parse(productOffer()));
+  res.json(GetProductOfferResponse.parse(await publicProductOffer()));
 });
 router.get("/product-offer/promotions", promotionLimit, async (req, res): Promise<void> => {
   const query = GetProductOfferPromotionsQueryParams.parse(callbackPayload(req));

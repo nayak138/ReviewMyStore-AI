@@ -26,7 +26,25 @@ export const GetProductOfferResponse = zod.object({
   "affordabilityOffer": zod.union([zod.object({
   "offerId": zod.string(),
   "discountAmount": zod.int()
-}),zod.null()])
+}),zod.null()]),
+  "flashSaleEndsAt": zod.union([zod.coerce.date(),zod.null()]),
+  "serverNow": zod.coerce.date()
+})
+
+
+export const GetAdminProductOfferSettingsResponse = zod.object({
+  "flashSaleEndsAt": zod.union([zod.coerce.date(),zod.null()]),
+  "updatedAt": zod.union([zod.coerce.date(),zod.null()])
+})
+
+
+export const UpdateAdminProductOfferSettingsBody = zod.object({
+  "flashSaleEndsAt": zod.union([zod.coerce.date(),zod.null()])
+})
+
+export const UpdateAdminProductOfferSettingsResponse = zod.object({
+  "flashSaleEndsAt": zod.union([zod.coerce.date(),zod.null()]),
+  "updatedAt": zod.union([zod.coerce.date(),zod.null()])
 })
 
 

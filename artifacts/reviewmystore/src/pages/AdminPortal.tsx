@@ -31,6 +31,7 @@ import {
   type SubscriptionStatus,
 } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout/app-layout";
+import { AdminProductOfferSettings } from "./admin/AdminProductOfferSettings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -761,7 +762,7 @@ export default function AdminPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<"agencies" | "businesses" | "analytics" | "deactivation" | "sharedImports">("agencies");
+  const [view, setView] = useState<"agencies" | "businesses" | "analytics" | "deactivation" | "sharedImports" | "flashSale">("agencies");
   const [analyticsBusinessId, setAnalyticsBusinessId] = useState<string | undefined>();
   const [createOpen, setCreateOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -1041,8 +1042,11 @@ export default function AdminPortal() {
                Shared capacity
                {(sharedImportsData?.attempts.length ?? 0) > 0 && <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 text-xs text-amber-700 dark:text-amber-300">{sharedImportsData?.attempts.length}</span>}
              </Button>
+             <Button size="sm" variant={view === "flashSale" ? "secondary" : "ghost"} onClick={() => setView("flashSale")}>
+               Flash sale
+             </Button>
           </div>
-          {view !== "deactivation" && view !== "analytics" && <div className="relative w-full sm:max-w-sm">
+          {view !== "deactivation" && view !== "analytics" && view !== "flashSale" && <div className="relative w-full sm:max-w-sm">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={view === "agencies" ? "Search agencies or owners…" : "Search businesses or agencies…"} />
           </div>}
@@ -1105,6 +1109,8 @@ export default function AdminPortal() {
               onCheck={(id) => checkSharedImport.mutate({ id })}
             />
           </div>
+        ) : view === "flashSale" ? (
+          <AdminProductOfferSettings />
         ) : (
           <DeactivationQueue
             requests={deactivationData?.requests ?? []}

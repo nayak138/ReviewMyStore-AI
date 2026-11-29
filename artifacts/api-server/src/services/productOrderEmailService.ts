@@ -54,6 +54,14 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function formatInr(amount: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount / 100);
+}
+
 async function sendWithResend(
   payload: ProductOrderEmailPayload,
   idempotencyKey: string,
@@ -90,6 +98,7 @@ function emailMarkup(
   orderId: string,
   campaignUrl: string,
   productId: ProductOrder["productId"],
+  amount: number,
 ) {
   const safeName = escapeHtml(businessName);
   const safeOrderId = escapeHtml(orderId);
@@ -108,8 +117,8 @@ function emailMarkup(
     : {
         subject: "Your NFC standee order is confirmed",
         heading: "Your NFC standee order is confirmed",
-        html: "Your ₹1,799 NFC standee will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached.",
-        text: `Your ₹1,799 NFC standee order for ${subjectName} is confirmed. It will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached.`,
+        html: `Your ${escapeHtml(formatInr(amount))} NFC standee will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached.`,
+        text: `Your ${formatInr(amount)} NFC standee order for ${subjectName} is confirmed. It will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached.`,
       };
   return {
     subject: emailContent.subject,
@@ -247,7 +256,7 @@ export async function sendProductOrderConfirmationEmail(
     ? redirectPathForCode(campaign.redirectCode)
     : `/review/${encodeURIComponent(campaign.businessSlug)}/${encodeURIComponent(campaign.campaignSlug)}`;
   const campaignUrl = new URL(campaignPath, origin).toString();
-  const message = emailMarkup(campaign.businessName, order.id, campaignUrl, order.productId);
+  const message = emailMarkup(campaign.businessName, order.id, campaignUrl, order.productId, order.amount);
 
   try {
     const attachments = [{

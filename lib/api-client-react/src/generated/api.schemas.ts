@@ -787,6 +787,17 @@ export interface ProductOffer {
   deliveryEstimate: string;
   razorpayKeyId: string | null;
   affordabilityOffer: ProductAffordabilityOffer | null;
+  flashSaleEndsAt: string | null;
+  serverNow: string;
+}
+
+export interface AdminProductOfferSettings {
+  flashSaleEndsAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface ProductOfferSettingsUpdate {
+  flashSaleEndsAt: string | null;
 }
 
 export interface ProductPromotionOption {

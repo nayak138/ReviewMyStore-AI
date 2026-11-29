@@ -10,9 +10,9 @@ export const STANDARD_PRODUCTS = {
   NFC_STANDEE: {
     id: "NFC_STANDEE",
     name: "5-STAR.AI Google Reviews QR Code NFC Standee",
-    price: 199_900,
+    price: 149_900,
     shipping: 0,
-    total: 199_900,
+    total: 149_900,
   },
 } as const;
 

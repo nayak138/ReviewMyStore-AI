@@ -240,7 +240,7 @@ after(async () => {
 
 test("catalog exact totals and no unapproved live/test production checkout", () => {
   const testEnv = { ...process.env, NODE_ENV: "test", RAZORPAY_KEY_ID: "rzp_test_fixture" };
-  assert.deepEqual(productOffer(testEnv).products.map(p => p.total), [99900, 199900]);
+  assert.deepEqual(productOffer(testEnv).products.map(p => p.total), [99900, 149900]);
   assert.equal(productOffer(testEnv).shippingArea, "India only");
   const productionEnv = { ...testEnv, NODE_ENV: "production", RAZORPAY_KEY_ID: "rzp_live_fixture" };
   assert.equal(productOffer(productionEnv).checkoutEnabled, false);
@@ -259,7 +259,7 @@ test("catalog exact totals and no unapproved live/test production checkout", () 
     ...isolatedTestEnv,
     RAZORPAY_TEST_AFFORDABILITY_OFFER_ID: "offer_testfixture",
   });
-  assert.deepEqual(sandboxOffer.products.map(p => p.total), [99900, 199900]);
+  assert.deepEqual(sandboxOffer.products.map(p => p.total), [99900, 149900]);
   assert.equal("promotion" in sandboxOffer, false);
   assert.equal(sandboxOffer.affordabilityOffer?.offerId, "offer_testfixture");
   assert.equal(sandboxOffer.affordabilityOffer?.discountAmount, 20000);
@@ -441,7 +441,7 @@ test("captured payments with Razorpay's placeholder email use the buyer email fo
 });
 test("standee total and free shipping persist; reconcile recovers a missed callback", async () => {
   const data = input("NFC_STANDEE"); data.business.phone = null; standee = await create(data);
-  assert.equal(standee.order.amount, 199900); assert.equal(standee.order.shippingAmount, 0);
+  assert.equal(standee.order.amount, 149900); assert.equal(standee.order.shippingAmount, 0);
   const shippingQuery = new URLSearchParams({
     order_id: standee.order.id,
     razorpay_order_id: standee.razorpayOrderId,
@@ -486,6 +486,7 @@ test("standee total and free shipping persist; reconcile recovers a missed callb
     "%PDF",
   );
   assert.match(standeeEmails[0].subject, /NFC standee order is confirmed/);
+  assert.match(standeeEmails[0].text, /₹1,499 NFC standee/);
   assert.match(standeeEmails[0].text, /dispatched soon/);
   assert.match(standeeEmails[0].text, /standard QR PDF.*attached/i);
   assert.match(standeeEmails[0].html, /WhatsApp support · \+91 82609 58168/);
@@ -744,7 +745,7 @@ test("paid lifetime AI exceeds monthly allowance and leaves organization quota u
 
 test("retired coupon callbacks stay compatible but advertise and accept no coupon", async () => {
   const checkout = await create(input("NFC_STANDEE", false));
-  assert.equal(checkout.order.amount, 199900);
+  assert.equal(checkout.order.amount, 149900);
   const listed = await req("/product-offer/promotions", {
     order_id: checkout.order.id, contact: "+919876543210",
   });
@@ -765,7 +766,7 @@ test("Already Discounted offers set both checkout orders to the net price", asyn
       const data = input(productId, false);
       const checkout = await create(data);
       const remote = orders.get(checkout.razorpayOrderId)!;
-      const listPrice = productId === "QR_PDF" ? 99900 : 199900;
+      const listPrice = productId === "QR_PDF" ? 99900 : 149900;
       const discountedPrice = listPrice - 20000;
       assert.equal(checkout.order.amount, discountedPrice);
       assert.deepEqual(remote.offers, ["offer_testfixture"]);

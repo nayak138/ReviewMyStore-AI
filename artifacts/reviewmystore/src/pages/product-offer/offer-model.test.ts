@@ -61,7 +61,7 @@ describe("totals", () => {
     expect(formatInr(qr.total)).toContain("999");
     expect(standee.price + standee.shipping).toBe(standee.total);
     expect(standee.shipping).toBe(0);
-    expect(formatInr(standee.total)).toContain("1,999");
+    expect(formatInr(standee.total)).toContain("1,499");
   });
 });
 

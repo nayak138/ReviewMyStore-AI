@@ -1,11 +1,11 @@
 import { STANDARD_PRODUCTS, type ProductId } from "@workspace/product-catalog";
 export type { ProductId } from "@workspace/product-catalog";
 
-export const MAGIC_CHECKOUT_TERMS_VERSION = "qr-offer-2026-11-magic-v2";
+export const MAGIC_CHECKOUT_TERMS_VERSION = "qr-offer-2026-11-magic-v3";
 export const AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-already-discounted-v1";
-export const TEST_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-test-already-discounted-v1";
+export const TEST_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-test-already-discounted-v2";
 export const STACKED_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-stacked-already-discounted-v1";
-export const SINGLE_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-single-already-discounted-v1";
+export const SINGLE_AFFORDABILITY_TERMS_VERSION = "qr-offer-2026-11-single-already-discounted-v2";
 
 // Keep the original terms and amount snapshots for orders already created
 // before the retired coupon was removed. New orders never use these versions.
@@ -16,6 +16,9 @@ const PRIOR_LIVE_AFFORDABILITY_TERMS = "qr-offer-2026-11-affordability-v1";
 const PRIOR_TEST_AFFORDABILITY_TERMS = "qr-offer-2026-11-test-affordability-v1";
 const PRIOR_LIVE_INSTANT_AFFORDABILITY_TERMS = "qr-offer-2026-11-affordability-v2";
 const PRIOR_TEST_INSTANT_AFFORDABILITY_TERMS = "qr-offer-2026-11-test-affordability-v2";
+const PRIOR_TEST_ALREADY_DISCOUNTED_TERMS = "qr-offer-2026-11-test-already-discounted-v1";
+const PRIOR_SINGLE_ALREADY_DISCOUNTED_TERMS = "qr-offer-2026-11-single-already-discounted-v1";
+const PRIOR_STACKED_ALREADY_DISCOUNTED_TERMS = "qr-offer-2026-11-stacked-already-discounted-v1";
 
 export const RAZORPAY_AFFORDABILITY_OFFER = {
   offerId: "offer_U1PFuMK3lGkSE9",
@@ -56,13 +59,15 @@ export function getRazorpayAffordabilityOffer(
   env: NodeJS.ProcessEnv = process.env,
 ): RazorpayAffordabilityOffer | null {
   if (order.mode === "LIVE") {
-    if (order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION) {
+    if (order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION ||
+        order.termsVersion === PRIOR_SINGLE_ALREADY_DISCOUNTED_TERMS) {
       return {
         ...RAZORPAY_SINGLE_AFFORDABILITY_OFFER,
         offerIds: [RAZORPAY_SINGLE_AFFORDABILITY_OFFER.offerId],
       };
     }
-    if (order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION) {
+    if (order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION ||
+        order.termsVersion === PRIOR_STACKED_ALREADY_DISCOUNTED_TERMS) {
       return {
         offerId: RAZORPAY_STACKED_AFFORDABILITY_OFFERS[0].offerId,
         offerIds: RAZORPAY_STACKED_AFFORDABILITY_OFFERS.map(offer => offer.offerId),
@@ -77,6 +82,7 @@ export function getRazorpayAffordabilityOffer(
   }
   if (order.mode === "TEST") {
     if (order.termsVersion === TEST_AFFORDABILITY_TERMS_VERSION ||
+        order.termsVersion === PRIOR_TEST_ALREADY_DISCOUNTED_TERMS ||
         order.termsVersion === PRIOR_TEST_INSTANT_AFFORDABILITY_TERMS) {
       const testId = env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID?.trim();
       return testId && /^offer_[A-Za-z0-9]+$/.test(testId)
@@ -107,8 +113,13 @@ export function getProductPrice(productId: ProductId, legacyCouponOrder = false)
 export function isAlreadyDiscountedAffordabilityOrder(order: { termsVersion: string; mode?: string }) {
   return (order.mode === "LIVE" && (order.termsVersion === AFFORDABILITY_TERMS_VERSION ||
     order.termsVersion === STACKED_AFFORDABILITY_TERMS_VERSION ||
-    order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION)) ||
-    (order.mode === "TEST" && order.termsVersion === TEST_AFFORDABILITY_TERMS_VERSION);
+    order.termsVersion === SINGLE_AFFORDABILITY_TERMS_VERSION ||
+    order.termsVersion === PRIOR_SINGLE_ALREADY_DISCOUNTED_TERMS ||
+    order.termsVersion === PRIOR_STACKED_ALREADY_DISCOUNTED_TERMS)) ||
+    (order.mode === "TEST" && (
+      order.termsVersion === TEST_AFFORDABILITY_TERMS_VERSION ||
+      order.termsVersion === PRIOR_TEST_ALREADY_DISCOUNTED_TERMS
+    ));
 }
 
 export function isLegacyCouponOrder(order: { termsVersion: string }) {
@@ -124,7 +135,14 @@ export function originalOrderTotal(order: {
 }) {
   if (isLegacyCouponOrder(order)) return LEGACY_COUPON_PRODUCTS[order.productId].total;
   if (isAlreadyDiscountedAffordabilityOrder(order)) {
-    return STANDARD_PRODUCTS[order.productId].price + order.shippingAmount;
+    const historicalStandeePrice = order.productId === "NFC_STANDEE" && (
+      order.termsVersion === AFFORDABILITY_TERMS_VERSION ||
+      order.termsVersion === PRIOR_SINGLE_ALREADY_DISCOUNTED_TERMS ||
+      order.termsVersion === PRIOR_STACKED_ALREADY_DISCOUNTED_TERMS ||
+      order.termsVersion === PRIOR_TEST_ALREADY_DISCOUNTED_TERMS
+    );
+    return (historicalStandeePrice ? 199_900 : STANDARD_PRODUCTS[order.productId].price) +
+      order.shippingAmount;
   }
   return order.amount;
 }

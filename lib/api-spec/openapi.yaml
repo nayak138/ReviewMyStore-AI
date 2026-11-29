@@ -47,6 +47,27 @@ paths:
         "200":
           description: Server prices and checkout availability
           content: { application/json: { schema: { $ref: "#/components/schemas/ProductOffer" } } }
+  /v1/admin/product-offer-settings:
+    get:
+      operationId: getAdminProductOfferSettings
+      tags: [admin]
+      responses:
+        "200":
+          description: Current product-offer flash-sale settings
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminProductOfferSettings" } } }
+    patch:
+      operationId: updateAdminProductOfferSettings
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductOfferSettingsUpdate" }
+      responses:
+        "200":
+          description: Saved product-offer flash-sale settings
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminProductOfferSettings" } } }
+        "400": { description: Invalid flash-sale deadline }
   /v1/product-offer/promotions:
     post:
       operationId: fetchProductOfferPromotions
@@ -4453,7 +4474,7 @@ components:
         payload: { type: object, additionalProperties: true }
     ProductOffer:
       type: object
-      required: [products, currency, checkoutEnabled, mode, message, shippingArea, deliveryEstimate, razorpayKeyId, affordabilityOffer]
+      required: [products, currency, checkoutEnabled, mode, message, shippingArea, deliveryEstimate, razorpayKeyId, affordabilityOffer, flashSaleEndsAt, serverNow]
       properties:
         products: { type: array, items: { $ref: "#/components/schemas/ProductOfferItem" } }
         currency: { type: string, enum: [INR] }
@@ -4469,6 +4490,31 @@ components:
         affordabilityOffer:
           anyOf:
             - { $ref: "#/components/schemas/ProductAffordabilityOffer" }
+            - { type: "null" }
+        flashSaleEndsAt:
+          anyOf:
+            - { type: string, format: date-time }
+            - { type: "null" }
+        serverNow: { type: string, format: date-time }
+    AdminProductOfferSettings:
+      type: object
+      required: [flashSaleEndsAt, updatedAt]
+      properties:
+        flashSaleEndsAt:
+          anyOf:
+            - { type: string, format: date-time }
+            - { type: "null" }
+        updatedAt:
+          anyOf:
+            - { type: string, format: date-time }
+            - { type: "null" }
+    ProductOfferSettingsUpdate:
+      type: object
+      required: [flashSaleEndsAt]
+      properties:
+        flashSaleEndsAt:
+          anyOf:
+            - { type: string, format: date-time }
             - { type: "null" }
     ProductAffordabilityOffer:
       type: object

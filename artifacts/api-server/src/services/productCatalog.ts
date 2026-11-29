@@ -4,6 +4,7 @@ import {
   getProductPrice, getRazorpayAffordabilityOffer, SINGLE_AFFORDABILITY_TERMS_VERSION,
   TEST_AFFORDABILITY_TERMS_VERSION,
 } from "./productOfferPricing";
+import { getProductOfferSettings } from "./productOfferSettingsService";
 
 export const PRODUCTS = {
   QR_PDF: getProductPrice("QR_PDF"),
@@ -37,6 +38,15 @@ export function productOffer(env: NodeJS.ProcessEnv = process.env) {
     shippingArea: "India only", deliveryEstimate: "7–10 days",
     razorpayKeyId,
     affordabilityOffer: checkoutEnabled && credentials ? affordabilityOffer : null,
+  };
+}
+
+export async function publicProductOffer(env: NodeJS.ProcessEnv = process.env) {
+  const settings = await getProductOfferSettings();
+  return {
+    ...productOffer(env),
+    flashSaleEndsAt: settings.flashSaleEndsAt,
+    serverNow: new Date().toISOString(),
   };
 }
 

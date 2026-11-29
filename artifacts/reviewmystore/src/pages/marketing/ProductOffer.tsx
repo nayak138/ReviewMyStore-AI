@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { MarketingLayout } from "./layout";
 import { usePageMeta } from "./use-page-meta";
+import { FlashSaleBanner } from "../product-offer/FlashSaleBanner";
 import { PRODUCT_OFFER_META } from "./route-meta";
 import { FALLBACK_PRODUCTS, formatInr, loadAttempt, type ProductId } from "../product-offer/offer-model";
 import type { IslandView } from "../product-offer/offer-island";
@@ -285,6 +286,9 @@ export default function ProductOffer() {
   const selectedProduct = products.find(p => p.id === productId) ?? products[0];
   const checkoutReady = !!catalog && catalog.checkoutEnabled && catalog.mode !== "UNAVAILABLE";
   const buyLabel = loadFailed ? "Checkout unavailable" : !catalog ? "Loading secure checkout…" : "Buy Now";
+  const buyButtonLabel = checkoutReady && nativeOffer
+    ? `Buy Now — ${formatInr(Math.max(0, selectedProduct.total - nativeOffer.discountAmount))}`
+    : buyLabel;
   const chooseProduct = (nextProductId: ProductId) => {
     if (nextProductId === productId) return;
     setProductId(nextProductId);
@@ -313,6 +317,7 @@ export default function ProductOffer() {
           onCatalog={(c, failed) => {
             setCatalog(c);
             setCatalogFailed(failed);
+            if (c) setCatalogFetchedAt(Date.now());
           }}
           onViewChange={(v) => {
             setView(v);
@@ -374,7 +379,12 @@ export default function ProductOffer() {
                         {PRODUCT_CONTENT[p.id].description}
                       </span>
                       <strong className="text-lg font-extrabold tabular-nums leading-none sm:text-xl" data-testid={`text-product-price-${p.id}`}>
-                        {formatInr(p.price)}
+                        {p.id === "NFC_STANDEE" ? (
+                          <span className="po-price-line" aria-label={`Current price ${formatInr(p.price)}, originally ${formatInr(199_900)}`}>
+                            <span className="po-current-price">{formatInr(p.price)}</span>
+                            <s className="po-original-price">{formatInr(199_900)}</s>
+                          </span>
+                        ) : formatInr(p.price)}
                       </strong>
                       <span className="po-product-benefits" aria-label={`${PRODUCT_CONTENT[p.id].label} benefits`}>
                         <span><Check aria-hidden="true" /> One-Time-Payment</span>
@@ -386,12 +396,21 @@ export default function ProductOffer() {
                   );
                 })}
               </div>
+              {productId === "NFC_STANDEE" && catalog?.flashSaleEndsAt && catalog.serverNow && catalogFetchedAt !== undefined && (
+                <FlashSaleBanner
+                  endsAt={catalog.flashSaleEndsAt}
+                  serverNow={catalog.serverNow}
+                  receivedAt={catalogFetchedAt}
+                  salePrice={selectedProduct.price}
+                  originalPrice={199_900}
+                />
+              )}
               <div className="po-offer-panel" data-testid={nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") ? "banner-razorpay-offer" : "panel-payment-offer"}>
                 <div className="po-offer-heading">
                   <Tag className="h-5 w-5 shrink-0 text-yellow-300" aria-hidden="true" />
                   <strong>
                     {nativeOffer
-                      ? `Flat ${formatInr(nativeOffer.discountAmount)} OFF at Checkout`
+                      ? `Flat ${formatInr(nativeOffer.discountAmount)} extra Discount at Checkout`
                       : `Secure Razorpay checkout · ${formatInr(selectedProduct.total)} total`}
                   </strong>
                 </div>
@@ -405,8 +424,8 @@ export default function ProductOffer() {
                   className="po-buy mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-md bg-success px-6 py-3.5 text-base font-bold tracking-wide text-success-foreground transition duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   data-testid="button-buy-now"
                 >
-                  {buyLabel.startsWith("Loading") && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {buyLabel}
+                  {buyButtonLabel.startsWith("Loading") && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  {buyButtonLabel}
                   {checkoutReady && <ArrowUpRight className="h-4 w-4" aria-hidden="true" />}
                 </button>
                 {catalog && !checkoutReady && <p className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="text-unavailable">{catalog.message}</p>}

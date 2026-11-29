@@ -7,6 +7,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "ensure-shared-provider-usage-schema": "tsx ensure-shared-provider-usage-schema.ts",
     "ensure-api-test-schema": "tsx ensure-api-test-schema.ts",
+    "ensure-product-offer-settings-schema": "tsx ensure-product-offer-settings-schema.ts",
     "ensure-business-subscription-schema": "tsx ensure-business-subscription-schema.ts",
     "ensure-platform-business-schema": "tsx src/ensure-platform-business-schema.ts",
     "ensure-team-schema": "tsx ensure-team-schema.ts",

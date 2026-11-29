@@ -33,11 +33,13 @@ let orderId = "";
 const paymentOrder = (
   paymentStatus: string,
   mode = "LIVE",
+  amount = 123_450,
+  productId = "NFC_STANDEE",
 ) => ({
   id: orderId,
-  productId: "NFC_STANDEE",
-  productName: "NFC Standee",
-  amount: 123_450,
+  productId,
+  productName: productId === "QR_PDF" ? "Standard QR PDF" : "NFC Standee",
+  amount,
   shippingAmount: 0,
   currency: "INR",
   mode,
@@ -126,6 +128,18 @@ describe("isolated Meta Purchase integration", () => {
     // The test has no GTM/Pixel script, fbq function, or live Meta request.
     expect((window as Window & { fbq?: unknown }).fbq).toBeUndefined();
     expect(api.trackEvent).not.toHaveBeenCalledWith("qr_order_ready", expect.anything());
+  });
+
+  it.each([
+    ["QR_PDF", 79_900],
+    ["NFC_STANDEE", 129_900],
+  ])("reports the server-confirmed paid amount for %s", async (productId, amount) => {
+    api.read.mockResolvedValue(paymentOrder("PAID", "LIVE", amount, productId));
+    render(<OfferIsland {...props} />);
+    await waitFor(() => expect(purchaseEvents()).toHaveLength(1));
+    const event = purchaseEvents()[0].eventModel as { value: number; items: Array<{ price: number; item_id: string }> };
+    expect(event.value).toBe(amount / 100);
+    expect(event.items[0]).toMatchObject({ item_id: productId, price: amount / 100 });
   });
 
   it.each([

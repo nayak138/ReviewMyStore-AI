@@ -94,7 +94,7 @@ describe("product offer checkout steps", () => {
     );
     expect(screen.getByTestId("checkbox-accept-terms")).toBeInTheDocument();
     expect(screen.getByTestId("button-pay")).toHaveTextContent("Pay Now");
-    expect(screen.getByTestId("button-pay")).toHaveTextContent("1,999");
+    expect(screen.getByTestId("button-pay")).toHaveTextContent("1,499");
   });
 
   it("does not show the delivery-address banner for the QR PDF", async () => {
