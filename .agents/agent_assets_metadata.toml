@@ -28,3 +28,17 @@ mtime_ms = 1795345199462
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/e197fd47-d3a0-4fca-8028-3dc0d569e101/e0d9b75c-1598-4343-904c-eda03809bc6d"
 storage_version_token = "1795345272566224"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "njlo4C5oQGNBZXmAPk7Lh"
+uri = "file://generated-artifacts/qr-example-com-current-template.pdf"
+type = "pdf"
+title = "QR template with example.com"
+description = "One-page 4 × 6 inch PDF generated from the current QR card template. The QR encodes https://example.com/ and the nameplate says YOUR BUSINESS."
+logical_id = "5746586c-2174-4a19-af62-fbaa6b84000a"
+content_hash = "sha256:8d54e186b834786e82d342a4ef33bd30479339670512cc0b6bb56ef5c1b9fdd5"
+size = 207167
+mtime_ms = 1795981898676
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/5746586c-2174-4a19-af62-fbaa6b84000a/5d3cde7c-fd60-41ef-8b19-2dbc97890bcf"
+storage_version_token = "1795981943419353"
+content_type = "application/pdf"
