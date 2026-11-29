@@ -27,24 +27,24 @@ export const GetProductOfferResponse = zod.object({
   "offerId": zod.string(),
   "discountAmount": zod.int()
 }),zod.null()]),
-  "flashSaleEndsAt": zod.union([zod.coerce.date(),zod.null()]),
+  "flashSaleEndsAt": zod.union([zod.null(),zod.coerce.date()]),
   "serverNow": zod.coerce.date()
 })
 
 
 export const GetAdminProductOfferSettingsResponse = zod.object({
-  "flashSaleEndsAt": zod.union([zod.coerce.date(),zod.null()]),
-  "updatedAt": zod.union([zod.coerce.date(),zod.null()])
+  "flashSaleEndsAt": zod.union([zod.null(),zod.coerce.date()]),
+  "updatedAt": zod.union([zod.null(),zod.coerce.date()])
 })
 
 
 export const UpdateAdminProductOfferSettingsBody = zod.object({
-  "flashSaleEndsAt": zod.union([zod.coerce.date(),zod.null()])
+  "flashSaleEndsAt": zod.union([zod.null(),zod.coerce.date()])
 })
 
 export const UpdateAdminProductOfferSettingsResponse = zod.object({
-  "flashSaleEndsAt": zod.union([zod.coerce.date(),zod.null()]),
-  "updatedAt": zod.union([zod.coerce.date(),zod.null()])
+  "flashSaleEndsAt": zod.union([zod.null(),zod.coerce.date()]),
+  "updatedAt": zod.union([zod.null(),zod.coerce.date()])
 })
 
 

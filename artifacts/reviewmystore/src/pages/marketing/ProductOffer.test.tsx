@@ -67,7 +67,9 @@ describe("product-offer funnel analytics", () => {
     expect(screen.queryByText(/Subject to Razorpay’s offer validity/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy Now — ₹1,299");
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
+    expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy Now — ₹799");
     expect(screen.queryByTestId("razorpay-offer-widget-host")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
     expect(banner).toHaveTextContent("Flat ₹200 extra Discount at Checkout");

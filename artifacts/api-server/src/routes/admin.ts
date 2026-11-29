@@ -109,6 +109,7 @@ router.get(
   requireAuth,
   requireRole("SUPER_ADMIN"),
   async (_req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
     res.json(GetAdminProductOfferSettingsResponse.parse(await getProductOfferSettings()));
   },
 );
@@ -118,6 +119,12 @@ router.patch(
   requireAuth,
   requireRole("SUPER_ADMIN"),
   async (req, res): Promise<void> => {
+    if (req.body?.flashSaleEndsAt !== null &&
+      (typeof req.body?.flashSaleEndsAt !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}T/.test(req.body.flashSaleEndsAt))) {
+      res.status(400).json({ success: false, code: "INVALID_REQUEST", message: "Provide an ISO date and time or null." });
+      return;
+    }
     const parsed = UpdateAdminProductOfferSettingsBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -128,6 +135,7 @@ router.patch(
       return;
     }
     const result = await updateProductOfferSettings(parsed.data.flashSaleEndsAt);
+    res.setHeader("Cache-Control", "no-store");
     res.json(UpdateAdminProductOfferSettingsResponse.parse(result));
   },
 );

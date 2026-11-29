@@ -317,7 +317,7 @@ export default function ProductOffer() {
           onCatalog={(c, failed) => {
             setCatalog(c);
             setCatalogFailed(failed);
-            if (c) setCatalogFetchedAt(Date.now());
+            if (c && c.serverNow !== catalog?.serverNow) setCatalogFetchedAt(Date.now());
           }}
           onViewChange={(v) => {
             setView(v);

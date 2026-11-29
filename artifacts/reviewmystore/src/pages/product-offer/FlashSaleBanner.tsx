@@ -27,7 +27,7 @@ export function FlashSaleBanner({
   salePrice,
   originalPrice,
 }: FlashSaleBannerProps) {
-  const [clientNow, setClientNow] = useState(receivedAt);
+  const [clientNow, setClientNow] = useState(() => Date.now());
 
   useEffect(() => {
     const timer = window.setInterval(() => setClientNow(Date.now()), 1_000);

@@ -55,4 +55,21 @@ describe("FlashSaleBanner", () => {
     );
     expect(container.firstChild).toBeNull();
   });
+
+  it("does not reset when unmounted for PDF selection and remounted for NFC", async () => {
+    const receivedAt = Date.now();
+    const props = {
+      endsAt: new Date(receivedAt + 60_000).toISOString(),
+      serverNow: new Date(receivedAt).toISOString(),
+      receivedAt,
+      salePrice: 149_900,
+      originalPrice: 199_900,
+    };
+    const first = render(<FlashSaleBanner {...props} />);
+    first.unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    render(<FlashSaleBanner {...props} />);
+    expect(screen.getByTestId("countdown-sec")).toHaveTextContent("50");
+    expect(screen.getByTestId("countdown-min")).toHaveTextContent("00");
+  });
 });

@@ -204,7 +204,8 @@ for (const file of files) {
       assert(content.textContent.includes(schema.description), "Description is visible before JavaScript");
       const price = content.querySelector(`[data-testid="text-product-price-${product.id}"]`);
       assert(price, "Product has a visible prerendered price");
-      assert.equal(price.textContent.trim(), new Intl.NumberFormat("en-IN", {
+      const currentPrice = price.querySelector(".po-current-price") ?? price;
+      assert.equal(currentPrice.textContent.trim(), new Intl.NumberFormat("en-IN", {
         style: "currency", currency: "INR",
         minimumFractionDigits: product.price % 100 === 0 ? 0 : 2,
         maximumFractionDigits: 2,

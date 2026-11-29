@@ -33,6 +33,7 @@ import {
 } from "./productOrderService";
 import { sendProductOrderConfirmationEmail, type ProductOrderEmailPayload } from "./productOrderEmailService";
 import { productOffer } from "./productCatalog";
+import { getProductOfferSettings, updateProductOfferSettings } from "./productOfferSettingsService";
 import { validSignature } from "./razorpayService";
 
 const run = randomUUID();
@@ -198,6 +199,8 @@ before(async () => {
     next();
   });
   app.use(routes);
+  const { default: adminRoutes } = await import("../routes/admin");
+  app.use(adminRoutes);
   const { default: publicRedirectRoutes } = await import("../routes/publicRedirect");
   app.use(publicRedirectRoutes);
   server = app.listen(0);
@@ -791,6 +794,41 @@ test("Already Discounted offers set both checkout orders to the net price", asyn
   } finally {
     if (oldTestOfferId === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
     else process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = oldTestOfferId;
+  }
+});
+
+test("only super admins can save the persistent flash-sale deadline exposed by the public offer", async () => {
+  const original = await getProductOfferSettings();
+  const patch = (actor: string | undefined, flashSaleEndsAt: unknown) => originalFetch(`${base}/admin/product-offer-settings`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...(actor ? { "x-test-user": actor } : {}) },
+    body: JSON.stringify({ flashSaleEndsAt }),
+  });
+  try {
+    assert.equal((await req("/admin/product-offer-settings")).status, 401);
+    assert.equal((await req("/admin/product-offer-settings", undefined, ownerId)).status, 403);
+    assert.equal((await patch(ownerId, null)).status, 403);
+    assert.equal((await patch(adminId, true)).status, 400);
+    assert.equal((await patch(adminId, "not-a-date")).status, 400);
+    const deadline = "2030-04-05T06:07:00.000Z";
+    const saved = await patch(adminId, deadline);
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json() as { flashSaleEndsAt: string }).flashSaleEndsAt, deadline);
+    const reload = await req("/admin/product-offer-settings", undefined, adminId);
+    assert.equal(reload.status, 200);
+    assert.equal((await reload.json() as { flashSaleEndsAt: string }).flashSaleEndsAt, deadline);
+    const response = await req("/product-offer");
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const offer = await response.json() as { flashSaleEndsAt: string; serverNow: string };
+    assert.equal(offer.flashSaleEndsAt, deadline);
+    assert.ok(Number.isFinite(Date.parse(offer.serverNow)));
+    const cleared = await patch(adminId, null);
+    assert.equal(cleared.status, 200);
+    assert.equal((await cleared.json() as { flashSaleEndsAt: string | null }).flashSaleEndsAt, null);
+    assert.equal((await (await req("/product-offer")).json() as { flashSaleEndsAt: string | null }).flashSaleEndsAt, null);
+  } finally {
+    await updateProductOfferSettings(original.flashSaleEndsAt ? new Date(original.flashSaleEndsAt) : null);
   }
 });
 

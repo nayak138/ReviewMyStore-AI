@@ -7,5 +7,5 @@
  */
 
 export interface ProductOfferSettingsUpdate {
-  flashSaleEndsAt: Date | null;
+  flashSaleEndsAt: null | Date;
 }

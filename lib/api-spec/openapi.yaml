@@ -4493,8 +4493,8 @@ components:
             - { type: "null" }
         flashSaleEndsAt:
           anyOf:
-            - { type: string, format: date-time }
             - { type: "null" }
+            - { type: string, format: date-time }
         serverNow: { type: string, format: date-time }
     AdminProductOfferSettings:
       type: object
@@ -4502,20 +4502,20 @@ components:
       properties:
         flashSaleEndsAt:
           anyOf:
-            - { type: string, format: date-time }
             - { type: "null" }
+            - { type: string, format: date-time }
         updatedAt:
           anyOf:
-            - { type: string, format: date-time }
             - { type: "null" }
+            - { type: string, format: date-time }
     ProductOfferSettingsUpdate:
       type: object
       required: [flashSaleEndsAt]
       properties:
         flashSaleEndsAt:
           anyOf:
-            - { type: string, format: date-time }
             - { type: "null" }
+            - { type: string, format: date-time }
     ProductAffordabilityOffer:
       type: object
       required: [offerId, discountAmount]

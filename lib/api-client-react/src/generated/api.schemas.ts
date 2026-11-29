@@ -787,17 +787,17 @@ export interface ProductOffer {
   deliveryEstimate: string;
   razorpayKeyId: string | null;
   affordabilityOffer: ProductAffordabilityOffer | null;
-  flashSaleEndsAt: string | null;
+  flashSaleEndsAt: null | string;
   serverNow: string;
 }
 
 export interface AdminProductOfferSettings {
-  flashSaleEndsAt: string | null;
-  updatedAt: string | null;
+  flashSaleEndsAt: null | string;
+  updatedAt: null | string;
 }
 
 export interface ProductOfferSettingsUpdate {
-  flashSaleEndsAt: string | null;
+  flashSaleEndsAt: null | string;
 }
 
 export interface ProductPromotionOption {

@@ -325,7 +325,7 @@ export function CheckoutDialog({
                 })}
               </Field>
 
-              {product.total === 199_900 && (
+              {product.id === "NFC_STANDEE" && (
                 <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-300" data-testid="text-delivery-address-note">
                   Fill Up your Delivery Address on the Next Razorpay Page
                 </p>

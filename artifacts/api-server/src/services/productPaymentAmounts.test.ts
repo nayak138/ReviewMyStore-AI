@@ -73,15 +73,19 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
 }
 
 for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
-  test(`${productId}: new single-offer Live orders confirm at the unchanged ₹200-discounted total`, () => {
+  test(`${productId}: new single-offer Live orders confirm at the revised ₹200-discounted total`, () => {
     const { order, remote, payment } = fixture(productId);
     order.termsVersion = SINGLE_AFFORDABILITY_TERMS_VERSION;
+    order.amount = getProductPrice(productId).total - 20_000;
+    remote.amount = order.amount;
+    payment.amount = order.amount;
+    if (productId === "NFC_STANDEE") remote.line_items_total = order.amount;
     const id = RAZORPAY_SINGLE_AFFORDABILITY_OFFER.offerId;
     remote.offers = [id];
     payment.offers = { count: 1, items: [{ id }] };
 
     assert.equal(getRazorpayAffordabilityOffer(order)?.offerIds.length, 1);
-    assert.equal(payment.amount, productId === "QR_PDF" ? 79_900 : 179_900);
+    assert.equal(payment.amount, productId === "QR_PDF" ? 79_900 : 129_900);
     assert.ok(providerOrderAmountMatches(order, remote));
     assert.ok(providerPaymentAmountMatches(order, remote, payment));
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: payment.amount - 1 }), false);

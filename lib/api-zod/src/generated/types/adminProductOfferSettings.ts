@@ -7,6 +7,6 @@
  */
 
 export interface AdminProductOfferSettings {
-  flashSaleEndsAt: Date | null;
-  updatedAt: Date | null;
+  flashSaleEndsAt: null | Date;
+  updatedAt: null | Date;
 }
