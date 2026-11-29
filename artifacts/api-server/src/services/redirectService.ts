@@ -15,6 +15,8 @@ import {
 } from "./scanEventService";
 import { logger } from "../lib/logger";
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export class RedirectNotFoundError extends Error {
   constructor(code: string) {
     super(`No active redirect for code ${code}`);
@@ -39,6 +41,35 @@ function generateCode(): string {
     }
   }
   return out;
+}
+
+/** Creates the campaign short link inside the product-order provisioning
+ * transaction. This is only called for campaigns created by new paid orders. */
+export async function ensureCampaignQrLinkInTransaction(
+  tx: Transaction,
+  campaignId: string,
+): Promise<RedirectLink> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [existing] = await tx
+      .select()
+      .from(redirectLinksTable)
+      .where(
+        and(
+          eq(redirectLinksTable.campaignId, campaignId),
+          eq(redirectLinksTable.sourceType, "QR"),
+        ),
+      )
+      .limit(1);
+    if (existing) return existing;
+
+    const [created] = await tx
+      .insert(redirectLinksTable)
+      .values({ code: generateCode(), sourceType: "QR", campaignId })
+      .onConflictDoNothing()
+      .returning();
+    if (created) return created;
+  }
+  throw new Error(`Failed to create QR link for campaign ${campaignId}`);
 }
 
 export function redirectPathForCode(code: string): string {

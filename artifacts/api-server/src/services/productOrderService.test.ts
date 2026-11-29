@@ -198,6 +198,8 @@ before(async () => {
     next();
   });
   app.use(routes);
+  const { default: publicRedirectRoutes } = await import("../routes/publicRedirect");
+  app.use(publicRedirectRoutes);
   server = app.listen(0);
   await new Promise<void>(resolve => server.once("listening", resolve));
   const address = server.address(); assert.ok(address && typeof address !== "string");
@@ -333,6 +335,14 @@ test("authorization waits for capture, then repeated verification provisions exa
     assert.equal(response.status, 200);
     const state = await response.json() as ProductOrderStatus;
     assert.equal(state.provisioningStatus, "READY"); assert.ok(state.reviewPath);
+    assert.match(state.reviewPath!, /^\/r\/[A-Za-z0-9]{10}$/);
+    const shortCode = state.reviewPath!.slice("/r/".length);
+    const destinationResponse = await req(`/public/redirect/${shortCode}/destination`);
+    assert.equal(destinationResponse.status, 200);
+    const destination = await destinationResponse.json() as { targetPath: string };
+    const [business] = await db.select().from(businessesTable).where(eq(businessesTable.id, pdf.order.id));
+    const [campaign] = await db.select().from(campaignsTable).where(eq(campaignsTable.businessId, pdf.order.id));
+    assert.equal(destination.targetPath, `/review/${business.slug}/${campaign.slug}`);
   }
   assert.equal((await db.select().from(campaignsTable).where(eq(campaignsTable.businessId, pdf.order.id))).length, 1);
   assert.equal(await hasLifetimeReviewEntitlement(pdf.order.id), true);
@@ -367,8 +377,8 @@ test("standard QR PDF is attached to the Razorpay-email order message and retrie
     assert.equal(saved.emailErrorCode, null);
     assert.equal(deliveries.length, 2);
     assert.equal(deliveries[0].payload.to, pdfPayment.email);
-    assert.match(deliveries[1].payload.text, /https:\/\/reviewmystore-test\.replit\.dev\/review\//);
-    assert.doesNotMatch(deliveries[1].payload.text, /https:\/\/5-star\.ai\/review\//);
+    assert.match(deliveries[1].payload.text, /Open your campaign link: https:\/\/[^/\s]+\/r\/[A-Za-z0-9]{10}/);
+    assert.doesNotMatch(deliveries[1].payload.text, /\/review\//);
     assert.match(deliveries[1].payload.text, /standard-layout QR PDF.*attached/i);
     assert.match(deliveries[1].payload.html, /Open your campaign link/);
     // The November email revision uses text branding rather than remote images.
@@ -449,7 +459,12 @@ test("standee total and free shipping persist; reconcile recovers a missed callb
   assert.equal(shippingInfo.addresses[0].shipping_methods[0].shipping_fee, 0);
   makePayment(standee);
   const response = await req(`/product-orders/${standee.order.id}/reconcile`, { accessToken: data.accessToken });
-  assert.equal((await response.json() as ProductOrderStatus).provisioningStatus, "READY");
+  const standeeStatus = await response.json() as ProductOrderStatus;
+  assert.equal(standeeStatus.provisioningStatus, "READY");
+  assert.match(standeeStatus.reviewPath!, /^\/r\/[A-Za-z0-9]{10}$/);
+  const standeeDestination = await req(`/public/redirect/${standeeStatus.reviewPath!.slice("/r/".length)}/destination`);
+  assert.equal(standeeDestination.status, 200);
+  assert.match((await standeeDestination.json() as { targetPath: string }).targetPath, /^\/review\//);
   const [row] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, standee.order.id));
   assert.equal((await db.select().from(businessesTable).where(eq(businessesTable.id, row.businessId!)))[0].phone, null);
   assert.equal(row.shipping?.city, "Jaipur");
@@ -461,6 +476,11 @@ test("standee total and free shipping persist; reconcile recovers a missed callb
   assert.equal(standeeEmails.length, 1);
   assert.equal(standeeEmails[0].attachments?.length, 1);
   assert.equal(standeeEmails[0].attachments?.[0].content_type, "application/pdf");
+  assert.match(standeeEmails[0].text, /Open your campaign link: https:\/\/[^/\s]+\/r\/[A-Za-z0-9]{10}/);
+  assert.equal(
+    standeeEmails[0].text.match(/Open your campaign link: https:\/\/[^/\s]+(\/r\/[A-Za-z0-9]{10})/)?.[1],
+    standeeStatus.reviewPath,
+  );
   assert.equal(
     Buffer.from(standeeEmails[0].attachments![0].content, "base64").subarray(0, 4).toString(),
     "%PDF",

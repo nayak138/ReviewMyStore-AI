@@ -2,7 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import {
   db, businessesTable, campaignsTable, productOrdersTable, productEntitlementsTable,
-  platformBusinessAuditTable, productPaymentValidationAlertsTable, type ProductOrder,
+  platformBusinessAuditTable, productPaymentValidationAlertsTable, redirectLinksTable, type ProductOrder,
 } from "@workspace/db";
 import { CreateProductOrderBody, type ProductOrderInput, type ProductPaymentInput, type ProductFulfilmentInput } from "@workspace/api-zod";
 import { normalizeBusinessUrls } from "./businessUrlValidation";
@@ -23,6 +23,7 @@ import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayme
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
 import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
 import { normalizeProductOrderEmail } from "./productOrderEmailAddress";
+import { ensureCampaignQrLinkInTransaction, redirectPathForCode } from "./redirectService";
 import {
   sendCapturedPaymentValidationAlert,
   type CapturedPaymentValidationCode,
@@ -187,10 +188,20 @@ async function existingPlace(placeId?: string | null) {
 export async function productOrderStatus(order: ProductOrder) {
   let reviewPath: string | null = null;
   if (order.businessId && order.campaignId && order.provisioningStatus === "READY") {
-    const [row] = await db.select({ businessSlug: businessesTable.slug, campaignSlug: campaignsTable.slug })
+    const [row] = await db.select({
+      businessSlug: businessesTable.slug,
+      campaignSlug: campaignsTable.slug,
+      redirectCode: redirectLinksTable.code,
+    })
       .from(businessesTable).innerJoin(campaignsTable, eq(campaignsTable.businessId, businessesTable.id))
+      .leftJoin(redirectLinksTable, and(
+        eq(redirectLinksTable.campaignId, campaignsTable.id),
+        eq(redirectLinksTable.sourceType, "QR"),
+      ))
       .where(and(eq(businessesTable.id, order.businessId), eq(campaignsTable.id, order.campaignId)));
-    if (row) reviewPath = `/review/${row.businessSlug}/${row.campaignSlug}`;
+    if (row) reviewPath = row.redirectCode
+      ? redirectPathForCode(row.redirectCode)
+      : `/review/${row.businessSlug}/${row.campaignSlug}`;
   }
   const isPdfOrder = order.productId === "QR_PDF";
   const message = order.paymentStatus === "PAID"
@@ -469,6 +480,7 @@ export async function provisionProductOrder(id: string, allowSeparateBusiness = 
         requestId: order.id, business: details,
         campaign: { name: "Share your experience", status: "ACTIVE", description: null, keywords: [] },
       }, actorId, allowSeparateBusiness, true);
+      await ensureCampaignQrLinkInTransaction(tx, result.campaign.id);
       await tx.insert(productEntitlementsTable).values({ businessId: result.business.id, orderId: id, mode: order.mode });
       await tx.update(productOrdersTable).set({
         businessId: result.business.id, campaignId: result.campaign.id, provisioningStatus: "READY",

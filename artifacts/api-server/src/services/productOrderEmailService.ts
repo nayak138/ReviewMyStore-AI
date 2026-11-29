@@ -5,12 +5,14 @@ import {
   businessesTable,
   campaignsTable,
   productOrdersTable,
+  redirectLinksTable,
   type ProductOrder,
 } from "@workspace/db";
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
 import { logger } from "../lib/logger";
 import { generateQrPdf } from "./qrService";
 import { normalizeProductOrderEmail } from "./productOrderEmailAddress";
+import { redirectPathForCode } from "./redirectService";
 
 export type ProductOrderEmailPayload = {
   from: string;
@@ -184,8 +186,13 @@ export async function sendProductOrderConfirmationEmail(
     businessSlug: businessesTable.slug,
     campaignSlug: campaignsTable.slug,
     businessName: businessesTable.name,
+    redirectCode: redirectLinksTable.code,
   }).from(businessesTable)
     .innerJoin(campaignsTable, eq(campaignsTable.businessId, businessesTable.id))
+    .leftJoin(redirectLinksTable, and(
+      eq(redirectLinksTable.campaignId, campaignsTable.id),
+      eq(redirectLinksTable.sourceType, "QR"),
+    ))
     .where(and(
       eq(businessesTable.id, order.businessId),
       eq(campaignsTable.id, order.campaignId),
@@ -236,10 +243,10 @@ export async function sendProductOrderConfirmationEmail(
 
   if (!claimed) return;
 
-  const campaignUrl = new URL(
-    `/review/${encodeURIComponent(campaign.businessSlug)}/${encodeURIComponent(campaign.campaignSlug)}`,
-    origin,
-  ).toString();
+  const campaignPath = campaign.redirectCode
+    ? redirectPathForCode(campaign.redirectCode)
+    : `/review/${encodeURIComponent(campaign.businessSlug)}/${encodeURIComponent(campaign.campaignSlug)}`;
+  const campaignUrl = new URL(campaignPath, origin).toString();
   const message = emailMarkup(campaign.businessName, order.id, campaignUrl, order.productId);
 
   try {

@@ -21,7 +21,7 @@ describe("OrderStatusPanel", () => {
   it("shows and copies the real review link on success and after reload", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const ready = { ...base, paymentStatus: "PAID" as const, provisioningStatus: "READY" as const, reviewPath: "/review/test-store/share-your-experience" };
+    const ready = { ...base, paymentStatus: "PAID" as const, provisioningStatus: "READY" as const, reviewPath: "/r/aB4z9Xc7Qp" };
     const { unmount } = renderPanel(ready);
     const link = screen.getByRole("link", { name: "Open review page" });
     expect(link.getAttribute("href")).toContain(ready.reviewPath);
