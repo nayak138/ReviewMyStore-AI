@@ -199,12 +199,12 @@ describe("pending order header control", () => {
     },
   );
 
-  it("keeps recovery hidden when the saved order is unreadable", async () => {
+  it("keeps a safe status-check link when the saved order cannot be verified", async () => {
     saveAttempt(savedAttempt);
     mockReadOrder.mockRejectedValue(new Error("Order unavailable"));
     const { rerender } = render(<MarketingLayout><div /></MarketingLayout>);
     await waitFor(() => expect(mockReadOrder).toHaveBeenCalledOnce());
-    expect(screen.queryByRole("link", { name: "Resume your order" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Check saved order" })).toHaveAttribute("href", "/product-offer");
     rerender(<MarketingLayout><div /></MarketingLayout>);
     expect(mockReadOrder).toHaveBeenCalledOnce();
   });

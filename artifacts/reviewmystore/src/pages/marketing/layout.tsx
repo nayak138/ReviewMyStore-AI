@@ -21,7 +21,7 @@ export const NAV_LINKS: { label: string; id?: string; href?: string }[] = [
 const slug = (s: string) => s.toLowerCase().replaceAll(" ", "-");
 
 function PendingOrderLink() {
-  const [retryableOrder, setRetryableOrder] = useState(false);
+  const [savedOrderState, setSavedOrderState] = useState<"retryable" | "check" | null>(null);
   const [location] = useLocation();
 
   useEffect(() => {
@@ -31,20 +31,23 @@ function PendingOrderLink() {
       const attempt = loadAttempt();
       const currentRequest = ++requestNumber;
       if (!attempt?.orderId) {
-        setRetryableOrder(false);
+        setSavedOrderState(null);
         return;
       }
 
       void readProductOrder(attempt.orderId, { accessToken: attempt.accessToken }).then((order) => {
         if (active && currentRequest === requestNumber) {
-          setRetryableOrder(
+          setSavedOrderState(
             order.id === attempt.orderId &&
-              (order.paymentStatus === "PENDING" || order.paymentStatus === "FAILED"),
+              (order.paymentStatus === "PENDING" || order.paymentStatus === "FAILED")
+              ? "retryable"
+              : null,
           );
         }
       }).catch(() => {
-        // Unreadable orders must not expose a payment action.
-        if (active && currentRequest === requestNumber) setRetryableOrder(false);
+        // Keep a safe path to the status screen. It re-authenticates the order
+        // and never opens payment unless the server confirms it is retryable.
+        if (active && currentRequest === requestNumber) setSavedOrderState("check");
       });
     };
     const checkWhenVisible = () => {
@@ -64,13 +67,13 @@ function PendingOrderLink() {
     };
   }, [location]);
 
-  if (!retryableOrder) return null;
+  if (!savedOrderState) return null;
 
   return (
     <Link
       href="/product-offer"
-      aria-label="Resume your order"
-      title="Resume your order"
+      aria-label={savedOrderState === "retryable" ? "Resume your order" : "Check saved order"}
+      title={savedOrderState === "retryable" ? "Resume your order" : "Check saved order"}
       data-testid="link-resume-order"
       className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:hidden"
     >
