@@ -1,9 +1,11 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MarketingLayout } from "./layout";
+import { saveAttempt } from "../product-offer/offer-model";
 
 const docsUrl = "https://docs.5-star.ai/";
+const mockReadOrder = vi.hoisted(() => vi.fn());
 
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -12,12 +14,18 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/", vi.fn()],
 }));
 
+vi.mock("@workspace/api-client-react", () => ({
+  readProductOrder: mockReadOrder,
+}));
+
 vi.mock("@/components/book-demo-dialog-lazy", () => ({
   BookDemoDialog: ({ children }: { children: ReactNode }) => children,
 }));
 
 beforeEach(() => {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+  window.sessionStorage.clear();
+  mockReadOrder.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -106,6 +114,113 @@ describe("Mobile menu", () => {
     render(<MarketingLayout><section id="how-it-works" /></MarketingLayout>);
     fireEvent.click(screen.getByTestId("link-nav-how-it-works"));
     expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "auto" }));
+  });
+});
+
+describe("pending order header control", () => {
+  const savedAttempt = {
+    requestId: "request-1",
+    accessToken: "a".repeat(64),
+    fingerprint: "fingerprint",
+    orderId: "order-1",
+    input: {
+      productId: "QR_PDF" as const,
+      business: { name: "Fixture shop", category: "Cafe", phone: "+91911112222" },
+      acceptedTerms: true as const,
+    },
+  };
+  const serverOrder = (paymentStatus: string, id = "order-1") => ({
+    id,
+    paymentStatus,
+    productId: "QR_PDF",
+    productName: "QR Code PDF",
+    amount: 99900,
+    shippingAmount: 0,
+    currency: "INR",
+    mode: "TEST",
+    provisioningStatus: "PENDING",
+    fulfilmentStatus: "CONFIGURATION_PENDING",
+    reviewPath: null,
+    message: "Awaiting payment",
+    createdAt: new Date("2025-01-01T00:00:00Z"),
+  });
+
+  it("checks only the saved order through the guest-authorized status endpoint", async () => {
+    saveAttempt(savedAttempt);
+    mockReadOrder.mockResolvedValue(serverOrder("PENDING"));
+    render(<MarketingLayout><div /></MarketingLayout>);
+
+    const resume = await screen.findByRole("link", { name: "Resume your order" });
+    expect(mockReadOrder).toHaveBeenCalledWith("order-1", {
+      accessToken: "a".repeat(64),
+    });
+    expect(resume).toHaveAttribute("href", "/product-offer");
+    expect(resume.getAttribute("href")).not.toContain("accessToken");
+    expect(resume).toHaveClass("lg:hidden");
+    expect(screen.getByTestId("mobile-header-actions").lastElementChild).toBe(
+      screen.getByTestId("button-mobile-menu"),
+    );
+  });
+
+  it.each(["PENDING", "FAILED"])("shows recovery for retryable %s orders", async (paymentStatus) => {
+    saveAttempt(savedAttempt);
+    mockReadOrder.mockResolvedValue(serverOrder(paymentStatus));
+    render(<MarketingLayout><div /></MarketingLayout>);
+
+    expect(await screen.findByRole("link", { name: "Resume your order" })).toBeInTheDocument();
+  });
+
+  it.each(["PAID", "AUTHORIZED", "REVIEW_REQUIRED", "REFUNDED", "CANCELLED"])(
+    "keeps recovery hidden for %s orders",
+    async (paymentStatus) => {
+      saveAttempt(savedAttempt);
+      mockReadOrder.mockResolvedValue(serverOrder(paymentStatus));
+      render(<MarketingLayout><div /></MarketingLayout>);
+
+      await waitFor(() => expect(mockReadOrder).toHaveBeenCalledOnce());
+      expect(screen.queryByRole("link", { name: "Resume your order" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("keeps recovery hidden when the saved order is unreadable", async () => {
+    saveAttempt(savedAttempt);
+    mockReadOrder.mockRejectedValue(new Error("Order unavailable"));
+    const { rerender } = render(<MarketingLayout><div /></MarketingLayout>);
+    await waitFor(() => expect(mockReadOrder).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("link", { name: "Resume your order" })).not.toBeInTheDocument();
+    rerender(<MarketingLayout><div /></MarketingLayout>);
+    expect(mockReadOrder).toHaveBeenCalledOnce();
+  });
+
+  it("keeps recovery hidden when the server returns a different order", async () => {
+    saveAttempt(savedAttempt);
+    mockReadOrder.mockResolvedValue(serverOrder("PENDING", "different-order"));
+    render(<MarketingLayout><div /></MarketingLayout>);
+
+    await waitFor(() => expect(mockReadOrder).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("link", { name: "Resume your order" })).not.toBeInTheDocument();
+  });
+
+  it("does not query the server when this tab has no saved order", async () => {
+    render(<MarketingLayout><div /></MarketingLayout>);
+    await act(async () => {});
+
+    expect(mockReadOrder).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: "Resume your order" })).not.toBeInTheDocument();
+  });
+
+  it("is keyboard accessible and preserves the narrow mobile header touch targets", async () => {
+    saveAttempt(savedAttempt);
+    mockReadOrder.mockResolvedValue(serverOrder("FAILED"));
+    render(<MarketingLayout><div /></MarketingLayout>);
+
+    const resume = await screen.findByRole("link", { name: "Resume your order" });
+    resume.focus();
+    expect(resume).toHaveFocus();
+    expect(resume).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    expect(screen.getByTestId("button-mobile-menu")).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    expect(screen.getByTestId("mobile-header-actions")).toHaveClass("shrink-0");
+    expect(document.querySelector("[data-marketing-header] > div")).toHaveClass("gap-2", "px-3");
   });
 });
 

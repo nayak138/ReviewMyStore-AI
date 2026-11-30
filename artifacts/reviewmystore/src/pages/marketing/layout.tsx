@@ -1,10 +1,12 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, ShoppingCart, X } from "lucide-react";
+import { readProductOrder } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { BookDemoDialog } from "@/components/book-demo-dialog-lazy";
 import { BrandLogo } from "@/components/brand-logo";
 import { BrandSocialLinks } from "@/components/brand-social-links";
+import { loadAttempt } from "../product-offer/offer-model";
 import { focusSection, scrollToSection } from "./scroll";
 import "./landing.css";
 
@@ -17,6 +19,46 @@ export const NAV_LINKS: { label: string; id?: string; href?: string }[] = [
 ];
 
 const slug = (s: string) => s.toLowerCase().replaceAll(" ", "-");
+
+function PendingOrderLink() {
+  const [retryableOrder, setRetryableOrder] = useState(false);
+
+  useEffect(() => {
+    const attempt = loadAttempt();
+    if (!attempt?.orderId) return;
+
+    let active = true;
+    readProductOrder(attempt.orderId, { accessToken: attempt.accessToken }).then((order) => {
+      if (
+        active &&
+        order.id === attempt.orderId &&
+        (order.paymentStatus === "PENDING" || order.paymentStatus === "FAILED")
+      ) {
+        setRetryableOrder(true);
+      }
+    }).catch(() => {
+      // Unreadable orders must not expose a payment action.
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!retryableOrder) return null;
+
+  return (
+    <Link
+      href="/product-offer"
+      aria-label="Resume your order"
+      title="Resume your order"
+      data-testid="link-resume-order"
+      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:hidden"
+    >
+      <ShoppingCart className="h-5 w-5" aria-hidden />
+    </Link>
+  );
+}
 
 /**
  * Shared marketing shell. `dark` applies the homepage-only dark environment
@@ -120,7 +162,7 @@ export function MarketingLayout({
   return (
     <div className={`min-h-[100dvh] font-sans antialiased ${dark ? "dark marketing-dark" : "bg-slate-50 text-zinc-900 dark:bg-slate-950 dark:text-zinc-100"}`} data-testid="marketing-root">
       <header data-marketing-header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${isScrolled ? "border-b border-border/80 bg-background/90 backdrop-blur-xl" : "bg-background/70 backdrop-blur-sm"}`}>
-        <div className="mx-auto flex h-[4.75rem] max-w-[80rem] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
+        <div className="mx-auto flex h-[4.75rem] max-w-[80rem] items-center justify-between gap-2 px-3 sm:px-8 lg:gap-4 lg:px-10">
           <Link href="/" data-testid="link-home" aria-label="5-STAR.AI home" className="flex shrink-0 items-center">
             <BrandLogo surface={logoSurface} className="h-9 w-auto max-w-[11.5rem] object-contain sm:h-10" />
           </Link>
@@ -143,9 +185,12 @@ export function MarketingLayout({
             </BookDemoDialog>
           </div>
 
-          <Button ref={toggleRef} variant="ghost" size="icon" data-testid="button-mobile-menu" onClick={() => (mobileMenuOpen ? closeMenu(false) : setMobileMenuOpen(true))} className="min-h-[44px] min-w-[44px] text-foreground lg:hidden" aria-label={mobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={mobileMenuOpen} aria-controls="marketing-mobile-menu">
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </Button>
+          <div className="flex shrink-0 items-center gap-1 lg:hidden" data-testid="mobile-header-actions">
+            <PendingOrderLink />
+            <Button ref={toggleRef} variant="ghost" size="icon" data-testid="button-mobile-menu" onClick={() => (mobileMenuOpen ? closeMenu(false) : setMobileMenuOpen(true))} className="min-h-[44px] min-w-[44px] text-foreground lg:hidden" aria-label={mobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={mobileMenuOpen} aria-controls="marketing-mobile-menu">
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+          </div>
         </div>
       </header>
 

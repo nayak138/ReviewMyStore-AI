@@ -52,3 +52,4 @@
 - [Post-merge setup runtime](post-merge-setup-runtime.md) — dependency sync and schema checks take about two minutes; retain a 300-second timeout unless the pipeline is shortened and remeasured.
 - [Razorpay eligible versus applied offers](razorpay-offer-semantics.md) — an Already Discounted order's configured offers need not all appear on its captured payment; verify the net amount.
 - [Orval nullable dates](orval-nullable-dates.md) — date coercion accepts null as the Unix epoch; put the null branch first and test clearing through the API.
+- [Marketing shell SSR constraints](marketing-layout-ssr.md) — shared marketing layouts render without a React Query provider during prerender; avoid query hooks in the shell.
