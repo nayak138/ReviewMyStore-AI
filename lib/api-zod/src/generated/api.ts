@@ -280,6 +280,52 @@ export const CreateProductOrderResponse = zod.object({
 
 
 /**
+ * @summary Send a one-time recovery code to the checkout email
+ */
+export const requestProductOrderRecoveryBodyEmailMax = 254;
+
+
+
+export const RequestProductOrderRecoveryBody = zod.object({
+  "email": zod.email().max(requestProductOrderRecoveryBodyEmailMax)
+})
+
+export const RequestProductOrderRecoveryResponse = zod.object({
+  "challengeId": zod.uuid(),
+  "message": zod.string()
+})
+
+
+export const VerifyProductOrderRecoveryParams = zod.object({
+  "challengeId": zod.uuid()
+})
+
+export const verifyProductOrderRecoveryBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const VerifyProductOrderRecoveryBody = zod.object({
+  "code": zod.string().regex(verifyProductOrderRecoveryBodyCodeRegExp)
+})
+
+export const verifyProductOrderRecoveryResponseOrdersItemRecoveryTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const VerifyProductOrderRecoveryResponse = zod.object({
+  "orders": zod.array(zod.object({
+  "id": zod.uuid(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "paymentStatus": zod.enum(['PENDING', 'FAILED']),
+  "createdAt": zod.coerce.date(),
+  "recoveryToken": zod.string().regex(verifyProductOrderRecoveryResponseOrdersItemRecoveryTokenRegExp)
+}))
+})
+
+
+/**
  * Razorpay only. HMAC-SHA256 over exact raw request bytes; no browser authorization.
  */
 export const receiveRazorpayWebhookHeaderXRazorpaySignatureRegExp = new RegExp('^[a-f0-9]{64}$');
@@ -394,6 +440,39 @@ export const ReconcileProductPaymentResponse = zod.object({
   "reviewPath": zod.string().nullable(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
+})
+
+
+export const ResumeRecoveredProductOrderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const resumeRecoveredProductOrderBodyRecoveryTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const ResumeRecoveredProductOrderBody = zod.object({
+  "recoveryToken": zod.string().regex(resumeRecoveredProductOrderBodyRecoveryTokenRegExp)
+})
+
+export const ResumeRecoveredProductOrderResponse = zod.object({
+  "order": zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "keyId": zod.string(),
+  "razorpayOrderId": zod.string(),
+  "magicCheckout": zod.boolean()
 })
 
 

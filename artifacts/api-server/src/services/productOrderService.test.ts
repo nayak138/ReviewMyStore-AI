@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { before, after, test } from "node:test";
 import express from "express";
 import type { Server } from "node:http";
@@ -7,6 +7,7 @@ import { clerkClient } from "@clerk/express";
 import { and, count, eq, gte, inArray, lte, or } from "drizzle-orm";
 import {
   db, pool, productOrdersTable, productEntitlementsTable, productPaymentEventsTable,
+  productOrderRecoveryChallengesTable, productOrderRecoveryGrantsTable,
   productPaymentValidationAlertsTable,
   businessesTable, campaignsTable, organizationsTable, usersTable,
   platformBusinessWorkspaceTable, platformBusinessAuditTable, platformBusinessStaffTable,
@@ -28,6 +29,9 @@ import {
   PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
   PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS,
   provisionProductOrder,
+  requestProductOrderRecovery,
+  verifyProductOrderRecovery,
+  PRODUCT_ORDER_RECOVERY_MAX_CODE_ATTEMPTS,
   retryProductOrder,
   updateProductFulfilment,
 } from "./productOrderService";
@@ -44,6 +48,7 @@ delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
 process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
 process.env.RAZORPAY_KEY_SECRET = "fixture-api-secret";
 process.env.RAZORPAY_WEBHOOK_SECRET = "fixture-webhook-secret";
+process.env.SESSION_SECRET = "test-only-product-order-recovery-hmac-secret";
 process.env.SUPER_ADMIN_EMAILS = `qr-admin-${run}@example.com`;
 const originalFetch = globalThis.fetch;
 const originalAI = openrouter.chat.completions.create;
@@ -67,6 +72,7 @@ const inputs: ProductOrderInput[] = [];
 const localIds: string[] = [];
 const extraBusinessIds: string[] = [];
 const eventIds: string[] = [];
+const recoveryChallengeIds: string[] = [];
 let adminId: string, staffId: string, ownerId: string, orgId: string;
 let priorWorkspaceId: string | undefined;
 let server: Server, base: string;
@@ -164,7 +170,7 @@ before(async () => {
       }
     } else if (path === "orders") result = { items: [...orders.values()].filter(o => o.receipt === parsed.searchParams.get("receipt")) };
     else if (path.startsWith("orders/") && path.endsWith("/payments")) result = {
-      items: [...payments.values()].filter(p => p.order_id === path.split("/")[1]).map(({ id }) => ({ id })),
+      items: [...payments.values()].filter(p => p.order_id === path.split("/")[1]).map(payment => ({ ...payment })),
     };
     else if (path.startsWith("orders/")) result = orders.get(path.split("/")[1]);
     else if (path.startsWith("payments/")) {
@@ -229,6 +235,10 @@ after(async () => {
     if (businessIds.length) await db.delete(businessesTable).where(inArray(businessesTable.id, businessIds));
   }
   if (eventIds.length) await db.delete(productPaymentEventsTable).where(inArray(productPaymentEventsTable.id, eventIds));
+  if (recoveryChallengeIds.length) {
+    await db.delete(productOrderRecoveryChallengesTable)
+      .where(inArray(productOrderRecoveryChallengesTable.id, recoveryChallengeIds));
+  }
   await db.delete(usersTable).where(inArray(usersTable.id, [adminId, staffId, ownerId]));
   await db.delete(organizationsTable).where(eq(organizationsTable.id, orgId));
   if (!priorWorkspaceId) {
@@ -317,6 +327,146 @@ test("retries use one local/provider order and reject changed details or credent
   for (const key of ["buyerEmail", "shipping", "accessHash", "paymentEmail"]) assert.ok(!(key in body));
   assert.equal((await req(`/product-orders/${pdf.order.id}/status`, { accessToken: "0".repeat(64) })).status, 404);
 });
+
+test("email recovery hides order existence, filters payment states, and resumes only the same Razorpay order", async () => {
+  const recoveryEmail = `recover-${randomUUID()}@example.com`;
+  const pendingInput = { ...input(), buyerEmail: recoveryEmail };
+  const pending = await create(pendingInput);
+  const failed = await create({ ...input(), buyerEmail: recoveryEmail });
+  const authorized = await create({ ...input(), buyerEmail: recoveryEmail });
+  const paid = await create({ ...input(), buyerEmail: recoveryEmail });
+  const refunded = await create({ ...input(), buyerEmail: recoveryEmail });
+  const expired = await create({ ...input(), buyerEmail: recoveryEmail });
+  const ambiguous = await create({ ...input(), buyerEmail: recoveryEmail });
+  const providerPaid = await create({ ...input(), buyerEmail: recoveryEmail });
+  await db.update(productOrdersTable).set({ paymentStatus: "FAILED" }).where(eq(productOrdersTable.id, failed.order.id));
+  await db.update(productOrdersTable).set({ paymentStatus: "AUTHORIZED" }).where(eq(productOrdersTable.id, authorized.order.id));
+  await db.update(productOrdersTable).set({ paymentStatus: "PAID" }).where(eq(productOrdersTable.id, paid.order.id));
+  await db.update(productOrdersTable).set({ paymentStatus: "REFUNDED" }).where(eq(productOrdersTable.id, refunded.order.id));
+  await db.update(productOrdersTable).set({
+    personalDataScrubbedAt: new Date(),
+    buyerEmail: null,
+    paymentEmail: null,
+  }).where(eq(productOrdersTable.id, expired.order.id));
+  const paidProviderOrder = orders.get(providerPaid.razorpayOrderId)!;
+  orders.set(providerPaid.razorpayOrderId, { ...paidProviderOrder, status: "paid" });
+  makePayment(failed, "failed");
+  const unknownPayment = {
+    id: `pay_${randomBytes(8).toString("hex")}`,
+    order_id: ambiguous.razorpayOrderId,
+    amount: ambiguous.order.amount,
+    currency: "INR",
+    status: "created",
+    captured: false,
+    amount_refunded: 0,
+    email: recoveryEmail,
+  };
+  payments.set(unknownPayment.id, unknownPayment);
+
+  const knownResponse = await req("/product-orders/recovery/challenges", { email: recoveryEmail });
+  const unknownResponse = await req("/product-orders/recovery/challenges", { email: `unknown-${randomUUID()}@example.com` });
+  assert.equal(knownResponse.status, 202);
+  assert.equal(unknownResponse.status, 202);
+  const knownBody = await knownResponse.json() as { challengeId: string; message: string };
+  const unknownBody = await unknownResponse.json() as { challengeId: string; message: string };
+  recoveryChallengeIds.push(knownBody.challengeId, unknownBody.challengeId);
+  assert.equal(knownBody.message, unknownBody.message);
+
+  const sentCodes: Array<{ email: string; code: string }> = [];
+  const challenge = await requestProductOrderRecovery(recoveryEmail, async (email, code) => {
+    sentCodes.push({ email, code });
+  });
+  recoveryChallengeIds.push(challenge.challengeId);
+  assert.equal(sentCodes.at(-1)?.email, recoveryEmail);
+  const [persistedChallenge] = await db.select().from(productOrderRecoveryChallengesTable)
+    .where(eq(productOrderRecoveryChallengesTable.id, challenge.challengeId));
+  assert.notEqual(persistedChallenge.emailHash, recoveryEmail);
+  assert.notEqual(persistedChallenge.codeHash, sentCodes.at(-1)?.code);
+
+  const recovered = await verifyProductOrderRecovery(challenge.challengeId, sentCodes.at(-1)!.code);
+  const recoveredIds = recovered.orders.map(order => order.id);
+  assert.ok(recoveredIds.includes(pending.order.id));
+  assert.ok(recoveredIds.includes(failed.order.id));
+  assert.ok(recoveredIds.includes(providerPaid.order.id), "list state is only a candidate; resume checks the provider again");
+  for (const ineligible of [authorized, paid, refunded, expired]) {
+    assert.ok(!recoveredIds.includes(ineligible.order.id));
+  }
+  assert.ok(recovered.orders.every(order => order.paymentStatus === "PENDING" || order.paymentStatus === "FAILED"));
+  await assert.rejects(
+    verifyProductOrderRecovery(challenge.challengeId, sentCodes.at(-1)!.code),
+    /invalid or expired/,
+  );
+
+  const recoveredPending = recovered.orders.find(order => order.id === pending.order.id)!;
+  const [persistedGrant] = await db.select().from(productOrderRecoveryGrantsTable)
+    .where(eq(productOrderRecoveryGrantsTable.orderId, pending.order.id));
+  assert.notEqual(persistedGrant.tokenHash, recoveredPending.recoveryToken);
+  assert.ok(persistedGrant.expiresAt.getTime() > Date.now());
+
+  const statusResponse = await req(`/product-orders/${pending.order.id}/status`, {
+    accessToken: recoveredPending.recoveryToken,
+  });
+  assert.equal(statusResponse.status, 200);
+  const providerOrderCount = orders.size;
+  const resumeResponse = await req(`/product-orders/${pending.order.id}/recovery/resume`, {
+    recoveryToken: recoveredPending.recoveryToken,
+  });
+  assert.equal(resumeResponse.status, 200);
+  const resumed = await resumeResponse.json() as ProductCheckout;
+  assert.equal(resumed.order.id, pending.order.id);
+  assert.equal(resumed.razorpayOrderId, pending.razorpayOrderId);
+  assert.equal(orders.size, providerOrderCount, "recovery must not create another provider order");
+  const failedRecovery = recovered.orders.find(order => order.id === failed.order.id)!;
+  const failedResume = await req(`/product-orders/${failed.order.id}/recovery/resume`, {
+    recoveryToken: failedRecovery.recoveryToken,
+  });
+  assert.equal(failedResume.status, 200, "all-failed provider attempts may resume the same order");
+  assert.equal((await failedResume.json() as ProductCheckout).razorpayOrderId, failed.razorpayOrderId);
+  const ambiguousRecovery = recovered.orders.find(order => order.id === ambiguous.order.id)!;
+  assert.equal((await req(`/product-orders/${ambiguous.order.id}/recovery/resume`, {
+    recoveryToken: ambiguousRecovery.recoveryToken,
+  })).status, 409, "an unknown provider payment state must fail closed");
+  const providerPaidRecovery = recovered.orders.find(order => order.id === providerPaid.order.id)!;
+  assert.equal((await req(`/product-orders/${providerPaid.order.id}/recovery/resume`, {
+    recoveryToken: providerPaidRecovery.recoveryToken,
+  })).status, 409, "a paid Razorpay order must fail closed even if local state lags");
+
+  await db.update(productOrderRecoveryGrantsTable)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .where(eq(productOrderRecoveryGrantsTable.tokenHash, createHash("sha256").update(recoveredPending.recoveryToken).digest("hex")));
+  assert.equal((await req(`/product-orders/${pending.order.id}/status`, {
+    accessToken: recoveredPending.recoveryToken,
+  })).status, 404);
+
+  const sendsBeforeLimit = sentCodes.length;
+  for (let i = 0; i < 3; i++) {
+    const next = await requestProductOrderRecovery(recoveryEmail, async (_email, code) => {
+      sentCodes.push({ email: recoveryEmail, code });
+    });
+    recoveryChallengeIds.push(next.challengeId);
+  }
+  assert.equal(sentCodes.length - sendsBeforeLimit, 1, "only three codes per email are delivered in an hour");
+});
+
+test("order recovery codes enforce the per-challenge attempt limit", async () => {
+  const expired = await requestProductOrderRecovery(`expired-${randomUUID()}@example.com`);
+  recoveryChallengeIds.push(expired.challengeId);
+  await db.update(productOrderRecoveryChallengesTable)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .where(eq(productOrderRecoveryChallengesTable.id, expired.challengeId));
+  await assert.rejects(verifyProductOrderRecovery(expired.challengeId, "000000"), /invalid or expired/);
+
+  const challenge = await requestProductOrderRecovery(`missing-${randomUUID()}@example.com`);
+  recoveryChallengeIds.push(challenge.challengeId);
+  for (let attempt = 0; attempt < PRODUCT_ORDER_RECOVERY_MAX_CODE_ATTEMPTS; attempt++) {
+    await assert.rejects(verifyProductOrderRecovery(challenge.challengeId, "999999"), /invalid or expired/);
+  }
+  const [row] = await db.select().from(productOrderRecoveryChallengesTable)
+    .where(eq(productOrderRecoveryChallengesTable.id, challenge.challengeId));
+  assert.equal(row.attempts, PRODUCT_ORDER_RECOVERY_MAX_CODE_ATTEMPTS);
+  await assert.rejects(verifyProductOrderRecovery(challenge.challengeId, "000000"), /invalid or expired/);
+});
+
 test("invalid signatures, wrong amount/order/currency cannot provision", async () => {
   pdfPayment = makePayment(pdf);
   assert.equal((await verify(pdf, inputs[1].accessToken, pdfPayment, "0".repeat(64))).status, 400);

@@ -179,6 +179,8 @@ export interface StoredAttempt {
   razorpayOrderId?: string;
   paymentStarted?: boolean;
   analyticsReadyTracked?: boolean;
+  /** This attempt carries a short-lived, server-issued recovery grant, not the original checkout credential. */
+  recoveryGrant?: boolean;
 }
 
 export function newAccessToken(): string {

@@ -141,6 +141,34 @@ paths:
         "200":
           description: Durable order and Razorpay checkout details
           content: { application/json: { schema: { $ref: "#/components/schemas/ProductCheckout" } } }
+  /v1/product-orders/recovery/challenges:
+    post:
+      operationId: requestProductOrderRecovery
+      tags: [products]
+      summary: Send a one-time recovery code to the checkout email
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderRecoveryChallengeInput" } } }
+      responses:
+        "202":
+          description: Generic response that does not reveal whether an eligible order exists
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderRecoveryChallengeResponse" } } }
+        "429": { description: Too many recovery requests }
+  /v1/product-orders/recovery/challenges/{challengeId}/verify:
+    parameters:
+      - { name: challengeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: verifyProductOrderRecovery
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderRecoveryVerifyInput" } } }
+      responses:
+        "200":
+          description: Only eligible orders for the verified checkout email
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderRecoveryList" } } }
+        "400": { description: "Invalid, expired, or used code" }
+        "429": { description: Too many verification attempts }
   /v1/product-orders/razorpay/webhook:
     post:
       operationId: receiveRazorpayWebhook
@@ -195,6 +223,21 @@ paths:
         "200":
           description: Recover a missed payment callback without paying again
           content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderStatus" } } }
+  /v1/product-orders/{id}/recovery/resume:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resumeRecoveredProductOrder
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderRecoveryResumeInput" } } }
+      responses:
+        "200":
+          description: Existing order checkout after server-side payment reconciliation
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProductCheckout" } } }
+        "404": { description: Order or recovery grant not found or expired }
+        "409": { description: Order is not eligible to resume payment }
   /v1/admin/product-orders:
     get:
       operationId: listProductOrders
@@ -4601,6 +4644,47 @@ components:
       required: [accessToken]
       properties:
         accessToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+    ProductOrderRecoveryChallengeInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    ProductOrderRecoveryChallengeResponse:
+      type: object
+      required: [challengeId, message]
+      properties:
+        challengeId: { type: string, format: uuid }
+        message: { type: string }
+    ProductOrderRecoveryVerifyInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, pattern: "^[0-9]{6}$" }
+    ProductOrderRecoveryResumeInput:
+      type: object
+      required: [recoveryToken]
+      properties:
+        recoveryToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+    ProductOrderRecoveryOrder:
+      type: object
+      required: [id, productId, productName, amount, shippingAmount, currency, paymentStatus, createdAt, recoveryToken]
+      properties:
+        id: { type: string, format: uuid }
+        productId: { type: string, enum: [QR_PDF, NFC_STANDEE] }
+        productName: { type: string }
+        amount: { type: integer }
+        shippingAmount: { type: integer }
+        currency: { type: string }
+        paymentStatus: { type: string, enum: [PENDING, FAILED] }
+        createdAt: { type: string, format: date-time }
+        recoveryToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+    ProductOrderRecoveryList:
+      type: object
+      required: [orders]
+      properties:
+        orders:
+          type: array
+          items: { $ref: "#/components/schemas/ProductOrderRecoveryOrder" }
     ProductOrderInput:
       type: object
       required: [requestId, accessToken, productId, business, acceptedTerms]

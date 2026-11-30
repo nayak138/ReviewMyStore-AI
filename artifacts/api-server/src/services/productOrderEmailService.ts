@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import {
@@ -29,6 +30,11 @@ export type ProductOrderEmailPayload = {
 
 export type ProductOrderEmailSender = (
   payload: ProductOrderEmailPayload,
+  idempotencyKey: string,
+) => Promise<{ id: string }>;
+
+export type ProductOrderRecoveryEmailSender = (
+  payload: Pick<ProductOrderEmailPayload, "from" | "to" | "subject" | "html" | "text">,
   idempotencyKey: string,
 ) => Promise<{ id: string }>;
 
@@ -91,6 +97,23 @@ async function sendWithResend(
     throw new EmailDeliveryError("RESEND_RESPONSE_INVALID");
   }
   return { id: result.id };
+}
+
+export async function sendProductOrderRecoveryCode(
+  email: string,
+  code: string,
+  sender?: ProductOrderRecoveryEmailSender,
+): Promise<void> {
+  if (process.env.NODE_ENV === "test" && !sender) return;
+  const payload = {
+    from: process.env.RESEND_FROM_EMAIL?.trim() || "5-STAR.AI <hello@5-star.ai>",
+    to: email,
+    subject: "Your 5-STAR.AI order recovery code",
+    text: `Your one-time order recovery code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
+    html: `<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#172033"><div style="max-width:520px;margin:32px auto;padding:32px 24px;background:#fff;border:1px solid #e3e8f1;border-radius:16px"><p style="margin:0 0 12px;color:#2563eb;font-weight:700">5-STAR.AI</p><h1 style="margin:0 0 16px;font-size:22px">Recover your order</h1><p>Enter this one-time code to see eligible orders for this email address:</p><p style="padding:16px;text-align:center;border-radius:10px;background:#f4f6fb;font-size:30px;font-weight:700;letter-spacing:0.25em">${code}</p><p style="color:#64748b;font-size:13px">This code expires in 10 minutes. If you did not request it, you can ignore this email.</p></div></body></html>`,
+  };
+  const idempotencyDigest = createHash("sha256").update(`${email}\0${code}`).digest("hex");
+  await (sender ?? sendWithResend)(payload, `product-order-recovery-${idempotencyDigest}`);
 }
 
 function emailMarkup(

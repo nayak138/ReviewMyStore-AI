@@ -14,6 +14,7 @@ import {
   Nfc,
   QrCode,
   Search,
+  ShoppingCart,
   ShieldCheck,
   Star,
   Tag,
@@ -228,6 +229,7 @@ export default function ProductOffer() {
   const [view, setView] = useState<IslandView>("offer");
   const [islandMounted, setIslandMounted] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [catalogLoadAttempt, setCatalogLoadAttempt] = useState(0);
@@ -303,6 +305,10 @@ export default function ProductOffer() {
     setIslandMounted(true);
     setCheckoutOpen(true);
   };
+  const openRecovery = () => {
+    setIslandMounted(true);
+    setRecoveryOpen(true);
+  };
 
   const island = islandMounted && !islandFailed && (
     <IslandBoundary key={islandAttempt} onError={() => setIslandFailed(true)}>
@@ -313,7 +319,9 @@ export default function ProductOffer() {
           initialCatalog={catalog ?? undefined}
           initialCatalogUpdatedAt={catalogFetchedAt}
           checkoutOpen={checkoutOpen}
+          recoveryOpen={recoveryOpen}
           onCheckoutOpenChange={setCheckoutOpen}
+          onRecoveryOpenChange={setRecoveryOpen}
           onCatalog={(c, failed) => {
             setCatalog(c);
             setCatalogFailed(failed);
@@ -335,7 +343,7 @@ export default function ProductOffer() {
   );
 
   if (view === "status") {
-    return <MarketingLayout logoSurface="dark"><section className="product-offer-page review-noise relative min-h-[70dvh] px-5 py-14 sm:py-20"><h1 className="sr-only">Your 5-STAR.AI QR order</h1>{island}{islandFailed && <div className="mx-auto max-w-md">{retryPanel}</div>}</section></MarketingLayout>;
+    return <MarketingLayout logoSurface="dark"><section className="product-offer-page review-noise relative min-h-[70dvh] px-5 py-14 sm:py-20"><h1 className="sr-only">Your 5-STAR.AI QR order</h1><div className="mx-auto mb-5 flex max-w-2xl justify-end"><button type="button" onClick={openRecovery} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background/90 px-4 text-sm font-semibold text-foreground hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="button-recover-another-order"><ShoppingCart className="h-4 w-4" aria-hidden />Find another order</button></div>{island}{islandFailed && <div className="mx-auto max-w-md">{retryPanel}</div>}</section></MarketingLayout>;
   }
 
   return (
@@ -429,6 +437,12 @@ export default function ProductOffer() {
                 </button>
                 {catalog && !checkoutReady && <p className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="text-unavailable">{catalog.message}</p>}
                 {retryPanel}
+                <div id="recover-order" className="mt-4 border-t border-white/20 pt-3 text-center">
+                  <p className="text-xs text-white/75">Already started checkout?</p>
+                  <button type="button" onClick={openRecovery} className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-white underline decoration-white/50 underline-offset-4 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="button-recover-order">
+                    <ShoppingCart className="h-4 w-4" aria-hidden />Recover an order
+                  </button>
+                </div>
               </div>
               <div className="po-links grid grid-cols-2 gap-2" data-testid="product-quick-links">
                 <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-md px-2.5 text-sm font-semibold text-primary-foreground transition duration-150 hover:bg-[#aaf0c9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-5 sm:text-sm sm:whitespace-nowrap bg-[#ffffffe6]" data-testid="link-review-demo">

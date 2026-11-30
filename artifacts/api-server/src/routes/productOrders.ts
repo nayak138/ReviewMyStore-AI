@@ -3,6 +3,10 @@ import {
   CreateProductOrderBody, CreateProductOrderResponse, GetProductOfferResponse,
   FetchProductOfferPromotionsBody, ValidateProductOfferPromotionBody,
   ReadProductOrderBody, ReadProductOrderParams, ReadProductOrderResponse,
+  RequestProductOrderRecoveryBody, RequestProductOrderRecoveryResponse,
+  VerifyProductOrderRecoveryBody, VerifyProductOrderRecoveryParams, VerifyProductOrderRecoveryResponse,
+  ResumeRecoveredProductOrderBody, ResumeRecoveredProductOrderParams,
+  ResumeRecoveredProductOrderResponse,
   VerifyProductPaymentBody, VerifyProductPaymentResponse,
   ReconcileProductPaymentBody, ReconcileProductPaymentResponse,
   ListProductOrdersQueryParams, ListProductOrdersResponse,
@@ -19,7 +23,8 @@ import { PlatformBusinessError } from "../services/platformBusinessAccess";
 import { publicProductOffer } from "../services/productCatalog";
 import {
   createProductOrder, authorizeGuestOrder, productOrderStatus, verifyProductPayment,
-  reconcileProductOrder, listProductOrders, updateProductFulfilment, retryProductOrder,
+  reconcileProductOrder, requestProductOrderRecovery, verifyProductOrderRecovery,
+  resumeRecoveredProductOrder, listProductOrders, updateProductFulfilment, retryProductOrder,
 } from "../services/productOrderService";
 import { applyProductOrderPromotion, listProductOrderPromotions } from "../services/productOrderPromotions";
 import { getProductOrderShippingInfo, type MagicShippingRequest } from "../services/productOrderShipping";
@@ -28,6 +33,9 @@ const router = Router();
 const createGlobalLimit = rateLimit({ category: "product-orders:aggregate", windowMs: 3600000, max: 1000, identity: () => "all" });
 const readLimit = rateLimit({ category: "product-orders:status", windowMs: 60000, max: 40 });
 const verifyLimit = rateLimit({ category: "product-orders:verify", windowMs: 60000, max: 10 });
+const recoveryChallengeLimit = rateLimit({ category: "product-orders:recovery-challenge", windowMs: 3600000, max: 5 });
+const recoveryVerifyLimit = rateLimit({ category: "product-orders:recovery-verify", windowMs: 60000, max: 10 });
+const recoveryResumeLimit = rateLimit({ category: "product-orders:recovery-resume", windowMs: 60000, max: 10 });
 const promotionLimit = rateLimit({ category: "product-orders:promotions", windowMs: 60000, max: 60 });
 const shippingInfoLimit = rateLimit({ category: "product-orders:shipping-info", windowMs: 60000, max: 60 });
 const id = (params: unknown) => ReadProductOrderParams.parse(params).id;
@@ -109,6 +117,20 @@ router.use("/product-orders", (_req, res, next) => { res.setHeader("Cache-Contro
 // Repeat purchases are allowed per client IP; the aggregate abuse ceiling remains in place.
 router.post("/product-orders", createGlobalLimit, async (req, res) => {
   res.json(CreateProductOrderResponse.parse(await createProductOrder(CreateProductOrderBody.parse(req.body))));
+});
+router.post("/product-orders/recovery/challenges", recoveryChallengeLimit, async (req, res): Promise<void> => {
+  const response = await requestProductOrderRecovery(RequestProductOrderRecoveryBody.parse(req.body).email);
+  res.status(202).json(RequestProductOrderRecoveryResponse.parse(response));
+});
+router.post("/product-orders/recovery/challenges/:challengeId/verify", recoveryVerifyLimit, async (req, res): Promise<void> => {
+  const { challengeId } = VerifyProductOrderRecoveryParams.parse(req.params);
+  const { code } = VerifyProductOrderRecoveryBody.parse(req.body);
+  res.json(VerifyProductOrderRecoveryResponse.parse(await verifyProductOrderRecovery(challengeId, code)));
+});
+router.post("/product-orders/:id/recovery/resume", recoveryResumeLimit, async (req, res): Promise<void> => {
+  const orderId = id(req.params);
+  const { recoveryToken } = ResumeRecoveredProductOrderBody.parse(req.body);
+  res.json(ResumeRecoveredProductOrderResponse.parse(await resumeRecoveredProductOrder(orderId, recoveryToken)));
 });
 router.post("/product-orders/:id/status", readLimit, async (req, res) => {
   const { accessToken } = ReadProductOrderBody.parse(req.body);

@@ -72,6 +72,75 @@ try {
       order_id text NOT NULL UNIQUE REFERENCES product_orders(id) ON DELETE RESTRICT,
       mode text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS product_order_recovery_challenges (
+      id text PRIMARY KEY,
+      email_hash text NOT NULL,
+      code_hash text NOT NULL,
+      attempts integer NOT NULL DEFAULT 0,
+      expires_at timestamptz NOT NULL,
+      consumed_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS product_order_recovery_challenges_email_created_idx
+      ON product_order_recovery_challenges(email_hash, created_at);
+    CREATE INDEX IF NOT EXISTS product_order_recovery_challenges_expires_idx
+      ON product_order_recovery_challenges(expires_at);
+    CREATE TABLE IF NOT EXISTS product_order_recovery_challenge_orders (
+      challenge_id text NOT NULL,
+      order_id text NOT NULL
+    );
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = left('product_order_recovery_challenge_orders_challenge_id_product_order_recovery_challenges_id_fk', 63)
+      ) THEN
+        ALTER TABLE product_order_recovery_challenge_orders
+          ADD CONSTRAINT product_order_recovery_challenge_orders_challenge_id_product_order_recovery_challenges_id_fk
+          FOREIGN KEY (challenge_id) REFERENCES product_order_recovery_challenges(id) ON DELETE CASCADE;
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = left('product_order_recovery_challenge_orders_order_id_product_orders_id_fk', 63)
+      ) THEN
+        ALTER TABLE product_order_recovery_challenge_orders
+          ADD CONSTRAINT product_order_recovery_challenge_orders_order_id_product_orders_id_fk
+          FOREIGN KEY (order_id) REFERENCES product_orders(id) ON DELETE CASCADE;
+      END IF;
+    END $$;
+    ALTER TABLE product_order_recovery_challenge_orders
+      DROP CONSTRAINT IF EXISTS product_order_recovery_challenge_orders_challenge_id_fkey,
+      DROP CONSTRAINT IF EXISTS product_order_recovery_challenge_orders_order_id_fkey;
+    CREATE UNIQUE INDEX IF NOT EXISTS product_order_recovery_challenge_orders_challenge_order_idx
+      ON product_order_recovery_challenge_orders(challenge_id, order_id);
+    CREATE INDEX IF NOT EXISTS product_order_recovery_challenge_orders_order_idx
+      ON product_order_recovery_challenge_orders(order_id);
+    CREATE TABLE IF NOT EXISTS product_order_recovery_grants (
+      id text PRIMARY KEY,
+      order_id text NOT NULL,
+      token_hash text NOT NULL,
+      expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'product_order_recovery_grants_order_id_product_orders_id_fk'
+      ) THEN
+        ALTER TABLE product_order_recovery_grants
+          ADD CONSTRAINT product_order_recovery_grants_order_id_product_orders_id_fk
+          FOREIGN KEY (order_id) REFERENCES product_orders(id) ON DELETE CASCADE;
+      END IF;
+    END $$;
+    ALTER TABLE product_order_recovery_grants
+      DROP CONSTRAINT IF EXISTS product_order_recovery_grants_order_id_fkey;
+    CREATE UNIQUE INDEX IF NOT EXISTS product_order_recovery_grants_token_hash_idx
+      ON product_order_recovery_grants(token_hash);
+    CREATE INDEX IF NOT EXISTS product_order_recovery_grants_order_expires_idx
+      ON product_order_recovery_grants(order_id, expires_at);
+    CREATE INDEX IF NOT EXISTS product_order_recovery_grants_expires_idx
+      ON product_order_recovery_grants(expires_at);
     ALTER TABLE review_generation_reservations
       ADD COLUMN IF NOT EXISTS organization_quota_debited boolean NOT NULL DEFAULT true;
   `);

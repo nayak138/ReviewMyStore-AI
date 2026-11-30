@@ -119,6 +119,11 @@ import type {
   ProductOfferSettingsUpdate,
   ProductOrderInput,
   ProductOrderList,
+  ProductOrderRecoveryChallengeInput,
+  ProductOrderRecoveryChallengeResponse,
+  ProductOrderRecoveryList,
+  ProductOrderRecoveryResumeInput,
+  ProductOrderRecoveryVerifyInput,
   ProductOrderStatus,
   ProductPaymentInput,
   ProductPromotionList,
@@ -841,6 +846,143 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateProductOrderMutationOptions(options));
     }
 
+export const getRequestProductOrderRecoveryUrl = () => {
+
+
+
+
+  return `/api/v1/product-orders/recovery/challenges`
+}
+
+/**
+ * @summary Send a one-time recovery code to the checkout email
+ */
+export const requestProductOrderRecovery = async (productOrderRecoveryChallengeInput: ProductOrderRecoveryChallengeInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductOrderRecoveryChallengeResponse> => {
+
+  return customFetch<ProductOrderRecoveryChallengeResponse>(getRequestProductOrderRecoveryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(productOrderRecoveryChallengeInput)
+  }
+);}
+
+
+
+
+
+export const getRequestProductOrderRecoveryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestProductOrderRecovery>>, TError,{data: BodyType<ProductOrderRecoveryChallengeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestProductOrderRecovery>>, TError,{data: BodyType<ProductOrderRecoveryChallengeInput>}, TContext> => {
+
+const mutationKey = ['requestProductOrderRecovery'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestProductOrderRecovery>>, {data: BodyType<ProductOrderRecoveryChallengeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestProductOrderRecovery(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestProductOrderRecoveryMutationResult = NonNullable<Awaited<ReturnType<typeof requestProductOrderRecovery>>>
+    export type RequestProductOrderRecoveryMutationBody = BodyType<ProductOrderRecoveryChallengeInput>
+    export type RequestProductOrderRecoveryMutationError = ErrorType<void>
+
+    /**
+ * @summary Send a one-time recovery code to the checkout email
+ */
+export const useRequestProductOrderRecovery = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestProductOrderRecovery>>, TError,{data: BodyType<ProductOrderRecoveryChallengeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestProductOrderRecovery>>,
+        TError,
+        {data: BodyType<ProductOrderRecoveryChallengeInput>},
+        TContext
+      > => {
+      return useMutation(getRequestProductOrderRecoveryMutationOptions(options));
+    }
+
+export const getVerifyProductOrderRecoveryUrl = (challengeId: string,) => {
+
+
+
+
+  return `/api/v1/product-orders/recovery/challenges/${challengeId}/verify`
+}
+
+export const verifyProductOrderRecovery = async (challengeId: string,
+    productOrderRecoveryVerifyInput: ProductOrderRecoveryVerifyInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductOrderRecoveryList> => {
+
+  return customFetch<ProductOrderRecoveryList>(getVerifyProductOrderRecoveryUrl(challengeId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(productOrderRecoveryVerifyInput)
+  }
+);}
+
+
+
+
+
+export const getVerifyProductOrderRecoveryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyProductOrderRecovery>>, TError,{challengeId: string;data: BodyType<ProductOrderRecoveryVerifyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyProductOrderRecovery>>, TError,{challengeId: string;data: BodyType<ProductOrderRecoveryVerifyInput>}, TContext> => {
+
+const mutationKey = ['verifyProductOrderRecovery'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyProductOrderRecovery>>, {challengeId: string;data: BodyType<ProductOrderRecoveryVerifyInput>}> = (props) => {
+          const {challengeId,data} = props ?? {};
+
+          return  verifyProductOrderRecovery(challengeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyProductOrderRecoveryMutationResult = NonNullable<Awaited<ReturnType<typeof verifyProductOrderRecovery>>>
+    export type VerifyProductOrderRecoveryMutationBody = BodyType<ProductOrderRecoveryVerifyInput>
+    export type VerifyProductOrderRecoveryMutationError = ErrorType<void>
+
+    export const useVerifyProductOrderRecovery = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyProductOrderRecovery>>, TError,{challengeId: string;data: BodyType<ProductOrderRecoveryVerifyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof verifyProductOrderRecovery>>,
+        TError,
+        {challengeId: string;data: BodyType<ProductOrderRecoveryVerifyInput>},
+        TContext
+      > => {
+      return useMutation(getVerifyProductOrderRecoveryMutationOptions(options));
+    }
+
 export const getReceiveRazorpayWebhookUrl = () => {
 
 
@@ -1105,6 +1247,72 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getReconcileProductPaymentMutationOptions(options));
+    }
+
+export const getResumeRecoveredProductOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/product-orders/${id}/recovery/resume`
+}
+
+export const resumeRecoveredProductOrder = async (id: string,
+    productOrderRecoveryResumeInput: ProductOrderRecoveryResumeInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductCheckout> => {
+
+  return customFetch<ProductCheckout>(getResumeRecoveredProductOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(productOrderRecoveryResumeInput)
+  }
+);}
+
+
+
+
+
+export const getResumeRecoveredProductOrderMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeRecoveredProductOrder>>, TError,{id: string;data: BodyType<ProductOrderRecoveryResumeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resumeRecoveredProductOrder>>, TError,{id: string;data: BodyType<ProductOrderRecoveryResumeInput>}, TContext> => {
+
+const mutationKey = ['resumeRecoveredProductOrder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeRecoveredProductOrder>>, {id: string;data: BodyType<ProductOrderRecoveryResumeInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resumeRecoveredProductOrder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeRecoveredProductOrderMutationResult = NonNullable<Awaited<ReturnType<typeof resumeRecoveredProductOrder>>>
+    export type ResumeRecoveredProductOrderMutationBody = BodyType<ProductOrderRecoveryResumeInput>
+    export type ResumeRecoveredProductOrderMutationError = ErrorType<void>
+
+    export const useResumeRecoveredProductOrder = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeRecoveredProductOrder>>, TError,{id: string;data: BodyType<ProductOrderRecoveryResumeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resumeRecoveredProductOrder>>,
+        TError,
+        {id: string;data: BodyType<ProductOrderRecoveryResumeInput>},
+        TContext
+      > => {
+      return useMutation(getResumeRecoveredProductOrderMutationOptions(options));
     }
 
 export const getListProductOrdersUrl = (params?: ListProductOrdersParams,) => {

@@ -19,7 +19,7 @@ export interface RazorpayOptions {
   show_coupons?: boolean;
   name: string;
   description: string;
-  prefill: { email?: string; contact: string; coupon_code?: string };
+  prefill: { email?: string; contact?: string; coupon_code?: string };
   readonly?: { email?: boolean };
   theme: { color: string };
   handler: (response: RazorpaySuccess) => void;

@@ -5,9 +5,11 @@ import {
   useGetProductOffer,
   useReadProductOrder,
   useReconcileProductPayment,
+  useResumeRecoveredProductOrder,
   useVerifyProductPayment,
   type ProductCheckout,
   type ProductOffer,
+  type ProductOrderRecoveryOrder,
   type ProductOrderStatus,
 } from "@workspace/api-client-react";
 import { AppProviders } from "@/components/app-providers";
@@ -41,6 +43,7 @@ import {
   type StoredAttempt,
 } from "./offer-model";
 import { loadRazorpay } from "./razorpay";
+import { OrderRecoveryDialog } from "./order-recovery-dialog";
 
 export type IslandView = "offer" | "status";
 
@@ -50,7 +53,9 @@ export interface OfferIslandProps {
   initialCatalog?: ProductOffer;
   initialCatalogUpdatedAt?: number;
   checkoutOpen: boolean;
+  recoveryOpen: boolean;
   onCheckoutOpenChange: (open: boolean) => void;
+  onRecoveryOpenChange: (open: boolean) => void;
   onCatalog: (catalog: ProductOffer | null, failed: boolean) => void;
   onViewChange: (view: IslandView) => void;
 }
@@ -65,7 +70,9 @@ function Island({
   initialCatalog,
   initialCatalogUpdatedAt,
   checkoutOpen,
+  recoveryOpen,
   onCheckoutOpenChange,
+  onRecoveryOpenChange,
   onCatalog,
   onViewChange,
 }: OfferIslandProps) {
@@ -86,6 +93,7 @@ function Island({
   const read = useReadProductOrder();
   const verify = useVerifyProductPayment();
   const reconcile = useReconcileProductPayment();
+  const resumeRecovered = useResumeRecoveredProductOrder();
 
   const [draft, setDraftState] = useState<CheckoutDraft>(emptyDraft);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -209,7 +217,7 @@ function Island({
   const openPayment = async (checkout: ProductCheckout) => {
     const a = attemptRef.current!;
     const buyerPhone = a.buyerPhone;
-    if (!buyerPhone) {
+    if (!buyerPhone && !a.recoveryGrant) {
       throw new Error("The buyer’s phone number is missing. Contact support before making this payment.");
     }
     let Razorpay;
@@ -233,7 +241,7 @@ function Island({
         ...(a.input.buyerEmail || a.legacyBuyerEmail
           ? { email: a.input.buyerEmail ?? a.legacyBuyerEmail }
           : {}),
-        contact: buyerPhone,
+        ...(buyerPhone ? { contact: buyerPhone } : {}),
       },
       theme: { color: "#2a62de" },
       handler: (res) => {
@@ -349,6 +357,21 @@ function Island({
     setResuming(true);
     setLastFailure(null);
     try {
+      if (a.recoveryGrant) {
+        const checkout = await resumeRecovered.mutateAsync({
+          id: a.orderId,
+          data: { recoveryToken: a.accessToken },
+        });
+        if (checkout.order.id !== a.orderId) {
+          setStatusError("This order changed on our side. Please contact us with your order reference instead of paying again.");
+          return;
+        }
+        recordServerStatus(checkout.order);
+        if (checkout.order.paymentStatus === "PENDING" || checkout.order.paymentStatus === "FAILED") {
+          await openPayment(checkout);
+        }
+        return;
+      }
       // Reconcile first: a payment may have succeeded after the window closed.
       const latest = await reconcileFn.current({ id: a.orderId!, data: { accessToken: a.accessToken } });
       recordServerStatus(latest);
@@ -433,6 +456,45 @@ function Island({
     }
   };
 
+  const selectRecoveredOrder = (order: ProductOrderRecoveryOrder): boolean => {
+    const input: StoredAttempt["input"] = {
+      productId: order.productId,
+      buyerEmail: "",
+      business: {
+        name: "",
+        category: "",
+        phone: "",
+        googlePlaceId: "",
+        address: "",
+        website: "",
+        instagramUrl: "",
+        facebookUrl: "",
+        whatsappNumber: "",
+        latitude: null,
+        longitude: null,
+        googleRating: null,
+        googleReviewCount: null,
+      },
+      acceptedTerms: true,
+    };
+    const recoveredAttempt: StoredAttempt = {
+      requestId: crypto.randomUUID(),
+      accessToken: order.recoveryToken,
+      fingerprint: JSON.stringify(input),
+      input,
+      orderId: order.id,
+      recoveryGrant: true,
+    };
+    if (!saveAttempt(recoveredAttempt)) return false;
+    attemptRef.current = recoveredAttempt;
+    setStatus(null);
+    setStatusError(null);
+    setLastFailure(null);
+    cbRef.current.onCheckoutOpenChange(false);
+    cbRef.current.onViewChange("status");
+    return true;
+  };
+
   const product = catalog.data?.products.find((p) => p.id === productId);
 
   return (
@@ -470,6 +532,11 @@ function Island({
           onSubmit={submit}
         />
       )}
+      <OrderRecoveryDialog
+        open={recoveryOpen}
+        onOpenChange={onRecoveryOpenChange}
+        onSelectOrder={selectRecoveredOrder}
+      />
       <AlertDialog open={!!conflict} onOpenChange={(o) => !o && setConflict(null)}>
         <AlertDialogContent data-testid="dialog-pending-conflict">
           <AlertDialogHeader>

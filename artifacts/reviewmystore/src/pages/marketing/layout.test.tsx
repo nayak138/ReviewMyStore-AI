@@ -185,6 +185,7 @@ describe("pending order header control", () => {
       clearAttempt();
     });
     expect(screen.queryByRole("link", { name: "Resume your order" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Recover an order" })).toHaveAttribute("href", "/product-offer#recover-order");
   });
 
   it.each(["PAID", "AUTHORIZED", "REVIEW_REQUIRED", "REFUNDED", "CANCELLED"])(
@@ -224,6 +225,7 @@ describe("pending order header control", () => {
 
     expect(mockReadOrder).not.toHaveBeenCalled();
     expect(screen.queryByRole("link", { name: "Resume your order" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Recover an order" })).toHaveAttribute("href", "/product-offer#recover-order");
   });
 
   it("is keyboard accessible and preserves the narrow mobile header touch targets", async () => {

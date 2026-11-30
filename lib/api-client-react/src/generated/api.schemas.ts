@@ -909,6 +909,59 @@ export interface ProductGuestAccess {
   accessToken: string;
 }
 
+export interface ProductOrderRecoveryChallengeInput {
+  /** @maxLength 254 */
+  email: string;
+}
+
+export interface ProductOrderRecoveryChallengeResponse {
+  challengeId: string;
+  message: string;
+}
+
+export interface ProductOrderRecoveryVerifyInput {
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+}
+
+export interface ProductOrderRecoveryResumeInput {
+  /** @pattern ^[a-f0-9]{64}$ */
+  recoveryToken: string;
+}
+
+export type ProductOrderRecoveryOrderProductId = typeof ProductOrderRecoveryOrderProductId[keyof typeof ProductOrderRecoveryOrderProductId];
+
+
+export const ProductOrderRecoveryOrderProductId = {
+  QR_PDF: 'QR_PDF',
+  NFC_STANDEE: 'NFC_STANDEE',
+} as const;
+
+export type ProductOrderRecoveryOrderPaymentStatus = typeof ProductOrderRecoveryOrderPaymentStatus[keyof typeof ProductOrderRecoveryOrderPaymentStatus];
+
+
+export const ProductOrderRecoveryOrderPaymentStatus = {
+  PENDING: 'PENDING',
+  FAILED: 'FAILED',
+} as const;
+
+export interface ProductOrderRecoveryOrder {
+  id: string;
+  productId: ProductOrderRecoveryOrderProductId;
+  productName: string;
+  amount: number;
+  shippingAmount: number;
+  currency: string;
+  paymentStatus: ProductOrderRecoveryOrderPaymentStatus;
+  createdAt: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  recoveryToken: string;
+}
+
+export interface ProductOrderRecoveryList {
+  orders: ProductOrderRecoveryOrder[];
+}
+
 export type ProductOrderInputProductId = typeof ProductOrderInputProductId[keyof typeof ProductOrderInputProductId];
 
 

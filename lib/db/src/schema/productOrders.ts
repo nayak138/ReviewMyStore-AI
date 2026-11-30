@@ -48,6 +48,41 @@ export const productOrdersTable = pgTable("product_orders", {
 export const insertProductOrderSchema = createInsertSchema(productOrdersTable);
 export type ProductOrder = typeof productOrdersTable.$inferSelect;
 
+export const productOrderRecoveryChallengesTable = pgTable("product_order_recovery_challenges", {
+  id: text("id").primaryKey(),
+  emailHash: text("email_hash").notNull(),
+  codeHash: text("code_hash").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  index("product_order_recovery_challenges_email_created_idx").on(table.emailHash, table.createdAt),
+  index("product_order_recovery_challenges_expires_idx").on(table.expiresAt),
+]);
+export type ProductOrderRecoveryChallenge = typeof productOrderRecoveryChallengesTable.$inferSelect;
+
+export const productOrderRecoveryChallengeOrdersTable = pgTable("product_order_recovery_challenge_orders", {
+  challengeId: text("challenge_id").notNull().references(() => productOrderRecoveryChallengesTable.id, { onDelete: "cascade" }),
+  orderId: text("order_id").notNull().references(() => productOrdersTable.id, { onDelete: "cascade" }),
+}, table => [
+  uniqueIndex("product_order_recovery_challenge_orders_challenge_order_idx").on(table.challengeId, table.orderId),
+  index("product_order_recovery_challenge_orders_order_idx").on(table.orderId),
+]);
+
+export const productOrderRecoveryGrantsTable = pgTable("product_order_recovery_grants", {
+  id: text("id").primaryKey(),
+  orderId: text("order_id").notNull().references(() => productOrdersTable.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  uniqueIndex("product_order_recovery_grants_token_hash_idx").on(table.tokenHash),
+  index("product_order_recovery_grants_order_expires_idx").on(table.orderId, table.expiresAt),
+  index("product_order_recovery_grants_expires_idx").on(table.expiresAt),
+]);
+export type ProductOrderRecoveryGrant = typeof productOrderRecoveryGrantsTable.$inferSelect;
+
 export const productPaymentEventsTable = pgTable("product_payment_events", {
   id: text("id").primaryKey(),
   bodyHash: text("body_hash").notNull(),

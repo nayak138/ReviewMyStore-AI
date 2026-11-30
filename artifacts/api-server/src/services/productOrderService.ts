@@ -1,10 +1,11 @@
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import {
   db, businessesTable, campaignsTable, productOrdersTable, productEntitlementsTable,
+  productOrderRecoveryChallengesTable, productOrderRecoveryChallengeOrdersTable, productOrderRecoveryGrantsTable,
   platformBusinessAuditTable, productPaymentValidationAlertsTable, redirectLinksTable, type ProductOrder,
 } from "@workspace/db";
-import { CreateProductOrderBody, type ProductOrderInput, type ProductPaymentInput, type ProductFulfilmentInput } from "@workspace/api-zod";
+import { CreateProductOrderBody, type ProductCheckout, type ProductOrderInput, type ProductPaymentInput, type ProductFulfilmentInput } from "@workspace/api-zod";
 import { normalizeBusinessUrls } from "./businessUrlValidation";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
@@ -21,7 +22,7 @@ import { productOrderSetupChecks } from "./productOrderSetupDiagnostics";
 import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
-import { sendProductOrderConfirmationEmail } from "./productOrderEmailService";
+import { sendProductOrderConfirmationEmail, sendProductOrderRecoveryCode } from "./productOrderEmailService";
 import { normalizeProductOrderEmail } from "./productOrderEmailAddress";
 import { ensureCampaignQrLinkInTransaction, redirectPathForCode } from "./redirectService";
 import {
@@ -41,9 +42,221 @@ export const PRODUCT_PAYMENT_RECONCILIATION_INTERVAL_MS = 5 * 60 * 1000;
 export const PRODUCT_PAYMENT_RECONCILIATION_MIN_AGE_MS = 5 * 60 * 1000;
 export const PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS = 15 * 60 * 1000;
 export const CAPTURED_PAYMENT_ALERTS_PER_HOUR = 5;
+export const PRODUCT_ORDER_RECOVERY_CHALLENGE_TTL_MS = 10 * 60 * 1000;
+export const PRODUCT_ORDER_RECOVERY_GRANT_TTL_MS = 20 * 60 * 1000;
+export const PRODUCT_ORDER_RECOVERY_EMAIL_WINDOW_MS = 60 * 60 * 1000;
+export const PRODUCT_ORDER_RECOVERY_MAX_EMAIL_CHALLENGES = 3;
+export const PRODUCT_ORDER_RECOVERY_MAX_CODE_ATTEMPTS = 5;
+export const PRODUCT_ORDER_RECOVERY_MAX_ORDERS = 10;
 
 const CAPTURED_PAYMENT_ALERT_WINDOW_MS = 60 * 60 * 1000;
 const CAPTURED_PAYMENT_ALERT_RETRY_MS = CAPTURED_PAYMENT_ALERT_WINDOW_MS;
+const PRODUCT_ORDER_RECOVERY_RETENTION_MS = 30 * DAY_MS;
+
+function recoveryDigest(purpose: string, value: string): string {
+  const secret = process.env.SESSION_SECRET?.trim();
+  if (!secret) {
+    throw new PlatformBusinessError(503, "ORDER_RECOVERY_UNAVAILABLE", "Order recovery is temporarily unavailable.");
+  }
+  return createHmac("sha256", secret).update(`${purpose}\0${value}`).digest("hex");
+}
+
+function constantTimeHexEqual(left: string, right: string): boolean {
+  if (!/^[a-f0-9]{64}$/.test(left) || !/^[a-f0-9]{64}$/.test(right)) return false;
+  return timingSafeEqual(Buffer.from(left, "hex"), Buffer.from(right, "hex"));
+}
+
+function eligibleRecoveryOrderBaseQuery(now: Date) {
+  return and(
+    isNull(productOrdersTable.personalDataScrubbedAt),
+    isNull(productOrdersTable.providerAuthorizationExpiredAt),
+    isNull(productOrdersTable.paymentId),
+    or(isNull(productOrdersTable.issue), eq(productOrdersTable.issue, "PAYMENT_ORDER_SETUP_PENDING")),
+    gte(productOrdersTable.createdAt, new Date(now.getTime() - PRODUCT_ORDER_RECOVERY_RETENTION_MS)),
+    inArray(productOrdersTable.paymentStatus, ["PENDING", "FAILED"]),
+  );
+}
+
+function eligibleRecoveryOrderQuery(email: string, now: Date) {
+  return and(
+    or(eq(productOrdersTable.buyerEmail, email), eq(productOrdersTable.paymentEmail, email)),
+    eligibleRecoveryOrderBaseQuery(now),
+  );
+}
+
+function orderMatchesRecoveryEmailHash(order: ProductOrder, emailHash: string): boolean {
+  return [order.buyerEmail, order.paymentEmail].some(candidate => {
+    const email = normalizeProductOrderEmail(candidate);
+    return !!email && constantTimeHexEqual(
+      recoveryDigest("product-order-recovery-email", email),
+      emailHash,
+    );
+  });
+}
+
+/**
+ * Create a generic, short-lived email challenge. For addresses without an
+ * eligible order, a dummy challenge is saved so the public response stays
+ * indistinguishable from a real request.
+ */
+export async function requestProductOrderRecovery(
+  emailInput: string,
+  sendCode: (email: string, code: string) => Promise<void> = (email, code) => sendProductOrderRecoveryCode(email, code),
+): Promise<{ challengeId: string; message: string }> {
+  const email = normalizeProductOrderEmail(emailInput);
+  if (!email) {
+    throw new PlatformBusinessError(400, "INVALID_RECOVERY_EMAIL", "Enter a valid email address.");
+  }
+  const now = new Date();
+  const challengeId = randomUUID();
+  const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  const emailHash = recoveryDigest("product-order-recovery-email", email);
+  const codeHash = recoveryDigest("product-order-recovery-code", `${challengeId}:${code}`);
+
+  const shouldSend = await db.transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${emailHash}, 0))`);
+    const staleChallenges = await tx.select({ id: productOrderRecoveryChallengesTable.id })
+      .from(productOrderRecoveryChallengesTable)
+      .where(lt(
+        productOrderRecoveryChallengesTable.expiresAt,
+        new Date(now.getTime() - PRODUCT_ORDER_RECOVERY_EMAIL_WINDOW_MS),
+      ))
+      .limit(100);
+    if (staleChallenges.length) {
+      await tx.delete(productOrderRecoveryChallengesTable)
+        .where(inArray(productOrderRecoveryChallengesTable.id, staleChallenges.map(row => row.id)));
+    }
+    const staleGrants = await tx.select({ id: productOrderRecoveryGrantsTable.id })
+      .from(productOrderRecoveryGrantsTable)
+      .where(lt(productOrderRecoveryGrantsTable.expiresAt, now))
+      .limit(100);
+    if (staleGrants.length) {
+      await tx.delete(productOrderRecoveryGrantsTable)
+        .where(inArray(productOrderRecoveryGrantsTable.id, staleGrants.map(row => row.id)));
+    }
+    const [recent] = await tx.select({ value: count() })
+      .from(productOrderRecoveryChallengesTable)
+      .where(and(
+        eq(productOrderRecoveryChallengesTable.emailHash, emailHash),
+        gte(productOrderRecoveryChallengesTable.createdAt, new Date(now.getTime() - PRODUCT_ORDER_RECOVERY_EMAIL_WINDOW_MS)),
+      ));
+    if (recent.value >= PRODUCT_ORDER_RECOVERY_MAX_EMAIL_CHALLENGES) return false;
+
+    const eligible = await tx.select({ id: productOrdersTable.id })
+      .from(productOrdersTable)
+      .where(eligibleRecoveryOrderQuery(email, now))
+      .orderBy(desc(productOrdersTable.createdAt))
+      .limit(PRODUCT_ORDER_RECOVERY_MAX_ORDERS);
+    await tx.insert(productOrderRecoveryChallengesTable).values({
+      id: challengeId,
+      emailHash,
+      codeHash,
+      expiresAt: new Date(now.getTime() + PRODUCT_ORDER_RECOVERY_CHALLENGE_TTL_MS),
+      createdAt: now,
+    });
+    if (eligible.length) {
+      await tx.insert(productOrderRecoveryChallengeOrdersTable).values(
+        eligible.map(order => ({ challengeId, orderId: order.id })),
+      );
+    }
+    return eligible.length > 0;
+  });
+
+  if (shouldSend) {
+    void sendCode(email, code).catch(() => {
+      // Keep both response body and status identical whether or not an order
+      // exists; never log the address, code, or provider response.
+      logger.warn({ event: "PRODUCT_ORDER_RECOVERY_EMAIL_FAILED" }, "Order recovery email could not be delivered");
+    });
+  }
+  return {
+    challengeId,
+    message: "If eligible orders match this email, a recovery code will arrive shortly.",
+  };
+}
+
+export interface ProductOrderRecoveryOrder {
+  id: string;
+  productId: "QR_PDF" | "NFC_STANDEE";
+  productName: string;
+  amount: number;
+  shippingAmount: number;
+  currency: string;
+  paymentStatus: "PENDING" | "FAILED";
+  createdAt: Date;
+  recoveryToken: string;
+}
+
+/** Verify once, then issue separate expiring, order-scoped recovery grants. */
+export async function verifyProductOrderRecovery(
+  challengeId: string,
+  code: string,
+): Promise<{ orders: ProductOrderRecoveryOrder[] }> {
+  const now = new Date();
+  const verified = await db.transaction(async tx => {
+    const [challenge] = await tx.select().from(productOrderRecoveryChallengesTable)
+      .where(eq(productOrderRecoveryChallengesTable.id, challengeId)).for("update");
+    if (!challenge || challenge.consumedAt || challenge.expiresAt <= now ||
+        challenge.attempts >= PRODUCT_ORDER_RECOVERY_MAX_CODE_ATTEMPTS) {
+      return { valid: false, orders: [] as ProductOrderRecoveryOrder[] };
+    }
+
+    const suppliedHash = recoveryDigest("product-order-recovery-code", `${challengeId}:${code}`);
+    if (!constantTimeHexEqual(challenge.codeHash, suppliedHash)) {
+      await tx.update(productOrderRecoveryChallengesTable)
+        .set({ attempts: challenge.attempts + 1 })
+        .where(eq(productOrderRecoveryChallengesTable.id, challengeId));
+      return { valid: false, orders: [] as ProductOrderRecoveryOrder[] };
+    }
+
+    const orderLinks = await tx.select({ orderId: productOrderRecoveryChallengeOrdersTable.orderId })
+      .from(productOrderRecoveryChallengeOrdersTable)
+      .where(eq(productOrderRecoveryChallengeOrdersTable.challengeId, challengeId));
+    const orderIds = orderLinks.map(link => link.orderId);
+    const candidates = orderIds.length
+      ? await tx.select().from(productOrdersTable)
+          .where(and(
+            inArray(productOrdersTable.id, orderIds),
+            eligibleRecoveryOrderBaseQuery(now),
+          ))
+          .orderBy(desc(productOrdersTable.createdAt))
+          .limit(PRODUCT_ORDER_RECOVERY_MAX_ORDERS)
+          .for("update")
+      : [];
+    const matchingOrders = candidates.filter(order => orderMatchesRecoveryEmailHash(order, challenge.emailHash));
+
+    const recoveryOrders: ProductOrderRecoveryOrder[] = [];
+    for (const order of matchingOrders) {
+      const recoveryToken = randomBytes(32).toString("hex");
+      await tx.insert(productOrderRecoveryGrantsTable).values({
+        id: randomUUID(),
+        orderId: order.id,
+        tokenHash: hash(recoveryToken),
+        expiresAt: new Date(now.getTime() + PRODUCT_ORDER_RECOVERY_GRANT_TTL_MS),
+        createdAt: now,
+      });
+      recoveryOrders.push({
+        id: order.id,
+        productId: order.productId,
+        productName: order.productName,
+        amount: order.amount,
+        shippingAmount: order.shippingAmount,
+        currency: order.currency,
+        paymentStatus: order.paymentStatus as "PENDING" | "FAILED",
+        createdAt: order.createdAt,
+        recoveryToken,
+      });
+    }
+    await tx.update(productOrderRecoveryChallengesTable)
+      .set({ consumedAt: now })
+      .where(eq(productOrderRecoveryChallengesTable.id, challengeId));
+    return { valid: true, orders: recoveryOrders };
+  });
+  if (!verified.valid) {
+    throw new PlatformBusinessError(400, "RECOVERY_CODE_INVALID", "This code is invalid or expired. Request a new code and try again.");
+  }
+  return { orders: verified.orders };
+}
 
 async function claimCapturedPaymentAlert(
   orderId: string,
@@ -172,10 +385,38 @@ export async function loadProductOrder(id: string) {
 
 export async function authorizeGuestOrder(id: string, token: string) {
   const order = await loadProductOrder(id);
-  if (!order.accessHash || !/^[a-f0-9]{64}$/.test(token) ||
-      !timingSafeEqual(Buffer.from(order.accessHash, "hex"), Buffer.from(hash(token), "hex")) ||
-      Date.now() - order.createdAt.getTime() > 30 * 86400_000) throw notFound();
+  if (!/^[a-f0-9]{64}$/.test(token) || Date.now() - order.createdAt.getTime() > PRODUCT_ORDER_RECOVERY_RETENTION_MS) {
+    throw notFound();
+  }
+  if (order.accessHash && constantTimeHexEqual(order.accessHash, hash(token))) return order;
+  const grant = await db.select({ id: productOrderRecoveryGrantsTable.id })
+    .from(productOrderRecoveryGrantsTable)
+    .where(and(
+      eq(productOrderRecoveryGrantsTable.orderId, id),
+      eq(productOrderRecoveryGrantsTable.tokenHash, hash(token)),
+      gt(productOrderRecoveryGrantsTable.expiresAt, new Date()),
+      isNull(productOrdersTable.personalDataScrubbedAt),
+    ))
+    .innerJoin(productOrdersTable, eq(productOrdersTable.id, productOrderRecoveryGrantsTable.orderId))
+    .limit(1);
+  if (!grant.length) throw notFound();
   return order;
+}
+
+async function authorizeRecoveryGrant(id: string, token: string): Promise<ProductOrder> {
+  if (!/^[a-f0-9]{64}$/.test(token)) throw notFound();
+  const [order] = await db.select({ order: productOrdersTable })
+    .from(productOrderRecoveryGrantsTable)
+    .innerJoin(productOrdersTable, eq(productOrdersTable.id, productOrderRecoveryGrantsTable.orderId))
+    .where(and(
+      eq(productOrderRecoveryGrantsTable.orderId, id),
+      eq(productOrderRecoveryGrantsTable.tokenHash, hash(token)),
+      gt(productOrderRecoveryGrantsTable.expiresAt, new Date()),
+      isNull(productOrdersTable.personalDataScrubbedAt),
+    ))
+    .limit(1);
+  if (!order || Date.now() - order.order.createdAt.getTime() > PRODUCT_ORDER_RECOVERY_RETENTION_MS) throw notFound();
+  return order.order;
 }
 
 async function existingPlace(placeId?: string | null) {
@@ -545,6 +786,64 @@ export async function reconcileProductOrder(id: string, options: { now?: Date } 
     (["captured", "refunded"].includes(b.status) ? 2 : b.status === "authorized" ? 1 : 0) -
     (["captured", "refunded"].includes(a.status) ? 2 : a.status === "authorized" ? 1 : 0));
   return sorted[0] ? applyVerifiedPayment(id, sorted[0].id, false, alertNow) : order;
+}
+
+/** Reconcile a recovered checkout and return checkout only while its existing order is still safe to pay. */
+export async function resumeRecoveredProductOrder(
+  id: string,
+  recoveryToken: string,
+): Promise<ProductCheckout> {
+  const authorized = await authorizeRecoveryGrant(id, recoveryToken);
+  if (authorized.providerAuthorizationExpiredAt || authorized.paymentId ||
+      (authorized.issue && authorized.issue !== "PAYMENT_ORDER_SETUP_PENDING")) {
+    throw new PlatformBusinessError(409, "ORDER_NOT_RESUMABLE", "This order is not eligible to resume payment.");
+  }
+
+  const reconciled = await reconcileProductOrder(id);
+  if (reconciled.paymentStatus !== "PENDING" && reconciled.paymentStatus !== "FAILED") {
+    throw new PlatformBusinessError(409, "ORDER_NOT_RESUMABLE", "This order is not eligible to resume payment.");
+  }
+  const providerOrder = await loadProductOrder(id);
+  if (!providerOrder.razorpayOrderId) {
+    throw new PlatformBusinessError(409, "ORDER_NOT_RESUMABLE", "This order is not eligible to resume payment.");
+  }
+  const [remoteOrder, providerPayments] = await Promise.all([
+    razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(providerOrder.razorpayOrderId!)}`),
+    razorpayRequest<{ items: RazorpayPayment[] }>(
+      `orders/${encodeURIComponent(providerOrder.razorpayOrderId!)}/payments`,
+    ),
+  ]);
+  if (!Array.isArray(providerPayments.items) ||
+      !["created", "attempted"].includes(remoteOrder.status) ||
+      (remoteOrder.status === "attempted" && providerPayments.items.length === 0) ||
+      providerPayments.items.some(payment =>
+        payment.status !== "failed" ||
+        payment.order_id !== providerOrder.razorpayOrderId ||
+        payment.currency !== providerOrder.currency ||
+        payment.amount !== providerOrder.amount)) {
+    throw new PlatformBusinessError(409, "ORDER_NOT_RESUMABLE", "This order is not eligible to resume payment.");
+  }
+  await authorizeRecoveryGrant(id, recoveryToken);
+  const current = await loadProductOrder(id);
+  if (remoteOrder.id !== current.razorpayOrderId ||
+      remoteOrder.receipt !== current.id ||
+      remoteOrder.currency !== current.currency ||
+      remoteOrder.amount !== providerBaseAmount(current) ||
+      current.paymentStatus !== "PENDING" && current.paymentStatus !== "FAILED" ||
+      current.paymentId || current.providerAuthorizationExpiredAt ||
+      (current.issue && current.issue !== "PAYMENT_ORDER_SETUP_PENDING") ||
+      current.personalDataScrubbedAt ||
+      Date.now() - current.createdAt.getTime() > PRODUCT_ORDER_RECOVERY_RETENTION_MS) {
+    throw new PlatformBusinessError(409, "ORDER_NOT_RESUMABLE", "This order is not eligible to resume payment.");
+  }
+
+  const checkoutOrder = await ensureRazorpayOrder(current);
+  return {
+    order: await productOrderStatus(checkoutOrder),
+    keyId: getRazorpayCredentials()!.keyId,
+    razorpayOrderId: checkoutOrder.razorpayOrderId!,
+    magicCheckout: isMagicCheckoutOrder(checkoutOrder),
+  };
 }
 
 /** Inspect a bounded number of existing checkouts; never create a Razorpay order here. */

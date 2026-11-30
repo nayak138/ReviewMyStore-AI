@@ -67,13 +67,11 @@ function PendingOrderLink() {
     };
   }, [location]);
 
-  if (!savedOrderState) return null;
-
   return (
     <Link
-      href="/product-offer"
-      aria-label={savedOrderState === "retryable" ? "Resume your order" : "Check saved order"}
-      title={savedOrderState === "retryable" ? "Resume your order" : "Check saved order"}
+      href={savedOrderState ? "/product-offer" : "/product-offer#recover-order"}
+      aria-label={savedOrderState === "retryable" ? "Resume your order" : savedOrderState === "check" ? "Check saved order" : "Recover an order"}
+      title={savedOrderState === "retryable" ? "Resume your order" : savedOrderState === "check" ? "Check saved order" : "Recover an order"}
       data-testid="link-resume-order"
       className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:hidden"
     >

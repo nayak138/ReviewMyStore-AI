@@ -7,6 +7,9 @@ import { clearAttempt, saveAttempt, type CheckoutDraft } from "./offer-model";
 const m = vi.hoisted(() => ({
   read: vi.fn(),
   reconcile: vi.fn(),
+  resumeRecovery: vi.fn(),
+  requestRecovery: vi.fn(),
+  verifyRecovery: vi.fn(),
   create: vi.fn(),
   verify: vi.fn(),
   open: vi.fn(),
@@ -48,6 +51,9 @@ vi.mock("@workspace/api-client-react", () => ({
   useCreateProductOrder: () => ({ mutateAsync: m.create, isPending: false }),
   useReadProductOrder: () => ({ mutateAsync: m.read, isPending: false }),
   useReconcileProductPayment: () => ({ mutateAsync: m.reconcile, isPending: false }),
+  useResumeRecoveredProductOrder: () => ({ mutateAsync: m.resumeRecovery, isPending: false }),
+  useRequestProductOrderRecovery: () => ({ mutateAsync: m.requestRecovery, isPending: false }),
+  useVerifyProductOrderRecovery: () => ({ mutateAsync: m.verifyRecovery, isPending: false }),
   useVerifyProductPayment: () => ({ mutateAsync: m.verify, isPending: false }),
 }));
 
@@ -60,7 +66,16 @@ const attempt = {
   buyerPhone: "+91911112222",
   input: { productId: "QR_PDF" as const, buyerEmail: "o@s.in", business: { name: "S", category: "C", phone: "+919829012345" }, acceptedTerms: true as const },
 };
-const props = { view: "status" as const, productId: "QR_PDF" as const, checkoutOpen: false, onCheckoutOpenChange: vi.fn(), onCatalog: vi.fn(), onViewChange: vi.fn() };
+const props = {
+  view: "status" as const,
+  productId: "QR_PDF" as const,
+  checkoutOpen: false,
+  recoveryOpen: false,
+  onCheckoutOpenChange: vi.fn(),
+  onRecoveryOpenChange: vi.fn(),
+  onCatalog: vi.fn(),
+  onViewChange: vi.fn(),
+};
 
 describe("cancelled payment recovery", () => {
   beforeEach(() => {
@@ -105,6 +120,78 @@ describe("cancelled payment recovery", () => {
     expect(m.create.mock.calls[0][0].data.buyerPhone).toBe("+91911112222");
     expect(m.ctor.mock.calls[0][0]).toMatchObject({ order_id: "order_ABC", prefill: { email: "o@s.in", contact: "+91911112222" } });
     expect(m.ctor.mock.calls[0][0].readonly).toBeUndefined();
+  });
+
+  it("verifies the email before revealing eligible orders and stores only the scoped recovery grant", async () => {
+    const onViewChange = vi.fn();
+    m.requestRecovery.mockResolvedValue({
+      challengeId: "challenge-1",
+      message: "If eligible orders match this email, a recovery code will arrive shortly.",
+    });
+    m.verifyRecovery.mockResolvedValue({
+      orders: [{
+        id: "po_recovered",
+        productId: "QR_PDF",
+        productName: "QR Code PDF",
+        amount: 99900,
+        shippingAmount: 0,
+        currency: "INR",
+        paymentStatus: "PENDING",
+        createdAt: "2026-01-01T00:00:00Z",
+        recoveryToken: "c".repeat(64),
+      }],
+    });
+    render(<OfferIsland {...props} view="offer" recoveryOpen onViewChange={onViewChange} />);
+
+    expect(screen.queryByTestId("list-recovered-orders")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByTestId("input-recovery-email"), "buyer@example.com");
+    await userEvent.click(screen.getByTestId("button-request-recovery-code"));
+    expect(await screen.findByTestId("text-recovery-code-sent")).toHaveTextContent("a recovery code will arrive shortly");
+
+    await userEvent.type(screen.getByTestId("input-recovery-code"), "123456");
+    await userEvent.click(screen.getByTestId("button-verify-recovery-code"));
+    expect(await screen.findByTestId("list-recovered-orders")).toHaveTextContent("QR Code PDF");
+    expect(m.verifyRecovery).toHaveBeenCalledWith({ challengeId: "challenge-1", data: { code: "123456" } });
+
+    await userEvent.click(screen.getByTestId("button-recovered-order-po_recovered"));
+    expect(onViewChange).toHaveBeenCalledWith("status");
+    const saved = JSON.parse(sessionStorage.getItem("5star.productOrderAttempt") ?? "{}");
+    expect(saved).toMatchObject({
+      orderId: "po_recovered",
+      accessToken: "c".repeat(64),
+      recoveryGrant: true,
+    });
+    expect(m.create).not.toHaveBeenCalled();
+  });
+
+  it("resumes a recovered order only through the reconciliation endpoint and the existing Razorpay order", async () => {
+    const recovered = {
+      ...attempt,
+      accessToken: "d".repeat(64),
+      recoveryGrant: true,
+      buyerPhone: undefined,
+    };
+    saveAttempt(recovered);
+    m.read.mockResolvedValue(order("PENDING"));
+    m.resumeRecovery.mockResolvedValue({
+      order: order("PENDING"),
+      keyId: "rzp_test_x",
+      razorpayOrderId: "order_ABC",
+      magicCheckout: false,
+    });
+    render(<OfferIsland {...props} />);
+    await userEvent.click(await screen.findByTestId("button-resume-payment"));
+    await waitFor(() => expect(m.open).toHaveBeenCalled(), { timeout: 2000 });
+
+    expect(m.resumeRecovery).toHaveBeenCalledWith({
+      id: "po_9",
+      data: { recoveryToken: "d".repeat(64) },
+    });
+    expect(m.create).not.toHaveBeenCalled();
+    expect(m.ctor.mock.calls[0][0]).toMatchObject({
+      order_id: "order_ABC",
+      prefill: {},
+    });
   });
 
   it("does not reopen checkout when reconcile finds the payment authorized", async () => {
