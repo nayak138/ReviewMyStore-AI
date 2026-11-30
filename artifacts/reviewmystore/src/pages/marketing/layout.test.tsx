@@ -2,7 +2,7 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MarketingLayout } from "./layout";
-import { saveAttempt } from "../product-offer/offer-model";
+import { clearAttempt, saveAttempt } from "../product-offer/offer-model";
 
 const docsUrl = "https://docs.5-star.ai/";
 const mockReadOrder = vi.hoisted(() => vi.fn());
@@ -168,6 +168,23 @@ describe("pending order header control", () => {
     render(<MarketingLayout><div /></MarketingLayout>);
 
     expect(await screen.findByRole("link", { name: "Resume your order" })).toBeInTheDocument();
+  });
+
+  it("shows and hides recovery when this tab saves or clears an order", async () => {
+    const attemptBeforeOrderExists = { ...savedAttempt, orderId: undefined };
+    saveAttempt(attemptBeforeOrderExists);
+    mockReadOrder.mockResolvedValue(serverOrder("PENDING"));
+    render(<MarketingLayout><div /></MarketingLayout>);
+
+    await act(async () => {
+      saveAttempt(savedAttempt);
+    });
+    expect(await screen.findByRole("link", { name: "Resume your order" })).toBeInTheDocument();
+
+    await act(async () => {
+      clearAttempt();
+    });
+    expect(screen.queryByRole("link", { name: "Resume your order" })).not.toBeInTheDocument();
   });
 
   it.each(["PAID", "AUTHORIZED", "REVIEW_REQUIRED", "REFUNDED", "CANCELLED"])(

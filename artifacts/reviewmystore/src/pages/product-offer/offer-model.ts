@@ -164,6 +164,7 @@ export function validateDraft(
 /* ---------- Attempt persistence (sessionStorage, same tab only) ---------- */
 
 const ATTEMPT_KEY = "5star.productOrderAttempt";
+export const ATTEMPT_UPDATED_EVENT = "5star:product-order-attempt-updated";
 
 export interface StoredAttempt {
   requestId: string;
@@ -219,7 +220,9 @@ export function saveAttempt(attempt: StoredAttempt): boolean {
   try {
     const raw = JSON.stringify(attempt);
     window.sessionStorage.setItem(ATTEMPT_KEY, raw);
-    return window.sessionStorage.getItem(ATTEMPT_KEY) === raw;
+    const saved = window.sessionStorage.getItem(ATTEMPT_KEY) === raw;
+    if (saved) window.dispatchEvent(new Event(ATTEMPT_UPDATED_EVENT));
+    return saved;
   } catch {
     return false;
   }
@@ -228,6 +231,7 @@ export function saveAttempt(attempt: StoredAttempt): boolean {
 export function clearAttempt(): void {
   try {
     window.sessionStorage.removeItem(ATTEMPT_KEY);
+    window.dispatchEvent(new Event(ATTEMPT_UPDATED_EVENT));
   } catch {
     /* ignore */
   }

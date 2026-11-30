@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { BookDemoDialog } from "@/components/book-demo-dialog-lazy";
 import { BrandLogo } from "@/components/brand-logo";
 import { BrandSocialLinks } from "@/components/brand-social-links";
-import { loadAttempt } from "../product-offer/offer-model";
+import { ATTEMPT_UPDATED_EVENT, loadAttempt } from "../product-offer/offer-model";
 import { focusSection, scrollToSection } from "./scroll";
 import "./landing.css";
 
@@ -22,28 +22,47 @@ const slug = (s: string) => s.toLowerCase().replaceAll(" ", "-");
 
 function PendingOrderLink() {
   const [retryableOrder, setRetryableOrder] = useState(false);
+  const [location] = useLocation();
 
   useEffect(() => {
-    const attempt = loadAttempt();
-    if (!attempt?.orderId) return;
-
     let active = true;
-    readProductOrder(attempt.orderId, { accessToken: attempt.accessToken }).then((order) => {
-      if (
-        active &&
-        order.id === attempt.orderId &&
-        (order.paymentStatus === "PENDING" || order.paymentStatus === "FAILED")
-      ) {
-        setRetryableOrder(true);
+    let requestNumber = 0;
+    const checkOrder = () => {
+      const attempt = loadAttempt();
+      const currentRequest = ++requestNumber;
+      if (!attempt?.orderId) {
+        setRetryableOrder(false);
+        return;
       }
-    }).catch(() => {
-      // Unreadable orders must not expose a payment action.
-    });
+
+      void readProductOrder(attempt.orderId, { accessToken: attempt.accessToken }).then((order) => {
+        if (active && currentRequest === requestNumber) {
+          setRetryableOrder(
+            order.id === attempt.orderId &&
+              (order.paymentStatus === "PENDING" || order.paymentStatus === "FAILED"),
+          );
+        }
+      }).catch(() => {
+        // Unreadable orders must not expose a payment action.
+        if (active && currentRequest === requestNumber) setRetryableOrder(false);
+      });
+    };
+    const checkWhenVisible = () => {
+      if (document.visibilityState === "visible") checkOrder();
+    };
+
+    checkOrder();
+    window.addEventListener(ATTEMPT_UPDATED_EVENT, checkOrder);
+    window.addEventListener("focus", checkOrder);
+    document.addEventListener("visibilitychange", checkWhenVisible);
 
     return () => {
       active = false;
+      window.removeEventListener(ATTEMPT_UPDATED_EVENT, checkOrder);
+      window.removeEventListener("focus", checkOrder);
+      document.removeEventListener("visibilitychange", checkWhenVisible);
     };
-  }, []);
+  }, [location]);
 
   if (!retryableOrder) return null;
 
