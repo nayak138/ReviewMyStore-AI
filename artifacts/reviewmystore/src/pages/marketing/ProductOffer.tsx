@@ -283,6 +283,18 @@ export default function ProductOffer() {
     };
   }, [catalogLoadAttempt]);
 
+  useEffect(() => {
+    const openRecoveryFromHash = () => {
+      if (window.location.hash !== "#recover-order") return;
+      setIslandMounted(true);
+      setRecoveryOpen(true);
+    };
+
+    openRecoveryFromHash();
+    window.addEventListener("hashchange", openRecoveryFromHash);
+    return () => window.removeEventListener("hashchange", openRecoveryFromHash);
+  }, []);
+
   const products = catalog?.products.length ? catalog.products : FALLBACK_PRODUCTS;
   const nativeOffer = catalog?.affordabilityOffer;
   const selectedProduct = products.find(p => p.id === productId) ?? products[0];

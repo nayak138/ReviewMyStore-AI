@@ -20,6 +20,7 @@ beforeEach(() => {
   mockState.nativeOffer = false;
   mockState.flashSaleEndsAt = null;
   mockState.trackEvent.mockReset();
+  window.history.replaceState({}, "", "/product-offer");
   sessionStorage.clear();
   localStorage.clear();
   mockState.fetch.mockReset();
@@ -97,6 +98,17 @@ describe("product-offer funnel analytics", () => {
       await vi.dynamicImportSettled();
     });
     expect(screen.getByTestId("dialog-checkout")).toBeInTheDocument();
+  });
+
+  it("opens email-verified recovery directly from the recovery link", async () => {
+    window.history.replaceState({}, "", "/product-offer#recover-order");
+    await renderProductOfferReady();
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+
+    expect(screen.getByTestId("dialog-order-recovery")).toBeInTheDocument();
+    expect(screen.getByLabelText("Checkout email")).toBeInTheDocument();
   });
 
   it("shows the separately configured test offer without leaving test mode", async () => {
