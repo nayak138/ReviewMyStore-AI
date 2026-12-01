@@ -57,7 +57,7 @@ const detail = {
   },
   campaign: { id: "c1", businessId: "b1", name: "Google Reviews", slug: "google-reviews", description: null, type: "GOOGLE", status: "ACTIVE" },
   keywords: [],
-  reviewPath: "/review/sharma-sweets/google-reviews",
+  reviewPath: "/r/X6HKzATQBt",
 };
 
 function renderPage() {
@@ -138,5 +138,7 @@ describe("AdminManagedBusinesses", () => {
     expect(call.data.business.website).toBeNull();
     expect(call.data.business.address).toBeNull();
     await waitFor(() => expect(screen.getByTestId("panel-saved-business")).toBeInTheDocument());
+    expect(screen.getByTestId("text-review-link-b1")).toHaveTextContent(/\/r\/X6HKzATQBt$/);
+    expect(screen.getByTestId("link-open-review-b1").getAttribute("href")).toContain("/r/X6HKzATQBt");
   });
 });

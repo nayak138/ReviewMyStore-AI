@@ -6,7 +6,7 @@ import express from "express";
 import { eq, inArray } from "drizzle-orm";
 import {
   db, pool, usersTable, organizationsTable, businessesTable, campaignsTable,
-  platformBusinessWorkspaceTable, platformBusinessAuditTable, platformBusinessStaffTable,
+  platformBusinessWorkspaceTable, platformBusinessAuditTable, platformBusinessStaffTable, redirectLinksTable,
   productOrdersTable, productEntitlementsTable, scanEventsTable, privateFeedbackTable,
 } from "@workspace/db";
 import type { ManagedBusinessDetail } from "@workspace/api-zod";
@@ -151,7 +151,7 @@ test("Super Admin creates a platform-owned business, campaign and keywords atomi
   assert.equal(managed.business.phone, "+919876543210");
   assert.equal(managed.campaign.status, "ACTIVE");
   assert.equal(managed.keywords.length, 2);
-  assert.match(managed.reviewPath, /^\/review\/sharma-sweets-/);
+  assert.match(managed.reviewPath, /^\/r\/[A-Za-z0-9]{10}$/);
   const owners = await db.select().from(usersTable).where(eq(usersTable.organizationId, managed.business.organizationId));
   assert.equal(owners.length, 0);
 });
@@ -280,14 +280,19 @@ test("retries and concurrent duplicate place submissions cannot duplicate resour
 });
 
 test("managed businesses are discoverable and survive list/detail reload", async () => {
+  // Existing businesses may not have a redirect row yet; visiting the list
+  // should provision a stable short route before returning the copy link.
+  await db.delete(redirectLinksTable).where(eq(redirectLinksTable.campaignId, managed.campaign.id));
   const response = await request(`/admin/managed-businesses?search=${encodeURIComponent(body.business.name)}`, "admin");
   assert.equal(response.status, 200);
   const list = await response.json() as { total: number; businesses: ManagedBusinessDetail[] };
   assert.equal(list.total, 1);
   assert.equal(list.businesses[0].business.id, businessId);
+  assert.match(list.businesses[0].reviewPath, /^\/r\/[A-Za-z0-9]{10}$/);
+  managed.reviewPath = list.businesses[0].reviewPath;
   assert.equal((await request("/admin/managed-businesses?page=0", "admin")).status, 400);
   const detail = await request(`/admin/managed-businesses/${businessId}`, "admin");
-  assert.equal((await detail.json() as ManagedBusinessDetail).reviewPath, managed.reviewPath);
+  assert.equal((await detail.json() as ManagedBusinessDetail).reviewPath, list.businesses[0].reviewPath);
 });
 
 test("internal QR download fails clearly without an origin and produces a PDF when configured", async () => {

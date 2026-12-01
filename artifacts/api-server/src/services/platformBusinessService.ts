@@ -11,6 +11,7 @@ import type {
 import { normalizeBusinessUrls } from "./businessUrlValidation";
 import { withDerivedBusinessSubscriptionStatus } from "./businessService";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
+import { ensureCampaignQrLink, redirectPathForCode } from "./redirectService";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Reader = Pick<typeof db, "select">;
@@ -60,6 +61,13 @@ async function detail(reader: Reader, id: string) {
     keywords,
     reviewPath: `/review/${business.slug}/${campaign.slug}`,
   };
+}
+
+type ManagedBusinessDetailRecord = Awaited<ReturnType<typeof detail>>;
+
+async function withShortReviewPath(value: ManagedBusinessDetailRecord): Promise<ManagedBusinessDetailRecord> {
+  const link = await ensureCampaignQrLink(value.campaign.id);
+  return { ...value, reviewPath: redirectPathForCode(link.code) };
 }
 
 function normalizeInput(input: ManagedBusinessSaveInput, allowMissingPhone = false) {
@@ -126,17 +134,22 @@ export async function listManagedBusinesses(actorId: string, search = "", page =
   const [total] = await db.select({ value: count() }).from(businessesTable).where(where);
   const rows = await db.select({ id: businessesTable.id }).from(businessesTable).where(where)
     .orderBy(desc(businessesTable.createdAt), asc(businessesTable.id)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
-  return { businesses: await Promise.all(rows.map(row => detail(db, row.id))), total: total.value, pageSize: PAGE_SIZE };
+  return {
+    businesses: await Promise.all(rows.map(async row => withShortReviewPath(await detail(db, row.id)))),
+    total: total.value,
+    pageSize: PAGE_SIZE,
+  };
 }
 
 export async function getManagedBusiness(actorId: string, id: string) {
   await requirePlatformBusinessAccess(actorId);
-  return detail(db, id);
+  return withShortReviewPath(await detail(db, id));
 }
 
 export async function createManagedBusiness(actorId: string, input: ManagedBusinessCreateInput) {
   await requirePlatformBusinessAccess(actorId);
-  return db.transaction(tx => createPlatformBusinessInTransaction(tx, input, actorId));
+  const created = await db.transaction(tx => createPlatformBusinessInTransaction(tx, input, actorId));
+  return withShortReviewPath(created);
 }
 
 /** Internal only: checkout calls this after verifying captured payment. */
@@ -179,7 +192,7 @@ export async function createPlatformBusinessInTransaction(
 export async function updateManagedBusiness(actorId: string, id: string, input: ManagedBusinessSaveInput) {
   await requirePlatformBusinessAccess(actorId);
   const normalized = normalizeInput(input);
-  return db.transaction(async tx => {
+  const updated = await db.transaction(async tx => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(5301801)`);
     const current = await detail(tx, id);
     await checkPlace(tx, current.business.organizationId, normalized.business.googlePlaceId, id);
@@ -191,6 +204,7 @@ export async function updateManagedBusiness(actorId: string, id: string, input: 
     await tx.insert(platformBusinessAuditTable).values({ actorUserId: actorId, action: "BUSINESS_UPDATED", targetId: id });
     return detail(tx, id);
   });
+  return withShortReviewPath(updated);
 }
 
 export async function listPlatformBusinessStaff(actorId: string) {
