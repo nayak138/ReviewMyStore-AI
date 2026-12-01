@@ -140,8 +140,10 @@ function emailMarkup(
     : {
         subject: "Your NFC standee order is confirmed",
         heading: "Your NFC standee order is confirmed",
-        html: `Your ${escapeHtml(formatInr(amount))} NFC standee will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached.`,
-        text: `Your ${formatInr(amount)} NFC standee order for ${subjectName} is confirmed. It will be dispatched soon to the shipping address provided at checkout. Your standard QR PDF is attached.`,
+        html: `Your ${escapeHtml(formatInr(amount))} NFC standee will be dispatched to the shipping address provided at checkout after customization. Your standard QR PDF is attached.`,
+        text: `Your ${formatInr(amount)} NFC standee order for ${subjectName} is confirmed. It will be dispatched to the shipping address provided at checkout after customization. Your standard QR PDF is attached.`,
+        noticeHtml: `<p style="margin:16px 0;color:#b91c1c;font-weight:700;line-height:1.6">Shipping update: Due to high order volumes, dispatch may take longer than usual while we customize your NFC Standee. Thank you for your patience.</p>`,
+        noticeText: "Shipping update: Due to high order volumes, dispatch may take longer than usual while we customize your NFC Standee. Thank you for your patience.",
       };
   return {
     subject: emailContent.subject,
@@ -153,6 +155,7 @@ function emailMarkup(
     <p style="line-height:1.6">The campaign link for <strong>${safeName}</strong> is ready to share with customers.</p>
     <p style="margin:24px 0"><a href="${safeUrl}" style="display:inline-block;padding:13px 20px;border-radius:10px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700">Open your campaign link</a></p>
     <p style="line-height:1.6">${emailContent.html}</p>
+    ${"noticeHtml" in emailContent ? emailContent.noticeHtml : ""}
     <p style="color:#64748b;font-size:13px">Order reference: ${safeOrderId}</p>
     <p style="color:#64748b;font-size:13px">If the button does not work, copy this link:<br><a href="${safeUrl}" style="color:#2563eb;word-break:break-all">${safeUrl}</a></p>
     <p style="margin:24px 0 0"><a href="${safeWhatsappUrl}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#15803d;color:#fff;text-decoration:none;font-weight:700">WhatsApp support · +91 82609 58168</a></p>
@@ -162,6 +165,7 @@ function emailMarkup(
       "5-STAR.AI",
       "",
       emailContent.text,
+      ...("noticeText" in emailContent ? ["", emailContent.noticeText] : []),
       `Open your campaign link: ${campaignUrl}`,
       "",
       `Order reference: ${orderId}`,

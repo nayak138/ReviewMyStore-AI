@@ -536,6 +536,8 @@ test("standard QR PDF is attached to the Razorpay-email order message and retrie
     assert.match(deliveries[1].payload.html, /Open your campaign link/);
     // The November email revision uses text branding rather than remote images.
     assert.match(deliveries[1].payload.html, />5-STAR\.AI<\/p>/);
+    assert.doesNotMatch(deliveries[1].payload.text, /high order volumes|customize your NFC Standee/i);
+    assert.doesNotMatch(deliveries[1].payload.html, /high order volumes|customize your NFC Standee/i);
     assert.match(deliveries[1].payload.html, /WhatsApp support · \+91 82609 58168/);
     assert.match(deliveries[1].payload.text, /WhatsApp support: https:\/\/wa\.me\/918260958168/);
     assert.doesNotMatch(deliveries[1].payload.html, /custom design|contact you/i);
@@ -640,7 +642,10 @@ test("standee total and free shipping persist; reconcile recovers a missed callb
   );
   assert.match(standeeEmails[0].subject, /NFC standee order is confirmed/);
   assert.match(standeeEmails[0].text, /₹1,499 NFC standee/);
-  assert.match(standeeEmails[0].text, /dispatched soon/);
+  assert.match(standeeEmails[0].text, /dispatched .*after customization/i);
+  assert.match(standeeEmails[0].text, /high order volumes.*longer than usual.*customize your NFC Standee/i);
+  assert.match(standeeEmails[0].html, /color:#b91c1c[^"]*">Shipping update:/);
+  assert.match(standeeEmails[0].html, /high order volumes.*longer than usual.*customize your NFC Standee/i);
   assert.match(standeeEmails[0].text, /standard QR PDF.*attached/i);
   assert.match(standeeEmails[0].html, /WhatsApp support · \+91 82609 58168/);
   assert.doesNotMatch(standeeEmails[0].text, /custom design|contact you/i);
