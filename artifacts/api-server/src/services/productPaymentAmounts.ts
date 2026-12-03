@@ -52,10 +52,15 @@ function providerOrderChecks(
   const nativeOfferIds = nativeOffer?.offerIds ?? (nativeOffer?.offerId ? [nativeOffer.offerId] : []);
   const matchesOfferSet = (actual: Set<string>) =>
     actual.size === nativeOfferIds.length && nativeOfferIds.every(id => actual.has(id));
+  // Razorpay can attach account-level offers enabled in its dashboard to an
+  // order alongside the ones we requested. Those extra eligible offers are
+  // harmless on their own: the net payment amount and the applied payment
+  // offers below are still checked strictly, so any discount they actually
+  // apply is rejected. Require only that every offer we configured is present.
   const eligibleOfferIdsMatch = nativeOrder
     ? nativeOfferIds.length > 0 && (offerIds.size === 0
       ? matchesOfferSet(new Set(verifiedPaymentOfferIds))
-      : matchesOfferSet(offerIds))
+      : nativeOfferIds.every(id => offerIds.has(id)))
     : offerIds.size === 0;
   const eligibleOfferEvidence = offerIds.size > 0
     ? "provider_order" as const

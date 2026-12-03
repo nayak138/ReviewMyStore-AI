@@ -660,7 +660,7 @@ export async function applyVerifiedPayment(
       !validationChecks.orderIdentity.paymentOrderIdMatches) {
     logProductPaymentValidationFailure(order, payment, validationChecks);
     await alertCapturedPaymentValidationBlocked(order, payment, "SHIPPING_TOTAL_MISMATCH", alertNow);
-    throw new PlatformBusinessError(400, "SHIPPING_TOTAL_MISMATCH", "The Razorpay total does not match this standee order. Contact the team; do not pay again.");
+    throw new PlatformBusinessError(400, "SHIPPING_TOTAL_MISMATCH", "The Razorpay total does not match this order. Contact the team; do not pay again.");
   }
   const capturedPayment = payment.status === "captured" && payment.captured === true;
   const providerShipping = order.productId === "NFC_STANDEE" ? shippingFromRazorpay(providerOrder) : null;

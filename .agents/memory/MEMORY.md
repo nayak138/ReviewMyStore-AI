@@ -54,3 +54,4 @@
 - [Orval nullable dates](orval-nullable-dates.md) — date coercion accepts null as the Unix epoch; put the null branch first and test clearing through the API.
 - [Marketing shell SSR constraints](marketing-layout-ssr.md) — shared marketing layouts render without a React Query provider during prerender; avoid query hooks in the shell.
 - [Order recovery origin boundary](order-recovery-origin-boundary.md) — recovery spans tabs and domains only when they use the same server-side order database.
+- [Razorpay extra account offers](razorpay-extra-account-offers.md) — orders may carry dashboard offers we didn't request; validate our offers as a subset, keep amount checks strict.

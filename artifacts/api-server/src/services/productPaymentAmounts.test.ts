@@ -265,6 +265,30 @@ test("payment diagnostics isolate identity, amount, currency, shipping, line ite
   assert.equal(wrongOffers.offers.appliedOfferIdsValid, false);
 });
 
+test("extra Razorpay account offers on the order do not block a correct captured payment", () => {
+  for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
+    const { order: base, remote: baseRemote, payment: basePayment } = fixture(productId);
+    const net = originalOrderTotal({ ...base, termsVersion: SINGLE_AFFORDABILITY_TERMS_VERSION }) -
+      RAZORPAY_SINGLE_AFFORDABILITY_OFFER.discountAmount;
+    const order = { ...base, amount: net, termsVersion: SINGLE_AFFORDABILITY_TERMS_VERSION };
+    const extra = ["offer_Rv2PH0sIK8F3wD", "offer_QPEhahmXZYrNL4", "offer_Tk7vFcFHlDZxZI"];
+    const remote = {
+      ...baseRemote, amount: net,
+      ...(productId === "NFC_STANDEE" ? { line_items_total: net } : {}),
+      offers: [...extra, RAZORPAY_SINGLE_AFFORDABILITY_OFFER.offerId],
+    };
+    const { offers: _ignored, ...rest } = basePayment;
+    const payment = { ...rest, amount: net };
+    assert.ok(providerPaymentAmountMatches(order, remote, payment));
+    // An extra offer that actually discounts the payment is still rejected.
+    assert.equal(providerPaymentAmountMatches(order, remote, {
+      ...payment, amount: payment.amount - 5_000, offers: { count: 1, items: [{ id: extra[0] }] },
+    }), false);
+    // Our own configured offer must still be present on the order.
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: extra }, payment), false);
+  }
+});
+
 test("payment diagnostics omit customer details and unrecognized provider values", () => {
   const { order, remote, payment } = fixture("NFC_STANDEE");
   const result = providerPaymentValidationChecks(order, {
