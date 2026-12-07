@@ -55,6 +55,16 @@ describe("AdminProductOrders", () => {
     );
   });
 
+  it("shows a green product type badge for PDF and standee orders", () => {
+    m.orders = [
+      order,
+      { ...order, id: "po_2", productId: "NFC_STANDEE", productName: "NFC Standee" },
+    ];
+    renderPage();
+    expect(screen.getByTestId("badge-product-type-po_1")).toHaveTextContent("PDF");
+    expect(screen.getByTestId("badge-product-type-po_2")).toHaveTextContent("STANDEE");
+  });
+
   it("shows order details and only a safe retry without staff rights", async () => {
     renderPage();
     await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));

@@ -132,6 +132,13 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
             {order.mode === "TEST" && <Badge variant="outline" className="border-warning/50 bg-warning/15 text-[10px]">TEST</Badge>}
             <Badge variant="outline" className={cn("text-[10px]", paymentTone(order.paymentStatus))} data-testid={`status-payment-${order.id}`}>{order.paymentStatus}</Badge>
             <Badge variant="outline" className={cn("text-[10px]", provisionTone(order.provisioningStatus))} data-testid={`status-provisioning-${order.id}`}>{order.provisioningStatus}</Badge>
+            <Badge
+              variant="outline"
+              className="border-success/30 bg-success/10 text-[10px] text-success"
+              data-testid={`badge-product-type-${order.id}`}
+            >
+              {order.productId === "NFC_STANDEE" ? "STANDEE" : "PDF"}
+            </Badge>
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {order.productName} · {formatInr(order.amount)} · {new Date(order.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {order.paymentEmail ?? order.buyerEmail ?? (order.personalDataScrubbedAt ? "Buyer details removed" : "Checkout email pending")}
