@@ -2,7 +2,7 @@ import { useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProductOfferItem } from "@workspace/api-client-react";
+import type { ProductAffordabilityOffer, ProductOfferItem } from "@workspace/api-client-react";
 import { CheckoutDialog } from "./checkout-dialog";
 import { emptyDraft, FALLBACK_PRODUCTS } from "./offer-model";
 
@@ -41,13 +41,20 @@ vi.mock("@/components/business-search", () => ({
 
 const products = FALLBACK_PRODUCTS as ProductOfferItem[];
 
-function Harness({ product }: { product: ProductOfferItem }) {
+function Harness({
+  product,
+  affordabilityOffer,
+}: {
+  product: ProductOfferItem;
+  affordabilityOffer?: ProductAffordabilityOffer | null;
+}) {
   const [draft, setDraft] = useState(emptyDraft());
   return (
     <CheckoutDialog
       open
       onOpenChange={vi.fn()}
       product={product}
+      affordabilityOffer={affordabilityOffer}
       draft={draft}
       setDraft={setDraft}
       errors={{}}
@@ -106,5 +113,29 @@ describe("product offer checkout steps", () => {
     await waitFor(() => expect(screen.getByTestId("step-buyer")).toBeInTheDocument());
 
     expect(screen.queryByTestId("text-delivery-address-note")).not.toBeInTheDocument();
+  });
+
+  it("shows the discounted amount on a vibrant Pay Now button with an eligibility disclosure", async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness
+        product={products.find((p) => p.id === "NFC_STANDEE")!}
+        affordabilityOffer={{ offerId: "offer_test", discountAmount: 20_000 }}
+      />,
+    );
+
+    await loadGoogleBusiness(user);
+    await user.click(screen.getByTestId("button-next"));
+    await screen.findByTestId("step-buyer");
+
+    const payButton = screen.getByTestId("button-pay");
+    expect(payButton).toHaveTextContent("Pay Now — ₹1,299");
+    expect(payButton).toHaveClass("bg-emerald-400");
+    expect(screen.getByTestId("banner-checkout-discount")).toHaveTextContent(
+      "Flat ₹200 extra Discount at Checkout",
+    );
+    expect(screen.getByTestId("banner-checkout-discount")).toHaveTextContent(
+      "otherwise ₹1,499 applies",
+    );
   });
 });

@@ -6,7 +6,7 @@ import {
   type ProductOfferItem,
   type ProductAffordabilityOffer,
 } from "@workspace/api-client-react";
-import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2, Lock, MapPin, Tag } from "lucide-react";
 import { BusinessSearch } from "@/components/business-search";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -94,6 +94,11 @@ export function CheckoutDialog({
   const [accepted, setAccepted] = useState(false);
   const appliedRef = useRef<string | null>(null);
   const placeFallbacksRef = useRef({ name: draft.business.name, category: draft.business.category });
+  const discountAmount = affordabilityOffer?.discountAmount ?? 0;
+  const hasCheckoutDiscount = discountAmount > 0;
+  const displayedPayNowAmount = hasCheckoutDiscount
+    ? Math.max(0, product.total - discountAmount)
+    : product.price;
 
   const place = useGetPlaceDetails(placeId ?? "", {
     query: { enabled: !!placeId, queryKey: getGetPlaceDetailsQueryKey(placeId ?? ""), retry: false },
@@ -346,13 +351,6 @@ export function CheckoutDialog({
                     </div>
                   )}
                 </dl>
-                {affordabilityOffer && (
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="text-native-offer-estimate">
-                    Razorpay’s additional {formatInr(affordabilityOffer.discountAmount)} offer can reduce this to{" "}
-                    <strong className="text-foreground">{formatInr(Math.max(0, product.total - affordabilityOffer.discountAmount))}</strong>
-                    {product.shipping > 0 ? " including shipping" : " total"}, when eligible.
-                  </p>
-                )}
                 <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
                   <Checkbox checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" aria-invalid={!!errors.acceptedTerms} data-testid="checkbox-accept-terms" />
                   <span>
@@ -385,15 +383,35 @@ export function CheckoutDialog({
               </Button>
             ) : (
               <>
+                {hasCheckoutDiscount && (
+                  <div
+                    className="mb-3 rounded-2xl border border-violet-400/70 bg-gradient-to-br from-violet-950 via-indigo-950 to-violet-950 p-3.5 shadow-[0_10px_28px_rgba(76,29,149,0.22)] sm:p-4"
+                    data-testid="banner-checkout-discount"
+                  >
+                    <div className="flex items-center justify-center gap-2 text-center text-sm font-bold text-white sm:text-base">
+                      <Tag className="h-5 w-5 shrink-0 text-yellow-300" aria-hidden="true" />
+                      <span>Flat {formatInr(discountAmount)} extra Discount at Checkout</span>
+                    </div>
+                    <p className="mt-1.5 text-center text-xs leading-relaxed text-violet-100/90">
+                      When eligible, your total is {formatInr(displayedPayNowAmount)}. Razorpay confirms eligibility at payment; otherwise {formatInr(product.total)} applies.
+                    </p>
+                  </div>
+                )}
                 <Button
                   type="submit"
                   form={`${uid}-form`}
-                  className="h-12 w-full text-base"
+                  className={cn(
+                    "h-12 w-full text-base",
+                    hasCheckoutDiscount &&
+                      "border-0 bg-emerald-400 font-bold text-slate-950 shadow-[0_8px_24px_rgba(16,185,129,0.28)] hover:bg-emerald-300 focus-visible:ring-emerald-300",
+                  )}
                   disabled={submitting || !checkoutEnabled}
                   data-testid="button-pay"
                 >
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
-                  {submitting ? "Please wait..." : `${submitLabel} ${formatInr(product.price)}`}
+                  {submitting
+                    ? "Please wait..."
+                    : `${submitLabel}${hasCheckoutDiscount ? " —" : ""} ${formatInr(displayedPayNowAmount)}`}
                 </Button>
                 <p className="mt-2 text-center text-[11px] text-muted-foreground">
                   {product.id === "QR_PDF"
