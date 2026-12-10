@@ -254,27 +254,27 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("product-info-column")).toHaveAttribute("data-product-type", "standee");
     const mainImage = screen.getByTestId("img-gallery-0");
-    expect(mainImage).toHaveAttribute("alt", "Illustrative NFC standee for an Indian restaurant");
-    expect(mainImage).toHaveAttribute("src", "/product-offer/standee-examples/mirchi-masala-720.webp");
+    expect(mainImage).toHaveAttribute("alt", "Illustrative NFC standee for a dental practice");
+    expect(mainImage).toHaveAttribute("src", "/product-offer/standee-examples/brightsmile-720.webp");
     expect(mainImage).toHaveAttribute(
       "srcset",
-      "/product-offer/standee-examples/mirchi-masala-720.webp 720w, /product-offer/standee-examples/mirchi-masala-1200.webp 1200w",
+      "/product-offer/standee-examples/brightsmile-720.webp 720w, /product-offer/standee-examples/brightsmile-1200.webp 1200w",
     );
     const thumbnailGroup = screen.getByRole("group", { name: "Choose a standee example" });
     expect(mainImage.closest(".po-main-image")).toHaveAttribute("data-product-type", "standee");
     expect(thumbnailGroup).toHaveAttribute("data-product-type", "standee");
     const thumbnails = thumbnailGroup.querySelectorAll("img");
     expect(Array.from(thumbnails, (image) => image.getAttribute("src"))).toEqual([
+      "/product-offer/standee-examples/brightsmile-160.webp",
       "/product-offer/standee-examples/mirchi-masala-160.webp",
       "/product-offer/standee-examples/blush-glow-160.webp",
-      "/product-offer/standee-examples/brightsmile-160.webp",
       "/product-offer/standee-examples/fitzone-160.webp",
     ]);
     expect(screen.getByTestId("button-gallery-previous")).toBeInTheDocument();
     expect(screen.getByTestId("button-gallery-next")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show Beauty Salon standee example" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show Restaurant standee example" })).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("button-gallery-next"));
-    expect(screen.getByTestId("img-gallery-1")).toHaveAttribute("alt", "Illustrative NFC standee for a beauty salon");
+    expect(screen.getByTestId("img-gallery-1")).toHaveAttribute("alt", "Illustrative NFC standee for an Indian restaurant");
     await userEvent.click(screen.getByTestId("pill-product-QR_PDF"));
     expect(screen.getByTestId("pill-product-QR_PDF")).toHaveAttribute("aria-checked", "true");
     await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));

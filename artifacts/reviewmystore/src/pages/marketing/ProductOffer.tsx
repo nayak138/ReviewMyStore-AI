@@ -109,9 +109,9 @@ function standeeExample(name: string, alt: string, label: string): GalleryExampl
 }
 
 const STANDEE_EXAMPLES: GalleryExample[] = [
+  standeeExample("brightsmile", "Illustrative NFC standee for a dental practice", "Dental Practice"),
   standeeExample("mirchi-masala", "Illustrative NFC standee for an Indian restaurant", "Restaurant"),
   standeeExample("blush-glow", "Illustrative NFC standee for a beauty salon", "Beauty Salon"),
-  standeeExample("brightsmile", "Illustrative NFC standee for a dental practice", "Dental Practice"),
   standeeExample("fitzone", "Illustrative NFC standee for a fitness business", "Fitness Studio"),
 ];
 
