@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getListProductOrdersQueryKey,
   useRetryProductProvisioning,
+  useResendProductOrderEmail,
   useUpdateProductFulfilment,
   type AdminProductOrder,
   type ProductFulfilmentInputFulfilmentStatus,
 } from "@workspace/api-client-react";
-import { AlertTriangle, ChevronDown, ExternalLink, Loader2, MailCheck, MailWarning, MailX, Pencil, RefreshCw, Save, Truck } from "lucide-react";
+import { AlertTriangle, ChevronDown, ExternalLink, Loader2, MailCheck, MailWarning, MailX, Pencil, RefreshCw, Save, Send, Truck } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { reviewUrl } from "@/components/managed-business/form-model";
@@ -54,6 +57,8 @@ function emailStatusLabel(order: AdminProductOrder) {
   switch (order.emailStatus) {
     case "SENT":
       return `Sent${order.emailSentAt ? ` · ${new Date(order.emailSentAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}`;
+    case "BOUNCED":
+      return "Bounced · use a customer-confirmed alternate address";
     case "SENDING":
       return "Sending";
     case "FAILED":
@@ -85,7 +90,18 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
   const [fulfilment, setFulfilment] = useState(order.fulfilmentStatus);
   const [notes, setNotes] = useState(order.fulfilmentNotes);
   const [confirmSeparate, setConfirmSeparate] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState(
+    order.emailRecipientOverride ?? order.paymentEmail ?? order.buyerEmail ?? "",
+  );
+  const [customerConfirmed, setCustomerConfirmed] = useState(false);
   const invalidate = () => qc.invalidateQueries({ queryKey: getListProductOrdersQueryKey() });
+
+  useEffect(() => {
+    setRecipientEmail(order.emailRecipientOverride ?? order.paymentEmail ?? order.buyerEmail ?? "");
+  }, [order.id, order.emailRecipientOverride, order.paymentEmail, order.buyerEmail]);
+  useEffect(() => {
+    setCustomerConfirmed(false);
+  }, [order.id, order.emailStatus]);
 
   const update = useUpdateProductFulfilment({
     mutation: {
@@ -108,6 +124,23 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
         void invalidate();
       },
       onError: (e) => toast({ title: "Retry failed", description: apiErrorMessage(e, "Try again."), variant: "destructive" }),
+    },
+  });
+  const resendEmail = useResendProductOrderEmail({
+    mutation: {
+      onSuccess: (o) => {
+        toast({
+          title: o.emailStatus === "SENT" ? "Order email sent" : "Email attempt finished",
+          description: o.emailErrorCode ?? `Current status: ${o.emailStatus.toLowerCase()}.`,
+        });
+        setCustomerConfirmed(false);
+        void invalidate();
+      },
+      onError: (e) => toast({
+        title: "Could not resend order email",
+        description: apiErrorMessage(e, "Check the address and try again."),
+        variant: "destructive",
+      }),
     },
   });
 
@@ -193,13 +226,65 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
                   k="Campaign email"
                   v={<span className="inline-flex items-center gap-1.5" data-testid={`text-email-status-${order.id}`}>
                     {order.emailStatus === "SENT" ? <MailCheck className="h-3.5 w-3.5 text-success" /> :
-                      order.emailStatus === "FAILED" || order.emailStatus === "MISSING_EMAIL" ? <MailWarning className="h-3.5 w-3.5 text-warning" /> :
+                      order.emailStatus === "FAILED" || order.emailStatus === "MISSING_EMAIL" || order.emailStatus === "BOUNCED" ? <MailWarning className="h-3.5 w-3.5 text-warning" /> :
                         <MailX className="h-3.5 w-3.5" />}
                     {emailStatusLabel(order)}
                   </span>}
                 />
               </dl>
             </div>
+            {canFulfil && (
+              <form
+                className="space-y-3 rounded-xl border border-border bg-card p-3.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  resendEmail.mutate({
+                    id: order.id,
+                    data: { recipientEmail: recipientEmail.trim(), customerConfirmed: true },
+                  });
+                }}
+                data-testid={`form-resend-order-email-${order.id}`}
+              >
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Order email recovery</h4>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    The checkout email remains unchanged. Enter the address the customer confirmed, then resend the campaign link and QR PDF.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`email-recipient-${order.id}`} className="text-xs">Send to</Label>
+                  <Input
+                    id={`email-recipient-${order.id}`}
+                    type="email"
+                    maxLength={254}
+                    required
+                    value={recipientEmail}
+                    onChange={(e) => setRecipientEmail(e.target.value)}
+                    className="bg-background"
+                    data-testid={`input-order-email-recipient-${order.id}`}
+                  />
+                </div>
+                <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                  <Checkbox
+                    checked={customerConfirmed}
+                    onCheckedChange={(checked) => setCustomerConfirmed(checked === true)}
+                    className="mt-0.5"
+                    data-testid={`checkbox-customer-email-confirmed-${order.id}`}
+                  />
+                  <span>The customer confirmed this address can receive the order email and QR PDF.</span>
+                </label>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="w-full"
+                  disabled={!recipientEmail.trim() || !customerConfirmed || resendEmail.isPending}
+                  data-testid={`button-resend-order-email-${order.id}`}
+                >
+                  {resendEmail.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
+                  {order.emailStatus === "BOUNCED" ? "Send to alternate address" : "Save address and resend"}
+                </Button>
+              </form>
+            )}
             {order.shipping ? (
               <div className="rounded-xl border border-accent/30 bg-accent/[0.06] p-3.5" data-testid={`panel-shipping-${order.id}`}>
                 <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-foreground"><Truck className="h-3.5 w-3.5" /> Ship to</h4>

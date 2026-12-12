@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import {
   db,
   businessesTable,
   campaignsTable,
   productOrdersTable,
+  productOrderEmailEventsTable,
+  platformBusinessAuditTable,
   redirectLinksTable,
   type ProductOrder,
 } from "@workspace/db";
@@ -44,6 +46,18 @@ const RETRYABLE_STATUSES = [
   "FAILED",
   "MISSING_EMAIL",
 ] as const;
+const ADMIN_RESEND_STATUSES = [
+  "DEFERRED",
+  ...RETRYABLE_STATUSES,
+  "SENT",
+  "BOUNCED",
+] as const;
+
+export type ProductOrderEmailSendOptions = {
+  force?: boolean;
+  recipientEmail?: string;
+  actorId?: string;
+};
 
 class EmailDeliveryError extends Error {
   constructor(readonly code: string) {
@@ -183,17 +197,24 @@ function emailMarkup(
 export async function sendProductOrderConfirmationEmail(
   orderId: string,
   sender?: ProductOrderEmailSender,
-): Promise<void> {
+  options: ProductOrderEmailSendOptions = {},
+): Promise<boolean> {
   // The payment test suite must never send real mail through the connected account.
-  if (process.env.NODE_ENV === "test" && !sender) return;
+  if (process.env.NODE_ENV === "test" && !sender) return false;
 
   const [order] = await db.select().from(productOrdersTable)
     .where(eq(productOrdersTable.id, orderId)).limit(1);
-  if (!order || order.paymentStatus !== "PAID" || order.provisioningStatus !== "READY") return;
-  if (!RETRYABLE_STATUSES.includes(order.emailStatus as typeof RETRYABLE_STATUSES[number])) return;
+  if (!order || order.paymentStatus !== "PAID" || order.provisioningStatus !== "READY" || order.personalDataScrubbedAt) return false;
+  const allowedStatuses: readonly ProductOrder["emailStatus"][] = options.force
+    ? ADMIN_RESEND_STATUSES
+    : RETRYABLE_STATUSES;
+  if (!allowedStatuses.includes(order.emailStatus)) return false;
 
-  const recipient = normalizeProductOrderEmail(order.paymentEmail) ??
-    normalizeProductOrderEmail(order.buyerEmail) ?? "";
+  const recipient = options.recipientEmail !== undefined
+    ? normalizeProductOrderEmail(options.recipientEmail)
+    : normalizeProductOrderEmail(order.emailRecipientOverride) ??
+      normalizeProductOrderEmail(order.paymentEmail) ??
+      normalizeProductOrderEmail(order.buyerEmail);
   if (!recipient) {
     await db.update(productOrdersTable).set({
       emailStatus: "MISSING_EMAIL",
@@ -201,9 +222,9 @@ export async function sendProductOrderConfirmationEmail(
       updatedAt: new Date(),
     }).where(and(
       eq(productOrdersTable.id, orderId),
-      inArray(productOrdersTable.emailStatus, [...RETRYABLE_STATUSES]),
+      inArray(productOrdersTable.emailStatus, [...allowedStatuses]),
     ));
-    return;
+    return false;
   }
 
   if (!order.businessId || !order.campaignId) {
@@ -213,9 +234,9 @@ export async function sendProductOrderConfirmationEmail(
       updatedAt: new Date(),
     }).where(and(
       eq(productOrdersTable.id, orderId),
-      inArray(productOrdersTable.emailStatus, [...RETRYABLE_STATUSES]),
+      inArray(productOrdersTable.emailStatus, [...allowedStatuses]),
     ));
-    return;
+    return false;
   }
 
   const [campaign] = await db.select({
@@ -241,9 +262,9 @@ export async function sendProductOrderConfirmationEmail(
       updatedAt: new Date(),
     }).where(and(
       eq(productOrdersTable.id, orderId),
-      inArray(productOrdersTable.emailStatus, [...RETRYABLE_STATUSES]),
+      inArray(productOrdersTable.emailStatus, [...allowedStatuses]),
     ));
-    return;
+    return false;
   }
 
   let origin: string | undefined;
@@ -259,25 +280,59 @@ export async function sendProductOrderConfirmationEmail(
       updatedAt: new Date(),
     }).where(and(
       eq(productOrdersTable.id, orderId),
-      inArray(productOrdersTable.emailStatus, [...RETRYABLE_STATUSES]),
+      inArray(productOrdersTable.emailStatus, [...allowedStatuses]),
     ));
-    return;
+    return false;
   }
 
-  const [claimed] = await db.update(productOrdersTable).set({
-    emailStatus: "SENDING",
-    emailErrorCode: null,
-    emailLastAttemptAt: new Date(),
-    emailAttempts: sql`${productOrdersTable.emailAttempts} + 1`,
-    updatedAt: new Date(),
-  }).where(and(
-    eq(productOrdersTable.id, orderId),
-    eq(productOrdersTable.paymentStatus, "PAID"),
-    eq(productOrdersTable.provisioningStatus, "READY"),
-    inArray(productOrdersTable.emailStatus, [...RETRYABLE_STATUSES]),
-  )).returning({ id: productOrdersTable.id });
+  const claim = await db.transaction(async tx => {
+    const [current] = await tx.select().from(productOrdersTable)
+      .where(eq(productOrdersTable.id, orderId)).for("update");
+    if (!current || current.paymentStatus !== "PAID" || current.provisioningStatus !== "READY" ||
+        current.personalDataScrubbedAt ||
+        !allowedStatuses.includes(current.emailStatus)) return null;
 
-  if (!claimed) return;
+    const currentRecipient = options.recipientEmail !== undefined
+      ? normalizeProductOrderEmail(options.recipientEmail)
+      : normalizeProductOrderEmail(current.emailRecipientOverride) ??
+        normalizeProductOrderEmail(current.paymentEmail) ??
+        normalizeProductOrderEmail(current.buyerEmail);
+    if (!currentRecipient) return null;
+
+    const nextAttempt = current.emailAttempts + 1;
+    // Automatic retries retain their idempotency key so an ambiguous network
+    // result cannot duplicate a send. An explicit admin resend starts a new
+    // intent and gets a distinct key.
+    const sendKey = options.force
+      ? `product-order-confirmation-v4-${current.id}-${nextAttempt}`
+      : current.emailSendKey ?? `product-order-confirmation-v3-${current.id}`;
+    const [claimed] = await tx.update(productOrdersTable).set({
+      emailStatus: "SENDING",
+      emailErrorCode: null,
+      emailLastAttemptAt: new Date(),
+      emailAttempts: nextAttempt,
+      emailSendKey: sendKey,
+      ...(options.recipientEmail !== undefined ? { emailRecipientOverride: currentRecipient } : {}),
+      updatedAt: new Date(),
+    }).where(and(
+      eq(productOrdersTable.id, orderId),
+      eq(productOrdersTable.paymentStatus, "PAID"),
+      eq(productOrdersTable.provisioningStatus, "READY"),
+      inArray(productOrdersTable.emailStatus, [...allowedStatuses]),
+    )).returning({ id: productOrdersTable.id });
+    if (!claimed) return null;
+
+    if (options.actorId) {
+      await tx.insert(platformBusinessAuditTable).values({
+        actorUserId: options.actorId,
+        action: "ORDER_EMAIL_RESENT",
+        targetId: orderId,
+      });
+    }
+    return { recipient: currentRecipient, sendKey };
+  });
+
+  if (!claim) return false;
 
   const campaignPath = campaign.redirectCode
     ? redirectPathForCode(campaign.redirectCode)
@@ -297,23 +352,49 @@ export async function sendProductOrderConfirmationEmail(
     }];
     const payload: ProductOrderEmailPayload = {
       from: process.env.RESEND_FROM_EMAIL?.trim() || "5-STAR.AI <hello@5-star.ai>",
-      to: recipient,
+      to: claim.recipient,
       subject: message.subject,
       html: message.html,
       text: message.text,
       ...(attachments ? { attachments } : {}),
     };
-    const delivered = await (sender ?? sendWithResend)(payload, `product-order-confirmation-v3-${order.id}`);
-    await db.update(productOrdersTable).set({
-      emailStatus: "SENT",
-      emailSentAt: new Date(),
-      emailMessageId: delivered.id,
-      emailErrorCode: null,
-      updatedAt: new Date(),
-    }).where(and(
-      eq(productOrdersTable.id, orderId),
-      eq(productOrdersTable.emailStatus, "SENDING"),
-    ));
+    const delivered = await (sender ?? sendWithResend)(payload, claim.sendKey);
+    await db.transaction(async tx => {
+      const [saved] = await tx.update(productOrdersTable).set({
+        emailStatus: "SENT",
+        emailSentAt: new Date(),
+        emailMessageId: delivered.id,
+        emailErrorCode: null,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(productOrdersTable.id, orderId),
+        eq(productOrdersTable.emailStatus, "SENDING"),
+      )).returning({ id: productOrdersTable.id });
+      if (!saved) return;
+
+      // A very fast webhook can arrive before Resend's response ID is saved.
+      // Reconcile any already-received bounce against this newly stored ID.
+      const [bounce] = await tx.select({ providerEventId: productOrderEmailEventsTable.providerEventId })
+        .from(productOrderEmailEventsTable)
+        .where(and(
+          eq(productOrderEmailEventsTable.emailId, delivered.id),
+          eq(productOrderEmailEventsTable.eventType, "email.bounced"),
+        )).limit(1);
+      if (bounce) {
+        await tx.update(productOrderEmailEventsTable).set({ orderId })
+          .where(eq(productOrderEmailEventsTable.providerEventId, bounce.providerEventId));
+        await tx.update(productOrdersTable).set({
+          emailStatus: "BOUNCED",
+          emailErrorCode: "RESEND_EMAIL_BOUNCED",
+          updatedAt: new Date(),
+        }).where(and(
+          eq(productOrdersTable.id, orderId),
+          eq(productOrdersTable.emailMessageId, delivered.id),
+          eq(productOrdersTable.emailStatus, "SENT"),
+        ));
+      }
+    });
+    return true;
   } catch (error) {
     const code = error instanceof EmailDeliveryError ? error.code : "RESEND_REQUEST_FAILED";
     await db.update(productOrdersTable).set({
@@ -325,5 +406,44 @@ export async function sendProductOrderConfirmationEmail(
       eq(productOrdersTable.emailStatus, "SENDING"),
     ));
     logger.error({ orderId, code }, "Product order campaign email failed");
+    return true;
   }
+}
+
+export async function recordProductOrderEmailBounce(
+  providerEventId: string,
+  emailId: string,
+  createdAt: Date,
+): Promise<boolean> {
+  return db.transaction(async tx => {
+    const [order] = await tx.select({
+      id: productOrdersTable.id,
+      emailStatus: productOrdersTable.emailStatus,
+    }).from(productOrdersTable)
+      .where(eq(productOrdersTable.emailMessageId, emailId))
+      .for("update")
+      .limit(1);
+
+    const [inserted] = await tx.insert(productOrderEmailEventsTable).values({
+      providerEventId,
+      orderId: order?.id ?? null,
+      emailId,
+      eventType: "email.bounced",
+      createdAt,
+    }).onConflictDoNothing().returning({ providerEventId: productOrderEmailEventsTable.providerEventId });
+    if (!inserted) return false;
+
+    if (order?.emailStatus === "SENT") {
+      await tx.update(productOrdersTable).set({
+        emailStatus: "BOUNCED",
+        emailErrorCode: "RESEND_EMAIL_BOUNCED",
+        updatedAt: new Date(),
+      }).where(and(
+        eq(productOrdersTable.id, order.id),
+        eq(productOrdersTable.emailMessageId, emailId),
+        eq(productOrdersTable.emailStatus, "SENT"),
+      ));
+    }
+    return true;
+  });
 }

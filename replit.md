@@ -20,6 +20,7 @@ Multi-tenant SaaS that helps local businesses collect more Google Reviews using 
 - Optional env: `SUPER_ADMIN_EMAILS` — comma-separated emails that get provisioned as platform SUPER_ADMIN on first sign-in instead of getting their own Organization
 - Optional env: `DEMO_ALERT_EMAILS` — comma-separated recipients for demo-request alerts
 - Clerk handles authentication and application email delivery through its configured sender (`notifications@5-star.ai`)
+- Product-order confirmation emails use the connected Resend integration. Optional `RESEND_WEBHOOK_SECRET` enables signed hard-bounce updates at `/api/v1/product-orders/email/webhook`; configure the corresponding Resend webhook for `email.bounced` before expecting automatic bounce recognition.
 - Optional env: `CORS_ALLOWED_ORIGINS` — comma-separated exact frontend origins allowed to make credentialed cross-origin requests; same-origin requests remain supported, and unknown browser origins are rejected for preflight/state-changing requests
 - Required for object storage: `PRIVATE_OBJECT_DIR` and `PUBLIC_OBJECT_SEARCH_PATHS` — authenticated uploads are finalized with an ACL; public-asset delivery continues to require an explicit public ACL
 

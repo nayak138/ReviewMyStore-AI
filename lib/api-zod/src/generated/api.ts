@@ -347,6 +347,30 @@ export const ReceiveRazorpayWebhookBody = zod.object({
 export const ReceiveRazorpayWebhookResponse = zod.unknown()
 
 
+/**
+ * Resend only. Verifies the Svix signature against the exact raw request body and records permanent email bounce events.
+ */
+export const ReceiveProductOrderEmailWebhookHeader = zod.object({
+  "svix-id": zod.string(),
+  "svix-timestamp": zod.string(),
+  "svix-signature": zod.string()
+})
+
+export const receiveProductOrderEmailWebhookBodyDataEmailIdMax = 255;
+
+
+
+export const ReceiveProductOrderEmailWebhookBody = zod.object({
+  "type": zod.string(),
+  "created_at": zod.coerce.date(),
+  "data": zod.object({
+  "email_id": zod.string().max(receiveProductOrderEmailWebhookBodyDataEmailIdMax).optional()
+})
+})
+
+export const ReceiveProductOrderEmailWebhookResponse = zod.unknown()
+
+
 export const ReadProductOrderParams = zod.object({
   "id": zod.uuid()
 })
@@ -587,10 +611,11 @@ export const ListProductOrdersResponse = zod.object({
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
   "personalDataScrubbedAt": zod.coerce.date().nullable(),
-  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'FAILED', 'MISSING_EMAIL']),
+  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'BOUNCED', 'FAILED', 'MISSING_EMAIL']),
   "emailSentAt": zod.coerce.date().nullable(),
   "emailErrorCode": zod.string().nullable(),
-  "emailAttempts": zod.int()
+  "emailAttempts": zod.int(),
+  "emailRecipientOverride": zod.email().nullable()
 }))),
   "total": zod.int(),
   "pageSize": zod.int()
@@ -708,10 +733,11 @@ export const UpdateProductFulfilmentResponse = zod.object({
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
   "personalDataScrubbedAt": zod.coerce.date().nullable(),
-  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'FAILED', 'MISSING_EMAIL']),
+  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'BOUNCED', 'FAILED', 'MISSING_EMAIL']),
   "emailSentAt": zod.coerce.date().nullable(),
   "emailErrorCode": zod.string().nullable(),
-  "emailAttempts": zod.int()
+  "emailAttempts": zod.int(),
+  "emailRecipientOverride": zod.email().nullable()
 }))
 
 
@@ -823,10 +849,130 @@ export const RetryProductProvisioningResponse = zod.object({
   "issue": zod.string().nullable(),
   "fulfilmentNotes": zod.string(),
   "personalDataScrubbedAt": zod.coerce.date().nullable(),
-  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'FAILED', 'MISSING_EMAIL']),
+  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'BOUNCED', 'FAILED', 'MISSING_EMAIL']),
   "emailSentAt": zod.coerce.date().nullable(),
   "emailErrorCode": zod.string().nullable(),
-  "emailAttempts": zod.int()
+  "emailAttempts": zod.int(),
+  "emailRecipientOverride": zod.email().nullable()
+}))
+
+
+export const ResendProductOrderEmailParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const resendProductOrderEmailBodyRecipientEmailMax = 254;
+
+
+
+export const ResendProductOrderEmailBody = zod.object({
+  "recipientEmail": zod.email().max(resendProductOrderEmailBodyRecipientEmailMax),
+  "customerConfirmed": zod.literal(true)
+})
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneNameMax = 200;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneCategoryMax = 120;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOnePhoneMin = 7;
+export const resendProductOrderEmailResponseTwoBusinessDetailsOnePhoneMax = 32;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneGooglePlaceIdMax = 300;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneAddressMax = 1000;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneWebsiteMax = 2000;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneInstagramUrlMax = 2000;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneFacebookUrlMax = 2000;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneWhatsappNumberMax = 32;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneLatitudeMin = -90;
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneLatitudeMax = 90;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneLongitudeMin = -180;
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneLongitudeMax = 180;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneGoogleRatingMin = 0;
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneGoogleRatingMax = 5;
+
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneGoogleReviewCountMin = 0;
+export const resendProductOrderEmailResponseTwoBusinessDetailsOneGoogleReviewCountMax = 2147483647;
+
+export const resendProductOrderEmailResponseTwoShippingOneRecipientMax = 120;
+
+export const resendProductOrderEmailResponseTwoShippingOnePhoneMin = 7;
+export const resendProductOrderEmailResponseTwoShippingOnePhoneMax = 30;
+
+export const resendProductOrderEmailResponseTwoShippingOneLine1Min = 5;
+export const resendProductOrderEmailResponseTwoShippingOneLine1Max = 250;
+
+export const resendProductOrderEmailResponseTwoShippingOneLine2Max = 250;
+
+export const resendProductOrderEmailResponseTwoShippingOneCityMax = 100;
+
+export const resendProductOrderEmailResponseTwoShippingOneStateMax = 100;
+
+export const resendProductOrderEmailResponseTwoShippingOnePostalCodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+
+
+export const ResendProductOrderEmailResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']),
+  "productName": zod.string(),
+  "amount": zod.int(),
+  "shippingAmount": zod.int(),
+  "currency": zod.string(),
+  "mode": zod.enum(['TEST', 'LIVE']),
+  "paymentStatus": zod.enum(['PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'REVIEW_REQUIRED']),
+  "provisioningStatus": zod.enum(['PENDING', 'READY', 'NEEDS_REVIEW']),
+  "fulfilmentStatus": zod.enum(['CONFIGURATION_PENDING', 'CONFIGURING', 'READY_TO_DELIVER', 'SHIPPED', 'COMPLETED']),
+  "reviewPath": zod.string().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "buyerEmail": zod.string().nullable(),
+  "paymentEmail": zod.string().nullable(),
+  "businessDetails": zod.union([zod.object({
+  "name": zod.string().min(1).max(resendProductOrderEmailResponseTwoBusinessDetailsOneNameMax),
+  "category": zod.string().min(1).max(resendProductOrderEmailResponseTwoBusinessDetailsOneCategoryMax),
+  "phone": zod.string().min(resendProductOrderEmailResponseTwoBusinessDetailsOnePhoneMin).max(resendProductOrderEmailResponseTwoBusinessDetailsOnePhoneMax).nullable(),
+  "googlePlaceId": zod.string().max(resendProductOrderEmailResponseTwoBusinessDetailsOneGooglePlaceIdMax).nullish(),
+  "address": zod.string().max(resendProductOrderEmailResponseTwoBusinessDetailsOneAddressMax).nullish(),
+  "website": zod.string().max(resendProductOrderEmailResponseTwoBusinessDetailsOneWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(resendProductOrderEmailResponseTwoBusinessDetailsOneInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(resendProductOrderEmailResponseTwoBusinessDetailsOneFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(resendProductOrderEmailResponseTwoBusinessDetailsOneWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(resendProductOrderEmailResponseTwoBusinessDetailsOneLatitudeMin).max(resendProductOrderEmailResponseTwoBusinessDetailsOneLatitudeMax).nullish(),
+  "longitude": zod.number().min(resendProductOrderEmailResponseTwoBusinessDetailsOneLongitudeMin).max(resendProductOrderEmailResponseTwoBusinessDetailsOneLongitudeMax).nullish(),
+  "googleRating": zod.number().min(resendProductOrderEmailResponseTwoBusinessDetailsOneGoogleRatingMin).max(resendProductOrderEmailResponseTwoBusinessDetailsOneGoogleRatingMax).nullish(),
+  "googleReviewCount": zod.int().min(resendProductOrderEmailResponseTwoBusinessDetailsOneGoogleReviewCountMin).max(resendProductOrderEmailResponseTwoBusinessDetailsOneGoogleReviewCountMax).nullish(),
+  "defaultLanguage": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx']).optional()
+}),zod.null()]),
+  "shipping": zod.union([zod.object({
+  "recipient": zod.string().min(1).max(resendProductOrderEmailResponseTwoShippingOneRecipientMax),
+  "phone": zod.string().min(resendProductOrderEmailResponseTwoShippingOnePhoneMin).max(resendProductOrderEmailResponseTwoShippingOnePhoneMax),
+  "line1": zod.string().min(resendProductOrderEmailResponseTwoShippingOneLine1Min).max(resendProductOrderEmailResponseTwoShippingOneLine1Max),
+  "line2": zod.string().max(resendProductOrderEmailResponseTwoShippingOneLine2Max).optional(),
+  "city": zod.string().min(1).max(resendProductOrderEmailResponseTwoShippingOneCityMax),
+  "state": zod.string().min(1).max(resendProductOrderEmailResponseTwoShippingOneStateMax),
+  "postalCode": zod.string().regex(resendProductOrderEmailResponseTwoShippingOnePostalCodeRegExp),
+  "country": zod.enum(['IN'])
+}),zod.null()]),
+  "businessId": zod.string().nullable(),
+  "campaignId": zod.string().nullable(),
+  "razorpayOrderId": zod.string().nullable(),
+  "paymentId": zod.string().nullable(),
+  "issue": zod.string().nullable(),
+  "fulfilmentNotes": zod.string(),
+  "personalDataScrubbedAt": zod.coerce.date().nullable(),
+  "emailStatus": zod.enum(['DEFERRED', 'WAITING_FOR_PAYMENT', 'WAITING_FOR_SETUP', 'SENDING', 'SENT', 'BOUNCED', 'FAILED', 'MISSING_EMAIL']),
+  "emailSentAt": zod.coerce.date().nullable(),
+  "emailErrorCode": zod.string().nullable(),
+  "emailAttempts": zod.int(),
+  "emailRecipientOverride": zod.email().nullable()
 }))
 
 

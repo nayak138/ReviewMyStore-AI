@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   access: { canManageBusinesses: true, canManageStaff: false },
   orders: [] as unknown[],
   retry: vi.fn(),
+  resend: vi.fn(),
 }));
 
 vi.mock("@clerk/react", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true }) }));
@@ -20,6 +21,7 @@ vi.mock("@workspace/api-client-react", () => ({
   useListProductOrders: () => ({ data: { orders: m.orders, total: m.orders.length, pageSize: 20 }, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }),
   useUpdateProductFulfilment: () => ({ mutate: vi.fn(), isPending: false }),
   useRetryProductProvisioning: () => ({ mutate: m.retry, isPending: false }),
+  useResendProductOrderEmail: () => ({ mutate: m.resend, isPending: false }),
 }));
 
 const order = {
@@ -29,7 +31,7 @@ const order = {
   businessDetails: { name: "Sharma Sweets", category: "Sweet shop", phone: "+919829012345" }, shipping: null,
   personalDataScrubbedAt: null, businessId: null,
   campaignId: null, razorpayOrderId: "order_1", paymentId: "pay_1", issue: "DUPLICATE_GOOGLE_PLACE", fulfilmentNotes: "",
-  emailStatus: "DEFERRED", emailSentAt: null, emailErrorCode: null, emailAttempts: 0,
+  emailStatus: "DEFERRED", emailSentAt: null, emailErrorCode: null, emailAttempts: 0, emailRecipientOverride: null,
 };
 
 const renderPage = () =>
@@ -40,6 +42,7 @@ describe("AdminProductOrders", () => {
     m.access = { canManageBusinesses: true, canManageStaff: false };
     m.orders = [order];
     m.retry.mockReset();
+    m.resend.mockReset();
   });
 
   it("denies users without managed-business access", () => {
@@ -115,6 +118,33 @@ describe("AdminProductOrders", () => {
     expect(screen.getByTestId("text-email-status-po_1")).toHaveTextContent("Failed · RESEND_HTTP_403");
     await userEvent.click(screen.getByTestId("button-retry-email-po_1"));
     expect(m.retry).toHaveBeenCalledWith({ id: "po_1", data: { allowSeparateBusiness: false } });
+  });
+
+  it("requires customer confirmation before resending to an alternate order email", async () => {
+    m.orders = [{
+      ...order,
+      paymentStatus: "PAID",
+      provisioningStatus: "READY",
+      emailStatus: "BOUNCED",
+      emailErrorCode: "RESEND_EMAIL_BOUNCED",
+      businessId: "business_1",
+      campaignId: "campaign_1",
+      emailRecipientOverride: "old-address@example.com",
+    }];
+    renderPage();
+    await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));
+    expect(screen.getByTestId("text-email-status-po_1")).toHaveTextContent("Bounced");
+    const submit = screen.getByTestId("button-resend-order-email-po_1");
+    expect(submit).toBeDisabled();
+    await userEvent.clear(screen.getByTestId("input-order-email-recipient-po_1"));
+    await userEvent.type(screen.getByTestId("input-order-email-recipient-po_1"), "new-address@example.com");
+    await userEvent.click(screen.getByTestId("checkbox-customer-email-confirmed-po_1"));
+    expect(submit).toBeEnabled();
+    await userEvent.click(submit);
+    expect(m.resend).toHaveBeenCalledWith({
+      id: "po_1",
+      data: { recipientEmail: "new-address@example.com", customerConfirmed: true },
+    });
   });
 
   it("requires explicit confirmation for the separate-business override", async () => {

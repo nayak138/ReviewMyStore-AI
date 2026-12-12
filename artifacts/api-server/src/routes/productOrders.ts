@@ -12,6 +12,7 @@ import {
   ListProductOrdersQueryParams, ListProductOrdersResponse,
   UpdateProductFulfilmentBody, UpdateProductFulfilmentResponse,
   RetryProductProvisioningBody, RetryProductProvisioningResponse,
+  ResendProductOrderEmailBody, ResendProductOrderEmailResponse,
   GetProductOfferPromotionsQueryParams, GetProductOfferPromotionsResponse,
   ApplyProductOfferPromotionQueryParams, ApplyProductOfferPromotionResponse,
   GetProductOfferShippingInfoResponse,
@@ -25,6 +26,7 @@ import {
   createProductOrder, authorizeGuestOrder, productOrderStatus, verifyProductPayment,
   reconcileProductOrder, requestProductOrderRecovery, verifyProductOrderRecovery,
   resumeRecoveredProductOrder, listProductOrders, updateProductFulfilment, retryProductOrder,
+  resendProductOrderEmail,
 } from "../services/productOrderService";
 import { applyProductOrderPromotion, listProductOrderPromotions } from "../services/productOrderPromotions";
 import { getProductOrderShippingInfo, type MagicShippingRequest } from "../services/productOrderShipping";
@@ -38,6 +40,7 @@ const recoveryVerifyLimit = rateLimit({ category: "product-orders:recovery-verif
 const recoveryResumeLimit = rateLimit({ category: "product-orders:recovery-resume", windowMs: 60000, max: 10 });
 const promotionLimit = rateLimit({ category: "product-orders:promotions", windowMs: 60000, max: 60 });
 const shippingInfoLimit = rateLimit({ category: "product-orders:shipping-info", windowMs: 60000, max: 60 });
+const resendOrderEmailLimit = rateLimit({ category: "admin:product-order-email-resend", windowMs: 60000, max: 10 });
 const id = (params: unknown) => ReadProductOrderParams.parse(params).id;
 function callbackPayload(req: Request): Record<string, unknown> {
   const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
@@ -156,6 +159,12 @@ router.patch("/admin/product-orders/:id", async (req, res) => {
 router.post("/admin/product-orders/:id/retry", async (req, res) => {
   const input = RetryProductProvisioningBody.parse(req.body);
   res.json(RetryProductProvisioningResponse.parse(await retryProductOrder(req.appUser!.id, id(req.params), input.allowSeparateBusiness)));
+});
+router.post("/admin/product-orders/:id/email", resendOrderEmailLimit, async (req, res) => {
+  const input = ResendProductOrderEmailBody.parse(req.body);
+  res.json(ResendProductOrderEmailResponse.parse(
+    await resendProductOrderEmail(req.appUser!.id, id(req.params), input),
+  ));
 });
 const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   if (error instanceof PlatformBusinessError || error instanceof InvalidBusinessContactError) {

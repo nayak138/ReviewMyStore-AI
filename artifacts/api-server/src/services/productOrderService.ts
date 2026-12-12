@@ -22,7 +22,11 @@ import { productOrderSetupChecks } from "./productOrderSetupDiagnostics";
 import { getRazorpayCredentials } from "./razorpayConfig";
 import { razorpayRequest, validSignature, type RazorpayOrder, type RazorpayPayment } from "./razorpayService";
 import { getProductOrderOrigin } from "../lib/publicAppOrigin";
-import { sendProductOrderConfirmationEmail, sendProductOrderRecoveryCode } from "./productOrderEmailService";
+import {
+  sendProductOrderConfirmationEmail,
+  sendProductOrderRecoveryCode,
+  type ProductOrderEmailSender,
+} from "./productOrderEmailService";
 import { normalizeProductOrderEmail } from "./productOrderEmailAddress";
 import { ensureCampaignQrLinkInTransaction, redirectPathForCode } from "./redirectService";
 import {
@@ -451,7 +455,7 @@ export async function productOrderStatus(order: ProductOrder) {
         ? isPdfOrder
           ? "Order confirmed. Your QR PDF and campaign link were emailed. Print the PDF yourself."
           : "Order confirmed. Your QR PDF and campaign link were emailed. Your NFC standee will be dispatched soon."
-        : order.emailStatus === "FAILED" || order.emailStatus === "MISSING_EMAIL"
+        : order.emailStatus === "FAILED" || order.emailStatus === "MISSING_EMAIL" || order.emailStatus === "BOUNCED"
           ? isPdfOrder
             ? "Order confirmed. Your campaign link is below, but we could not email your QR PDF. Contact WhatsApp support with your order reference; do not pay again."
             : "Order confirmed. Your campaign link is below, but we could not email your QR PDF. Contact WhatsApp support with your order reference; do not pay again."
@@ -485,6 +489,7 @@ async function adminView(order: ProductOrder) {
     emailSentAt: order.emailSentAt,
     emailErrorCode: order.emailErrorCode,
     emailAttempts: order.emailAttempts,
+    emailRecipientOverride: order.emailRecipientOverride,
   };
 }
 
@@ -1167,6 +1172,38 @@ export async function retryProductOrder(actorId: string, id: string, allowSepara
   await provisionProductOrder(id, allowSeparateBusiness, actorId);
   await db.insert(platformBusinessAuditTable).values({
     actorUserId: actorId, action: allowSeparateBusiness ? "ORDER_SEPARATE_BUSINESS_APPROVED" : "ORDER_RETRIED", targetId: id,
+  });
+  return adminView(await loadProductOrder(id));
+}
+
+export async function resendProductOrderEmail(
+  actorId: string,
+  id: string,
+  input: { recipientEmail: string; customerConfirmed: boolean },
+  sender?: ProductOrderEmailSender,
+) {
+  await requirePlatformBusinessAccess(actorId);
+  if (input.customerConfirmed !== true) {
+    throw new PlatformBusinessError(400, "CUSTOMER_CONFIRMATION_REQUIRED", "Confirm that the customer authorized this email address.");
+  }
+  const recipientEmail = normalizeProductOrderEmail(input.recipientEmail);
+  if (!recipientEmail) {
+    throw new PlatformBusinessError(400, "INVALID_BUYER_EMAIL", "Enter a valid recipient email address.");
+  }
+
+  const [order] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, id)).limit(1);
+  if (!order) throw notFound();
+  if (order.paymentStatus !== "PAID" || order.provisioningStatus !== "READY" || order.personalDataScrubbedAt) {
+    throw new PlatformBusinessError(409, "ORDER_NOT_READY", "Only verified, configured paid orders can receive the campaign email.");
+  }
+  if (order.emailStatus === "SENDING") {
+    throw new PlatformBusinessError(409, "EMAIL_SEND_IN_PROGRESS", "An email send is already in progress for this order.");
+  }
+
+  await sendProductOrderConfirmationEmail(id, sender, {
+    force: true,
+    recipientEmail,
+    actorId,
   });
   return adminView(await loadProductOrder(id));
 }

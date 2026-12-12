@@ -14,6 +14,8 @@ tags:
     description: Authentication and session bootstrap
   - name: admin
     description: Super admin platform operations
+  - name: webhooks
+    description: Authenticated provider callbacks
   - name: businesses
     description: Business CRUD, lifecycle, and status management
   - name: dashboard
@@ -184,6 +186,22 @@ paths:
           description: Verified event acknowledged
         "400":
           description: Invalid signature or payload
+  /v1/product-orders/email/webhook:
+    post:
+      operationId: receiveProductOrderEmailWebhook
+      tags: [webhooks]
+      description: Resend only. Verifies the Svix signature against the exact raw request body and records permanent email bounce events.
+      parameters:
+        - { name: svix-id, in: header, required: true, schema: { type: string } }
+        - { name: svix-timestamp, in: header, required: true, schema: { type: string } }
+        - { name: svix-signature, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderEmailWebhookEvent" } } }
+      responses:
+        "200": { description: Verified event acknowledged }
+        "400": { description: Invalid signature or event }
+        "503": { description: Webhook secret is not configured }
   /v1/product-orders/{id}/status:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -275,6 +293,20 @@ paths:
         "200":
           description: Reconciled payment and retried provisioning without another charge
           content: { application/json: { schema: { $ref: "#/components/schemas/AdminProductOrder" } } }
+  /v1/admin/product-orders/{id}/email:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resendProductOrderEmail
+      tags: [admin]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductOrderEmailResendInput" } } }
+      responses:
+        "200":
+          description: Updated recipient and resend delivery status
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminProductOrder" } } }
+        "409": { description: Order is not eligible for email delivery or another send is in progress }
   /v1/admin/managed-business-access:
     get:
       operationId: getManagedBusinessAccess
@@ -4743,7 +4775,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/ProductOrderStatus"
         - type: object
-          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, personalDataScrubbedAt, emailStatus, emailSentAt, emailErrorCode, emailAttempts]
+          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, personalDataScrubbedAt, emailStatus, emailSentAt, emailErrorCode, emailAttempts, emailRecipientOverride]
           properties:
             buyerEmail: { type: ["string", "null"] }
             paymentEmail: { type: [string, "null"] }
@@ -4756,10 +4788,11 @@ components:
             issue: { type: [string, "null"] }
             fulfilmentNotes: { type: string }
             personalDataScrubbedAt: { type: [string, "null"], format: date-time }
-            emailStatus: { type: string, enum: [DEFERRED, WAITING_FOR_PAYMENT, WAITING_FOR_SETUP, SENDING, SENT, FAILED, MISSING_EMAIL] }
+            emailStatus: { type: string, enum: [DEFERRED, WAITING_FOR_PAYMENT, WAITING_FOR_SETUP, SENDING, SENT, BOUNCED, FAILED, MISSING_EMAIL] }
             emailSentAt: { type: [string, "null"], format: date-time }
             emailErrorCode: { type: [string, "null"] }
             emailAttempts: { type: integer }
+            emailRecipientOverride: { type: [string, "null"], format: email }
     ProductOrderList:
       type: object
       required: [orders, total, pageSize]
@@ -4777,6 +4810,24 @@ components:
       type: object
       properties:
         allowSeparateBusiness: { type: boolean, default: false }
+    ProductOrderEmailResendInput:
+      type: object
+      required: [recipientEmail, customerConfirmed]
+      properties:
+        recipientEmail: { type: string, format: email, maxLength: 254 }
+        customerConfirmed: { type: boolean, enum: [true] }
+    ProductOrderEmailWebhookEvent:
+      type: object
+      required: [type, created_at, data]
+      properties:
+        type: { type: string }
+        created_at: { type: string, format: date-time }
+        data:
+          type: object
+          properties:
+            email_id: { type: string, maxLength: 255 }
+          additionalProperties: true
+      additionalProperties: true
     ManagedBusinessFields:
       type: object
       required: [name, category, phone]

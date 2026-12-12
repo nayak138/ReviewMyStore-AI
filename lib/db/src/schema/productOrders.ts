@@ -32,12 +32,14 @@ export const productOrdersTable = pgTable("product_orders", {
   campaignId: text("campaign_id").unique().references(() => campaignsTable.id, { onDelete: "restrict" }),
   issue: text("issue"),
   emailStatus: text("email_status").notNull().default("DEFERRED")
-    .$type<"DEFERRED" | "WAITING_FOR_PAYMENT" | "WAITING_FOR_SETUP" | "SENDING" | "SENT" | "FAILED" | "MISSING_EMAIL">(),
+    .$type<"DEFERRED" | "WAITING_FOR_PAYMENT" | "WAITING_FOR_SETUP" | "SENDING" | "SENT" | "BOUNCED" | "FAILED" | "MISSING_EMAIL">(),
   emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
   emailErrorCode: text("email_error_code"),
   emailAttempts: integer("email_attempts").notNull().default(0),
   emailLastAttemptAt: timestamp("email_last_attempt_at", { withTimezone: true }),
   emailMessageId: text("email_message_id"),
+  emailRecipientOverride: text("email_recipient_override"),
+  emailSendKey: text("email_send_key"),
   leaseUntil: timestamp("lease_until", { withTimezone: true }),
   providerAuthorizationExpiredAt: timestamp("provider_authorization_expired_at", { withTimezone: true }),
   reconciliationCheckedAt: timestamp("reconciliation_checked_at", { withTimezone: true }),
@@ -47,6 +49,19 @@ export const productOrdersTable = pgTable("product_orders", {
 }, table => [index("product_orders_created_idx").on(table.createdAt)]);
 export const insertProductOrderSchema = createInsertSchema(productOrdersTable);
 export type ProductOrder = typeof productOrdersTable.$inferSelect;
+
+/** Minimal Resend webhook receipt for idempotent bounce processing; no raw payload or recipient is stored. */
+export const productOrderEmailEventsTable = pgTable("product_order_email_events", {
+  providerEventId: text("provider_event_id").primaryKey(),
+  orderId: text("order_id").references(() => productOrdersTable.id, { onDelete: "cascade" }),
+  emailId: text("email_id").notNull(),
+  eventType: text("event_type").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  index("product_order_email_events_order_idx").on(table.orderId),
+  index("product_order_email_events_email_id_idx").on(table.emailId),
+]);
+export type ProductOrderEmailEvent = typeof productOrderEmailEventsTable.$inferSelect;
 
 export const productOrderRecoveryChallengesTable = pgTable("product_order_recovery_challenges", {
   id: text("id").primaryKey(),

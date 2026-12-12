@@ -36,4 +36,6 @@ export type AdminProductOrder = ProductOrderStatus & ({
   /** @nullable */
   emailErrorCode: string | null;
   emailAttempts: number;
+  /** @nullable */
+  emailRecipientOverride: string | null;
 });

@@ -1,6 +1,6 @@
 import { pool } from "@workspace/db";
 
-if (process.env.NODE_ENV === "production") {
+if (process.env.NODE_ENV === "production" || process.env.REPLIT_ENVIRONMENT === "production") {
   throw new Error("API test schema setup is development-only.");
 }
 
@@ -153,7 +153,23 @@ try {
 
   await pool.query(`
     ALTER TABLE "product_orders"
-      ADD COLUMN IF NOT EXISTS "reconciliation_checked_at" timestamp with time zone;
+      ADD COLUMN IF NOT EXISTS "reconciliation_checked_at" timestamp with time zone,
+      ADD COLUMN IF NOT EXISTS "email_recipient_override" text,
+      ADD COLUMN IF NOT EXISTS "email_send_key" text;
+
+    CREATE TABLE IF NOT EXISTS "product_order_email_events" (
+      "provider_event_id" text PRIMARY KEY,
+      "order_id" text
+        CONSTRAINT "product_order_email_events_order_id_product_orders_id_fk"
+        REFERENCES "product_orders"("id") ON DELETE cascade,
+      "email_id" text NOT NULL,
+      "event_type" text NOT NULL,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "product_order_email_events_order_idx"
+      ON "product_order_email_events" ("order_id");
+    CREATE INDEX IF NOT EXISTS "product_order_email_events_email_id_idx"
+      ON "product_order_email_events" ("email_id");
 
     CREATE TABLE IF NOT EXISTS "product_payment_validation_alerts" (
       "id" text PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

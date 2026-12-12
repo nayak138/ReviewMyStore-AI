@@ -4,9 +4,10 @@ import { before, after, test } from "node:test";
 import express from "express";
 import type { Server } from "node:http";
 import { clerkClient } from "@clerk/express";
+import { Webhook } from "standardwebhooks";
 import { and, count, eq, gte, inArray, lte, or } from "drizzle-orm";
 import {
-  db, pool, productOrdersTable, productEntitlementsTable, productPaymentEventsTable,
+  db, pool, productOrdersTable, productOrderEmailEventsTable, productEntitlementsTable, productPaymentEventsTable,
   productOrderRecoveryChallengesTable, productOrderRecoveryGrantsTable,
   productPaymentValidationAlertsTable,
   businessesTable, campaignsTable, organizationsTable, usersTable,
@@ -33,6 +34,7 @@ import {
   verifyProductOrderRecovery,
   PRODUCT_ORDER_RECOVERY_MAX_CODE_ATTEMPTS,
   retryProductOrder,
+  resendProductOrderEmail,
   updateProductFulfilment,
 } from "./productOrderService";
 import { sendProductOrderConfirmationEmail, type ProductOrderEmailPayload } from "./productOrderEmailService";
@@ -55,6 +57,9 @@ const originalAI = openrouter.chat.completions.create;
 type CreateEmail = typeof clerkClient.emails.create;
 type EmailPayload = Parameters<CreateEmail>[0];
 const originalClerkCreateEmail = clerkClient.emails.create.bind(clerkClient.emails);
+const originalResendWebhookSecret = process.env.RESEND_WEBHOOK_SECRET;
+const resendWebhookSecret = `whsec_${Buffer.from("fixture-resend-webhook-secret").toString("base64")}`;
+process.env.RESEND_WEBHOOK_SECRET = resendWebhookSecret;
 const operatorAlertEmails: EmailPayload[] = [];
 const orders = new Map<string, {
   id: string; amount: number; currency: string; receipt: string; status: string;
@@ -72,6 +77,7 @@ const inputs: ProductOrderInput[] = [];
 const localIds: string[] = [];
 const extraBusinessIds: string[] = [];
 const eventIds: string[] = [];
+const emailEventIds: string[] = [];
 const recoveryChallengeIds: string[] = [];
 let adminId: string, staffId: string, ownerId: string, orgId: string;
 let priorWorkspaceId: string | undefined;
@@ -194,8 +200,10 @@ before(async () => {
   };
   const { default: routes } = await import("../routes/productOrders");
   const { razorpayWebhook } = await import("../routes/razorpayWebhook");
+  const { resendEmailWebhook } = await import("../routes/resendEmailWebhook");
   const app = express();
   app.post("/webhook", express.raw({ type: "application/json" }), razorpayWebhook);
+  app.post("/resend-email-webhook", express.raw({ type: "application/json" }), resendEmailWebhook);
   app.use(express.json());
   app.use(async (req, _res, next) => {
     const userId = req.header("x-test-user");
@@ -217,6 +225,8 @@ before(async () => {
 after(async () => {
   globalThis.fetch = originalFetch; openrouter.chat.completions.create = originalAI; restoreLimiter();
   clerkClient.emails.create = originalClerkCreateEmail;
+  if (originalResendWebhookSecret === undefined) delete process.env.RESEND_WEBHOOK_SECRET;
+  else process.env.RESEND_WEBHOOK_SECRET = originalResendWebhookSecret;
   server?.close();
   const orderFilters = [
     ...(inputs.length ? [inArray(productOrdersTable.requestId, inputs.map(i => i.requestId))] : []),
@@ -227,12 +237,16 @@ after(async () => {
     : [];
   const ids = testRows.map(r => r.id), businessIds = testRows.flatMap(r => r.businessId ? [r.businessId] : []);
   if (ids.length) {
+    await db.delete(productOrderEmailEventsTable).where(inArray(productOrderEmailEventsTable.orderId, ids));
     await db.delete(productPaymentValidationAlertsTable).where(inArray(productPaymentValidationAlertsTable.orderId, ids));
     await db.delete(productEntitlementsTable).where(inArray(productEntitlementsTable.orderId, ids));
     await db.delete(productOrdersTable).where(inArray(productOrdersTable.id, ids));
     await db.delete(platformBusinessAuditTable).where(inArray(platformBusinessAuditTable.targetId, [...ids, ...businessIds]));
     await db.delete(reviewGenerationReservationsTable).where(inArray(reviewGenerationReservationsTable.campaignId, testRows.flatMap(r => r.campaignId ? [r.campaignId] : [])));
     if (businessIds.length) await db.delete(businessesTable).where(inArray(businessesTable.id, businessIds));
+  }
+  if (emailEventIds.length) {
+    await db.delete(productOrderEmailEventsTable).where(inArray(productOrderEmailEventsTable.providerEventId, emailEventIds));
   }
   if (eventIds.length) await db.delete(productPaymentEventsTable).where(inArray(productPaymentEventsTable.id, eventIds));
   if (recoveryChallengeIds.length) {
@@ -559,6 +573,103 @@ test("standard QR PDF is attached to the Razorpay-email order message and retrie
     if (originalDevDomain === undefined) delete process.env.REPLIT_DEV_DOMAIN;
     else process.env.REPLIT_DEV_DOMAIN = originalDevDomain;
   }
+});
+
+test("platform admins can resend to a confirmed alternate address and signed bounce events update only the matching email", async () => {
+  const data = input("QR_PDF", false);
+  const checkout = await create(data);
+  const payment = makePayment(checkout);
+  const verified = await verify(checkout, data.accessToken, payment);
+  assert.equal(verified.status, 200);
+  await provisionProductOrder(checkout.order.id);
+
+  const deliveries: Array<{ payload: ProductOrderEmailPayload; key: string }> = [];
+  const sender = async (payload: ProductOrderEmailPayload, key: string) => {
+    deliveries.push({ payload, key });
+    return { id: `email_fixture_${deliveries.length}` };
+  };
+  const [before] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
+  const originalCheckoutEmail = before.buyerEmail;
+  const initialResponse = await resendProductOrderEmail(adminId, checkout.order.id, {
+    recipientEmail: "confirmed-alternate@example.com",
+    customerConfirmed: true,
+  }, sender);
+  assert.equal(initialResponse.emailStatus, "SENT");
+  assert.equal(deliveries[0].payload.to, "confirmed-alternate@example.com");
+  assert.equal(initialResponse.emailRecipientOverride, "confirmed-alternate@example.com");
+  assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id)))[0].buyerEmail, originalCheckoutEmail);
+
+  const webhook = new Webhook(resendWebhookSecret);
+  const postBounce = async (eventId: string, emailId: string) => {
+    emailEventIds.push(eventId);
+    const payload = JSON.stringify({
+      type: "email.bounced",
+      created_at: new Date().toISOString(),
+      data: { email_id: emailId },
+    });
+    const timestamp = new Date();
+    const response = await originalFetch(`${base}/resend-email-webhook`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "svix-id": eventId,
+        "svix-timestamp": String(Math.floor(timestamp.getTime() / 1000)),
+        "svix-signature": webhook.sign(eventId, timestamp, payload),
+      },
+      body: payload,
+    });
+    return response;
+  };
+
+  assert.equal((await postBounce("evt_fixture_bounce_1", "email_fixture_1")).status, 200);
+  let [bounced] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(bounced.emailStatus, "BOUNCED");
+  assert.equal(bounced.emailErrorCode, "RESEND_EMAIL_BOUNCED");
+
+  const alternateResponse = await resendProductOrderEmail(adminId, checkout.order.id, {
+    recipientEmail: "second-alternate@example.com",
+    customerConfirmed: true,
+  }, sender);
+  assert.equal(alternateResponse.emailStatus, "SENT");
+  assert.equal(deliveries[1].payload.to, "second-alternate@example.com");
+  assert.notEqual(deliveries[0].key, deliveries[1].key);
+
+  // A delayed bounce for the previous message cannot mark the newer send as bounced.
+  assert.equal((await postBounce("evt_fixture_late_bounce", "email_fixture_1")).status, 200);
+  [bounced] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(bounced.emailStatus, "SENT");
+  assert.equal(bounced.emailMessageId, "email_fixture_2");
+
+  const duplicatePayload = JSON.stringify({
+    type: "email.bounced",
+    created_at: new Date().toISOString(),
+    data: { email_id: "email_fixture_2" },
+  });
+  const duplicateTimestamp = new Date();
+  const duplicateEventId = "evt_fixture_bounce_duplicate";
+  emailEventIds.push(duplicateEventId);
+  const duplicateHeaders = {
+    "Content-Type": "application/json",
+    "svix-id": duplicateEventId,
+    "svix-timestamp": String(Math.floor(duplicateTimestamp.getTime() / 1000)),
+    "svix-signature": webhook.sign(duplicateEventId, duplicateTimestamp, duplicatePayload),
+  };
+  const duplicateResponse = () => originalFetch(`${base}/resend-email-webhook`, {
+    method: "POST", headers: duplicateHeaders, body: duplicatePayload,
+  });
+  assert.equal((await duplicateResponse()).status, 200);
+  assert.equal((await duplicateResponse()).status, 200);
+  [bounced] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
+  assert.equal(bounced.emailStatus, "BOUNCED");
+  assert.equal((await db.select().from(productOrderEmailEventsTable)
+    .where(eq(productOrderEmailEventsTable.providerEventId, duplicateEventId))).length, 1);
+
+  const invalid = await originalFetch(`${base}/resend-email-webhook`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "svix-id": "forged", "svix-timestamp": "1", "svix-signature": "v1,forged" },
+    body: duplicatePayload,
+  });
+  assert.equal(invalid.status, 400);
 });
 
 test("captured payments with Razorpay's placeholder email use the buyer email for the QR PDF", async () => {

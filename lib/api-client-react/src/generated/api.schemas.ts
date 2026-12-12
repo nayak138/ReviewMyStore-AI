@@ -1193,6 +1193,7 @@ export const AdminProductOrderEmailStatus = {
   WAITING_FOR_SETUP: 'WAITING_FOR_SETUP',
   SENDING: 'SENDING',
   SENT: 'SENT',
+  BOUNCED: 'BOUNCED',
   FAILED: 'FAILED',
   MISSING_EMAIL: 'MISSING_EMAIL',
 } as const;
@@ -1223,6 +1224,8 @@ export type AdminProductOrder = ProductOrderStatus & ({
   /** @nullable */
   emailErrorCode: string | null;
   emailAttempts: number;
+  /** @nullable */
+  emailRecipientOverride: string | null;
 });
 
 export interface ProductOrderList {
@@ -1251,6 +1254,25 @@ export interface ProductFulfilmentInput {
 export interface ProductProvisioningInput {
   allowSeparateBusiness?: boolean;
 }
+
+export interface ProductOrderEmailResendInput {
+  /** @maxLength 254 */
+  recipientEmail: string;
+  customerConfirmed: true;
+}
+
+export type ProductOrderEmailWebhookEventData = {
+  /** @maxLength 255 */
+  email_id?: string;
+  [key: string]: unknown;
+ };
+
+export interface ProductOrderEmailWebhookEvent {
+  type: string;
+  created_at: string;
+  data: ProductOrderEmailWebhookEventData;
+  [key: string]: unknown;
+ }
 
 export type KeywordCategory = typeof KeywordCategory[keyof typeof KeywordCategory];
 

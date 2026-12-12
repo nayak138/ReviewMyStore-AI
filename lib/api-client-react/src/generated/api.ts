@@ -117,6 +117,8 @@ import type {
   ProductOfferPromotionInput,
   ProductOfferPromotionsInput,
   ProductOfferSettingsUpdate,
+  ProductOrderEmailResendInput,
+  ProductOrderEmailWebhookEvent,
   ProductOrderInput,
   ProductOrderList,
   ProductOrderRecoveryChallengeInput,
@@ -1051,6 +1053,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getReceiveRazorpayWebhookMutationOptions(options));
     }
 
+export const getReceiveProductOrderEmailWebhookUrl = () => {
+
+
+
+
+  return `/api/v1/product-orders/email/webhook`
+}
+
+/**
+ * Resend only. Verifies the Svix signature against the exact raw request body and records permanent email bounce events.
+ */
+export const receiveProductOrderEmailWebhook = async (productOrderEmailWebhookEvent: ProductOrderEmailWebhookEvent, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getReceiveProductOrderEmailWebhookUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(productOrderEmailWebhookEvent)
+  }
+);}
+
+
+
+
+
+export const getReceiveProductOrderEmailWebhookMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveProductOrderEmailWebhook>>, TError,{data: BodyType<ProductOrderEmailWebhookEvent>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof receiveProductOrderEmailWebhook>>, TError,{data: BodyType<ProductOrderEmailWebhookEvent>}, TContext> => {
+
+const mutationKey = ['receiveProductOrderEmailWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveProductOrderEmailWebhook>>, {data: BodyType<ProductOrderEmailWebhookEvent>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  receiveProductOrderEmailWebhook(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReceiveProductOrderEmailWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof receiveProductOrderEmailWebhook>>>
+    export type ReceiveProductOrderEmailWebhookMutationBody = BodyType<ProductOrderEmailWebhookEvent>
+    export type ReceiveProductOrderEmailWebhookMutationError = ErrorType<void>
+
+    export const useReceiveProductOrderEmailWebhook = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveProductOrderEmailWebhook>>, TError,{data: BodyType<ProductOrderEmailWebhookEvent>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof receiveProductOrderEmailWebhook>>,
+        TError,
+        {data: BodyType<ProductOrderEmailWebhookEvent>},
+        TContext
+      > => {
+      return useMutation(getReceiveProductOrderEmailWebhookMutationOptions(options));
+    }
+
 export const getReadProductOrderUrl = (id: string,) => {
 
 
@@ -1523,6 +1593,72 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRetryProductProvisioningMutationOptions(options));
+    }
+
+export const getResendProductOrderEmailUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/product-orders/${id}/email`
+}
+
+export const resendProductOrderEmail = async (id: string,
+    productOrderEmailResendInput: ProductOrderEmailResendInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminProductOrder> => {
+
+  return customFetch<AdminProductOrder>(getResendProductOrderEmailUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(productOrderEmailResendInput)
+  }
+);}
+
+
+
+
+
+export const getResendProductOrderEmailMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendProductOrderEmail>>, TError,{id: string;data: BodyType<ProductOrderEmailResendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendProductOrderEmail>>, TError,{id: string;data: BodyType<ProductOrderEmailResendInput>}, TContext> => {
+
+const mutationKey = ['resendProductOrderEmail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendProductOrderEmail>>, {id: string;data: BodyType<ProductOrderEmailResendInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resendProductOrderEmail(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendProductOrderEmailMutationResult = NonNullable<Awaited<ReturnType<typeof resendProductOrderEmail>>>
+    export type ResendProductOrderEmailMutationBody = BodyType<ProductOrderEmailResendInput>
+    export type ResendProductOrderEmailMutationError = ErrorType<void>
+
+    export const useResendProductOrderEmail = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendProductOrderEmail>>, TError,{id: string;data: BodyType<ProductOrderEmailResendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resendProductOrderEmail>>,
+        TError,
+        {id: string;data: BodyType<ProductOrderEmailResendInput>},
+        TContext
+      > => {
+      return useMutation(getResendProductOrderEmailMutationOptions(options));
     }
 
 export const getGetManagedBusinessAccessUrl = () => {

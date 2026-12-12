@@ -16,7 +16,6 @@
     "test": "pnpm --filter @workspace/scripts run ensure-api-test-schema && pnpm --filter @workspace/scripts run ensure-platform-business-schema && pnpm --filter @workspace/scripts run ensure-product-offer-settings-schema && tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
-    "@workspace/product-catalog": "workspace:*",
     "@clerk/express": "^2.1.49",
     "@clerk/shared": "^4.25.10",
     "@google-cloud/storage": "^7.21.0",
@@ -24,6 +23,7 @@
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/integrations-openrouter-ai": "workspace:*",
+    "@workspace/product-catalog": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "drizzle-orm": "catalog:",
@@ -34,6 +34,7 @@
     "pino": "^9.14.0",
     "pino-http": "^10.5.0",
     "qrcode": "^1.5.4",
+    "standardwebhooks": "1.0.0",
     "ua-parser-js": "^2.0.10"
   },
   "devDependencies": {

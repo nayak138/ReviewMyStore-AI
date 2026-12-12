@@ -9,6 +9,7 @@ import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
 import { razorpayWebhook } from "./routes/razorpayWebhook";
+import { resendEmailWebhook } from "./routes/resendEmailWebhook";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -168,6 +169,8 @@ app.use(
 );
 app.post("/api/v1/product-orders/razorpay/webhook",
   express.raw({ type: "application/json", limit: "64kb" }), razorpayWebhook);
+app.post("/api/v1/product-orders/email/webhook",
+  express.raw({ type: "application/json", limit: "64kb" }), resendEmailWebhook);
 app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: false, limit: "64kb" }));
 

@@ -15,6 +15,7 @@ export const AdminProductOrderEmailStatus = {
   WAITING_FOR_SETUP: 'WAITING_FOR_SETUP',
   SENDING: 'SENDING',
   SENT: 'SENT',
+  BOUNCED: 'BOUNCED',
   FAILED: 'FAILED',
   MISSING_EMAIL: 'MISSING_EMAIL',
 } as const;
