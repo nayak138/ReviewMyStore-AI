@@ -100,6 +100,12 @@ describe("product offer checkout steps", () => {
       "Fill Up your Delivery Address on the Next Razorpay Page",
     );
     expect(screen.getByTestId("checkbox-accept-terms")).toBeInTheDocument();
+    expect(screen.getByTestId("checkbox-accept-terms").parentElement).toHaveTextContent(
+      "if my personalized QR has not yet been printed on the standee, I am entitled to a refund",
+    );
+    expect(screen.getByTestId("checkbox-accept-terms").parentElement).toHaveTextContent(
+      "No refund is available after printing",
+    );
     expect(screen.getByTestId("button-pay")).toHaveTextContent("Pay Now");
     expect(screen.getByTestId("button-pay")).toHaveTextContent("1,499");
   });
@@ -113,6 +119,9 @@ describe("product offer checkout steps", () => {
     await waitFor(() => expect(screen.getByTestId("step-buyer")).toBeInTheDocument());
 
     expect(screen.queryByTestId("text-delivery-address-note")).not.toBeInTheDocument();
+    expect(screen.getByTestId("checkbox-accept-terms").parentElement).toHaveTextContent(
+      "the digital QR PDF is not refundable after delivery",
+    );
   });
 
   it("shows the discounted amount on a vibrant Pay Now button with an eligibility disclosure", async () => {

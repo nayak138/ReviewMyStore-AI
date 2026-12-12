@@ -141,16 +141,20 @@ const sections = [
           Standee delivery is available in India only, with an estimate of 7–10 days.
         </p>
         <p>
-          Orders are confirmed only after Razorpay confirms captured payment. Confirmed orders
-          for these one-time QR products cannot be refunded, exchanged, or converted to cash,
-          except where applicable law requires otherwise. If an NFC Standee is received
-          defective on delivery, we will verify the issue, pick up the defective standee, and
-          send a brand-new standee personalized for the same business. This is a replacement
+          Orders are confirmed only after Razorpay confirms captured payment. For an NFC
+          Standee, if the personalized QR has not yet been printed on the standee when you
+          request cancellation, you are entitled to a refund of the amount paid, less the
+          payment-gateway charges and any taxes applicable to those charges. Once the
+          personalized QR has been printed on the standee, the order is not refundable, except
+          where applicable law requires otherwise. A standalone digital QR PDF is not refundable
+          after delivery, except where applicable law requires otherwise. If an NFC Standee is
+          received defective on delivery, we will verify the issue, pick up the defective standee,
+          and send a brand-new standee personalized for the same business. This is a replacement
           for a delivery defect, not a warranty; no warranty period is offered. Digital QR PDFs
           are not eligible for physical replacement. Contact us with your order reference and
           evidence of the defect so we can review the request. Nothing in this policy limits
-          consumer rights or remedies that cannot be excluded by law. Both
-          products include the same automatically generated, standard-layout QR PDF
+          consumer rights or remedies that cannot be excluded by law. Both products include the
+          same automatically generated, standard-layout QR PDF
           personalized with the buyer's business name and review link. The ₹999 product is a
           digital PDF for the buyer to print. The ₹1,999 product includes the NFC Standee and
           the same PDF. The PDF and review-page link are emailed after setup; the NFC Standee
@@ -365,7 +369,7 @@ export default function Terms() {
       badge="Legal"
       title="Terms of Service"
       intro="The rules for using 5-STAR.AI — plainly stated."
-      lastUpdated="November 22, 2026"
+      lastUpdated="December 12, 2026"
       sections={sections}
       showLegalDisclaimer
       metaTitle={TERMS_META.title}

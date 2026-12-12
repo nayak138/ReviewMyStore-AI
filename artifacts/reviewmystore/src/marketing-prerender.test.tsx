@@ -85,12 +85,15 @@ describe("marketing prerender contract", () => {
     expect(text).toContain("first 50 annual business customers");
     expect(text).toContain("All displayed prices include applicable taxes");
     expect(text).toContain("Refunds");
+    expect(text).toContain("if the personalized QR has not yet been printed on the standee");
+    expect(text).toContain("payment-gateway charges and any taxes applicable to those charges");
+    expect(text).toContain("Once the personalized QR has been printed on the standee, the order is not refundable");
     expect(text).toContain("16–30 days");
     expect(text).toContain("process an approved refund");
     expect(text).toContain("Force majeure");
     expect(text).toContain("laws of India");
     expect(text).toContain("Bhubaneswar, Odisha");
-    expect(text).toContain("October 3, 2026");
+    expect(text).toContain("December 12, 2026");
     expect(text).toContain("does not constitute legal advice");
   });
 

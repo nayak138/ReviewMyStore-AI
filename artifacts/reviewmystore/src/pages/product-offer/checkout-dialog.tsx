@@ -354,7 +354,10 @@ export function CheckoutDialog({
                 <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
                   <Checkbox checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" aria-invalid={!!errors.acceptedTerms} data-testid="checkbox-accept-terms" />
                   <span>
-                    I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">Terms of Service</a> and understand confirmed orders are non-refundable, subject to applicable law.
+                    I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">Terms of Service</a>
+                    {product.id === "NFC_STANDEE"
+                      ? " and understand that if my personalized QR has not yet been printed on the standee, I am entitled to a refund of the amount paid less payment-gateway charges and applicable taxes on those charges. No refund is available after printing, except where applicable law requires otherwise."
+                      : " and understand the digital QR PDF is not refundable after delivery, except where applicable law requires otherwise."}
                   </span>
                 </label>
                 {errors.acceptedTerms && <p className="mt-1 text-xs font-medium text-destructive" data-testid="error-acceptedTerms">{errors.acceptedTerms}</p>}
