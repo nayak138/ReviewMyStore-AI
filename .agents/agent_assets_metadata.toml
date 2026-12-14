@@ -266,3 +266,59 @@ mtime_ms = 1797265976575
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/13e771f2-e61e-4dd2-a961-35cb6499e4f0/1d5adfe3-eda4-43d6-aec1-0af220024236"
 storage_version_token = "1797266038923621"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "iBN3ZGSwFwIbJJWcv3SG1"
+uri = "file://generated-artifacts/menu-import-screens/1-upload-desktop.png"
+type = "image"
+title = "Import with AI — Step 1: Upload (Desktop)"
+description = "Upload step with file picker, text-only disclosure, and daily/page/retention limits."
+logical_id = "74964ed3-de16-4529-84a9-cd8257c07de9"
+content_hash = "sha256:e1dc75fced6d6fec9ac67b57a55645fffaa13ac2c10b42ab6a5f33c7958598f3"
+size = 121929
+mtime_ms = 1797274577779
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/74964ed3-de16-4529-84a9-cd8257c07de9/53cd2e7a-6c01-4c61-aabb-ca26e88d6eae"
+storage_version_token = "1797275950910880"
+content_type = "image/png"
+
+[[outputs]]
+id = "GS-Rcjfzp6TsFEW9NA8WA"
+uri = "file://generated-artifacts/menu-import-screens/2b-extract-needs-attention-mobile.png"
+type = "image"
+title = "Import with AI — Step 2: Extract Needs Attention (Mobile)"
+description = "Mobile extraction progress showing failed pages, 7-day expiry notice, retry, and continue options."
+logical_id = "7511927b-40c4-4d24-b51d-1bbb312e5c55"
+content_hash = "sha256:6a211006a7d11dabf09a60d8ab586479317d602e0b058128b0d719edf9ab1b4b"
+size = 53767
+mtime_ms = 1797274604947
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/7511927b-40c4-4d24-b51d-1bbb312e5c55/ed01dc4b-ba47-4453-8962-fcd040023fea"
+storage_version_token = "1797275952265729"
+content_type = "image/png"
+
+[[outputs]]
+id = "DOi41Lf1j7xacCTu053k3"
+uri = "file://generated-artifacts/menu-import-screens/3-review-mobile.png"
+type = "image"
+title = "Import with AI — Step 3: Review (Mobile)"
+description = "Mobile review step showing blocking price flags, duplicate match controls, and bulk confirm."
+logical_id = "c42a223a-d979-4cdd-bc8f-df1f6f7bc524"
+content_hash = "sha256:3f559e8ece49c1219d57cffc46c051804dbfbf3131a7d387c9494288ba392835"
+size = 127300
+mtime_ms = 1797274608899
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/c42a223a-d979-4cdd-bc8f-df1f6f7bc524/a7ac1d35-515f-4149-a705-74c5bbeff7c1"
+storage_version_token = "1797275953661556"
+content_type = "image/png"
+
+[[outputs]]
+id = "kdsOBfs85ENGKQYhobvrJ"
+uri = "file://generated-artifacts/menu-import-screens/4-import-preview-desktop.png"
+type = "image"
+title = "Import with AI — Step 4: Import Preview (Desktop)"
+description = "Desktop import preview showing Merge/Selected-only/Replace modes and exact diff counts."
+logical_id = "c91ec799-c841-4f96-ab2c-39eadd51bedc"
+content_hash = "sha256:59f9036bfcf03c9a06a799512ff8dfb3c5b1f1a7fee0cb6e1997bb4076ea5c35"
+size = 144210
+mtime_ms = 1797274593215
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/c91ec799-c841-4f96-ab2c-39eadd51bedc/35782da7-8e3f-4ef1-bfd2-0b1306f4bf32"
+storage_version_token = "1797275954988205"
+content_type = "image/png"
