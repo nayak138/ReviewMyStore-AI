@@ -55,4 +55,5 @@
 - [Marketing shell SSR constraints](marketing-layout-ssr.md) — shared marketing layouts render without a React Query provider during prerender; avoid query hooks in the shell.
 - [Order recovery origin boundary](order-recovery-origin-boundary.md) — recovery spans tabs and domains only when they use the same server-side order database.
 - [Known pre-existing test failures](test-baseline-failures.md) — 11 API + 12 web failures predate Cafe/Restaurant; classify new failures against this list before calling them regressions.
+- [AI menu import constraints](menu-import-constraints.md) — text and facts only, never dish photos; autoscale stalls background work, so import jobs must be resumable from the database.
 - [Razorpay extra account offers](razorpay-extra-account-offers.md) — orders may carry dashboard offers we didn't request; validate our offers as a subset, keep amount checks strict.
