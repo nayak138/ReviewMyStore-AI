@@ -352,6 +352,40 @@ test("blocking warnings stop the import until fixed or excluded", async () => {
   assert.equal(fixed.blocked, false);
 });
 
+test("suspicious prices need a one-dish check and cannot be cleared in bulk", async () => {
+  await resetProfile();
+  const { jobId } = await newReviewableJob();
+  const review = await readJson(await request(importPath(`/jobs/${jobId}/review`), { user: managerClerkId }));
+  const items = review.categories.flatMap((category: Json) => category.items) as Json[];
+  const suspicious = items[0];
+  await pool.query(
+    `UPDATE cafe_restaurant_menu_import_items SET warnings = ARRAY['PRICE_REVIEW_REQUIRED']::text[] WHERE id = $1`,
+    [suspicious.id],
+  );
+
+  const bulk = await readJson(await post(importPath(`/jobs/${jobId}/items/bulk`), {
+    itemIds: items.map((item) => item.id), reviewStatus: "CONFIRMED",
+  }));
+  assert.equal(bulk.skipped, 1, "bulk confirm leaves the suspicious price untouched");
+  assert.equal(bulk.updated, items.length - 1);
+  const stillPending = await pool.query(
+    `SELECT review_status, warnings FROM cafe_restaurant_menu_import_items WHERE id = $1`,
+    [suspicious.id],
+  );
+  assert.equal(stillPending.rows[0].review_status, "PENDING");
+  assert.deepEqual(stillPending.rows[0].warnings, ["PRICE_REVIEW_REQUIRED"]);
+
+  const individuallyChecked = await request(
+    importPath(`/jobs/${jobId}/items/${suspicious.id}`),
+    { user: managerClerkId, method: "PATCH", body: { reviewStatus: "CONFIRMED" } },
+  );
+  assert.equal(individuallyChecked.status, 200);
+  const checked = await readJson(individuallyChecked);
+  assert.equal(checked.reviewStatus, "CONFIRMED");
+  assert.equal(checked.blocked, false);
+  assert.ok(checked.warnings.some((warning: Json) => warning.code === "PRICE_REVIEWED"));
+});
+
 test("unreliable-page warnings survive staging and block the import until prices are checked", async () => {
   await resetProfile();
   aiBehavior = (r) => {

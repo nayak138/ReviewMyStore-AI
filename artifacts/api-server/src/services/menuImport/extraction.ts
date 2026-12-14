@@ -6,6 +6,7 @@ import {
   normalizeName,
   resolveVariants,
 } from "./itemRules";
+import { extractPriceCandidates, normalizeDecimalDigits, parseInrPrice } from "./priceParser";
 
 export class ExtractionValidationError extends Error {
   constructor(
@@ -155,6 +156,61 @@ function priceTokenInText(priceText: string | null, tokens: Set<string>): boolea
   return found.some((t) => tokens.has(t));
 }
 
+function removeFirstIgnoreCase(source: string, target: string): string {
+  if (!target.trim()) return source;
+  const haystack = source.normalize("NFKC").toLocaleLowerCase();
+  const needle = target.normalize("NFKC").toLocaleLowerCase();
+  const at = haystack.indexOf(needle);
+  return at < 0 ? source : `${source.slice(0, at)} ${source.slice(at + target.length)}`;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function labeledSourcePrice(source: string, label: string): number | null {
+  const amount = "([\\p{Nd}][\\p{Nd},]*(?:\\.[\\p{Nd}]+)?(?:\\s*-\\s*[\\p{Nd}]{2})?)";
+  const escaped = escapeRegExp(label.trim());
+  const pattern = new RegExp(
+    `(?:${escaped})[^\\p{Nd}]{0,24}${amount}|${amount}[^\\p{Nd}]{0,24}(?:${escaped})`,
+    "iu",
+  );
+  const match = normalizeDecimalDigits(source).match(pattern);
+  if (!match) return null;
+  const parsed = parseInrPrice(match[1] ?? match[2]);
+  return parsed.ok ? parsed.pricePaise : null;
+}
+
+/**
+ * A price string must agree with the source line that names the dish. For
+ * variants, the source must also tie each label to its own amount; matching
+ * only the unordered set would miss a Half/Full swap.
+ */
+function priceNeedsHumanReview(item: RawItem, evidenceText: string | null): boolean {
+  const variants = item.variants;
+  if (variants.length === 0) return true;
+  const expected = variants.map((v) => parseInrPrice(v.priceText));
+  if (expected.some((p) => !p.ok)) return false; // its normal blocking price warning is clearer
+  if (!evidenceText?.trim()) return true;
+
+  let residual = removeFirstIgnoreCase(evidenceText, item.name);
+  if (variants.length > 1) {
+    const labeled = variants.map((variant) => labeledSourcePrice(residual, variant.label));
+    if (labeled.every((value) => value !== null)) {
+      return labeled.some((value, index) =>
+        value !== (expected[index] as { ok: true; pricePaise: number }).pricePaise,
+      );
+    }
+    // Without source labels the amount order alone cannot prove which variant
+    // received which price.
+    return true;
+  }
+
+  const values = extractPriceCandidates(residual);
+  return values.length !== 1 ||
+    values[0] !== (expected[0] as { ok: true; pricePaise: number }).pricePaise;
+}
+
 function findEvidence(
   item: RawItem,
   lines: TextLine[],
@@ -226,6 +282,9 @@ export function normalizePage(
       } else if (raw.sourceText) {
         evidence = { text: raw.sourceText.slice(0, 500), box: null };
       }
+      if (priceNeedsHumanReview(raw, raw.sourceText || evidence?.text || null)) {
+        warnings.push("PRICE_REVIEW_REQUIRED");
+      }
       const diet = raw.diet && (DIETS as readonly string[]).includes(raw.diet) ? raw.diet : null;
       drafts.push({
         categoryName,
@@ -256,6 +315,30 @@ export function normalizePage(
     if (missing > 0 && priced >= 2) {
       for (const d of drafts) {
         if (!d.warnings.includes("PRICE_ROWS_MISALIGNED")) d.warnings.push("PRICE_ROWS_MISALIGNED");
+      }
+    }
+  }
+  // A single extreme price among a section's otherwise similar dishes is a
+  // likely decimal/magnitude or row-association error. Never rewrite it;
+  // require a person to inspect that dish's own source line.
+  const byCategory = new Map<string, StagedItemDraft[]>();
+  for (const draft of drafts) {
+    byCategory.set(draft.categoryName, [...(byCategory.get(draft.categoryName) ?? []), draft]);
+  }
+  for (const categoryDrafts of byCategory.values()) {
+    const prices = categoryDrafts.flatMap((draft) =>
+      draft.variants.map((variant) => variant.pricePaise).filter((value): value is number => value !== null),
+    );
+    if (prices.length < 3) continue;
+    const ordered = [...prices].sort((a, b) => a - b);
+    const middle = Math.floor(ordered.length / 2);
+    const median = ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
+    for (const draft of categoryDrafts) {
+      if (draft.variants.some((variant) =>
+        variant.pricePaise !== null &&
+        (variant.pricePaise > median * 20 || variant.pricePaise * 20 < median),
+      )) {
+        if (!draft.warnings.includes("PRICE_REVIEW_REQUIRED")) draft.warnings.push("PRICE_REVIEW_REQUIRED");
       }
     }
   }

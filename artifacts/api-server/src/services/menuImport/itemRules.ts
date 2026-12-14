@@ -24,6 +24,7 @@ export const BLOCKING_WARNINGS = new Set([
   "PRICE_AMBIGUOUS",
   "PRICE_UNSUPPORTED_CURRENCY",
   "PRICE_NOT_IN_SOURCE",
+  "PRICE_REVIEW_REQUIRED",
   "VARIANT_LABEL_MISSING",
   "VARIANT_LABEL_DUPLICATE",
   "TOO_MANY_VARIANTS",
@@ -31,6 +32,8 @@ export const BLOCKING_WARNINGS = new Set([
   "FIELD_TOO_LONG",
   "PAGE_LOW_QUALITY",
   "PRICE_ROWS_MISALIGNED",
+  "PRICE_REVIEW_REQUIRED",
+  "PRICE_REVIEWED",
 ]);
 
 /** Page-level warnings that survive staging and every later recomputation of an item's warnings. */
@@ -169,6 +172,8 @@ export const WARNING_LABELS: Record<string, string> = {
   PRICE_AMBIGUOUS: "Price ambiguous",
   PRICE_UNSUPPORTED_CURRENCY: "Price not in rupees",
   PRICE_NOT_IN_SOURCE: "Price not found on the page",
+  PRICE_REVIEW_REQUIRED: "Check this price and its source line",
+  PRICE_REVIEWED: "Price checked by manager",
   VARIANT_LABEL_MISSING: "Price option needs a label",
   VARIANT_LABEL_DUPLICATE: "Duplicate price option",
   TOO_MANY_VARIANTS: "Too many price options",

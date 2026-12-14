@@ -248,10 +248,23 @@ export async function updateStagedItem(
   }
 
   const candidates = (current.candidates as unknown[]) ?? [];
-  const keptExtras = (current.warnings as string[]).filter((w) =>
+  const currentWarnings = (current.warnings as string[]) ?? [];
+  const hadPriceReview = currentWarnings.includes("PRICE_REVIEW_REQUIRED");
+  const keptExtras = currentWarnings.filter((w) =>
     (PRESERVED_PAGE_WARNINGS as readonly string[]).includes(w) &&
-    !(variantsEdited && (w === "PRICE_NOT_IN_SOURCE" || w === "PAGE_LOW_QUALITY" || w === "PRICE_ROWS_MISALIGNED")),
+    !(variantsEdited && (
+      w === "PRICE_NOT_IN_SOURCE" || w === "PAGE_LOW_QUALITY" ||
+      w === "PRICE_ROWS_MISALIGNED" || w === "PRICE_REVIEW_REQUIRED" || w === "PRICE_REVIEWED"
+    )),
   );
+  if (variantsEdited && hadPriceReview) keptExtras.push("PRICE_REVIEWED");
+  else if (
+    patch.reviewStatus === "CONFIRMED" &&
+    hadPriceReview &&
+    !variantsEdited
+  ) {
+    keptExtras.splice(keptExtras.indexOf("PRICE_REVIEW_REQUIRED"), 1, "PRICE_REVIEWED");
+  }
   const warnings = computeItemWarnings(
     { name, description, diet, allergens, servingSize, variants },
     { unresolvedCandidates: candidates.length > 0 && matchDecision === null, extra: keptExtras },

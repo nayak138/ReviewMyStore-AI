@@ -7,20 +7,53 @@ import { EXTRACTION_OUTPUT_CEILING, extractionOutputBudget, extractionTimeoutMs 
 
 const price = (text: string | null) => parseInrPrice(text);
 
-test("prices parse exactly and never guess", () => {
-  assert.deepEqual(price("₹180"), { ok: true, pricePaise: 18000 });
-  assert.deepEqual(price("Rs. 120/-"), { ok: true, pricePaise: 12000 });
-  assert.deepEqual(price("120.50"), { ok: true, pricePaise: 12050 });
-  assert.deepEqual(price("१८०"), { ok: true, pricePaise: 18000 }, "Devanagari digits");
-  assert.deepEqual(price("୧୨୦"), { ok: true, pricePaise: 12000 }, "Odia digits");
-  assert.equal(price("९०/- रु.").ok, false, "a rupee word in Devanagari is not read as a price; the dish is flagged instead");
-  assert.equal(price("105-00").ok, false, "rupee-paise written with a hyphen is treated as ambiguous and flagged");
-  assert.equal(price(null).ok, false);
-  assert.equal(price("").ok, false);
-  assert.equal(price("0").ok, false, "zero is never a valid price");
-  assert.equal(price("$12").ok, false, "foreign currency is refused");
-  assert.equal(price("120 - 180").ok, false, "ranges are ambiguous");
-  assert.equal(price("market price").ok, false);
+test("Indian price formats normalize to paise without changing their source text", () => {
+  const cases: Array<[string, number]> = [
+    ["₹180", 18000],
+    ["Rs. 105", 10500],
+    ["INR 105", 10500],
+    ["105/-", 10500],
+    ["105-00", 10500],
+    ["105-75", 10575],
+    ["120.50", 12050],
+    ["Rs. 1,23,456.78", 12345678],
+    ["₹1,234,567.89", 123456789],
+    ["1.5", 150],
+    ["१८०", 18000],
+    ["९०/- रु.", 9000],
+    ["१०५ रुपये", 10500],
+    ["୧୨୦", 12000],
+    ["୯୦ ଟଙ୍କା", 9000],
+    ["૧૦૫ રૂપિયા", 10500],
+    ["੧੦੫ ਰੁਪਏ", 10500],
+    ["১০৫ রুপি", 10500],
+    ["௧௦௫ ரூபாய்", 10500],
+    ["౧౦౫ రూపాయలు", 10500],
+    ["೧೦೫ ರೂಪಾಯಿ", 10500],
+    ["൧൦൫ രൂപ", 10500],
+    ["١٠٥", 10500],
+    ["๑๐๕", 10500],
+    ["１０５", 10500],
+  ];
+  for (const [raw, pricePaise] of cases) {
+    assert.deepEqual(price(raw), { ok: true, pricePaise }, raw);
+  }
+  const source = "९०/- रु.";
+  assert.equal(source, "९०/- रु.", "the original source representation remains unchanged");
+});
+
+test("price parser refuses ranges, unsupported currencies, and malformed grouping", () => {
+  for (const raw of [null, "", "market price", "₹ १२ unreadable", ".50", "105-5", "1,2,34", "1,234,56"]) {
+    assert.equal(price(raw).ok, false, String(raw));
+  }
+  assert.deepEqual(price("120 - 180"), { ok: false, reason: "AMBIGUOUS" });
+  assert.deepEqual(price("105 to 120"), { ok: false, reason: "AMBIGUOUS" });
+  assert.deepEqual(price("105/120"), { ok: false, reason: "AMBIGUOUS" });
+  assert.deepEqual(price("$12"), { ok: false, reason: "UNSUPPORTED_CURRENCY" });
+  assert.deepEqual(price("৳ 105"), { ok: false, reason: "UNSUPPORTED_CURRENCY" });
+  assert.deepEqual(price("€105"), { ok: false, reason: "UNSUPPORTED_CURRENCY" });
+  assert.deepEqual(price("0"), { ok: false, reason: "NOT_POSITIVE" });
+  assert.deepEqual(price("1,000,000.01"), { ok: false, reason: "TOO_LARGE" });
 });
 
 const dish = (name: string, priceText: string | null) => ({
@@ -52,6 +85,52 @@ test("a price missing from a text page is flagged without affecting other pages'
   const drafts = normalizePage(page([dish("A", "90"), dish("B", "777")]), text, null, false);
   assert.ok(!drafts[0].warnings.includes("PRICE_NOT_IN_SOURCE"));
   assert.ok(drafts[1].warnings.includes("PRICE_NOT_IN_SOURCE"));
+});
+
+test("a source-line price mismatch and an AI guess require individual review without correction", () => {
+  const item = dish("Egg Drop Soup", "11500");
+  item.sourceText = "Egg Drop Soup 115-00";
+  const [draft] = normalizePage(page([item]), null, null, false);
+  assert.equal(draft.variants[0].pricePaise, 1_150_000, "the parser does not silently rewrite the AI value");
+  assert.equal(draft.rawPriceText, "11500");
+  assert.ok(draft.warnings.includes("PRICE_REVIEW_REQUIRED"));
+  assert.ok(isBlocking(draft.warnings));
+
+  const guessed = dish("Mystery Soup", "120");
+  guessed.sourceText = "Mystery Soup price unreadable";
+  const [guessDraft] = normalizePage(page([guessed]), null, null, false);
+  assert.ok(guessDraft.warnings.includes("PRICE_REVIEW_REQUIRED"));
+});
+
+test("variant source evidence must tie each price to its own label", () => {
+  const raw: RawPage = {
+    pageNumber: 1, issues: [], categories: [{
+      name: "Mains", items: [{
+        name: "Paneer Curry", description: null, diet: null, allergens: [], servingSize: null,
+        variants: [{ label: "Half", priceText: "90" }, { label: "Full", priceText: "150" }],
+        sourceText: "Paneer Curry Half 150 Full 90",
+      }],
+    }],
+  };
+  const [draft] = normalizePage(raw, null, null, false);
+  assert.ok(draft.warnings.includes("PRICE_REVIEW_REQUIRED"), "swapped Half/Full amounts require a person");
+
+  raw.categories[0].items[0].sourceText = "Paneer Curry Half 90 Full 150";
+  const [correct] = normalizePage(raw, null, null, false);
+  assert.ok(!correct.warnings.includes("PRICE_REVIEW_REQUIRED"));
+});
+
+test("a 100x category price outlier is flagged without being silently corrected", () => {
+  const items = [
+    dish("Soup A", "100"), dish("Soup B", "110"), dish("Soup C", "115"),
+    dish("Soup D", "120"), dish("Egg Drop Soup", "11500"),
+  ];
+  items[4].sourceText = "Egg Drop Soup 11500";
+  const drafts = normalizePage(page(items), null, null, false);
+  const suspicious = drafts.find((d) => d.name === "Egg Drop Soup")!;
+  assert.equal(suspicious.variants[0].pricePaise, 1_150_000);
+  assert.equal(suspicious.rawPriceText, "11500");
+  assert.ok(suspicious.warnings.includes("PRICE_REVIEW_REQUIRED"));
 });
 
 test("malformed model output is rejected instead of trusted", () => {

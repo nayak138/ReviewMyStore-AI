@@ -24,6 +24,9 @@ function ItemRow({ profileId, jobId, item, categoryExcluded, categories, pages, 
   const excluded = item.reviewStatus === "EXCLUDED";
   const confirmed = item.reviewStatus === "CONFIRMED";
   const warnings = item.warnings ?? [];
+  const priceNeedsIndividualCheck = warnings.some((w) => w.code === "PRICE_REVIEW_REQUIRED");
+  const onlyPriceReviewBlocks = priceNeedsIndividualCheck &&
+    warnings.every((w) => !w.blocking || w.code === "PRICE_REVIEW_REQUIRED");
   const candidates = item.candidates ?? [];
   const act = async (data: CafeMenuImportItemEdit) => { setError(""); try { await save(item.id, data); } catch (e) { setError(message(e, "Could not save.")); } };
   const existing = candidates.find((c) => c.kind === "EXISTING");
@@ -57,7 +60,7 @@ function ItemRow({ profileId, jobId, item, categoryExcluded, categories, pages, 
         </div>
       </div>}
       <div className="mt-2 flex flex-wrap gap-2">
-        {!excluded && <button type="button" className={`${secondary} ${confirmed ? "!bg-[#e4efe6]" : ""}`} disabled={item.blocked && !confirmed} title={item.blocked && !confirmed ? "Fix the flagged problem first" : undefined} onClick={() => act({ reviewStatus: confirmed ? "PENDING" : "CONFIRMED" })} aria-pressed={confirmed} data-testid={`button-confirm-item-${item.id}`}><Check className="h-4 w-4" />{confirmed ? "Confirmed" : "Confirm"}</button>}
+        {!excluded && <button type="button" className={`${secondary} ${confirmed ? "!bg-[#e4efe6]" : ""}`} disabled={item.blocked && !confirmed && !onlyPriceReviewBlocks} title={item.blocked && !confirmed && !onlyPriceReviewBlocks ? "Fix the flagged problem first" : undefined} onClick={() => act({ reviewStatus: confirmed ? "PENDING" : "CONFIRMED" })} aria-pressed={confirmed} data-testid={`button-confirm-item-${item.id}`}><Check className="h-4 w-4" />{confirmed ? "Confirmed" : onlyPriceReviewBlocks ? "Check price & confirm" : "Confirm"}</button>}
         <button type="button" className={secondary} onClick={() => act({ reviewStatus: excluded ? "PENDING" : "EXCLUDED" })} data-testid={`button-exclude-item-${item.id}`}>{excluded ? <RotateCcw className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}{excluded ? "Include" : "Exclude"}</button>
         <button type="button" className={secondary} onClick={onToggleOpen} data-testid={`button-edit-item-${item.id}`}><Pencil className="h-4 w-4" />{open ? "Close" : "Edit and check source"}</button>
       </div>
