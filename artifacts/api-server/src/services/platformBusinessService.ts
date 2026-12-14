@@ -8,6 +8,7 @@ import {
 import type {
   ManagedBusinessCreateInput, ManagedBusinessSaveInput,
 } from "@workspace/api-zod";
+import { businessNeedsKeywords } from "@workspace/product-catalog";
 import { normalizeBusinessUrls } from "./businessUrlValidation";
 import { withDerivedBusinessSubscriptionStatus } from "./businessService";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
@@ -59,6 +60,7 @@ async function detail(reader: Reader, id: string) {
     business: withDerivedBusinessSubscriptionStatus(business),
     campaign,
     keywords,
+    needsKeywords: businessNeedsKeywords(business.businessCategory, keywords),
     reviewPath: `/review/${business.slug}/${campaign.slug}`,
   };
 }

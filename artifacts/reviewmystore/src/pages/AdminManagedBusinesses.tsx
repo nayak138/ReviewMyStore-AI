@@ -117,6 +117,11 @@ function SavedBanner({ detail, onEdit, onDismiss }: { detail: ManagedBusinessDet
           <p className="text-sm text-muted-foreground">
             {detail.business.category} · {detail.campaign.name} · {detail.keywords.length} keyword{detail.keywords.length === 1 ? "" : "s"}
           </p>
+          {detail.needsKeywords && (
+            <p className="mt-2 text-sm font-medium text-warning-foreground" data-testid="saved-needs-keywords">
+              Needs keywords. Edit this business to add both product/service and experience topics.
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={onEdit} data-testid="button-edit-saved"><Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit</Button>
@@ -221,6 +226,11 @@ function BusinessList({ enabled, onEdit, onCreate }: { enabled: boolean; onEdit:
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="truncate font-semibold text-foreground">{item.business.name}</p>
                   <Badge variant="outline" className={cn("text-[10px]", statusTone(item.campaign.status))}>{item.campaign.status}</Badge>
+                  {item.needsKeywords && (
+                    <Badge variant="outline" className="border-warning/60 text-warning-foreground" data-testid={`badge-needs-keywords-${item.business.id}`}>
+                      Needs keywords
+                    </Badge>
+                  )}
                 </div>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {item.business.category}

@@ -18,6 +18,10 @@ export interface Business {
   name: string;
   category: string;
   /** @nullable */
+  businessCategory: string | null;
+  /** @nullable */
+  businessSubcategory: string | null;
+  /** @nullable */
   googlePlaceId: string | null;
   slug: string;
   /** @nullable */

@@ -10,7 +10,7 @@ import {
   db, pool, productOrdersTable, productOrderEmailEventsTable, productEntitlementsTable, productPaymentEventsTable,
   productOrderRecoveryChallengesTable, productOrderRecoveryGrantsTable,
   productPaymentValidationAlertsTable,
-  businessesTable, campaignsTable, organizationsTable, usersTable,
+  businessesTable, campaignsTable, keywordsTable, organizationsTable, usersTable,
   platformBusinessWorkspaceTable, platformBusinessAuditTable, platformBusinessStaffTable,
   businessUsagePeriodsTable, reviewGenerationReservationsTable,
 } from "@workspace/db";
@@ -94,7 +94,10 @@ function input(productId: "QR_PDF" | "NFC_STANDEE" = "QR_PDF", track = true): Pr
     requestId: randomUUID(), accessToken: randomBytes(32).toString("hex"),
     productId, buyerEmail: `buyer-${run}@example.com`, buyerPhone: "+91911112222", acceptedTerms: true,
     business: { name: `Checkout fixture ${randomUUID()}`, category: "Cafe", phone: "+919876543210",
-      googlePlaceId: `fixture-${randomUUID()}`, website: "https://example.com" },
+      googlePlaceId: `fixture-${randomUUID()}`, address: "Client address must be ignored",
+      businessCategory: "Food and Beverage", businessSubcategory: "Cafe",
+      productKeywords: ["Espresso"], experienceKeywords: ["Drink taste"],
+      website: "https://example.com" },
   };
   if (track) inputs.push(value);
   return value;
@@ -153,6 +156,15 @@ before(async () => {
   }) as CreateEmail;
   globalThis.fetch = async (url, init) => {
     const parsed = new URL(String(url));
+    if (parsed.hostname === "places.googleapis.com") {
+      const placeId = decodeURIComponent(parsed.pathname.split("/").at(-1) ?? "");
+      return Response.json({
+        id: placeId,
+        displayName: { text: "Checkout fixture" },
+        primaryTypeDisplayName: { text: "Cafe" },
+        formattedAddress: "Google Test Address",
+      });
+    }
     if (parsed.hostname !== "api.razorpay.com") throw new Error("Unexpected external network request in test");
     if (providerUnavailable) throw new Error("fixture network failure");
     const path = parsed.pathname.replace("/v1/", "");
@@ -306,6 +318,18 @@ test("buyer contact, consent, and business details are server enforced; business
     { business: { ...valid.business, name: "" } }]) {
     const r = await req("/product-orders", { ...valid, ...patch }); assert.equal(r.status, 400);
   }
+  const missingProfile = input();
+  delete missingProfile.business.businessCategory;
+  const mismatchedProfile = input();
+  mismatchedProfile.business.businessSubcategory = "Gym";
+  const OtherWithPreset = input();
+  OtherWithPreset.business.businessCategory = "Other";
+  OtherWithPreset.business.businessSubcategory = "Cafe";
+  OtherWithPreset.business.productKeywords = [];
+  OtherWithPreset.business.experienceKeywords = [];
+  assert.equal((await req("/product-orders", missingProfile)).status, 400);
+  assert.equal((await req("/product-orders", mismatchedProfile)).status, 400);
+  assert.equal((await req("/product-orders", OtherWithPreset)).status, 400);
   assert.equal((await req("/product-orders", { ...valid, buyerEmail: undefined })).status, 400);
   assert.equal((await req("/product-orders", { ...valid, buyerPhone: undefined })).status, 400);
   assert.equal((await req("/product-orders", { ...valid, buyerEmail: "void@razorpay.com" })).status, 400);
@@ -320,6 +344,15 @@ test("buyer contact, consent, and business details are server enforced; business
   assert.equal((await db.select().from(businessesTable).where(eq(businessesTable.id, pdf.order.id))).length, 0);
   assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, pdf.order.id))).length, 0);
   assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].buyerEmail, data.buyerEmail);
+  const savedBusiness = (await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].businessDetails as {
+    address: string; businessCategory: string; businessSubcategory: string;
+    productKeywords: string[]; experienceKeywords: string[];
+  };
+  assert.equal(savedBusiness.address, "Google Test Address", "submitted address must not override Google Places");
+  assert.equal(savedBusiness.businessCategory, "Food and Beverage");
+  assert.equal(savedBusiness.businessSubcategory, "Cafe");
+  assert.deepEqual(savedBusiness.productKeywords, ["Espresso"]);
+  assert.deepEqual(savedBusiness.experienceKeywords, ["Drink taste"]);
   const noBusinessPhone = input("QR_PDF", false);
   noBusinessPhone.business.phone = null;
   const noPhoneCheckout = await create(noBusinessPhone);
@@ -582,6 +615,16 @@ test("platform admins can resend to a confirmed alternate address and signed bou
   const verified = await verify(checkout, data.accessToken, payment);
   assert.equal(verified.status, 200);
   await provisionProductOrder(checkout.order.id);
+  const [campaign] = await db.select().from(campaignsTable).where(eq(campaignsTable.businessId, checkout.order.id));
+  assert.ok(campaign);
+  const savedKeywords = await db.select().from(keywordsTable).where(eq(keywordsTable.campaignId, campaign.id));
+  assert.deepEqual(savedKeywords.map(({ label, category }) => ({ label, category })), [
+    { label: "Espresso", category: "PRODUCT_SERVICE" },
+    { label: "Drink taste", category: "EXPERIENCE" },
+  ]);
+  await provisionProductOrder(checkout.order.id);
+  const retriedKeywords = await db.select().from(keywordsTable).where(eq(keywordsTable.campaignId, campaign.id));
+  assert.equal(retriedKeywords.length, savedKeywords.length, "provision retries must not duplicate approved keywords");
 
   const deliveries: Array<{ payload: ProductOrderEmailPayload; key: string }> = [];
   const sender = async (payload: ProductOrderEmailPayload, key: string) => {

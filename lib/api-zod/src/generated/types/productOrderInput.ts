@@ -5,7 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { ManagedBusinessFields } from './managedBusinessFields';
+import type { ProductOrderBusinessDetails } from './productOrderBusinessDetails';
 import type { ProductOrderInputProductId } from './productOrderInputProductId';
 import type { ProductShipping } from './productShipping';
 
@@ -26,7 +26,7 @@ export interface ProductOrderInput {
      * @pattern ^\+?[0-9 ().-]+$
      */
   buyerPhone?: string;
-  business: ManagedBusinessFields;
+  business: ProductOrderBusinessDetails;
   shipping?: ProductShipping;
   acceptedTerms: true;
 }

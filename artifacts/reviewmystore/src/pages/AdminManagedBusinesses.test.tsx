@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   createOpts: {} as { onSuccess?: (d: unknown) => void; onError?: (e: unknown) => void },
   list: { businesses: [] as unknown[], total: 0, pageSize: 20 },
   detail: null as unknown,
+  resolveNeedsKeywordsOnUpdate: false,
 }));
 
 vi.mock("@clerk/react", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true }) }));
@@ -39,7 +40,20 @@ vi.mock("@workspace/api-client-react", () => ({
   useUpdateManagedBusiness: (opts: { mutation: { onSuccess?: (d: unknown) => void } }) => ({
     mutate: (vars: unknown) => {
       m.updateMutate(vars);
-      opts.mutation.onSuccess?.(m.detail);
+      let response = m.detail;
+      if (m.resolveNeedsKeywordsOnUpdate && vars && typeof vars === "object" && "data" in vars) {
+        const data = (vars as { data?: { campaign?: { keywords?: { category: string }[] } } }).data;
+        const groups = new Set(data?.campaign?.keywords?.map((keyword) => keyword.category) ?? []);
+        if (groups.has("PRODUCT_SERVICE") && groups.has("EXPERIENCE")) {
+          response = {
+            ...(m.detail as object),
+            keywords: data?.campaign?.keywords ?? [],
+            needsKeywords: false,
+          };
+          m.detail = response;
+        }
+      }
+      opts.mutation.onSuccess?.(response);
     },
     isPending: false,
   }),
@@ -50,13 +64,15 @@ vi.mock("@workspace/api-client-react", () => ({
 
 const detail = {
   business: {
-    id: "b1", organizationId: "o", name: "Sharma Sweets", category: "Sweet shop", googlePlaceId: null, slug: "sharma-sweets",
+    id: "b1", organizationId: "o", name: "Sharma Sweets", category: "Sweet shop",
+    businessCategory: null, businessSubcategory: null, googlePlaceId: null, slug: "sharma-sweets",
     address: "Johari Bazaar", phone: "+911412367788", website: "https://sharmasweets.in", instagramUrl: null, facebookUrl: null,
     whatsappNumber: null, latitude: null, longitude: null, googleRating: 4.3, googleReviewCount: 1287, placeImageUrl: null,
     defaultLanguage: "en", status: "ACTIVE",
   },
   campaign: { id: "c1", businessId: "b1", name: "Google Reviews", slug: "google-reviews", description: null, type: "GOOGLE", status: "ACTIVE" },
   keywords: [],
+  needsKeywords: false,
   reviewPath: "/r/X6HKzATQBt",
 };
 
@@ -71,6 +87,7 @@ beforeEach(() => {
   m.updateMutate.mockReset();
   m.list = { businesses: [], total: 0, pageSize: 20 };
   m.detail = detail;
+  m.resolveNeedsKeywordsOnUpdate = false;
 });
 
 describe("AdminManagedBusinesses", () => {
@@ -140,5 +157,36 @@ describe("AdminManagedBusinesses", () => {
     await waitFor(() => expect(screen.getByTestId("panel-saved-business")).toBeInTheDocument());
     expect(screen.getByTestId("text-review-link-b1")).toHaveTextContent(/\/r\/X6HKzATQBt$/);
     expect(screen.getByTestId("link-open-review-b1").getAttribute("href")).toContain("/r/X6HKzATQBt");
+  });
+
+  it("shows Needs keywords and clears the flag after Admin saves both keyword groups", async () => {
+    const user = userEvent.setup();
+    const flagged = {
+      ...detail,
+      business: { ...detail.business, businessCategory: "Other" },
+      needsKeywords: true,
+    };
+    m.detail = flagged;
+    m.list = { businesses: [flagged], total: 1, pageSize: 20 };
+    m.resolveNeedsKeywordsOnUpdate = true;
+    renderPage();
+
+    expect(screen.getByTestId("badge-needs-keywords-b1")).toHaveTextContent("Needs keywords");
+    await user.click(screen.getByTestId("button-edit-business-b1"));
+    expect(screen.getByTestId("status-needs-keywords")).toBeInTheDocument();
+    await user.type(screen.getByTestId("input-new-keyword"), "Service clarity");
+    await user.click(screen.getByTestId("button-add-keyword"));
+    await user.click(screen.getByTestId("select-new-keyword-category"));
+    await user.click(await screen.findByRole("option", { name: "Experience" }));
+    await user.type(screen.getByTestId("input-new-keyword"), "Customer care");
+    await user.click(screen.getByTestId("button-add-keyword"));
+    await user.click(screen.getByTestId("button-save-business"));
+
+    const savedPayload = m.updateMutate.mock.calls[0][0].data;
+    expect(savedPayload.campaign.keywords).toEqual([
+      { label: "Service clarity", category: "PRODUCT_SERVICE" },
+      { label: "Customer care", category: "EXPERIENCE" },
+    ]);
+    await waitFor(() => expect(screen.queryByTestId("status-needs-keywords")).not.toBeInTheDocument());
   });
 });

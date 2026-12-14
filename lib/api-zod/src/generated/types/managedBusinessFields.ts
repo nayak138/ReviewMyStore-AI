@@ -19,6 +19,16 @@ export interface ManagedBusinessFields {
      */
   category: string;
   /**
+     * @maxLength 80
+     * @nullable
+     */
+  businessCategory?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  businessSubcategory?: string | null;
+  /**
      * @minLength 7
      * @maxLength 32
      * @nullable

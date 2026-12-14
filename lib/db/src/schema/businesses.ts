@@ -48,6 +48,8 @@ export const businessesTable = pgTable(
       .references(() => organizationsTable.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     category: text("category").notNull(),
+    businessCategory: text("business_category"),
+    businessSubcategory: text("business_subcategory"),
     googlePlaceId: text("google_place_id"),
     slug: text("slug").notNull().unique(),
     brandColor: text("brand_color"),

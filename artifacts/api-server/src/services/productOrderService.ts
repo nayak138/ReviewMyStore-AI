@@ -9,7 +9,9 @@ import { CreateProductOrderBody, type ProductCheckout, type ProductOrderInput, t
 import { normalizeBusinessUrls } from "./businessUrlValidation";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
+import { getPlaceDetails } from "./googleBusinessService";
 import { paymentMode, productOffer, requireCheckout } from "./productCatalog";
+import { validateReviewKeywordSelection } from "@workspace/product-catalog";
 import {
   SINGLE_AFFORDABILITY_TERMS_VERSION, getProductPrice, isLegacyCouponOrder, isMagicCheckoutOrder,
   originalOrderTotal, isAlreadyDiscountedAffordabilityOrder, MAGIC_CHECKOUT_TERMS_VERSION, TEST_AFFORDABILITY_TERMS_VERSION,
@@ -496,7 +498,7 @@ async function adminView(order: ProductOrder) {
 export async function createProductOrder(raw: ProductOrderInput) {
   const mode = requireCheckout();
   const input = CreateProductOrderBody.parse(raw);
-  const business = normalizeBusinessUrls({
+  let business = normalizeBusinessUrls({
     ...input.business, name: input.business.name.trim(), category: input.business.category.trim(),
     googlePlaceId: input.business.googlePlaceId?.trim() || null,
   });
@@ -513,10 +515,57 @@ export async function createProductOrder(raw: ProductOrderInput) {
   if (input.buyerPhone !== undefined && !buyerPhone) {
     throw new PlatformBusinessError(400, "INVALID_BUYER_PHONE", "Enter a valid buyer phone number with 7 to 15 digits.");
   }
-  const snapshot = { productId: input.productId, buyerEmail, business };
-  const inputHash = hash(JSON.stringify(snapshot));
-  const noEmailLegacyHash = hash(JSON.stringify({ productId: input.productId, business }));
   const [prior] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.requestId, input.requestId));
+  const requestBusiness = business;
+  let keywordSelection: ReturnType<typeof validateReviewKeywordSelection> = {
+    valid: false,
+    error: "CATEGORY_REQUIRED",
+  };
+  if (!prior) {
+    keywordSelection = validateReviewKeywordSelection({
+      category: input.business.businessCategory,
+      subcategory: input.business.businessSubcategory,
+      productKeywords: input.business.productKeywords,
+      experienceKeywords: input.business.experienceKeywords,
+    });
+    if (!keywordSelection.valid) {
+      throw new PlatformBusinessError(
+        400,
+        "INVALID_BUSINESS_PROFILE",
+        "Choose a valid business category and subcategory, then review the suggested keywords.",
+      );
+    }
+    if (!business.googlePlaceId) {
+      throw new PlatformBusinessError(400, "GOOGLE_PLACE_REQUIRED", "Select your business from Google Places.");
+    }
+    let selectedPlace;
+    try {
+      selectedPlace = await getPlaceDetails(business.googlePlaceId);
+    } catch {
+      throw new PlatformBusinessError(502, "GOOGLE_PLACE_UNAVAILABLE", "We couldn't verify that Google listing. Select it again and retry.");
+    }
+    const formattedAddress = selectedPlace.formattedAddress?.trim();
+    if (selectedPlace.placeId !== business.googlePlaceId || !formattedAddress) {
+      throw new PlatformBusinessError(
+        400,
+        "GOOGLE_ADDRESS_REQUIRED",
+        "This Google listing has no formatted address. Choose a different listing to continue.",
+      );
+    }
+    business = {
+      ...business,
+      category: selectedPlace.category?.trim() ||
+        keywordSelection.value.subcategory || keywordSelection.value.category,
+      address: formattedAddress,
+      businessCategory: keywordSelection.value.category,
+      businessSubcategory: keywordSelection.value.subcategory,
+      productKeywords: keywordSelection.value.productKeywords,
+      experienceKeywords: keywordSelection.value.experienceKeywords,
+    };
+  }
+  const snapshot = { productId: input.productId, buyerEmail, business: requestBusiness };
+  const inputHash = hash(JSON.stringify(snapshot));
+  const noEmailLegacyHash = hash(JSON.stringify({ productId: input.productId, business: requestBusiness }));
   let order: ProductOrder;
   if (prior) {
     order = await authorizeGuestOrder(prior.id, input.accessToken);
@@ -717,14 +766,27 @@ export async function provisionProductOrder(id: string, allowSeparateBusiness = 
       }
       await tx.execute(sql`SELECT pg_advisory_xact_lock(5301801)`);
       const details = CreateProductOrderBody.shape.business.parse(order.businessDetails);
+      const {
+        productKeywords = [],
+        experienceKeywords = [],
+        ...businessDetails
+      } = details;
       if (!allowSeparateBusiness && details.googlePlaceId) {
         const matches = await tx.select({ id: businessesTable.id }).from(businessesTable)
           .where(and(eq(businessesTable.googlePlaceId, details.googlePlaceId), isNull(businessesTable.deletedAt))).limit(1);
         if (matches.length) throw new PlatformBusinessError(409, "DUPLICATE_GOOGLE_PLACE", "A matching business needs team review.");
       }
       const result = await createPlatformBusinessInTransaction(tx, {
-        requestId: order.id, business: details,
-        campaign: { name: "Share your experience", status: "ACTIVE", description: null, keywords: [] },
+        requestId: order.id, business: businessDetails,
+        campaign: {
+          name: "Share your experience",
+          status: "ACTIVE",
+          description: null,
+          keywords: [
+            ...productKeywords.map((label) => ({ label, category: "PRODUCT_SERVICE" as const })),
+            ...experienceKeywords.map((label) => ({ label, category: "EXPERIENCE" as const })),
+          ],
+        },
       }, actorId, allowSeparateBusiness, true);
       await ensureCampaignQrLinkInTransaction(tx, result.campaign.id);
       await tx.insert(productEntitlementsTable).values({ businessId: result.business.id, orderId: id, mode: order.mode });

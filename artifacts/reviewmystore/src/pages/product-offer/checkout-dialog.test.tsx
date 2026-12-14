@@ -72,12 +72,38 @@ async function loadGoogleBusiness(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByTestId("step-business");
 }
 
+async function chooseProfile(
+  user: ReturnType<typeof userEvent.setup>,
+  category = "Food and Beverage",
+  subcategory?: string,
+) {
+  await user.click(screen.getByTestId("select-business-category"));
+  await user.click(await screen.findByRole("option", { name: category }));
+  if (subcategory) {
+    await user.click(screen.getByTestId("select-business-subcategory"));
+    await user.click(await screen.findByRole("option", { name: subcategory }));
+  }
+}
+
 describe("product offer checkout steps", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.assign(mocks.place, {
+      placeId: "place-123",
+      name: "Sharma Sweets",
+      category: "Sweet shop",
+      formattedAddress: "Jaipur",
+      phone: null,
+      website: null,
+      latitude: 26.9,
+      longitude: 75.8,
+      rating: 4.6,
+      userRatingCount: 812,
+      photoName: null,
+    });
   });
 
-  it("requires a Google Places selection, then separates optional business fields from buyer payment details", async () => {
+  it("shows the Google address read-only, keeps editable contacts, and separates payment details", async () => {
     const user = userEvent.setup();
     render(<Harness product={products.find((p) => p.id === "NFC_STANDEE")!} />);
 
@@ -87,10 +113,16 @@ describe("product offer checkout steps", () => {
 
     expect(screen.getByTestId("button-next")).toBeEnabled();
     expect(screen.queryByLabelText(/buyer email/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Optional")).toHaveLength(8);
+    expect(screen.getAllByText("Optional")).toHaveLength(6);
+    expect(screen.getByTestId("text-google-address")).toHaveTextContent("Jaipur");
+    expect(screen.queryByLabelText(/business address/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("button-change-place")).toHaveTextContent("Choose a different listing");
+    expect(screen.queryByTestId("input-category")).not.toBeInTheDocument();
 
     await user.clear(screen.getByTestId("input-name"));
-    await user.clear(screen.getByTestId("input-category"));
+    await chooseProfile(user, "Food and Beverage", "Cafe");
+    expect(screen.getAllByTestId(/^suggested-productKeywords-/)).toHaveLength(10);
+    expect(screen.getAllByTestId(/^suggested-experienceKeywords-/)).toHaveLength(6);
     await user.click(screen.getByTestId("button-next"));
     await screen.findByTestId("step-buyer");
 
@@ -110,11 +142,65 @@ describe("product offer checkout steps", () => {
     expect(screen.getByTestId("button-pay")).toHaveTextContent("1,499");
   });
 
-  it("does not show the delivery-address banner for the QR PDF", async () => {
+  it("allows contact edits and keeps them when navigating between onboarding steps", async () => {
+    const user = userEvent.setup();
+    render(<Harness product={products.find((p) => p.id === "QR_PDF")!} />);
+    await loadGoogleBusiness(user);
+    await chooseProfile(user, "Food and Beverage", "Cafe");
+    await user.type(screen.getByTestId("input-phone"), "+919876543210");
+    await user.type(screen.getByTestId("input-website"), "https://example.com");
+    await user.type(screen.getByTestId("input-whatsappNumber"), "+919876543210");
+    await user.type(screen.getByTestId("input-instagramUrl"), "https://instagram.com/cafe");
+    await user.type(screen.getByTestId("input-facebookUrl"), "https://facebook.com/cafe");
+    await user.click(screen.getByTestId("button-next"));
+    await screen.findByTestId("step-buyer");
+    await user.click(screen.getByTestId("button-back-business"));
+    expect(screen.getByTestId("input-phone")).toHaveValue("+919876543210");
+    expect(screen.getByTestId("input-website")).toHaveValue("https://example.com");
+    expect(screen.getByTestId("input-whatsappNumber")).toHaveValue("+919876543210");
+    expect(screen.getByTestId("input-instagramUrl")).toHaveValue("https://instagram.com/cafe");
+    expect(screen.getByTestId("input-facebookUrl")).toHaveValue("https://facebook.com/cafe");
+  });
+
+  it("requires a selected listing with an address and gives a clear reselect action", async () => {
+    mocks.place.formattedAddress = null;
+    const user = userEvent.setup();
+    render(<Harness product={products.find((p) => p.id === "QR_PDF")!} />);
+    await loadGoogleBusiness(user);
+    await chooseProfile(user, "Food and Beverage", "Cafe");
+    expect(screen.getByTestId("text-missing-google-address")).toHaveTextContent("Choose a different Google listing");
+    await user.click(screen.getByTestId("button-next"));
+    expect(screen.getByTestId("error-google-address")).toBeInTheDocument();
+    expect(screen.getByTestId("step-business")).toBeInTheDocument();
+    await user.click(screen.getByTestId("button-change-place"));
+    expect(screen.getByTestId("step-lookup")).toBeInTheDocument();
+  });
+
+  it("requires a category and a subcategory that belongs to it", async () => {
+    const user = userEvent.setup();
+    render(<Harness product={products.find((p) => p.id === "QR_PDF")!} />);
+    await loadGoogleBusiness(user);
+    await user.click(screen.getByTestId("button-next"));
+    expect(screen.getByTestId("step-business")).toBeInTheDocument();
+    expect(screen.getByTestId(/error-.*businessCategory/)).toHaveTextContent("Choose a business category");
+
+    await chooseProfile(user, "Food and Beverage");
+    await user.click(screen.getByTestId("button-next"));
+    expect(screen.getByTestId("step-business")).toBeInTheDocument();
+    expect(screen.getByTestId(/error-.*businessSubcategory/)).toHaveTextContent("Choose a subcategory");
+
+    await user.click(screen.getByTestId("select-business-subcategory"));
+    await user.click(await screen.findByRole("option", { name: "Cafe" }));
+    await user.click(screen.getByTestId("button-next"));
+    await screen.findByTestId("step-buyer");
+  });
+
+  it("does not show the shipping-address banner for the QR PDF", async () => {
     const user = userEvent.setup();
     render(<Harness product={products.find((p) => p.id === "QR_PDF")!} />);
 
     await loadGoogleBusiness(user);
+    await chooseProfile(user, "Food and Beverage", "Cafe");
     await user.click(screen.getByTestId("button-next"));
     await waitFor(() => expect(screen.getByTestId("step-buyer")).toBeInTheDocument());
 
@@ -134,6 +220,7 @@ describe("product offer checkout steps", () => {
     );
 
     await loadGoogleBusiness(user);
+    await chooseProfile(user, "Food and Beverage", "Cafe");
     await user.click(screen.getByTestId("button-next"));
     await screen.findByTestId("step-buyer");
 
@@ -146,5 +233,20 @@ describe("product offer checkout steps", () => {
     expect(screen.getByTestId("banner-checkout-discount")).toHaveTextContent(
       "otherwise ₹1,499 applies",
     );
+  });
+
+  it("clears preset keywords when switching to Other and allows checkout without a subcategory", async () => {
+    const user = userEvent.setup();
+    render(<Harness product={products.find((p) => p.id === "QR_PDF")!} />);
+    await loadGoogleBusiness(user);
+    await chooseProfile(user, "Food and Beverage", "Cafe");
+    expect(screen.getByTestId("section-suggested-keywords")).toBeInTheDocument();
+    await chooseProfile(user, "Other");
+    expect(screen.queryByTestId("select-business-subcategory")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("section-suggested-keywords")).not.toBeInTheDocument();
+    expect(screen.getByTestId("text-other-no-subcategory")).toHaveTextContent("does not need a subcategory");
+    expect(screen.getByTestId("text-other-keywords")).toHaveTextContent("authorised Admin");
+    await user.click(screen.getByTestId("button-next"));
+    await screen.findByTestId("step-buyer");
   });
 });

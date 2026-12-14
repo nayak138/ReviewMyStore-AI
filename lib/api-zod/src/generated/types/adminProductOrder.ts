@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdminProductOrderEmailStatus } from './adminProductOrderEmailStatus';
-import type { ManagedBusinessFields } from './managedBusinessFields';
+import type { ProductOrderBusinessDetails } from './productOrderBusinessDetails';
 import type { ProductOrderStatus } from './productOrderStatus';
 import type { ProductShipping } from './productShipping';
 
@@ -15,7 +15,7 @@ export type AdminProductOrder = ProductOrderStatus & ({
   buyerEmail: string | null;
   /** @nullable */
   paymentEmail: string | null;
-  businessDetails: ManagedBusinessFields | null;
+  businessDetails: ProductOrderBusinessDetails | null;
   shipping: ProductShipping | null;
   /** @nullable */
   businessId: string | null;

@@ -21,7 +21,18 @@ const filled = (): CheckoutDraft => {
   const d = emptyDraft();
   d.buyerEmail = "owner@sharmasweets.in";
   d.buyerPhone = "+91 98123 45678";
-  d.business = { ...d.business, name: "Sharma Sweets", category: "Sweet shop", phone: "+91 98290 12345", googlePlaceId: "place-123" };
+  d.business = {
+    ...d.business,
+    name: "Sharma Sweets",
+    category: "Sweet shop",
+    phone: "+91 98290 12345",
+    googlePlaceId: "place-123",
+    address: "Jaipur",
+    businessCategory: "Food and Beverage",
+    businessSubcategory: "Cafe",
+    productKeywords: ["Espresso", "Cappuccino"],
+    experienceKeywords: ["Drink taste", "Seating comfort"],
+  };
   return d;
 };
 
@@ -67,19 +78,29 @@ describe("totals", () => {
 
 describe("validateDraft", () => {
   it("requires buyer email and phone, but accepts blank optional business fields after a Google selection", () => {
-    const d = emptyDraft();
-    d.business.googlePlaceId = "place-123";
+    const d = filled();
+    d.buyerEmail = "";
+    d.buyerPhone = "";
     const { errors } = validateDraft(d);
     expect(Object.keys(errors).sort()).toEqual(["buyerEmail", "buyerPhone"]);
     const valid = filled();
-    valid.business.googlePlaceId = "place-123";
     valid.business.name = "";
     valid.business.category = "";
     const result = validateDraft(valid);
     expect(result.errors).toEqual({});
     expect(result.business).toMatchObject({
       name: "Google Maps business",
-      category: "Local business",
+      category: "Cafe",
+    });
+  });
+
+  it("requires a formatted selected-listing address and a valid category pair", () => {
+    const draft = filled();
+    draft.business.address = "";
+    draft.business.businessSubcategory = "Gym";
+    expect(validateDraft(draft).errors).toMatchObject({
+      address: expect.any(String),
+      businessSubcategory: expect.any(String),
     });
   });
 
@@ -130,6 +151,10 @@ describe("applyPlace", () => {
     expect(second.phone).toBe("");
     expect(second.website).toBe("");
     expect(second.instagramUrl).toBe("");
+    expect(second.businessCategory).toBe("");
+    expect(second.businessSubcategory).toBe("");
+    expect(second.productKeywords).toEqual([]);
+    expect(second.experienceKeywords).toEqual([]);
   });
   it("does not require Google Places to return a business phone", () => {
     expect(missingFromPlace(place("a"))).toEqual([]);

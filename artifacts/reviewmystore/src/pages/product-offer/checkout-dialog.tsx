@@ -13,11 +13,18 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import {
+  getReviewKeywordPreset,
+  getReviewSubcategories,
+  REVIEW_CATEGORY_OPTIONS,
+} from "@workspace/product-catalog";
 import {
   applyPlace,
   formatInr,
   missingFromPlace,
+  reviewProfileErrors,
   type CheckoutDraft,
   type FieldErrors,
 } from "./offer-model";
@@ -47,6 +54,7 @@ function Field({
   error,
   hint,
   optional,
+  required,
   children,
 }: {
   id: string;
@@ -54,12 +62,13 @@ function Field({
   error?: string;
   hint?: string;
   optional?: boolean;
+  required?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="flex items-baseline justify-between gap-2 text-xs font-semibold text-foreground">
-        <span>{label}</span>
+        <span>{label}{required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}</span>
         {optional && <span className="font-normal text-muted-foreground">Optional</span>}
       </Label>
       {children}
@@ -91,6 +100,7 @@ export function CheckoutDialog({
   const [query, setQuery] = useState("");
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
+  const [profileErrors, setProfileErrors] = useState<FieldErrors>({});
   const [accepted, setAccepted] = useState(false);
   const appliedRef = useRef<string | null>(null);
   const placeFallbacksRef = useRef({ name: draft.business.name, category: draft.business.category });
@@ -114,6 +124,7 @@ export function CheckoutDialog({
       };
       setDraft((d) => ({ ...d, business: applyPlace(d.business, data) }));
       setMissing(missingFromPlace(data));
+      setProfileErrors({});
       setStep("business");
     }
   }, [place.data, placeId, setDraft]);
@@ -126,17 +137,61 @@ export function CheckoutDialog({
   const setBiz = (key: keyof CheckoutDraft["business"], value: string) =>
     setDraft((d) => ({ ...d, business: { ...d.business, [key]: value } }));
 
+  const chooseBusinessCategory = (businessCategory: string) => {
+    setDraft((d) => ({
+      ...d,
+      business: {
+        ...d.business,
+        businessCategory,
+        businessSubcategory: "",
+        productKeywords: [],
+        experienceKeywords: [],
+      },
+    }));
+    setProfileErrors({});
+  };
+
+  const chooseBusinessSubcategory = (businessSubcategory: string) => {
+    const preset = getReviewKeywordPreset(draft.business.businessCategory, businessSubcategory);
+    if (!preset) return;
+    setDraft((d) => ({
+      ...d,
+      business: {
+        ...d.business,
+        businessSubcategory,
+        productKeywords: [...preset.productService],
+        experienceKeywords: [...preset.experience],
+      },
+    }));
+    setProfileErrors({});
+  };
+
+  const removeSuggestedKeyword = (group: "productKeywords" | "experienceKeywords", keyword: string) => {
+    setDraft((d) => ({
+      ...d,
+      business: { ...d.business, [group]: d.business[group].filter((value) => value !== keyword) },
+    }));
+  };
+
   const continueToBuyerDetails = () => {
     if (!draft.business.googlePlaceId) {
       setStep("lookup");
       return;
     }
+    const nextProfileErrors = reviewProfileErrors(draft.business);
+    if (!draft.business.address.trim()) {
+      nextProfileErrors.address = "Choose a Google listing that includes its formatted address";
+    }
+    if (Object.keys(nextProfileErrors).length) {
+      setProfileErrors(nextProfileErrors);
+      return;
+    }
 
-    // Name and category are required internally to create a business record.
-    // Keep those values sourced from the selected Place if the optional inputs
-    // are cleared, without making customers re-enter them.
+    // Keep Google-derived values tied to the selected listing. The API verifies
+    // that listing again and never trusts a submitted address.
     const placeName = place.data?.name?.trim() || placeFallbacksRef.current.name || "Google Maps business";
-    const placeCategory = place.data?.category?.trim() || placeFallbacksRef.current.category || "Local business";
+    const placeCategory = place.data?.category?.trim() || placeFallbacksRef.current.category ||
+      draft.business.businessSubcategory || draft.business.businessCategory;
     setDraft((d) => ({
       ...d,
       business: {
@@ -252,26 +307,133 @@ export function CheckoutDialog({
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-foreground">{draft.business.name || "Selected place"}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{draft.business.address || "No address from Google"}</span>
+                      <span className="mt-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Business address from Google</span>
+                      <span className="block text-xs text-muted-foreground" data-testid="text-google-address">
+                        {draft.business.address || "Google did not provide an address for this listing."}
+                      </span>
+                      {!draft.business.address && (
+                        <span className="mt-1 block text-xs text-warning-foreground" role="status" data-testid="text-missing-google-address">
+                          Choose a different Google listing with a formatted address to continue.
+                        </span>
+                      )}
+                      {profileErrors.address && (
+                        <span className="mt-1 block text-xs font-medium text-destructive" role="alert" data-testid="error-google-address">
+                          {profileErrors.address}
+                        </span>
+                      )}
                     </span>
                   </p>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setStep("lookup")} data-testid="button-change-place">Change</Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setStep("lookup")} data-testid="button-change-place">
+                    Choose a different listing
+                  </Button>
                 </div>
               ) : null}
               {missing.length > 0 && (
                 <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground" role="status" data-testid="text-missing-from-google">
-                  Google did not list a {missing.join(", ")} for this place. You can add {missing.length === 1 ? "it" : "them"} below or continue without it.
+                  Google did not list a {missing.join(", ")} for this place. Review the listing before continuing.
                 </p>
               )}
 
               <section className="space-y-4">
-                <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business</h3>
+                <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business details</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field id={f("name")} label="Business name" optional error={errors.name}>{input("name", draft.business.name, (v) => setBiz("name", v), { autoComplete: "organization" })}</Field>
-                  <Field id={f("category")} label="Category" optional error={errors.category} hint="For example: Sweet shop, Salon, Clinic">{input("category", draft.business.category, (v) => setBiz("category", v))}</Field>
                   <Field id={f("phone")} label="Business phone" optional error={errors.phone} hint="Filled from Google when available; otherwise you can leave it blank.">{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
                 </div>
-                <Field id={f("address")} label="Business address" optional>{input("address", draft.business.address, (v) => setBiz("address", v), { autoComplete: "street-address" })}</Field>
+              </section>
+
+              <section className="space-y-4" aria-labelledby={`${uid}-review-profile-title`}>
+                <div>
+                  <h3 id={`${uid}-review-profile-title`} className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business category</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">Choose the closest match. We’ll suggest review topics for you to approve.</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field id={f("businessCategory")} label="Category" required error={profileErrors.businessCategory ?? errors.businessCategory}>
+                    <Select value={draft.business.businessCategory} onValueChange={chooseBusinessCategory}>
+                      <SelectTrigger
+                        id={f("businessCategory")}
+                        aria-invalid={!!(profileErrors.businessCategory ?? errors.businessCategory)}
+                        aria-describedby={(profileErrors.businessCategory ?? errors.businessCategory) ? `${f("businessCategory")}-error` : undefined}
+                        data-testid="select-business-category"
+                      >
+                        <SelectValue placeholder="Choose a category" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {REVIEW_CATEGORY_OPTIONS.map((category) => <SelectItem key={category} value={category}>{category}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  {draft.business.businessCategory !== "Other" ? (
+                    <Field id={f("businessSubcategory")} label="Subcategory" required error={profileErrors.businessSubcategory ?? errors.businessSubcategory}>
+                      <Select
+                        value={draft.business.businessSubcategory}
+                        onValueChange={chooseBusinessSubcategory}
+                        disabled={!draft.business.businessCategory}
+                      >
+                        <SelectTrigger
+                          id={f("businessSubcategory")}
+                          aria-invalid={!!(profileErrors.businessSubcategory ?? errors.businessSubcategory)}
+                          aria-describedby={(profileErrors.businessSubcategory ?? errors.businessSubcategory) ? `${f("businessSubcategory")}-error` : undefined}
+                          data-testid="select-business-subcategory"
+                        >
+                          <SelectValue placeholder={draft.business.businessCategory ? "Choose a subcategory" : "Choose a category first"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {getReviewSubcategories(draft.business.businessCategory).map((subcategory) => (
+                            <SelectItem key={subcategory} value={subcategory}>{subcategory}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  ) : (
+                    <p className="self-end rounded-lg border border-border bg-card/60 px-3 py-2 text-sm text-muted-foreground" data-testid="text-other-no-subcategory">
+                      Other does not need a subcategory.
+                    </p>
+                  )}
+                </div>
+
+                {draft.business.businessCategory === "Other" ? (
+                  <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground" data-testid="text-other-keywords">
+                    No suggested keywords will be added. An authorised Admin can add both keyword groups after setup.
+                  </p>
+                ) : draft.business.businessSubcategory ? (
+                  <div className="space-y-4 rounded-xl border border-border bg-card/50 p-4" data-testid="section-suggested-keywords">
+                    <p className="text-xs text-muted-foreground">Remove any suggested topics that don’t apply. Product/service and experience topics stay separate.</p>
+                    {([
+                      ["productKeywords", "Product or service", draft.business.productKeywords],
+                      ["experienceKeywords", "Experience", draft.business.experienceKeywords],
+                    ] as const).map(([group, label, keywords]) => (
+                      <div key={group} className="space-y-2">
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground">{label}</h4>
+                        {keywords.length ? (
+                          <ul className="flex flex-wrap gap-2">
+                            {keywords.map((keyword) => (
+                              <li key={keyword} className="flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1 text-xs" data-testid={`suggested-${group}-${keyword}`}>
+                                <span>{keyword}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => removeSuggestedKeyword(group, keyword)}
+                                  className="ml-1 rounded-full px-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  aria-label={`Remove ${keyword} from ${label}`}
+                                  data-testid={`remove-${group}-${keyword}`}
+                                >
+                                  ×
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-xs text-warning-foreground" data-testid={`empty-${group}`}>No {label.toLowerCase()} keywords selected. An Admin can add this group after setup.</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {(profileErrors.productKeywords ?? errors.productKeywords) && (
+                  <p className="text-xs font-medium text-destructive" role="alert" data-testid="error-profile-keywords">
+                    {profileErrors.productKeywords ?? errors.productKeywords}
+                  </p>
+                )}
               </section>
 
               <section className="space-y-4">

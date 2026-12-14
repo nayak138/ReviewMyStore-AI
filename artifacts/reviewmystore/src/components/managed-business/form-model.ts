@@ -24,6 +24,9 @@ export interface KeywordDraft {
 export interface ManagedFormValues {
   name: string;
   category: string;
+  businessCategory: string;
+  businessSubcategory: string;
+  needsKeywords: boolean;
   phone: string;
   googlePlaceId: string;
   address: string;
@@ -51,6 +54,9 @@ export function emptyFormValues(): ManagedFormValues {
   return {
     name: "",
     category: "",
+    businessCategory: "",
+    businessSubcategory: "",
+    needsKeywords: false,
     phone: "",
     googlePlaceId: "",
     address: "",
@@ -78,6 +84,9 @@ export function valuesFromDetail(detail: ManagedBusinessDetail): ManagedFormValu
   return {
     name: b.name,
     category: b.category,
+    businessCategory: b.businessCategory ?? "",
+    businessSubcategory: b.businessSubcategory ?? "",
+    needsKeywords: detail.needsKeywords,
     phone: str(b.phone),
     googlePlaceId: str(b.googlePlaceId),
     address: str(b.address),
@@ -252,6 +261,8 @@ export function buildPayload(values: ManagedFormValues): { payload?: ManagedBusi
       business: {
         name: values.name.trim(),
         category: values.category.trim(),
+        businessCategory: optionalText(values.businessCategory),
+        businessSubcategory: optionalText(values.businessSubcategory),
         phone: phone!,
         googlePlaceId: optionalText(values.googlePlaceId),
         address: optionalText(values.address),

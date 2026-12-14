@@ -13,5 +13,6 @@ export interface ManagedBusinessDetail {
   business: Business;
   campaign: Campaign;
   keywords: Keyword[];
+  needsKeywords: boolean;
   reviewPath: string;
 }

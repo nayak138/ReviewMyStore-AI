@@ -1011,6 +1011,16 @@ export interface ManagedBusinessFields {
      */
   category: string;
   /**
+     * @maxLength 80
+     * @nullable
+     */
+  businessCategory?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  businessSubcategory?: string | null;
+  /**
      * @minLength 7
      * @maxLength 32
      * @nullable
@@ -1073,6 +1083,21 @@ export interface ManagedBusinessFields {
   defaultLanguage?: SupportedLanguage;
 }
 
+export type ProductOrderBusinessDetails = ManagedBusinessFields & {
+  /**
+     * @maxItems 10
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  productKeywords?: string[];
+  /**
+     * @maxItems 6
+     * @items.minLength 1
+     * @items.maxLength 80
+     */
+  experienceKeywords?: string[];
+};
+
 export interface ProductOrderInput {
   requestId: string;
   /** @pattern ^[a-f0-9]{64}$ */
@@ -1090,7 +1115,7 @@ export interface ProductOrderInput {
      * @pattern ^\+?[0-9 ().-]+$
      */
   buyerPhone?: string;
-  business: ManagedBusinessFields;
+  business: ProductOrderBusinessDetails;
   shipping?: ProductShipping;
   acceptedTerms: true;
 }
@@ -1203,7 +1228,7 @@ export type AdminProductOrder = ProductOrderStatus & ({
   buyerEmail: string | null;
   /** @nullable */
   paymentEmail: string | null;
-  businessDetails: ManagedBusinessFields | null;
+  businessDetails: ProductOrderBusinessDetails | null;
   shipping: ProductShipping | null;
   /** @nullable */
   businessId: string | null;
@@ -1332,6 +1357,10 @@ export interface Business {
   name: string;
   category: string;
   /** @nullable */
+  businessCategory: string | null;
+  /** @nullable */
+  businessSubcategory: string | null;
+  /** @nullable */
   googlePlaceId: string | null;
   slug: string;
   /** @nullable */
@@ -1436,6 +1465,7 @@ export interface ManagedBusinessDetail {
   business: Business;
   campaign: Campaign;
   keywords: Keyword[];
+  needsKeywords: boolean;
   reviewPath: string;
 }
 

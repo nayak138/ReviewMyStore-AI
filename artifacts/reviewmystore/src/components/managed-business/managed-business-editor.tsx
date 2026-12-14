@@ -105,6 +105,7 @@ export function ManagedBusinessEditor({ mode, businessId, initialValues, onSaved
   const requestIdRef = useRef<string>(crypto.randomUUID());
   const [newKeyword, setNewKeyword] = useState("");
   const [newKeywordCategory, setNewKeywordCategory] = useState<KeywordCategory>("PRODUCT_SERVICE");
+  const [serverNeedsKeywords, setServerNeedsKeywords] = useState(initialValues.needsKeywords);
 
   const place = useGetPlaceDetails(placeId ?? "", {
     query: { enabled: !!placeId, queryKey: getGetPlaceDetailsQueryKey(placeId ?? ""), retry: false },
@@ -122,6 +123,7 @@ export function ManagedBusinessEditor({ mode, businessId, initialValues, onSaved
 
   const afterSave = (detail: ManagedBusinessDetail) => {
     setSaveError(null);
+    setServerNeedsKeywords(detail.needsKeywords);
     queryClient.setQueryData(getGetManagedBusinessQueryKey(detail.business.id), detail);
     void queryClient.invalidateQueries({ queryKey: getListManagedBusinessesQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getGetManagedBusinessQueryKey(detail.business.id) });
@@ -149,6 +151,8 @@ export function ManagedBusinessEditor({ mode, businessId, initialValues, onSaved
   const live = liveErrors(values);
   const errors: FormErrors = { ...submitErrors, ...live };
   const dupeKeys = duplicateKeywordKeys(values.keywords);
+  const hasProductKeywords = values.keywords.some((keyword) => keyword.category === "PRODUCT_SERVICE" && keyword.label.trim());
+  const hasExperienceKeywords = values.keywords.some((keyword) => keyword.category === "EXPERIENCE" && keyword.label.trim());
 
   const set = <K extends keyof ManagedFormValues>(key: K, value: ManagedFormValues[K]) => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -350,10 +354,20 @@ export function ManagedBusinessEditor({ mode, businessId, initialValues, onSaved
           </div>
 
           <div className="mt-5">
+            {serverNeedsKeywords && (
+              <p className="mb-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground" role="status" data-testid="status-needs-keywords">
+                Needs keywords. Add at least one product/service keyword and one experience keyword, then save to resolve this flag.
+              </p>
+            )}
             <div className="flex items-baseline justify-between">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Keywords</p>
               <p className="text-xs tabular-nums text-muted-foreground" data-testid="text-keyword-count">{values.keywords.length} / {MAX_KEYWORDS}</p>
             </div>
+            {serverNeedsKeywords && hasProductKeywords && hasExperienceKeywords && (
+              <p className="mt-2 text-xs text-muted-foreground" data-testid="text-keywords-ready-to-save">
+                Both keyword groups are present. Save this business to clear the Needs keywords flag.
+              </p>
+            )}
             <div className="mt-2 flex flex-col gap-2 sm:flex-row">
               <Input
                 value={newKeyword}

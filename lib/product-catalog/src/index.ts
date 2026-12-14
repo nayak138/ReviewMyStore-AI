@@ -18,3 +18,5 @@ export const STANDARD_PRODUCTS = {
 
 export type ProductId = keyof typeof STANDARD_PRODUCTS;
 export const STANDARD_PRODUCT_LIST = Object.values(STANDARD_PRODUCTS);
+
+export * from "./review-keyword-presets.ts";

@@ -1,5 +1,4 @@
 import type {
-  ManagedBusinessFields,
   PlaceDetails,
   ProductOfferItem,
   ProductOrderInput,
@@ -13,6 +12,7 @@ import {
 
 export type { ProductId } from "@workspace/product-catalog";
 import { STANDARD_PRODUCT_LIST } from "@workspace/product-catalog";
+import { validateReviewKeywordSelection } from "@workspace/product-catalog";
 
 /** Prerender and checkout share the maintained catalog; live checkout still confirms payment readiness. */
 export const FALLBACK_PRODUCTS: ProductOfferItem[] = STANDARD_PRODUCT_LIST;
@@ -33,6 +33,10 @@ export interface BusinessDraft {
   phone: string;
   googlePlaceId: string;
   address: string;
+  businessCategory: string;
+  businessSubcategory: string;
+  productKeywords: string[];
+  experienceKeywords: string[];
   website: string;
   instagramUrl: string;
   facebookUrl: string;
@@ -55,6 +59,10 @@ export const emptyBusiness = (): BusinessDraft => ({
   phone: "",
   googlePlaceId: "",
   address: "",
+  businessCategory: "",
+  businessSubcategory: "",
+  productKeywords: [],
+  experienceKeywords: [],
   website: "",
   instagramUrl: "",
   facebookUrl: "",
@@ -80,6 +88,10 @@ export function applyPlace(current: BusinessDraft, place: PlaceDetails): Busines
     phone: place.phone?.trim() ?? "",
     googlePlaceId: place.placeId,
     address: place.formattedAddress?.trim() ?? "",
+    businessCategory: samePlace ? current.businessCategory : "",
+    businessSubcategory: samePlace ? current.businessSubcategory : "",
+    productKeywords: samePlace ? current.productKeywords : [],
+    experienceKeywords: samePlace ? current.experienceKeywords : [],
     website: place.website?.trim() ?? "",
     latitude: place.latitude,
     longitude: place.longitude,
@@ -94,7 +106,6 @@ export function applyPlace(current: BusinessDraft, place: PlaceDetails): Busines
 export function missingFromPlace(place: PlaceDetails): string[] {
   const missing: string[] = [];
   if (!place.name?.trim()) missing.push("business name");
-  if (!place.category?.trim()) missing.push("category");
   return missing;
 }
 
@@ -103,9 +114,38 @@ export type FieldErrors = Record<string, string>;
 const opt = (v: string) => (v.trim() ? v.trim() : null);
 const withScheme = (v: string) => (/^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim()}`);
 
+export function reviewProfileErrors(b: BusinessDraft): FieldErrors {
+  const errors: FieldErrors = {};
+  const profile = validateReviewKeywordSelection({
+    category: b.businessCategory,
+    subcategory: b.businessSubcategory,
+    productKeywords: b.productKeywords,
+    experienceKeywords: b.experienceKeywords,
+  });
+  if (profile.valid) return errors;
+  switch (profile.error) {
+    case "CATEGORY_REQUIRED":
+    case "CATEGORY_INVALID":
+      errors.businessCategory = "Choose a business category";
+      break;
+    case "SUBCATEGORY_REQUIRED":
+    case "SUBCATEGORY_INVALID":
+      errors.businessSubcategory = "Choose a subcategory for this category";
+      break;
+    case "KEYWORDS_REQUIRED":
+    case "KEYWORDS_INVALID":
+    case "OTHER_KEYWORDS_NOT_ALLOWED":
+    case "KEYWORD_NOT_IN_PRESET":
+    case "DUPLICATE_KEYWORD":
+      errors.productKeywords = "Review the proposed keywords before continuing";
+      break;
+  }
+  return errors;
+}
+
 export function validateDraft(
   draft: CheckoutDraft,
-): { errors: FieldErrors; buyerEmail?: string; buyerPhone?: string; business?: ManagedBusinessFields } {
+): { errors: FieldErrors; buyerEmail?: string; buyerPhone?: string; business?: ProductOrderInput["business"] } {
   const errors: FieldErrors = {};
   const buyerEmail = draft.buyerEmail.trim().toLowerCase();
   const buyerPhone = safePhoneNumber(draft.buyerPhone);
@@ -118,8 +158,16 @@ export function validateDraft(
   }
   if (!buyerPhone) errors.buyerPhone = "Enter a valid phone number with 7 to 15 digits";
   if (!b.googlePlaceId) errors.googlePlaceId = "Select your business from Google Places";
+  if (!b.address.trim()) errors.address = "Choose a Google listing that includes its formatted address";
   if (b.name.trim().length > 200) errors.name = "Keep it under 200 characters";
   if (b.category.trim().length > 120) errors.category = "Keep it under 120 characters";
+  Object.assign(errors, reviewProfileErrors(b));
+  const profile = validateReviewKeywordSelection({
+    category: b.businessCategory,
+    subcategory: b.businessSubcategory,
+    productKeywords: b.productKeywords,
+    experienceKeywords: b.experienceKeywords,
+  });
   const phone = safePhoneNumber(b.phone);
   if (b.phone.trim() && !phone) errors.phone = "Enter a real phone number, 7 to 15 digits";
 
@@ -142,13 +190,15 @@ export function validateDraft(
     buyerEmail,
     buyerPhone: buyerPhone!,
     business: {
-      // These form fields are optional. Keep values acceptable to the existing
-      // business-order API even if the buyer clears Google's prefilled values.
       name: b.name.trim() || "Google Maps business",
-      category: b.category.trim() || "Local business",
+      category: b.category.trim() || b.businessSubcategory || b.businessCategory,
       phone,
       googlePlaceId: opt(b.googlePlaceId),
       address: opt(b.address),
+      businessCategory: b.businessCategory,
+      businessSubcategory: b.businessSubcategory || null,
+      productKeywords: profile.valid ? profile.value.productKeywords : b.productKeywords,
+      experienceKeywords: profile.valid ? profile.value.experienceKeywords : b.experienceKeywords,
       website,
       instagramUrl,
       facebookUrl,

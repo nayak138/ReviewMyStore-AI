@@ -4735,7 +4735,7 @@ components:
           maxLength: 32
           pattern: "^\\+?[0-9 ().-]+$"
           description: Required for new orders and passed to Razorpay Checkout as the buyer contact; omitted only when resuming a legacy order.
-        business: { $ref: "#/components/schemas/ManagedBusinessFields" }
+        business: { $ref: "#/components/schemas/ProductOrderBusinessDetails" }
         shipping: { $ref: "#/components/schemas/ProductShipping" }
         acceptedTerms: { type: boolean, enum: [true] }
     ProductPaymentInput:
@@ -4779,7 +4779,7 @@ components:
           properties:
             buyerEmail: { type: ["string", "null"] }
             paymentEmail: { type: [string, "null"] }
-            businessDetails: { anyOf: [{ $ref: "#/components/schemas/ManagedBusinessFields" }, { type: "null" }] }
+            businessDetails: { anyOf: [{ $ref: "#/components/schemas/ProductOrderBusinessDetails" }, { type: "null" }] }
             shipping: { anyOf: [{ $ref: "#/components/schemas/ProductShipping" }, { type: "null" }] }
             businessId: { type: [string, "null"] }
             campaignId: { type: [string, "null"] }
@@ -4834,6 +4834,8 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         category: { type: string, minLength: 1, maxLength: 120 }
+        businessCategory: { type: ["string", "null"], maxLength: 80 }
+        businessSubcategory: { type: ["string", "null"], maxLength: 120 }
         phone: { type: ["string", "null"], minLength: 7, maxLength: 32 }
         googlePlaceId: { type: ["string", "null"], maxLength: 300 }
         address: { type: ["string", "null"], maxLength: 1000 }
@@ -4846,6 +4848,19 @@ components:
         googleRating: { type: ["number", "null"], minimum: 0, maximum: 5 }
         googleReviewCount: { type: ["integer", "null"], minimum: 0, maximum: 2147483647 }
         defaultLanguage: { $ref: "#/components/schemas/SupportedLanguage" }
+    ProductOrderBusinessDetails:
+      allOf:
+        - $ref: "#/components/schemas/ManagedBusinessFields"
+        - type: object
+          properties:
+            productKeywords:
+              type: array
+              maxItems: 10
+              items: { type: string, minLength: 1, maxLength: 80 }
+            experienceKeywords:
+              type: array
+              maxItems: 6
+              items: { type: string, minLength: 1, maxLength: 80 }
     ManagedCampaignKeyword:
       type: object
       required: [label, category]
@@ -4878,13 +4893,14 @@ components:
             requestId: { type: string, format: uuid, description: Stable client-generated identifier for safe retries }
     ManagedBusinessDetail:
       type: object
-      required: [business, campaign, keywords, reviewPath]
+      required: [business, campaign, keywords, reviewPath, needsKeywords]
       properties:
         business: { $ref: "#/components/schemas/Business" }
         campaign: { $ref: "#/components/schemas/Campaign" }
         keywords:
           type: array
           items: { $ref: "#/components/schemas/Keyword" }
+        needsKeywords: { type: boolean }
         reviewPath: { type: string }
     ManagedBusinessList:
       type: object
@@ -4929,6 +4945,10 @@ components:
           type: string
         category:
           type: string
+        businessCategory:
+          type: ["string", "null"]
+        businessSubcategory:
+          type: ["string", "null"]
         googlePlaceId:
           type: ["string", "null"]
         slug:
@@ -5001,6 +5021,8 @@ components:
         - organizationId
         - name
         - category
+        - businessCategory
+        - businessSubcategory
         - googlePlaceId
         - slug
         - address

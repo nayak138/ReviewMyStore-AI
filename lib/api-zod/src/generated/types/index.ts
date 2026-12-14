@@ -174,6 +174,7 @@ export * from './productOfferMode';
 export * from './productOfferPromotionInput';
 export * from './productOfferPromotionsInput';
 export * from './productOfferSettingsUpdate';
+export * from './productOrderBusinessDetails';
 export * from './productOrderEmailResendInput';
 export * from './productOrderEmailWebhookEvent';
 export * from './productOrderEmailWebhookEventData';
