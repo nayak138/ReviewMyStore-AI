@@ -166,13 +166,6 @@ export function CheckoutDialog({
     setProfileErrors({});
   };
 
-  const removeSuggestedKeyword = (group: "productKeywords" | "experienceKeywords", keyword: string) => {
-    setDraft((d) => ({
-      ...d,
-      business: { ...d.business, [group]: d.business[group].filter((value) => value !== keyword) },
-    }));
-  };
-
   const continueToBuyerDetails = () => {
     if (!draft.business.googlePlaceId) {
       setStep("lookup");
@@ -345,9 +338,9 @@ export function CheckoutDialog({
               <section className="space-y-4" aria-labelledby={`${uid}-review-profile-title`}>
                 <div>
                   <h3 id={`${uid}-review-profile-title`} className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business category</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Choose the closest match. We’ll suggest review topics for you to approve.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Choose the closest match for this business.</p>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className={cn("grid gap-4", draft.business.businessCategory === "Other" ? "sm:grid-cols-1" : "sm:grid-cols-2")}>
                   <Field id={f("businessCategory")} label="Category" required error={profileErrors.businessCategory ?? errors.businessCategory}>
                     <Select value={draft.business.businessCategory} onValueChange={chooseBusinessCategory}>
                       <SelectTrigger
@@ -363,7 +356,7 @@ export function CheckoutDialog({
                       </SelectContent>
                     </Select>
                   </Field>
-                  {draft.business.businessCategory !== "Other" ? (
+                  {draft.business.businessCategory !== "Other" && (
                     <Field id={f("businessSubcategory")} label="Subcategory" required error={profileErrors.businessSubcategory ?? errors.businessSubcategory}>
                       <Select
                         value={draft.business.businessSubcategory}
@@ -385,50 +378,8 @@ export function CheckoutDialog({
                         </SelectContent>
                       </Select>
                     </Field>
-                  ) : (
-                    <p className="self-end rounded-lg border border-border bg-card/60 px-3 py-2 text-sm text-muted-foreground" data-testid="text-other-no-subcategory">
-                      Other does not need a subcategory.
-                    </p>
                   )}
                 </div>
-
-                {draft.business.businessCategory === "Other" ? (
-                  <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground" data-testid="text-other-keywords">
-                    No suggested keywords will be added. An authorised Admin can add both keyword groups after setup.
-                  </p>
-                ) : draft.business.businessSubcategory ? (
-                  <div className="space-y-4 rounded-xl border border-border bg-card/50 p-4" data-testid="section-suggested-keywords">
-                    <p className="text-xs text-muted-foreground">Remove any suggested topics that don’t apply. Product/service and experience topics stay separate.</p>
-                    {([
-                      ["productKeywords", "Product or service", draft.business.productKeywords],
-                      ["experienceKeywords", "Experience", draft.business.experienceKeywords],
-                    ] as const).map(([group, label, keywords]) => (
-                      <div key={group} className="space-y-2">
-                        <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground">{label}</h4>
-                        {keywords.length ? (
-                          <ul className="flex flex-wrap gap-2">
-                            {keywords.map((keyword) => (
-                              <li key={keyword} className="flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1 text-xs" data-testid={`suggested-${group}-${keyword}`}>
-                                <span>{keyword}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => removeSuggestedKeyword(group, keyword)}
-                                  className="ml-1 rounded-full px-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                  aria-label={`Remove ${keyword} from ${label}`}
-                                  data-testid={`remove-${group}-${keyword}`}
-                                >
-                                  ×
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-xs text-warning-foreground" data-testid={`empty-${group}`}>No {label.toLowerCase()} keywords selected. An Admin can add this group after setup.</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
                 {(profileErrors.productKeywords ?? errors.productKeywords) && (
                   <p className="text-xs font-medium text-destructive" role="alert" data-testid="error-profile-keywords">
                     {profileErrors.productKeywords ?? errors.productKeywords}
@@ -516,10 +467,7 @@ export function CheckoutDialog({
                 <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
                   <Checkbox checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" aria-invalid={!!errors.acceptedTerms} data-testid="checkbox-accept-terms" />
                   <span>
-                    I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">Terms of Service</a>
-                    {product.id === "NFC_STANDEE"
-                      ? " and understand that if my personalized QR has not yet been printed on the standee, I am entitled to a refund of the amount paid less payment-gateway charges and applicable taxes on those charges. No refund is available after printing, except where applicable law requires otherwise."
-                      : " and understand the digital QR PDF is not refundable after delivery, except where applicable law requires otherwise."}
+                    I agree to <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">Terms of Service</a>
                   </span>
                 </label>
                 {errors.acceptedTerms && <p className="mt-1 text-xs font-medium text-destructive" data-testid="error-acceptedTerms">{errors.acceptedTerms}</p>}

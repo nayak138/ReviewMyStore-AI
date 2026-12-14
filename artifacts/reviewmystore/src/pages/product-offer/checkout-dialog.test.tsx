@@ -50,20 +50,30 @@ function Harness({
 }) {
   const [draft, setDraft] = useState(emptyDraft());
   return (
-    <CheckoutDialog
-      open
-      onOpenChange={vi.fn()}
-      product={product}
-      affordabilityOffer={affordabilityOffer}
-      draft={draft}
-      setDraft={setDraft}
-      errors={{}}
-      submitting={false}
-      submitLabel="Pay Now"
-      submitError={null}
-      checkoutEnabled
-      onSubmit={vi.fn()}
-    />
+    <>
+      <CheckoutDialog
+        open
+        onOpenChange={vi.fn()}
+        product={product}
+        affordabilityOffer={affordabilityOffer}
+        draft={draft}
+        setDraft={setDraft}
+        errors={{}}
+        submitting={false}
+        submitLabel="Pay Now"
+        submitError={null}
+        checkoutEnabled
+        onSubmit={vi.fn()}
+      />
+      <output data-testid="draft-profile" hidden>
+        {JSON.stringify({
+          businessCategory: draft.business.businessCategory,
+          businessSubcategory: draft.business.businessSubcategory,
+          productKeywords: draft.business.productKeywords,
+          experienceKeywords: draft.business.experienceKeywords,
+        })}
+      </output>
+    </>
   );
 }
 
@@ -121,8 +131,15 @@ describe("product offer checkout steps", () => {
 
     await user.clear(screen.getByTestId("input-name"));
     await chooseProfile(user, "Food and Beverage", "Cafe");
-    expect(screen.getAllByTestId(/^suggested-productKeywords-/)).toHaveLength(10);
-    expect(screen.getAllByTestId(/^suggested-experienceKeywords-/)).toHaveLength(6);
+    expect(screen.queryByTestId("section-suggested-keywords")).not.toBeInTheDocument();
+    expect(screen.queryByText("Product or service")).not.toBeInTheDocument();
+    expect(screen.queryByText("Experience", { exact: true })).not.toBeInTheDocument();
+    expect(JSON.parse(screen.getByTestId("draft-profile").textContent ?? "{}")).toMatchObject({
+      businessCategory: "Food and Beverage",
+      businessSubcategory: "Cafe",
+      productKeywords: expect.arrayContaining(["Espresso", "Cappuccino"]),
+      experienceKeywords: expect.arrayContaining(["Drink taste", "Seating comfort"]),
+    });
     await user.click(screen.getByTestId("button-next"));
     await screen.findByTestId("step-buyer");
 
@@ -133,11 +150,10 @@ describe("product offer checkout steps", () => {
     );
     expect(screen.getByTestId("checkbox-accept-terms")).toBeInTheDocument();
     expect(screen.getByTestId("checkbox-accept-terms").parentElement).toHaveTextContent(
-      "if my personalized QR has not yet been printed on the standee, I am entitled to a refund",
+      "I agree to Terms of Service",
     );
-    expect(screen.getByTestId("checkbox-accept-terms").parentElement).toHaveTextContent(
-      "No refund is available after printing",
-    );
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByTestId("checkbox-accept-terms").parentElement).not.toHaveTextContent(/refund/i);
     expect(screen.getByTestId("button-pay")).toHaveTextContent("Pay Now");
     expect(screen.getByTestId("button-pay")).toHaveTextContent("1,499");
   });
@@ -206,8 +222,9 @@ describe("product offer checkout steps", () => {
 
     expect(screen.queryByTestId("text-delivery-address-note")).not.toBeInTheDocument();
     expect(screen.getByTestId("checkbox-accept-terms").parentElement).toHaveTextContent(
-      "the digital QR PDF is not refundable after delivery",
+      "I agree to Terms of Service",
     );
+    expect(screen.getByTestId("checkbox-accept-terms").parentElement).not.toHaveTextContent(/refund/i);
   });
 
   it("shows the discounted amount on a vibrant Pay Now button with an eligibility disclosure", async () => {
@@ -240,12 +257,17 @@ describe("product offer checkout steps", () => {
     render(<Harness product={products.find((p) => p.id === "QR_PDF")!} />);
     await loadGoogleBusiness(user);
     await chooseProfile(user, "Food and Beverage", "Cafe");
-    expect(screen.getByTestId("section-suggested-keywords")).toBeInTheDocument();
     await chooseProfile(user, "Other");
     expect(screen.queryByTestId("select-business-subcategory")).not.toBeInTheDocument();
     expect(screen.queryByTestId("section-suggested-keywords")).not.toBeInTheDocument();
-    expect(screen.getByTestId("text-other-no-subcategory")).toHaveTextContent("does not need a subcategory");
-    expect(screen.getByTestId("text-other-keywords")).toHaveTextContent("authorised Admin");
+    expect(screen.queryByTestId("text-other-no-subcategory")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("text-other-keywords")).not.toBeInTheDocument();
+    expect(JSON.parse(screen.getByTestId("draft-profile").textContent ?? "{}")).toMatchObject({
+      businessCategory: "Other",
+      businessSubcategory: "",
+      productKeywords: [],
+      experienceKeywords: [],
+    });
     await user.click(screen.getByTestId("button-next"));
     await screen.findByTestId("step-buyer");
   });
