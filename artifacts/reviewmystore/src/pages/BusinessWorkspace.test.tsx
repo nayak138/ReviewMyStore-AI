@@ -698,7 +698,7 @@ describe("authenticated business workspace", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the settings page and only the top-level three-item sidebar visible", () => {
+  it("keeps the settings page and only the top-level four-item owner sidebar visible", () => {
     renderWithQueryClient(<Settings />);
 
     expect(screen.queryByTestId("settings-page")).not.toBeInTheDocument();
@@ -709,7 +709,9 @@ describe("authenticated business workspace", () => {
     expect(screen.queryByTestId("business-teams-section")).not.toBeInTheDocument();
 
     const sidebar = screen.getByRole("navigation");
-    expect(within(sidebar).getAllByRole("link")).toHaveLength(3);
+    expect(within(sidebar).getAllByRole("link")).toHaveLength(4);
+    expect(within(sidebar).getByRole("link", { name: "Cafe/Restaurant" }))
+      .toHaveAttribute("href", "/cafe-restaurant");
     expect(within(sidebar).queryByRole("link", { name: /Campaigns|Review Inbox|Feedback/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Location workspace")).not.toBeInTheDocument();
   });
