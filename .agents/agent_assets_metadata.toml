@@ -322,3 +322,17 @@ mtime_ms = 1797274593215
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/c91ec799-c841-4f96-ab2c-39eadd51bedc/35782da7-8e3f-4ef1-bfd2-0b1306f4bf32"
 storage_version_token = "1797275954988205"
 content_type = "image/png"
+
+[[outputs]]
+id = "O5NSngEHpNraXPsEWIZv8"
+uri = "file://generated-artifacts/menu-import-screens.zip"
+type = "unspecified"
+title = "Import with AI screenshots (ZIP)"
+description = "All 10 desktop and mobile wizard screenshots, including upload, extraction, review, and import preview."
+logical_id = "6d797949-fe17-46d2-829c-8d10ca575e4a"
+content_hash = "sha256:e5e45ac8c34fab80c1bd7c79b73e2ad89c2ea3e796ccfbeb95cff49b14bd851d"
+size = 974303
+mtime_ms = 1797276399731
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/6d797949-fe17-46d2-829c-8d10ca575e4a/6f81cb0f-b37a-4830-892e-fbae3434714d"
+storage_version_token = "1797276405550192"
+content_type = "application/octet-stream"
