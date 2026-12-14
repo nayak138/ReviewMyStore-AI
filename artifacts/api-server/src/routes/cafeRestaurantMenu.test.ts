@@ -1,0 +1,509 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import express from "express";
+import type { Server } from "node:http";
+import { eq } from "drizzle-orm";
+import {
+  businessesTable,
+  cafeRestaurantMembershipsTable,
+  db,
+  organizationsTable,
+  pool,
+  usersTable,
+  type User,
+} from "@workspace/db";
+import { setCafeRestaurantSchemaReadinessProbeForTests } from "../services/cafeRestaurantSchemaReadiness";
+import { setCafeMenuSchemaReadinessProbeForTests } from "../services/cafeMenuSchemaReadiness";
+
+const runId = randomUUID().replaceAll("-", "").slice(0, 12);
+const ownerClerkId = `cafe-menu-owner-${runId}`;
+const viewerClerkId = `cafe-menu-viewer-${runId}`;
+const managerClerkId = `cafe-menu-manager-${runId}`;
+const otherOwnerClerkId = `cafe-menu-other-${runId}`;
+
+let organizationId = "";
+let otherOrganizationId = "";
+let profileId = "";
+let secondProfileId = "";
+let profileSlug = "";
+let server: Server;
+let base = "";
+let owner: User;
+let viewer: User;
+let manager: User;
+
+type TestMenuVariant = {
+  id: string;
+  label: string;
+  pricePaise: number;
+};
+type TestMenuItem = {
+  id: string;
+  categoryId: string;
+  description: string | null;
+  imageUrl: string | null;
+  variants: TestMenuVariant[];
+};
+type TestMenuCategory = {
+  id: string;
+  items: TestMenuItem[];
+};
+type TestChefSpecial = {
+  id: string;
+  timeZone: string;
+  items: Array<{ itemId: string; specialPricePaise: number | null }>;
+};
+type TestMenu = {
+  timeZone: string;
+  categories: TestMenuCategory[];
+  publication: { revision: number } | null;
+  chefSpecials: TestChefSpecial[];
+};
+
+async function readJson<T>(response: Response): Promise<T> {
+  return (await response.json()) as T;
+}
+
+before(async () => {
+  const identity = await pool.query<{ name: string; oid: string }>(`
+    SELECT current_database() AS name,
+           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid
+  `);
+  if (
+    identity.rows[0]?.name !== "heliumdb" ||
+    identity.rows[0]?.oid !== "16384"
+  ) {
+    throw new Error(
+      `Refusing Cafe menu API tests on ${identity.rows[0]?.name ?? "unknown"} (OID ${identity.rows[0]?.oid ?? "unknown"}); expected verified Development database heliumdb (OID 16384).`,
+    );
+  }
+
+  const [organization] = await db
+    .insert(organizationsTable)
+    .values({
+      name: `Cafe Menu Test ${runId}`,
+      slug: `cafe-menu-test-${runId}`,
+      status: "ACTIVE",
+    })
+    .returning();
+  organizationId = organization.id;
+  [owner] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: ownerClerkId,
+      name: "Cafe Menu Owner",
+      email: `cafe-menu-owner-${runId}@example.com`,
+      role: "OWNER",
+      status: "ACTIVE",
+    })
+    .returning();
+  [viewer] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: viewerClerkId,
+      name: "Cafe Menu Viewer",
+      email: `cafe-menu-viewer-${runId}@example.com`,
+      role: "CAFE_TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+  [manager] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: managerClerkId,
+      name: "Cafe Menu Manager",
+      email: `cafe-menu-manager-${runId}@example.com`,
+      role: "CAFE_TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+
+  const businesses = await Promise.all(
+    ["First", "Second"].map((label) =>
+      db
+        .insert(businessesTable)
+        .values({
+          organizationId,
+          name: `${label} Menu Test ${runId}`,
+          category: "Food and Beverage",
+          slug: `${label.toLowerCase()}-menu-test-${runId}`,
+          status: "ACTIVE",
+        })
+        .returning(),
+    ),
+  );
+  const [{ createCafeRestaurantProfile }, { default: authRouter }, { default: cafeRouter }, { default: menuRouter }] =
+    await Promise.all([
+      import("../services/cafeRestaurantService.ts"),
+      import("./auth.ts"),
+      import("./cafeRestaurant.ts"),
+      import("./cafeRestaurantMenu.ts"),
+    ]);
+  const firstProfile = await createCafeRestaurantProfile(
+    { businessId: businesses[0][0].id },
+    owner,
+  );
+  profileId = firstProfile.id;
+  profileSlug = firstProfile.slug;
+  secondProfileId = (
+    await createCafeRestaurantProfile({ businessId: businesses[1][0].id }, owner)
+  ).id;
+  await db.insert(cafeRestaurantMembershipsTable).values([
+    {
+      organizationId,
+      profileId,
+      userId: viewer.id,
+      permission: "VIEW",
+    },
+    {
+      organizationId,
+      profileId,
+      userId: manager.id,
+      permission: "MANAGE",
+    },
+  ]);
+
+  const [otherOrganization] = await db
+    .insert(organizationsTable)
+    .values({
+      name: `Other Cafe Menu Test ${runId}`,
+      slug: `other-cafe-menu-test-${runId}`,
+      status: "ACTIVE",
+    })
+    .returning();
+  otherOrganizationId = otherOrganization.id;
+  await db.insert(usersTable).values({
+    organizationId: otherOrganizationId,
+    clerkUserId: otherOwnerClerkId,
+    name: "Other Cafe Menu Owner",
+    email: `other-cafe-menu-${runId}@example.com`,
+    role: "OWNER",
+    status: "ACTIVE",
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    const clerkUserId = req.header("x-test-clerk-user") ?? null;
+    const authFn = () => ({ userId: clerkUserId, tokenType: "session_token" });
+    Object.assign(authFn, {
+      [Symbol.for("@clerk/express.auth")]: true,
+    });
+    (req as unknown as { auth: typeof authFn }).auth = authFn;
+    (req as unknown as { log: { error: () => void; warn: () => void } }).log = {
+      error: () => {},
+      warn: () => {},
+    };
+    next();
+  });
+  app.use("/v1", authRouter);
+  app.use("/v1", cafeRouter);
+  app.use("/v1", menuRouter);
+  await new Promise<void>((resolve, reject) => {
+    server = app.listen(0, () => resolve());
+    server.once("error", reject);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") {
+    throw new Error("Could not determine Cafe menu test server address.");
+  }
+  base = `http://127.0.0.1:${address.port}`;
+});
+
+after(async () => {
+  server?.close();
+  setCafeRestaurantSchemaReadinessProbeForTests(undefined);
+  setCafeMenuSchemaReadinessProbeForTests(undefined);
+  if (organizationId) {
+    await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
+  }
+  if (otherOrganizationId) {
+    await db
+      .delete(organizationsTable)
+      .where(eq(organizationsTable.id, otherOrganizationId));
+  }
+  await pool.end();
+});
+
+function request(
+  path: string,
+  options: {
+    user?: string;
+    method?: string;
+    body?: unknown;
+  } = {},
+) {
+  return fetch(`${base}${path}`, {
+    method: options.method ?? "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.user ? { "x-test-clerk-user": options.user } : {}),
+    },
+    ...(options.body === undefined
+      ? {}
+      : { body: JSON.stringify(options.body) }),
+  });
+}
+
+const menuPath = () => `/v1/cafe-restaurant/profiles/${profileId}/menu`;
+
+test("Cafe menu CRUD, permissions, one-time specials, and publication are tenant-safe", async () => {
+  const initial = await request(menuPath(), { user: ownerClerkId });
+  assert.equal(initial.status, 200);
+  const initialMenu = await readJson<TestMenu>(initial);
+  assert.equal(initialMenu.timeZone, "Asia/Kolkata");
+  assert.equal(initialMenu.categories.length, 0);
+  assert.equal(initialMenu.publication, null);
+
+  const settings = await request(`${menuPath()}/settings`, {
+    user: ownerClerkId,
+    method: "PUT",
+    body: { timeZone: "Asia/Kolkata" },
+  });
+  assert.equal(settings.status, 200);
+  assert.equal((await readJson<{ timeZone: string }>(settings)).timeZone, "Asia/Kolkata");
+  const invalidTimeZone = await request(`${menuPath()}/settings`, {
+    user: ownerClerkId,
+    method: "PUT",
+    body: { timeZone: "Not/A_Timezone" },
+  });
+  assert.equal(invalidTimeZone.status, 400);
+
+  const viewerRead = await request(menuPath(), { user: viewerClerkId });
+  assert.equal(viewerRead.status, 200);
+  const viewerWrite = await request(`${menuPath()}/categories`, {
+    user: viewerClerkId,
+    method: "POST",
+    body: { name: "Forbidden" },
+  });
+  assert.equal(viewerWrite.status, 403);
+
+  const categoryResponse = await request(`${menuPath()}/categories`, {
+    user: managerClerkId,
+    method: "POST",
+    body: { name: "Mains" },
+  });
+  assert.equal(categoryResponse.status, 201);
+  const category = await readJson<TestMenuCategory>(categoryResponse);
+  const drinksResponse = await request(`${menuPath()}/categories`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: { name: "Drinks" },
+  });
+  assert.equal(drinksResponse.status, 201);
+  const drinks = await readJson<TestMenuCategory>(drinksResponse);
+
+  const itemBody = {
+    categoryId: category.id,
+    name: "Paneer Thali",
+    description: "A house thali with seasonal vegetables.",
+    diet: "VEG",
+    allergens: ["Dairy"],
+    portionLabel: "Full",
+    badge: "House favourite",
+    available: true,
+    variants: [
+      { label: "Regular", pricePaise: 24900 },
+      { label: "Large", pricePaise: 32900 },
+    ],
+  };
+  const itemResponse = await request(`${menuPath()}/items`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: itemBody,
+  });
+  assert.equal(itemResponse.status, 201);
+  const item = await readJson<TestMenuItem>(itemResponse);
+  assert.equal(item.imageUrl, null);
+  assert.equal(item.variants.length, 2);
+
+  const unsafeCategoryDelete = await request(
+    `${menuPath()}/categories/${category.id}`,
+    { user: ownerClerkId, method: "DELETE" },
+  );
+  assert.equal(unsafeCategoryDelete.status, 409);
+
+  const movedItem = await request(`${menuPath()}/items/${item.id}`, {
+    user: ownerClerkId,
+    method: "PATCH",
+    body: { ...itemBody, categoryId: drinks.id },
+  });
+  assert.equal(movedItem.status, 200);
+  assert.equal((await readJson<TestMenuItem>(movedItem)).categoryId, drinks.id);
+
+  const badOrder = await request(`${menuPath()}/order`, {
+    user: ownerClerkId,
+    method: "PUT",
+    body: {
+      categoryIds: [category.id],
+      categories: [{ categoryId: category.id, itemIds: [item.id] }],
+    },
+  });
+  assert.equal(badOrder.status, 400);
+  const savedOrder = await request(`${menuPath()}/order`, {
+    user: ownerClerkId,
+    method: "PUT",
+    body: {
+      categoryIds: [drinks.id, category.id],
+      categories: [
+        { categoryId: drinks.id, itemIds: [item.id] },
+        { categoryId: category.id, itemIds: [] },
+      ],
+    },
+  });
+  assert.equal(savedOrder.status, 200);
+  const orderedMenu = await readJson<TestMenu>(savedOrder);
+  assert.equal(orderedMenu.categories[0].id, drinks.id);
+  assert.equal(orderedMenu.categories[0].items[0].id, item.id);
+
+  const otherTenantRead = await request(menuPath(), {
+    user: otherOwnerClerkId,
+  });
+  assert.equal(otherTenantRead.status, 404);
+  const otherTenantWrite = await request(`${menuPath()}/items/${item.id}`, {
+    user: otherOwnerClerkId,
+    method: "DELETE",
+  });
+  assert.equal(otherTenantWrite.status, 404);
+
+  const crossProfileItem = await request(
+    `/v1/cafe-restaurant/profiles/${secondProfileId}/menu/items`,
+    {
+      user: ownerClerkId,
+      method: "POST",
+      body: { ...itemBody, categoryId: category.id },
+    },
+  );
+  assert.equal(crossProfileItem.status, 404);
+
+  const invalidUpload = await request(
+    `${menuPath()}/items/${item.id}/image/upload-url`,
+    {
+      user: ownerClerkId,
+      method: "POST",
+      body: {
+        name: "original.jpg",
+        size: 5000,
+        contentType: "image/jpeg",
+      },
+    },
+  );
+  assert.equal(invalidUpload.status, 400);
+  const oversizedUpload = await request(
+    `${menuPath()}/items/${item.id}/image/upload-url`,
+    {
+      user: ownerClerkId,
+      method: "POST",
+      body: {
+        name: "oversized.webp",
+        size: 20001,
+        contentType: "image/webp",
+      },
+    },
+  );
+  assert.equal(oversizedUpload.status, 400);
+
+  const profilePublish = await request(
+    `/v1/cafe-restaurant/profiles/${profileId}/publish`,
+    { user: ownerClerkId, method: "POST", body: {} },
+  );
+  assert.equal(profilePublish.status, 200);
+  const menuPublish = await request(`${menuPath()}/publish`, {
+    user: managerClerkId,
+    method: "POST",
+    body: {},
+  });
+  assert.equal(menuPublish.status, 200);
+  const publishedDraft = await readJson<TestMenu>(menuPublish);
+  assert.ok(publishedDraft.publication);
+  assert.equal(publishedDraft.publication.revision, 1);
+
+  const publicPath = `/v1/public/cafes/${encodeURIComponent(profileSlug)}/menu`;
+  const publicMenuResponse = await request(publicPath);
+  assert.equal(publicMenuResponse.status, 200);
+  const publicMenu = await readJson<TestMenu>(publicMenuResponse);
+  assert.equal(publicMenu.categories[0].items[0].description, itemBody.description);
+  assert.equal(publicMenu.categories[0].items[0].imageUrl, null);
+  assert.equal(publicMenu.chefSpecials.length, 0);
+
+  const draftEdit = await request(`${menuPath()}/items/${item.id}`, {
+    user: ownerClerkId,
+    method: "PATCH",
+    body: { ...itemBody, categoryId: drinks.id, description: "Draft only." },
+  });
+  assert.equal(draftEdit.status, 200);
+  const publicBeforeRepublish = await request(publicPath);
+  assert.equal(
+    (await readJson<TestMenu>(publicBeforeRepublish)).categories[0].items[0].description,
+    itemBody.description,
+  );
+
+  const now = Date.now();
+  const specialResponse = await request(`${menuPath()}/chef-specials`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      description: "Available during this one-time service window.",
+      startsAt: new Date(now - 30 * 60_000).toISOString(),
+      endsAt: new Date(now + 30 * 60_000).toISOString(),
+      enabled: true,
+      items: [{ itemId: item.id, specialPricePaise: 21900 }],
+    },
+  });
+  assert.equal(specialResponse.status, 201);
+  assert.equal((await readJson<TestChefSpecial>(specialResponse)).timeZone, "Asia/Kolkata");
+
+  const publicBeforeSpecialPublish = await request(publicPath);
+  assert.equal((await readJson<TestMenu>(publicBeforeSpecialPublish)).chefSpecials.length, 0);
+  const secondPublish = await request(`${menuPath()}/publish`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {},
+  });
+  assert.equal(secondPublish.status, 200);
+  const livePublicMenu = await request(publicPath);
+  const livePublicData = await readJson<TestMenu>(livePublicMenu);
+  assert.ok(livePublicData.publication);
+  assert.equal(livePublicData.publication.revision, 2);
+  assert.equal(livePublicData.categories[0].items[0].description, "Draft only.");
+  assert.equal(livePublicData.chefSpecials.length, 1);
+  assert.equal(livePublicData.chefSpecials[0].items[0].specialPricePaise, 21900);
+
+  const currentOnlyImage = await request(
+    `${publicPath}/items/${item.id}/image`,
+  );
+  assert.equal(currentOnlyImage.status, 404);
+
+  const duplicateResponse = await request(
+    `${menuPath()}/items/${item.id}/duplicate`,
+    { user: ownerClerkId, method: "POST" },
+  );
+  assert.equal(duplicateResponse.status, 201);
+  const duplicate = await readJson<TestMenuItem>(duplicateResponse);
+  assert.equal(duplicate.variants.length, 2);
+  const noImageRemoval = await request(
+    `${menuPath()}/items/${duplicate.id}/image`,
+    { user: ownerClerkId, method: "DELETE" },
+  );
+  assert.equal(noImageRemoval.status, 200);
+  const deleteDuplicate = await request(
+    `${menuPath()}/items/${duplicate.id}`,
+    { user: ownerClerkId, method: "DELETE" },
+  );
+  assert.equal(deleteDuplicate.status, 200);
+
+  const deleteItem = await request(`${menuPath()}/items/${item.id}`, {
+    user: ownerClerkId,
+    method: "DELETE",
+  });
+  assert.equal(deleteItem.status, 200);
+  const deletedCategory = await request(
+    `${menuPath()}/categories/${drinks.id}`,
+    { user: ownerClerkId, method: "DELETE" },
+  );
+  assert.equal(deletedCategory.status, 200);
+});

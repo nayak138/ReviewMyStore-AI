@@ -130,6 +130,8 @@ function lazyWithAppProviders(
 const CustomerReview = lazyWithAppProviders(() => import("./pages/CustomerReview"));
 const ShortRedirect = lazyWithAppProviders(() => import("./pages/ShortRedirect"));
 const PublicCafe = lazyWithAppProviders(() => import("./pages/cafe-restaurant/PublicCafe"));
+const PublicCafeMenuPage = lazyWithAppProviders(() => import("./pages/cafe-restaurant/PublicCafeMenuPage"));
+const PublicCafeMenuItemPage = lazyWithAppProviders(() => import("./pages/cafe-restaurant/PublicCafeMenuItemPage"));
 
 /** Suspense fallback for lazy-loaded routes. Renders nothing for the first
  * ~150ms so fast connections never see a flash; after that, shows a subtle
@@ -179,6 +181,8 @@ function PublicAppRouter() {
           component={CustomerReview}
         />
         <Route path="/r/:code" component={ShortRedirect} />
+        <Route path="/cafe/:slug/menu/:itemId" component={PublicCafeMenuItemPage} />
+        <Route path="/cafe/:slug/menu" component={PublicCafeMenuPage} />
         <Route path="/cafe/:slug" component={PublicCafe} />
       </Switch>
     </Suspense>

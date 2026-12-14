@@ -754,6 +754,293 @@ paths:
               schema: { type: string, format: binary }
         "403": { description: Profile access required }
         "404": { description: Asset not found }
+  /v1/cafe-restaurant/profiles/{profileId}/menu:
+    get:
+      operationId: getCafeRestaurantMenu
+      tags: [cafe-restaurant]
+      summary: Get the authorized Cafe menu draft and publication status
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Editable menu draft, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuDraft" } } } }
+        "403": { description: Cafe access required }
+        "404": { description: Profile not found }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/settings:
+    put:
+      operationId: updateCafeRestaurantMenuSettings
+      tags: [cafe-restaurant]
+      summary: Update Cafe menu timezone
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuSettingsInput" }
+      responses:
+        "200": { description: Updated settings, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuDraft" } } } }
+        "400": { description: Invalid IANA timezone }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/categories:
+    post:
+      operationId: createCafeMenuCategory
+      tags: [cafe-restaurant]
+      summary: Create a menu category
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuCategoryInput" }
+      responses:
+        "201": { description: Created category, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuCategory" } } } }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/categories/{categoryId}:
+    patch:
+      operationId: updateCafeMenuCategory
+      tags: [cafe-restaurant]
+      summary: Rename a menu category
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuCategoryInput" }
+      responses:
+        "200": { description: Updated category, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuCategory" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Category not found }
+    delete:
+      operationId: deleteCafeMenuCategory
+      tags: [cafe-restaurant]
+      summary: Delete an empty menu category
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted category, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Category not found }
+        "409": { description: Move or delete its menu items before deleting this category }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/order:
+    put:
+      operationId: reorderCafeMenu
+      tags: [cafe-restaurant]
+      summary: Save category ordering and item order, including category moves
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuOrderInput" }
+      responses:
+        "200": { description: Reordered menu draft, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuDraft" } } } }
+        "400": { description: Ordering must include every category and item exactly once }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/items:
+    post:
+      operationId: createCafeMenuItem
+      tags: [cafe-restaurant]
+      summary: Create a menu item and its variants
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuItemInput" }
+      responses:
+        "201": { description: Created item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuItem" } } } }
+        "400": { description: Invalid price or item data }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}:
+    patch:
+      operationId: updateCafeMenuItem
+      tags: [cafe-restaurant]
+      summary: Update a menu item, category, availability, or variants
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuItemInput" }
+      responses:
+        "200": { description: Updated item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuItem" } } } }
+        "400": { description: Invalid price or item data }
+        "403": { description: Manage permission required }
+        "404": { description: Item not found }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}/duplicate:
+    post:
+      operationId: duplicateCafeMenuItem
+      tags: [cafe-restaurant]
+      summary: Duplicate a menu item and its variants within this Cafe
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Duplicated item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuItem" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Item not found }
+    delete:
+      operationId: deleteCafeMenuItem
+      tags: [cafe-restaurant]
+      summary: Delete a menu item and its draft variants
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Item not found }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}/image/upload-url:
+    post:
+      operationId: requestCafeMenuImageUpload
+      tags: [cafe-restaurant]
+      summary: Request a private upload for a compressed WebP menu image
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuImageUploadInput" }
+      responses:
+        "200": { description: Upload URL for a private temporary object, content: { application/json: { schema: { $ref: "#/components/schemas/CafeAssetUploadResult" } } } }
+        "400": { description: "Image must be optimized WebP and no larger than 20,000 bytes" }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}/image/finalize:
+    post:
+      operationId: finalizeCafeMenuImageUpload
+      tags: [cafe-restaurant]
+      summary: Validate and attach a compressed WebP image to a menu item
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuImageFinalizeInput" }
+      responses:
+        "200": { description: Attached image URL, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImageResult" } } } }
+        "400": { description: "Invalid, oversized, or unsupported WebP data" }
+        "403": { description: Upload does not belong to this Cafe teammate }
+        "404": { description: Menu item or upload not found }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}/image:
+    delete:
+      operationId: removeCafeMenuItemImage
+      tags: [cafe-restaurant]
+      summary: Remove an optional menu image without deleting still-published media
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Removed image reference, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Item not found }
+    get:
+      operationId: getCafeMenuItemImage
+      tags: [cafe-restaurant]
+      summary: Read a menu image for an authorized Cafe teammate
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Authorized optimized WebP menu image
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        "403": { description: Cafe access required }
+        "404": { description: Item image not found }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/chef-specials:
+    post:
+      operationId: createCafeChefSpecial
+      tags: [cafe-restaurant]
+      summary: Schedule a one-time Chef's Special
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeChefSpecialInput" }
+      responses:
+        "201": { description: Created Chef's Special, content: { application/json: { schema: { $ref: "#/components/schemas/CafeChefSpecial" } } } }
+        "400": { description: Invalid one-time schedule or menu item }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/chef-specials/{specialId}:
+    patch:
+      operationId: updateCafeChefSpecial
+      tags: [cafe-restaurant]
+      summary: Update a one-time Chef's Special schedule
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: specialId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeChefSpecialInput" }
+      responses:
+        "200": { description: Updated Chef's Special, content: { application/json: { schema: { $ref: "#/components/schemas/CafeChefSpecial" } } } }
+        "400": { description: Invalid one-time schedule or menu item }
+        "403": { description: Manage permission required }
+        "404": { description: Special not found }
+    delete:
+      operationId: deleteCafeChefSpecial
+      tags: [cafe-restaurant]
+      summary: Delete a Chef's Special schedule
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: specialId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted Chef's Special, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Special not found }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/publish:
+    post:
+      operationId: publishCafeRestaurantMenu
+      tags: [cafe-restaurant]
+      summary: Atomically publish the current menu and Chef's Special draft
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Published menu revision, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuDraft" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Profile not found }
+  /v1/public/cafes/{slug}/menu:
+    get:
+      operationId: getPublicCafeMenu
+      tags: [cafe-restaurant]
+      summary: Get only the currently published public Cafe menu
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200": { description: Published Cafe menu (or an empty menu when none is published), content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeMenu" } } } }
+        "404": { description: Cafe not found or unpublished }
+  /v1/public/cafes/{slug}/menu/items/{itemId}/image:
+    get:
+      operationId: getPublicCafeMenuItemImage
+      tags: [cafe-restaurant]
+      summary: Read a menu image only when the item belongs to the current published revision
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Published optimized WebP image
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        "404": { description: "Cafe, item, or image not found in the current published revision" }
   /v1/public/cafes/{slug}:
     get:
       operationId: getPublicCafeRestaurant
@@ -7450,6 +7737,206 @@ components:
         objectPath: { type: string, minLength: 1 }
         assetType: { type: string, enum: [logo, cover] }
       required: [objectPath, assetType]
+
+    CafeMenuSettingsInput:
+      type: object
+      properties:
+        timeZone: { type: string, minLength: 1, maxLength: 100 }
+      required: [timeZone]
+
+    CafeMenuCategoryInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+      required: [name]
+
+    CafeMenuVariantInput:
+      type: object
+      properties:
+        label: { type: string, minLength: 1, maxLength: 80 }
+        pricePaise: { type: integer, minimum: 1, maximum: 100000000 }
+      required: [label, pricePaise]
+
+    CafeMenuItemInput:
+      type: object
+      properties:
+        categoryId: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: ["string", "null"], maxLength: 500 }
+        diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
+        allergens:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 40 }
+        portionLabel: { type: ["string", "null"], maxLength: 60 }
+        badge: { type: ["string", "null"], maxLength: 40 }
+        available: { type: boolean }
+        variants:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: { $ref: "#/components/schemas/CafeMenuVariantInput" }
+      required: [categoryId, name, description, diet, allergens, portionLabel, badge, available, variants]
+
+    CafeMenuCategory:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        sortOrder: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CafeMenuItem" }
+      required: [id, name, sortOrder, items]
+
+    CafeMenuVariant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        pricePaise: { type: integer }
+        sortOrder: { type: integer }
+      required: [id, label, pricePaise, sortOrder]
+
+    CafeMenuItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
+        allergens: { type: array, items: { type: string } }
+        portionLabel: { type: ["string", "null"] }
+        badge: { type: ["string", "null"] }
+        available: { type: boolean }
+        sortOrder: { type: integer }
+        imageUrl: { type: ["string", "null"], format: uri-reference }
+        variants:
+          type: array
+          items: { $ref: "#/components/schemas/CafeMenuVariant" }
+      required: [id, categoryId, name, description, diet, allergens, portionLabel, badge, available, sortOrder, imageUrl, variants]
+
+    CafeChefSpecialItemInput:
+      type: object
+      properties:
+        itemId: { type: string, format: uuid }
+        specialPricePaise: { type: ["integer", "null"], minimum: 1, maximum: 100000000 }
+      required: [itemId, specialPricePaise]
+
+    CafeChefSpecialInput:
+      type: object
+      properties:
+        description: { type: ["string", "null"], maxLength: 240 }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        enabled: { type: boolean }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: { $ref: "#/components/schemas/CafeChefSpecialItemInput" }
+      required: [description, startsAt, endsAt, enabled, items]
+
+    CafeChefSpecialItem:
+      type: object
+      properties:
+        itemId: { type: string, format: uuid }
+        specialPricePaise: { type: ["integer", "null"] }
+        sortOrder: { type: integer }
+      required: [itemId, specialPricePaise, sortOrder]
+
+    CafeChefSpecial:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        description: { type: ["string", "null"] }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        timeZone: { type: string }
+        enabled: { type: boolean }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CafeChefSpecialItem" }
+      required: [id, description, startsAt, endsAt, timeZone, enabled, items]
+
+    CafeMenuPublication:
+      type: object
+      properties:
+        revision: { type: integer }
+        publishedAt: { type: string, format: date-time }
+      required: [revision, publishedAt]
+
+    CafeMenuDraft:
+      type: object
+      properties:
+        profileId: { type: string, format: uuid }
+        timeZone: { type: string }
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/CafeMenuCategory" }
+        chefSpecials:
+          type: array
+          items: { $ref: "#/components/schemas/CafeChefSpecial" }
+        publication: { oneOf: [{ $ref: "#/components/schemas/CafeMenuPublication" }, { type: "null" }] }
+      required: [profileId, timeZone, categories, chefSpecials, publication]
+
+    CafeMenuOrderCategory:
+      type: object
+      properties:
+        categoryId: { type: string, format: uuid }
+        itemIds:
+          type: array
+          items: { type: string, format: uuid }
+      required: [categoryId, itemIds]
+
+    CafeMenuOrderInput:
+      type: object
+      properties:
+        categoryIds:
+          type: array
+          items: { type: string, format: uuid }
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/CafeMenuOrderCategory" }
+      required: [categoryIds, categories]
+
+    CafeMenuImageUploadInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        size: { type: integer, minimum: 1, maximum: 20000 }
+        contentType: { type: string, const: image/webp }
+      required: [name, size, contentType]
+
+    CafeMenuImageFinalizeInput:
+      type: object
+      properties:
+        objectPath: { type: string, minLength: 1 }
+      required: [objectPath]
+
+    CafeMenuImageResult:
+      type: object
+      properties:
+        imageUrl: { type: string, format: uri-reference }
+        storedBytes: { type: integer, minimum: 1, maximum: 20000 }
+        width: { type: integer, minimum: 1, maximum: 320 }
+        height: { type: integer, minimum: 1, maximum: 320 }
+      required: [imageUrl, storedBytes, width, height]
+
+    PublicCafeMenu:
+      type: object
+      properties:
+        displayName: { type: string }
+        timeZone: { type: string }
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/CafeMenuCategory" }
+        chefSpecials:
+          type: array
+          items: { $ref: "#/components/schemas/CafeChefSpecial" }
+        publication: { oneOf: [{ $ref: "#/components/schemas/CafeMenuPublication" }, { type: "null" }] }
+      required: [displayName, timeZone, categories, chefSpecials, publication]
 
     PublicCafe:
       type: object

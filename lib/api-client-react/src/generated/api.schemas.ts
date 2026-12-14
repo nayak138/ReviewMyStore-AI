@@ -2933,6 +2933,246 @@ export interface CafeAssetFinalizeInput {
   assetType: CafeAssetFinalizeInputAssetType;
 }
 
+export interface CafeMenuSettingsInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  timeZone: string;
+}
+
+export interface CafeMenuCategoryInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+}
+
+export interface CafeMenuVariantInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     */
+  pricePaise: number;
+}
+
+/**
+ * @nullable
+ */
+export type CafeMenuItemInputDiet = typeof CafeMenuItemInputDiet[keyof typeof CafeMenuItemInputDiet] | null;
+
+
+export const CafeMenuItemInputDiet = {
+  VEG: 'VEG',
+  NON_VEG: 'NON_VEG',
+  VEGAN: 'VEGAN',
+  EGGETARIAN: 'EGGETARIAN',
+} as const;
+
+export interface CafeMenuItemInput {
+  categoryId: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  description: string | null;
+  /** @nullable */
+  diet: CafeMenuItemInputDiet;
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 40
+     */
+  allergens: string[];
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  portionLabel: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  badge: string | null;
+  available: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  variants: CafeMenuVariantInput[];
+}
+
+/**
+ * @nullable
+ */
+export type CafeMenuItemDiet = typeof CafeMenuItemDiet[keyof typeof CafeMenuItemDiet] | null;
+
+
+export const CafeMenuItemDiet = {
+  VEG: 'VEG',
+  NON_VEG: 'NON_VEG',
+  VEGAN: 'VEGAN',
+  EGGETARIAN: 'EGGETARIAN',
+} as const;
+
+export interface CafeMenuVariant {
+  id: string;
+  label: string;
+  pricePaise: number;
+  sortOrder: number;
+}
+
+export interface CafeMenuItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  diet: CafeMenuItemDiet;
+  allergens: string[];
+  /** @nullable */
+  portionLabel: string | null;
+  /** @nullable */
+  badge: string | null;
+  available: boolean;
+  sortOrder: number;
+  /** @nullable */
+  imageUrl: string | null;
+  variants: CafeMenuVariant[];
+}
+
+export interface CafeMenuCategory {
+  id: string;
+  name: string;
+  sortOrder: number;
+  items: CafeMenuItem[];
+}
+
+export interface CafeChefSpecialItemInput {
+  itemId: string;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     * @nullable
+     */
+  specialPricePaise: number | null;
+}
+
+export interface CafeChefSpecialInput {
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  description: string | null;
+  startsAt: string;
+  endsAt: string;
+  enabled: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  items: CafeChefSpecialItemInput[];
+}
+
+export interface CafeChefSpecialItem {
+  itemId: string;
+  /** @nullable */
+  specialPricePaise: number | null;
+  sortOrder: number;
+}
+
+export interface CafeChefSpecial {
+  id: string;
+  /** @nullable */
+  description: string | null;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  enabled: boolean;
+  items: CafeChefSpecialItem[];
+}
+
+export interface CafeMenuPublication {
+  revision: number;
+  publishedAt: string;
+}
+
+export interface CafeMenuDraft {
+  profileId: string;
+  timeZone: string;
+  categories: CafeMenuCategory[];
+  chefSpecials: CafeChefSpecial[];
+  publication: CafeMenuPublication | null;
+}
+
+export interface CafeMenuOrderCategory {
+  categoryId: string;
+  itemIds: string[];
+}
+
+export interface CafeMenuOrderInput {
+  categoryIds: string[];
+  categories: CafeMenuOrderCategory[];
+}
+
+export interface CafeMenuImageUploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 20000
+     */
+  size: number;
+  contentType: 'image/webp';
+}
+
+export interface CafeMenuImageFinalizeInput {
+  /** @minLength 1 */
+  objectPath: string;
+}
+
+export interface CafeMenuImageResult {
+  imageUrl: string;
+  /**
+     * @minimum 1
+     * @maximum 20000
+     */
+  storedBytes: number;
+  /**
+     * @minimum 1
+     * @maximum 320
+     */
+  width: number;
+  /**
+     * @minimum 1
+     * @maximum 320
+     */
+  height: number;
+}
+
+export interface PublicCafeMenu {
+  displayName: string;
+  timeZone: string;
+  categories: CafeMenuCategory[];
+  chefSpecials: CafeChefSpecial[];
+  publication: CafeMenuPublication | null;
+}
+
 export interface PublicCafe {
   displayName: string;
   /** @nullable */

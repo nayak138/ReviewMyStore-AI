@@ -72,6 +72,8 @@ Multi-tenant SaaS that helps local businesses collect more Google Reviews using 
 
 Sprints 1–4 (built): project scaffolding, Clerk authentication, Organization/User data model, RBAC (SUPER_ADMIN vs OWNER), public marketing page, branded sign-in/sign-up, authenticated dashboard; Businesses & Campaigns CRUD with Google Places lookup; public customer review page with AI review generation (keyword-driven, generation limits); QR code system (PNG/SVG/print-ready 4×6" PDF per campaign, dynamic short links `/r/{code}`); analytics foundation (append-only `scan_events` logging QR scans, generated reviews, Google click-throughs, calls, and saved contacts with UA/geo/referrer); dashboard with real metrics (scans, review actions, redirects, top campaigns, recent activity). Future sprints: Advanced Analytics/charts, Orders, Billing/Stripe, Teams, Notifications, Super Admin.
 
+- Cafe menu requirements approved for Marathon 2: restaurant timezone defaults to `Asia/Kolkata` and is editable per restaurant; Chef’s Specials use one-time start/end schedules only, with recurring schedules deferred. Menu photos must be optimized WebP, target 10 KB (preferred 8–12 KB), and never exceed 20,000 bytes. Missing or failed dish photos must not display placeholders or reserve empty image space. Preserve Marathon 1 Cafe profile and restaurant-specific teammate permissions.
+
 ## User preferences
 
 - **Strict sprint-by-sprint approval process.** Build only the current sprint's scope (per the project's milestone breakdown). After finishing a sprint: run the app, fix all TS/build errors, verify it works, then STOP and wait for explicit user approval before starting the next sprint. Never auto-continue past a sprint boundary.

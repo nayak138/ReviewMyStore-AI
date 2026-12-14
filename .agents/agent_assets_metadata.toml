@@ -70,3 +70,101 @@ mtime_ms = 1797254910434
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/3b7b4b99-ad74-42a9-bdb7-e7baabad090d/c506e968-41da-4929-867e-c444fc7ae871"
 storage_version_token = "1797255372000685"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "wZqaqlzO69PRSAItVe46d"
+uri = "file://generated-artifacts/marathon-2/screenshots/menu-with-photos.jpg"
+type = "image"
+title = "Menu with photos"
+description = "Development preview fixture showing photo-backed dishes."
+logical_id = "1fbbd958-2000-466c-87f0-3f5b0c2dcf61"
+content_hash = "sha256:2220831ea55caff19f5e8746f8003f2eb826cf51d700a017c5574877114ebe95"
+size = 72168
+mtime_ms = 1797261874209
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/1fbbd958-2000-466c-87f0-3f5b0c2dcf61/1f435917-2f90-4f8d-9d79-9e3b4fb30220"
+storage_version_token = "1797262153970881"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "rIYWu_i_T-qoCtnl32zrt"
+uri = "file://generated-artifacts/marathon-2/screenshots/menu-no-photos.jpg"
+type = "image"
+title = "Menu without photos"
+description = "Development preview fixture showing full-width text-only dishes."
+logical_id = "41d00a48-0c79-4917-8409-672f5d88a376"
+content_hash = "sha256:c8ecfc4d52567e0c086d565114924069f98eeac46be67e679467aaf05fc48aee"
+size = 68565
+mtime_ms = 1797261876289
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/41d00a48-0c79-4917-8409-672f5d88a376/72c70ad0-0060-49cf-bf00-a65a523dcd66"
+storage_version_token = "1797262155308436"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "KfIXvTe7jfX_DsGv4NutZ"
+uri = "file://generated-artifacts/marathon-2/screenshots/menu-mixed.jpg"
+type = "image"
+title = "Mixed menu"
+description = "Development preview fixture showing photo-backed and text-only dishes together."
+logical_id = "6ea227df-ffe9-4ded-b431-3bd740ea9c12"
+content_hash = "sha256:a096c90fde0f82be0df78d3b535f08b96b35f8d18ea1fdca25534e92c5539608"
+size = 70922
+mtime_ms = 1797261904317
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/6ea227df-ffe9-4ded-b431-3bd740ea9c12/9c3c00c8-5485-4b30-978c-97e7d5055b63"
+storage_version_token = "1797262156695331"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "4GcRfKm_KD_jMLTFFlhfg"
+uri = "file://generated-artifacts/marathon-2/screenshots/menu-management.jpg"
+type = "image"
+title = "Menu management"
+description = "Cafe menu editor, ordering controls, timezone setting, and one-time Chef’s Special management."
+logical_id = "b182ebf8-33ed-4554-b1f2-c80390cac158"
+content_hash = "sha256:3686aafdf1cb5a72768e67a82371cdc87ebeab4e9e16ad73b79d785a53433bd9"
+size = 131743
+mtime_ms = 1797261878573
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/b182ebf8-33ed-4554-b1f2-c80390cac158/db19e61f-3311-4ae2-ad42-ce9a71e1ee89"
+storage_version_token = "1797262158006077"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "wi0Bl9U4ybg2YbikJplbd"
+uri = "file://generated-artifacts/marathon-2/screenshots/verification-results.jpg"
+type = "image"
+title = "Compression and regression results"
+description = "Verified Development test summary and WebP compression measurement."
+logical_id = "01319980-8384-491d-a52c-4768daf9526b"
+content_hash = "sha256:b0779a693827eab9e09262a0c0e78f63be70b01c2c64e097206b1ce2ead3e8b8"
+size = 66597
+mtime_ms = 1797261991530
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/01319980-8384-491d-a52c-4768daf9526b/b93e262b-6c22-438d-9794-40d85707672b"
+storage_version_token = "1797262159330254"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "YVLR4YTyTOYts8IyZeYLG"
+uri = "file://generated-artifacts/marathon-2/development-checkpoint-notes.md"
+type = "text"
+title = "Development checkpoint notes"
+description = "Development database identity, checkpoint status, delivered scope, and verification summary."
+logical_id = "9b7dc045-944f-4cea-8c24-ae67bd75ea8b"
+content_hash = "sha256:bf03743439e99e892724b66d19238607d7377e7f6fb69ec65fe7698d3bc9b01c"
+size = 1596
+mtime_ms = 1797262122353
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9b7dc045-944f-4cea-8c24-ae67bd75ea8b/bd941b0e-f31c-4e47-a894-ac8b0c6a33f7"
+storage_version_token = "1797262160659357"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "k5Z0B1MwUdv7xf9NoyO9c"
+uri = "file://generated-artifacts/marathon-2/marathon-2-evidence.zip"
+type = "unspecified"
+title = "Marathon 2 evidence bundle"
+description = "All five screenshots plus Development checkpoint notes."
+logical_id = "b2c0ef10-6f7d-4098-99dd-8269e3e6ac5d"
+content_hash = "sha256:65494ac0461085e4eb9078508a54810251b954fc949e65ce0465a065aee800cc"
+size = 301008
+mtime_ms = 1797262136209
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/b2c0ef10-6f7d-4098-99dd-8269e3e6ac5d/ee3d0e15-25dc-4829-b42b-301c93a97e9c"
+storage_version_token = "1797262161991966"
+content_type = "application/octet-stream"

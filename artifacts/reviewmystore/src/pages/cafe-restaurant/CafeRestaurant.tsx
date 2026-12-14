@@ -68,6 +68,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
+import { CafeMenuManager } from "@/pages/cafe-restaurant/CafeMenu";
 
 const FEATURE_TILES: {
   key: keyof CafeFeatureFlags;
@@ -547,6 +548,10 @@ export default function CafeRestaurant() {
             </div>
           </header>
 
+          <div className="mt-7">
+            <CafeMenuManager profileId={profileId} slug={profile.slug} canManage={canManage} />
+          </div>
+
           {canManage ? (
             <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(290px,.65fr)]">
               <div className="space-y-6">
@@ -601,14 +606,14 @@ export default function CafeRestaurant() {
                   <div className="mb-5">
                     <p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">Choose what guests see</p>
                     <h2 id="cafe-features-heading" className="cafe-display text-2xl font-medium">Page highlights</h2>
-                    <p className="mt-2 text-sm text-[#73837b]">Turn on only the highlights that belong on this Cafe page. These features are marked coming soon for now.</p>
+                    <p className="mt-2 text-sm text-[#73837b]">Turn on only the highlights that belong on this Cafe page. Menu links to your published guest menu; other highlights are informational for now.</p>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {FEATURE_TILES.map(({ key, label, icon: Icon }) => (
                       <label key={key} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${form.features[key] ? "border-[#cbd9cd] bg-[#f0f4ec]" : "border-[#e3e7df] bg-[#fcfbf7]"}`}>
                         <span className="flex min-w-0 items-center gap-3">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e1eae0] text-[#527a70]"><Icon className="h-4 w-4" /></span>
-                          <span className="min-w-0"><span className="block truncate text-sm font-semibold">{label}</span><span className="text-[11px] text-[#87968d]">Coming soon</span></span>
+                          <span className="min-w-0"><span className="block truncate text-sm font-semibold" data-testid={`text-cafe-feature-label-${key}`}>{label}</span><span className="text-[11px] text-[#87968d]" data-testid={`status-cafe-feature-${key}`}>{key === "menu" ? "Guest menu is ready to publish" : "Coming soon"}</span></span>
                         </span>
                         <input type="checkbox" checked={form.features[key]} onChange={(event) => setForm((prev) => ({ ...prev, features: { ...prev.features, [key]: event.target.checked } }))} aria-label={`Show ${label} tile`} className="h-4 w-4 accent-[#527a70]" data-testid={`toggle-cafe-feature-${key}`} />
                       </label>
@@ -643,7 +648,7 @@ export default function CafeRestaurant() {
                       <p className="mt-1 text-xs text-[#778780]">{profile.businessName}</p>
                       <p className="mt-3 line-clamp-3 text-sm leading-5 text-[#657771]">{form.welcomeMessage || form.description || "A welcoming note for guests will appear here."}</p>
                       <div className="mt-4 flex flex-wrap gap-1.5">
-                        {FEATURE_TILES.filter(({ key }) => form.features[key]).map(({ key, label }) => <span key={key} className="rounded-full bg-[#e5ece2] px-2.5 py-1 text-[10px] font-medium text-[#557168]">{label} · Soon</span>)}
+                        {FEATURE_TILES.filter(({ key }) => form.features[key]).map(({ key, label }) => <span key={key} className="rounded-full bg-[#e5ece2] px-2.5 py-1 text-[10px] font-medium text-[#557168]" data-testid={`status-preview-cafe-feature-${key}`}>{label} · {key === "menu" ? "Live" : "Soon"}</span>)}
                       </div>
                     </div>
                   </div>

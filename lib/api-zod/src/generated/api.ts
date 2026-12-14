@@ -2514,6 +2514,759 @@ export const GetCafeRestaurantProfileAssetResponse = zod.unknown()
 
 
 /**
+ * @summary Get the authorized Cafe menu draft and publication status
+ */
+export const GetCafeRestaurantMenuParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const GetCafeRestaurantMenuResponse = zod.object({
+  "profileId": zod.uuid(),
+  "timeZone": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "sortOrder": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+}))
+})),
+  "chefSpecials": zod.array(zod.object({
+  "id": zod.uuid(),
+  "description": zod.string().nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "timeZone": zod.string(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().nullable(),
+  "sortOrder": zod.int()
+}))
+})),
+  "publication": zod.union([zod.object({
+  "revision": zod.int(),
+  "publishedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Update Cafe menu timezone
+ */
+export const UpdateCafeRestaurantMenuSettingsParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const updateCafeRestaurantMenuSettingsBodyTimeZoneMax = 100;
+
+
+
+export const UpdateCafeRestaurantMenuSettingsBody = zod.object({
+  "timeZone": zod.string().min(1).max(updateCafeRestaurantMenuSettingsBodyTimeZoneMax)
+})
+
+export const UpdateCafeRestaurantMenuSettingsResponse = zod.object({
+  "profileId": zod.uuid(),
+  "timeZone": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "sortOrder": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+}))
+})),
+  "chefSpecials": zod.array(zod.object({
+  "id": zod.uuid(),
+  "description": zod.string().nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "timeZone": zod.string(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().nullable(),
+  "sortOrder": zod.int()
+}))
+})),
+  "publication": zod.union([zod.object({
+  "revision": zod.int(),
+  "publishedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Create a menu category
+ */
+export const CreateCafeMenuCategoryParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const createCafeMenuCategoryBodyNameMax = 80;
+
+
+
+export const CreateCafeMenuCategoryBody = zod.object({
+  "name": zod.string().min(1).max(createCafeMenuCategoryBodyNameMax)
+})
+
+export const CreateCafeMenuCategoryResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "sortOrder": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+}))
+})
+
+
+/**
+ * @summary Rename a menu category
+ */
+export const UpdateCafeMenuCategoryParams = zod.object({
+  "profileId": zod.uuid(),
+  "categoryId": zod.uuid()
+})
+
+export const updateCafeMenuCategoryBodyNameMax = 80;
+
+
+
+export const UpdateCafeMenuCategoryBody = zod.object({
+  "name": zod.string().min(1).max(updateCafeMenuCategoryBodyNameMax)
+})
+
+export const UpdateCafeMenuCategoryResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "sortOrder": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+}))
+})
+
+
+/**
+ * @summary Delete an empty menu category
+ */
+export const DeleteCafeMenuCategoryParams = zod.object({
+  "profileId": zod.uuid(),
+  "categoryId": zod.uuid()
+})
+
+export const DeleteCafeMenuCategoryResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.string(),
+  "profileId": zod.uuid().optional()
+})
+
+
+/**
+ * @summary Save category ordering and item order, including category moves
+ */
+export const ReorderCafeMenuParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const ReorderCafeMenuBody = zod.object({
+  "categoryIds": zod.array(zod.uuid()),
+  "categories": zod.array(zod.object({
+  "categoryId": zod.uuid(),
+  "itemIds": zod.array(zod.uuid())
+}))
+})
+
+export const ReorderCafeMenuResponse = zod.object({
+  "profileId": zod.uuid(),
+  "timeZone": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "sortOrder": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+}))
+})),
+  "chefSpecials": zod.array(zod.object({
+  "id": zod.uuid(),
+  "description": zod.string().nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "timeZone": zod.string(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().nullable(),
+  "sortOrder": zod.int()
+}))
+})),
+  "publication": zod.union([zod.object({
+  "revision": zod.int(),
+  "publishedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Create a menu item and its variants
+ */
+export const CreateCafeMenuItemParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const createCafeMenuItemBodyNameMax = 120;
+
+export const createCafeMenuItemBodyDescriptionMax = 500;
+
+export const createCafeMenuItemBodyAllergensItemMax = 40;
+
+export const createCafeMenuItemBodyAllergensMax = 20;
+
+export const createCafeMenuItemBodyPortionLabelMax = 60;
+
+export const createCafeMenuItemBodyBadgeMax = 40;
+
+export const createCafeMenuItemBodyVariantsItemLabelMax = 80;
+
+export const createCafeMenuItemBodyVariantsItemPricePaiseMax = 100000000;
+
+export const createCafeMenuItemBodyVariantsMax = 12;
+
+
+
+export const CreateCafeMenuItemBody = zod.object({
+  "categoryId": zod.uuid(),
+  "name": zod.string().min(1).max(createCafeMenuItemBodyNameMax),
+  "description": zod.string().max(createCafeMenuItemBodyDescriptionMax).nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string().min(1).max(createCafeMenuItemBodyAllergensItemMax)).max(createCafeMenuItemBodyAllergensMax),
+  "portionLabel": zod.string().max(createCafeMenuItemBodyPortionLabelMax).nullable(),
+  "badge": zod.string().max(createCafeMenuItemBodyBadgeMax).nullable(),
+  "available": zod.boolean(),
+  "variants": zod.array(zod.object({
+  "label": zod.string().min(1).max(createCafeMenuItemBodyVariantsItemLabelMax),
+  "pricePaise": zod.int().min(1).max(createCafeMenuItemBodyVariantsItemPricePaiseMax)
+})).min(1).max(createCafeMenuItemBodyVariantsMax)
+})
+
+export const CreateCafeMenuItemResponse = zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+})
+
+
+/**
+ * @summary Update a menu item, category, availability, or variants
+ */
+export const UpdateCafeMenuItemParams = zod.object({
+  "profileId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+export const updateCafeMenuItemBodyNameMax = 120;
+
+export const updateCafeMenuItemBodyDescriptionMax = 500;
+
+export const updateCafeMenuItemBodyAllergensItemMax = 40;
+
+export const updateCafeMenuItemBodyAllergensMax = 20;
+
+export const updateCafeMenuItemBodyPortionLabelMax = 60;
+
+export const updateCafeMenuItemBodyBadgeMax = 40;
+
+export const updateCafeMenuItemBodyVariantsItemLabelMax = 80;
+
+export const updateCafeMenuItemBodyVariantsItemPricePaiseMax = 100000000;
+
+export const updateCafeMenuItemBodyVariantsMax = 12;
+
+
+
+export const UpdateCafeMenuItemBody = zod.object({
+  "categoryId": zod.uuid(),
+  "name": zod.string().min(1).max(updateCafeMenuItemBodyNameMax),
+  "description": zod.string().max(updateCafeMenuItemBodyDescriptionMax).nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string().min(1).max(updateCafeMenuItemBodyAllergensItemMax)).max(updateCafeMenuItemBodyAllergensMax),
+  "portionLabel": zod.string().max(updateCafeMenuItemBodyPortionLabelMax).nullable(),
+  "badge": zod.string().max(updateCafeMenuItemBodyBadgeMax).nullable(),
+  "available": zod.boolean(),
+  "variants": zod.array(zod.object({
+  "label": zod.string().min(1).max(updateCafeMenuItemBodyVariantsItemLabelMax),
+  "pricePaise": zod.int().min(1).max(updateCafeMenuItemBodyVariantsItemPricePaiseMax)
+})).min(1).max(updateCafeMenuItemBodyVariantsMax)
+})
+
+export const UpdateCafeMenuItemResponse = zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+})
+
+
+/**
+ * @summary Duplicate a menu item and its variants within this Cafe
+ */
+export const DuplicateCafeMenuItemParams = zod.object({
+  "profileId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+export const DuplicateCafeMenuItemResponse = zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+})
+
+
+/**
+ * @summary Delete a menu item and its draft variants
+ */
+export const DeleteCafeMenuItemParams = zod.object({
+  "profileId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+export const DeleteCafeMenuItemResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.string(),
+  "profileId": zod.uuid().optional()
+})
+
+
+/**
+ * @summary Request a private upload for a compressed WebP menu image
+ */
+export const RequestCafeMenuImageUploadParams = zod.object({
+  "profileId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+export const requestCafeMenuImageUploadBodyNameMax = 255;
+
+export const requestCafeMenuImageUploadBodySizeMax = 20000;
+
+
+
+export const RequestCafeMenuImageUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestCafeMenuImageUploadBodyNameMax),
+  "size": zod.int().min(1).max(requestCafeMenuImageUploadBodySizeMax),
+  "contentType": zod.literal("image/webp")
+})
+
+export const RequestCafeMenuImageUploadResponse = zod.object({
+  "uploadURL": zod.url(),
+  "objectPath": zod.string()
+})
+
+
+/**
+ * @summary Validate and attach a compressed WebP image to a menu item
+ */
+export const FinalizeCafeMenuImageUploadParams = zod.object({
+  "profileId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+
+
+
+export const FinalizeCafeMenuImageUploadBody = zod.object({
+  "objectPath": zod.string().min(1)
+})
+
+export const finalizeCafeMenuImageUploadResponseStoredBytesMax = 20000;
+
+export const finalizeCafeMenuImageUploadResponseWidthMax = 320;
+
+export const finalizeCafeMenuImageUploadResponseHeightMax = 320;
+
+
+
+export const FinalizeCafeMenuImageUploadResponse = zod.object({
+  "imageUrl": zod.string(),
+  "storedBytes": zod.int().min(1).max(finalizeCafeMenuImageUploadResponseStoredBytesMax),
+  "width": zod.int().min(1).max(finalizeCafeMenuImageUploadResponseWidthMax),
+  "height": zod.int().min(1).max(finalizeCafeMenuImageUploadResponseHeightMax)
+})
+
+
+/**
+ * @summary Remove an optional menu image without deleting still-published media
+ */
+export const RemoveCafeMenuItemImageParams = zod.object({
+  "profileId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+export const RemoveCafeMenuItemImageResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.string(),
+  "profileId": zod.uuid().optional()
+})
+
+
+/**
+ * @summary Read a menu image for an authorized Cafe teammate
+ */
+export const GetCafeMenuItemImageParams = zod.object({
+  "profileId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+export const GetCafeMenuItemImageResponse = zod.unknown()
+
+
+/**
+ * @summary Schedule a one-time Chef's Special
+ */
+export const CreateCafeChefSpecialParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const createCafeChefSpecialBodyDescriptionMax = 240;
+
+export const createCafeChefSpecialBodyItemsItemSpecialPricePaiseMax = 100000000;
+
+export const createCafeChefSpecialBodyItemsMax = 30;
+
+
+
+export const CreateCafeChefSpecialBody = zod.object({
+  "description": zod.string().max(createCafeChefSpecialBodyDescriptionMax).nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().min(1).max(createCafeChefSpecialBodyItemsItemSpecialPricePaiseMax).nullable()
+})).min(1).max(createCafeChefSpecialBodyItemsMax)
+})
+
+export const CreateCafeChefSpecialResponse = zod.object({
+  "id": zod.uuid(),
+  "description": zod.string().nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "timeZone": zod.string(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().nullable(),
+  "sortOrder": zod.int()
+}))
+})
+
+
+/**
+ * @summary Update a one-time Chef's Special schedule
+ */
+export const UpdateCafeChefSpecialParams = zod.object({
+  "profileId": zod.uuid(),
+  "specialId": zod.uuid()
+})
+
+export const updateCafeChefSpecialBodyDescriptionMax = 240;
+
+export const updateCafeChefSpecialBodyItemsItemSpecialPricePaiseMax = 100000000;
+
+export const updateCafeChefSpecialBodyItemsMax = 30;
+
+
+
+export const UpdateCafeChefSpecialBody = zod.object({
+  "description": zod.string().max(updateCafeChefSpecialBodyDescriptionMax).nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().min(1).max(updateCafeChefSpecialBodyItemsItemSpecialPricePaiseMax).nullable()
+})).min(1).max(updateCafeChefSpecialBodyItemsMax)
+})
+
+export const UpdateCafeChefSpecialResponse = zod.object({
+  "id": zod.uuid(),
+  "description": zod.string().nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "timeZone": zod.string(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().nullable(),
+  "sortOrder": zod.int()
+}))
+})
+
+
+/**
+ * @summary Delete a Chef's Special schedule
+ */
+export const DeleteCafeChefSpecialParams = zod.object({
+  "profileId": zod.uuid(),
+  "specialId": zod.uuid()
+})
+
+export const DeleteCafeChefSpecialResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.string(),
+  "profileId": zod.uuid().optional()
+})
+
+
+/**
+ * @summary Atomically publish the current menu and Chef's Special draft
+ */
+export const PublishCafeRestaurantMenuParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const PublishCafeRestaurantMenuResponse = zod.object({
+  "profileId": zod.uuid(),
+  "timeZone": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "sortOrder": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+}))
+})),
+  "chefSpecials": zod.array(zod.object({
+  "id": zod.uuid(),
+  "description": zod.string().nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "timeZone": zod.string(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().nullable(),
+  "sortOrder": zod.int()
+}))
+})),
+  "publication": zod.union([zod.object({
+  "revision": zod.int(),
+  "publishedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Get only the currently published public Cafe menu
+ */
+
+
+
+export const GetPublicCafeMenuParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const GetPublicCafeMenuResponse = zod.object({
+  "displayName": zod.string(),
+  "timeZone": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "sortOrder": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "portionLabel": zod.string().nullable(),
+  "badge": zod.string().nullable(),
+  "available": zod.boolean(),
+  "sortOrder": zod.int(),
+  "imageUrl": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string(),
+  "pricePaise": zod.int(),
+  "sortOrder": zod.int()
+}))
+}))
+})),
+  "chefSpecials": zod.array(zod.object({
+  "id": zod.uuid(),
+  "description": zod.string().nullable(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "timeZone": zod.string(),
+  "enabled": zod.boolean(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "specialPricePaise": zod.int().nullable(),
+  "sortOrder": zod.int()
+}))
+})),
+  "publication": zod.union([zod.object({
+  "revision": zod.int(),
+  "publishedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Read a menu image only when the item belongs to the current published revision
+ */
+
+
+
+export const GetPublicCafeMenuItemImageParams = zod.object({
+  "slug": zod.coerce.string().min(1),
+  "itemId": zod.uuid()
+})
+
+export const GetPublicCafeMenuItemImageResponse = zod.unknown()
+
+
+/**
  * @summary Get the published public Cafe page
  */
 
