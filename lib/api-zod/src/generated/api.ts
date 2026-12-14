@@ -6086,3 +6086,631 @@ export const GetPublicAssetParams = zod.object({
 export const GetPublicAssetResponse = zod.unknown()
 
 
+/**
+ * @summary Import with AI availability, limits, active job and history
+ */
+export const GetCafeMenuImportOverviewParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const GetCafeMenuImportOverviewResponse = zod.object({
+  "available": zod.boolean(),
+  "unavailableReason": zod.string().nullable(),
+  "limits": zod.object({
+  "maxPages": zod.int(),
+  "maxBytes": zod.int(),
+  "maxJobsPerDay": zod.int(),
+  "maxActiveJobs": zod.int(),
+  "maxConcurrentPlatform": zod.int(),
+  "maxAttemptsPerPage": zod.int(),
+  "maxSpendPerImportUsd": zod.number(),
+  "maxSpendPerRestaurantDayUsd": zod.number(),
+  "maxSpendPlatformDayUsd": zod.number(),
+  "retentionDays": zod.int(),
+  "expiryWarningDays": zod.int(),
+  "acceptedTypes": zod.array(zod.string())
+}),
+  "jobsToday": zod.int(),
+  "jobsRemainingToday": zod.int(),
+  "activeJob": zod.union([zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "displayState": zod.enum(['DRAFT', 'WAITING', 'PROCESSING', 'PAUSED', 'RESUMED', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "stage": zod.string(),
+  "totalPages": zod.int(),
+  "completedPages": zod.int(),
+  "failedPages": zod.int(),
+  "totalBytes": zod.int(),
+  "cancelRequested": zod.boolean(),
+  "importMode": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "resultSummary": zod.record(zod.string(), zod.unknown()).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "expiryWarning": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}),zod.null()]),
+  "history": zod.array(zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "displayState": zod.enum(['DRAFT', 'WAITING', 'PROCESSING', 'PAUSED', 'RESUMED', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "stage": zod.string(),
+  "totalPages": zod.int(),
+  "completedPages": zod.int(),
+  "failedPages": zod.int(),
+  "totalBytes": zod.int(),
+  "cancelRequested": zod.boolean(),
+  "importMode": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "resultSummary": zod.record(zod.string(), zod.unknown()).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "expiryWarning": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Start an import draft and get private upload URLs
+ */
+export const CreateCafeMenuImportJobParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const createCafeMenuImportJobBodyFilesItemFileNameMax = 255;
+
+
+export const createCafeMenuImportJobBodyFilesMax = 50;
+
+
+
+export const CreateCafeMenuImportJobBody = zod.object({
+  "files": zod.array(zod.object({
+  "fileName": zod.string().min(1).max(createCafeMenuImportJobBodyFilesItemFileNameMax),
+  "mimeType": zod.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.int().min(1)
+})).min(1).max(createCafeMenuImportJobBodyFilesMax)
+})
+
+export const CreateCafeMenuImportJobResponse = zod.object({
+  "job": zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "displayState": zod.enum(['DRAFT', 'WAITING', 'PROCESSING', 'PAUSED', 'RESUMED', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "stage": zod.string(),
+  "totalPages": zod.int(),
+  "completedPages": zod.int(),
+  "failedPages": zod.int(),
+  "totalBytes": zod.int(),
+  "cancelRequested": zod.boolean(),
+  "importMode": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "resultSummary": zod.record(zod.string(), zod.unknown()).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "expiryWarning": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}).and(zod.object({
+  "files": zod.array(zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['PENDING', 'READY', 'REJECTED']),
+  "rejectionCode": zod.string().nullable(),
+  "pageCount": zod.int()
+})),
+  "pageProblems": zod.array(zod.object({
+  "pageNumber": zod.int(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullable(),
+  "canRetry": zod.boolean()
+}))
+})),
+  "uploads": zod.array(zod.object({
+  "fileId": zod.uuid(),
+  "uploadUrl": zod.string()
+}))
+})
+
+
+/**
+ * @summary Get import progress
+ */
+export const GetCafeMenuImportJobParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const GetCafeMenuImportJobResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "displayState": zod.enum(['DRAFT', 'WAITING', 'PROCESSING', 'PAUSED', 'RESUMED', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "stage": zod.string(),
+  "totalPages": zod.int(),
+  "completedPages": zod.int(),
+  "failedPages": zod.int(),
+  "totalBytes": zod.int(),
+  "cancelRequested": zod.boolean(),
+  "importMode": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "resultSummary": zod.record(zod.string(), zod.unknown()).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "expiryWarning": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}).and(zod.object({
+  "files": zod.array(zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['PENDING', 'READY', 'REJECTED']),
+  "rejectionCode": zod.string().nullable(),
+  "pageCount": zod.int()
+})),
+  "pageProblems": zod.array(zod.object({
+  "pageNumber": zod.int(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullable(),
+  "canRetry": zod.boolean()
+}))
+}))
+
+
+/**
+ * @summary Get fresh upload URLs for files not yet uploaded
+ */
+export const RefreshCafeMenuImportUploadUrlsParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const RefreshCafeMenuImportUploadUrlsResponse = zod.object({
+  "uploads": zod.array(zod.object({
+  "fileId": zod.uuid(),
+  "uploadUrl": zod.string()
+}))
+})
+
+
+/**
+ * @summary Validate uploaded files and queue extraction
+ */
+export const StartCafeMenuImportJobParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const StartCafeMenuImportJobResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "displayState": zod.enum(['DRAFT', 'WAITING', 'PROCESSING', 'PAUSED', 'RESUMED', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "stage": zod.string(),
+  "totalPages": zod.int(),
+  "completedPages": zod.int(),
+  "failedPages": zod.int(),
+  "totalBytes": zod.int(),
+  "cancelRequested": zod.boolean(),
+  "importMode": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "resultSummary": zod.record(zod.string(), zod.unknown()).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "expiryWarning": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}).and(zod.object({
+  "files": zod.array(zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['PENDING', 'READY', 'REJECTED']),
+  "rejectionCode": zod.string().nullable(),
+  "pageCount": zod.int()
+})),
+  "pageProblems": zod.array(zod.object({
+  "pageNumber": zod.int(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullable(),
+  "canRetry": zod.boolean()
+}))
+}))
+
+
+/**
+ * @summary Cancel an import and delete its temporary files
+ */
+export const CancelCafeMenuImportJobParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const CancelCafeMenuImportJobResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "displayState": zod.enum(['DRAFT', 'WAITING', 'PROCESSING', 'PAUSED', 'RESUMED', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "stage": zod.string(),
+  "totalPages": zod.int(),
+  "completedPages": zod.int(),
+  "failedPages": zod.int(),
+  "totalBytes": zod.int(),
+  "cancelRequested": zod.boolean(),
+  "importMode": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "resultSummary": zod.record(zod.string(), zod.unknown()).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "expiryWarning": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}).and(zod.object({
+  "files": zod.array(zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['PENDING', 'READY', 'REJECTED']),
+  "rejectionCode": zod.string().nullable(),
+  "pageCount": zod.int()
+})),
+  "pageProblems": zod.array(zod.object({
+  "pageNumber": zod.int(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullable(),
+  "canRetry": zod.boolean()
+}))
+}))
+
+
+/**
+ * @summary Retry only pages that failed
+ */
+export const RetryFailedCafeMenuImportPagesParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const RetryFailedCafeMenuImportPagesResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "displayState": zod.enum(['DRAFT', 'WAITING', 'PROCESSING', 'PAUSED', 'RESUMED', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "stage": zod.string(),
+  "totalPages": zod.int(),
+  "completedPages": zod.int(),
+  "failedPages": zod.int(),
+  "totalBytes": zod.int(),
+  "cancelRequested": zod.boolean(),
+  "importMode": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "resultSummary": zod.record(zod.string(), zod.unknown()).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "expiryWarning": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}).and(zod.object({
+  "files": zod.array(zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['PENDING', 'READY', 'REJECTED']),
+  "rejectionCode": zod.string().nullable(),
+  "pageCount": zod.int()
+})),
+  "pageProblems": zod.array(zod.object({
+  "pageNumber": zod.int(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullable(),
+  "canRetry": zod.boolean()
+}))
+}))
+
+
+/**
+ * @summary Review what was read and leave failed pages out
+ */
+export const ContinueCafeMenuImportWithReadPagesParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const ContinueCafeMenuImportWithReadPagesResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "displayState": zod.enum(['DRAFT', 'WAITING', 'PROCESSING', 'PAUSED', 'RESUMED', 'NEEDS_ATTENTION', 'READY_FOR_REVIEW', 'COMPLETED', 'CANCELLED', 'FAILED', 'EXPIRED']),
+  "stage": zod.string(),
+  "totalPages": zod.int(),
+  "completedPages": zod.int(),
+  "failedPages": zod.int(),
+  "totalBytes": zod.int(),
+  "cancelRequested": zod.boolean(),
+  "importMode": zod.string().nullable(),
+  "failureCode": zod.string().nullable(),
+  "resultSummary": zod.record(zod.string(), zod.unknown()).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "expiryWarning": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+}).and(zod.object({
+  "files": zod.array(zod.object({
+  "id": zod.uuid(),
+  "fileName": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['PENDING', 'READY', 'REJECTED']),
+  "rejectionCode": zod.string().nullable(),
+  "pageCount": zod.int()
+})),
+  "pageProblems": zod.array(zod.object({
+  "pageNumber": zod.int(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullable(),
+  "canRetry": zod.boolean()
+}))
+}))
+
+
+/**
+ * @summary Get extracted categories and dishes for review
+ */
+export const GetCafeMenuImportReviewParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const GetCafeMenuImportReviewResponse = zod.object({
+  "job": zod.object({
+  "id": zod.uuid(),
+  "failedPages": zod.int(),
+  "totalPages": zod.int()
+}),
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "sortOrder": zod.int(),
+  "excluded": zod.boolean(),
+  "matchedCategoryId": zod.string().nullable(),
+  "matchedCategoryName": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "servingSize": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "label": zod.string(),
+  "priceText": zod.string().nullable(),
+  "pricePaise": zod.int().nullable()
+})),
+  "warnings": zod.array(zod.object({
+  "code": zod.string(),
+  "label": zod.string(),
+  "blocking": zod.boolean()
+})),
+  "blocked": zod.boolean(),
+  "reviewStatus": zod.enum(['PENDING', 'CONFIRMED', 'EXCLUDED']),
+  "candidates": zod.array(zod.object({
+  "kind": zod.enum(['EXISTING', 'STAGED']),
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "matchDecision": zod.union([zod.literal('ADD_NEW'),zod.literal('UPDATE_EXISTING'),zod.literal(null)]).nullable(),
+  "matchedItemId": zod.string().nullable(),
+  "edited": zod.boolean(),
+  "pageNumber": zod.int().nullable(),
+  "sourceText": zod.string().nullable(),
+  "sortOrder": zod.int()
+}))
+})),
+  "existingCategories": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "summary": zod.object({
+  "totalItems": zod.int(),
+  "includedItems": zod.int(),
+  "blockedItems": zod.int(),
+  "confirmedItems": zod.int()
+})
+})
+
+
+/**
+ * @summary Edit, confirm or exclude one extracted dish
+ */
+export const UpdateCafeMenuImportItemParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+export const updateCafeMenuImportItemBodyNameMax = 120;
+
+export const updateCafeMenuImportItemBodyDescriptionMax = 500;
+
+export const updateCafeMenuImportItemBodyAllergensItemMax = 40;
+
+export const updateCafeMenuImportItemBodyAllergensMax = 20;
+
+export const updateCafeMenuImportItemBodyServingSizeMax = 60;
+
+export const updateCafeMenuImportItemBodyVariantsItemLabelMax = 80;
+
+export const updateCafeMenuImportItemBodyVariantsItemPricePaiseMax = 100000000;
+
+export const updateCafeMenuImportItemBodyVariantsItemPriceTextMax = 40;
+
+export const updateCafeMenuImportItemBodyVariantsMax = 12;
+
+
+
+export const UpdateCafeMenuImportItemBody = zod.object({
+  "name": zod.string().min(1).max(updateCafeMenuImportItemBodyNameMax).optional(),
+  "description": zod.string().max(updateCafeMenuImportItemBodyDescriptionMax).nullish(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullish(),
+  "allergens": zod.array(zod.string().min(1).max(updateCafeMenuImportItemBodyAllergensItemMax)).max(updateCafeMenuImportItemBodyAllergensMax).optional(),
+  "servingSize": zod.string().max(updateCafeMenuImportItemBodyServingSizeMax).nullish(),
+  "categoryId": zod.uuid().optional(),
+  "variants": zod.array(zod.object({
+  "label": zod.string().min(1).max(updateCafeMenuImportItemBodyVariantsItemLabelMax),
+  "pricePaise": zod.int().min(1).max(updateCafeMenuImportItemBodyVariantsItemPricePaiseMax).nullish(),
+  "priceText": zod.string().max(updateCafeMenuImportItemBodyVariantsItemPriceTextMax).nullish()
+})).min(1).max(updateCafeMenuImportItemBodyVariantsMax).optional(),
+  "reviewStatus": zod.enum(['PENDING', 'CONFIRMED', 'EXCLUDED']).optional(),
+  "matchDecision": zod.union([zod.literal('ADD_NEW'),zod.literal('UPDATE_EXISTING'),zod.literal(null)]).nullish(),
+  "matchedItemId": zod.string().nullish()
+})
+
+export const UpdateCafeMenuImportItemResponse = zod.object({
+  "id": zod.uuid(),
+  "categoryId": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "allergens": zod.array(zod.string()),
+  "servingSize": zod.string().nullable(),
+  "variants": zod.array(zod.object({
+  "label": zod.string(),
+  "priceText": zod.string().nullable(),
+  "pricePaise": zod.int().nullable()
+})),
+  "warnings": zod.array(zod.object({
+  "code": zod.string(),
+  "label": zod.string(),
+  "blocking": zod.boolean()
+})),
+  "blocked": zod.boolean(),
+  "reviewStatus": zod.enum(['PENDING', 'CONFIRMED', 'EXCLUDED']),
+  "candidates": zod.array(zod.object({
+  "kind": zod.enum(['EXISTING', 'STAGED']),
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "matchDecision": zod.union([zod.literal('ADD_NEW'),zod.literal('UPDATE_EXISTING'),zod.literal(null)]).nullable(),
+  "matchedItemId": zod.string().nullable(),
+  "edited": zod.boolean(),
+  "pageNumber": zod.int().nullable(),
+  "sourceText": zod.string().nullable(),
+  "sortOrder": zod.int()
+})
+
+
+/**
+ * @summary Rename, exclude or re-match one extracted category
+ */
+export const UpdateCafeMenuImportCategoryParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid(),
+  "categoryId": zod.uuid()
+})
+
+export const updateCafeMenuImportCategoryBodyNameMax = 80;
+
+
+
+export const UpdateCafeMenuImportCategoryBody = zod.object({
+  "name": zod.string().min(1).max(updateCafeMenuImportCategoryBodyNameMax).optional(),
+  "excluded": zod.boolean().optional(),
+  "matchedCategoryId": zod.string().nullish()
+})
+
+export const UpdateCafeMenuImportCategoryResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "excluded": zod.boolean(),
+  "matchedCategoryId": zod.string().nullable()
+})
+
+
+/**
+ * @summary Confirm every dish that has no blocking warning
+ */
+export const ConfirmClearCafeMenuImportItemsParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const ConfirmClearCafeMenuImportItemsResponse = zod.object({
+  "updated": zod.int()
+})
+
+
+/**
+ * @summary Preview what an import would change
+ */
+export const PreviewCafeMenuImportParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const PreviewCafeMenuImportBody = zod.object({
+  "mode": zod.enum(['MERGE', 'REPLACE', 'SELECTED_ONLY'])
+})
+
+export const PreviewCafeMenuImportResponse = zod.object({
+  "mode": zod.enum(['MERGE', 'REPLACE', 'SELECTED_ONLY']),
+  "fingerprint": zod.string(),
+  "canImport": zod.boolean(),
+  "problems": zod.array(zod.string()),
+  "blockedItems": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "counts": zod.object({
+  "added": zod.int(),
+  "matchedUpdated": zod.int(),
+  "excluded": zod.int(),
+  "removed": zod.int(),
+  "categoriesAdded": zod.int(),
+  "categoriesRemoved": zod.int()
+}),
+  "addedNames": zod.array(zod.string()),
+  "updatedNames": zod.array(zod.string()),
+  "removedNames": zod.array(zod.string()),
+  "chefSpecialImpact": zod.object({
+  "itemLinksRemoved": zod.int(),
+  "specialsRemoved": zod.int(),
+  "affectedItemNames": zod.array(zod.string())
+}),
+  "keepsPhotosAndAvailability": zod.boolean(),
+  "publishNote": zod.string()
+})
+
+
+/**
+ * @summary Apply a previewed import to the draft menu
+ */
+export const ApplyCafeMenuImportParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const applyCafeMenuImportBodyIdempotencyKeyMin = 8;
+export const applyCafeMenuImportBodyIdempotencyKeyMax = 80;
+
+
+
+export const ApplyCafeMenuImportBody = zod.object({
+  "mode": zod.enum(['MERGE', 'REPLACE', 'SELECTED_ONLY']),
+  "fingerprint": zod.string(),
+  "idempotencyKey": zod.string().min(applyCafeMenuImportBodyIdempotencyKeyMin).max(applyCafeMenuImportBodyIdempotencyKeyMax),
+  "confirmReplace": zod.boolean().optional()
+})
+
+export const ApplyCafeMenuImportResponse = zod.object({
+  "alreadyApplied": zod.boolean(),
+  "summary": zod.record(zod.string(), zod.unknown()).nullable()
+})
+
+

@@ -68,6 +68,21 @@ import type {
   CafeMenuImageFinalizeInput,
   CafeMenuImageResult,
   CafeMenuImageUploadInput,
+  CafeMenuImportApplyInput,
+  CafeMenuImportApplyResult,
+  CafeMenuImportBulkResult,
+  CafeMenuImportCategoryEdit,
+  CafeMenuImportCategoryResult,
+  CafeMenuImportCreateInput,
+  CafeMenuImportCreateResult,
+  CafeMenuImportItemEdit,
+  CafeMenuImportJobDetail,
+  CafeMenuImportOverview,
+  CafeMenuImportPreview,
+  CafeMenuImportPreviewInput,
+  CafeMenuImportReview,
+  CafeMenuImportReviewItem,
+  CafeMenuImportUploadUrls,
   CafeMenuItem,
   CafeMenuItemInput,
   CafeMenuOrderInput,
@@ -12560,4 +12575,1055 @@ export function useGetPublicAsset<TData = Awaited<ReturnType<typeof getPublicAss
 
 
 
+
+export const getGetCafeMenuImportOverviewUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import`
+}
+
+/**
+ * @summary Import with AI availability, limits, active job and history
+ */
+export const getCafeMenuImportOverview = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportOverview> => {
+
+  return customFetch<CafeMenuImportOverview>(getGetCafeMenuImportOverviewUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeMenuImportOverviewQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import`
+    ] as const;
+    }
+
+
+export const getGetCafeMenuImportOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getCafeMenuImportOverview>>, TError = ErrorType<ErrorResponse | void>>(profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeMenuImportOverviewQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeMenuImportOverview>>> = ({ signal }) => getCafeMenuImportOverview(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportOverview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeMenuImportOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeMenuImportOverview>>>
+export type GetCafeMenuImportOverviewQueryError = ErrorType<ErrorResponse | void>
+
+
+/**
+ * @summary Import with AI availability, limits, active job and history
+ */
+
+export function useGetCafeMenuImportOverview<TData = Awaited<ReturnType<typeof getCafeMenuImportOverview>>, TError = ErrorType<ErrorResponse | void>>(
+ profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeMenuImportOverviewQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCafeMenuImportJobUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs`
+}
+
+/**
+ * @summary Start an import draft and get private upload URLs
+ */
+export const createCafeMenuImportJob = async (profileId: string,
+    cafeMenuImportCreateInput: CafeMenuImportCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportCreateResult> => {
+
+  return customFetch<CafeMenuImportCreateResult>(getCreateCafeMenuImportJobUrl(profileId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeMenuImportCreateInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCafeMenuImportJobMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCafeMenuImportJob>>, TError,{profileId: string;data: BodyType<CafeMenuImportCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCafeMenuImportJob>>, TError,{profileId: string;data: BodyType<CafeMenuImportCreateInput>}, TContext> => {
+
+const mutationKey = ['createCafeMenuImportJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCafeMenuImportJob>>, {profileId: string;data: BodyType<CafeMenuImportCreateInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  createCafeMenuImportJob(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCafeMenuImportJobMutationResult = NonNullable<Awaited<ReturnType<typeof createCafeMenuImportJob>>>
+    export type CreateCafeMenuImportJobMutationBody = BodyType<CafeMenuImportCreateInput>
+    export type CreateCafeMenuImportJobMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Start an import draft and get private upload URLs
+ */
+export const useCreateCafeMenuImportJob = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCafeMenuImportJob>>, TError,{profileId: string;data: BodyType<CafeMenuImportCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCafeMenuImportJob>>,
+        TError,
+        {profileId: string;data: BodyType<CafeMenuImportCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCafeMenuImportJobMutationOptions(options));
+    }
+
+export const getGetCafeMenuImportJobUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}`
+}
+
+/**
+ * @summary Get import progress
+ */
+export const getCafeMenuImportJob = async (profileId: string,
+    jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportJobDetail> => {
+
+  return customFetch<CafeMenuImportJobDetail>(getGetCafeMenuImportJobUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeMenuImportJobQueryKey = (profileId: string,
+    jobId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}`
+    ] as const;
+    }
+
+
+export const getGetCafeMenuImportJobQueryOptions = <TData = Awaited<ReturnType<typeof getCafeMenuImportJob>>, TError = ErrorType<ErrorResponse | void>>(profileId: string,
+    jobId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportJob>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeMenuImportJobQueryKey(profileId,jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeMenuImportJob>>> = ({ signal }) => getCafeMenuImportJob(profileId,jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined && jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportJob>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeMenuImportJobQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeMenuImportJob>>>
+export type GetCafeMenuImportJobQueryError = ErrorType<ErrorResponse | void>
+
+
+/**
+ * @summary Get import progress
+ */
+
+export function useGetCafeMenuImportJob<TData = Awaited<ReturnType<typeof getCafeMenuImportJob>>, TError = ErrorType<ErrorResponse | void>>(
+ profileId: string,
+    jobId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportJob>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeMenuImportJobQueryOptions(profileId,jobId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRefreshCafeMenuImportUploadUrlsUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/upload-urls`
+}
+
+/**
+ * @summary Get fresh upload URLs for files not yet uploaded
+ */
+export const refreshCafeMenuImportUploadUrls = async (profileId: string,
+    jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportUploadUrls> => {
+
+  return customFetch<CafeMenuImportUploadUrls>(getRefreshCafeMenuImportUploadUrlsUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRefreshCafeMenuImportUploadUrlsMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshCafeMenuImportUploadUrls>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshCafeMenuImportUploadUrls>>, TError,{profileId: string;jobId: string}, TContext> => {
+
+const mutationKey = ['refreshCafeMenuImportUploadUrls'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshCafeMenuImportUploadUrls>>, {profileId: string;jobId: string}> = (props) => {
+          const {profileId,jobId} = props ?? {};
+
+          return  refreshCafeMenuImportUploadUrls(profileId,jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshCafeMenuImportUploadUrlsMutationResult = NonNullable<Awaited<ReturnType<typeof refreshCafeMenuImportUploadUrls>>>
+
+    export type RefreshCafeMenuImportUploadUrlsMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Get fresh upload URLs for files not yet uploaded
+ */
+export const useRefreshCafeMenuImportUploadUrls = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshCafeMenuImportUploadUrls>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof refreshCafeMenuImportUploadUrls>>,
+        TError,
+        {profileId: string;jobId: string},
+        TContext
+      > => {
+      return useMutation(getRefreshCafeMenuImportUploadUrlsMutationOptions(options));
+    }
+
+export const getStartCafeMenuImportJobUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/start`
+}
+
+/**
+ * @summary Validate uploaded files and queue extraction
+ */
+export const startCafeMenuImportJob = async (profileId: string,
+    jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportJobDetail> => {
+
+  return customFetch<CafeMenuImportJobDetail>(getStartCafeMenuImportJobUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartCafeMenuImportJobMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCafeMenuImportJob>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startCafeMenuImportJob>>, TError,{profileId: string;jobId: string}, TContext> => {
+
+const mutationKey = ['startCafeMenuImportJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startCafeMenuImportJob>>, {profileId: string;jobId: string}> = (props) => {
+          const {profileId,jobId} = props ?? {};
+
+          return  startCafeMenuImportJob(profileId,jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartCafeMenuImportJobMutationResult = NonNullable<Awaited<ReturnType<typeof startCafeMenuImportJob>>>
+
+    export type StartCafeMenuImportJobMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Validate uploaded files and queue extraction
+ */
+export const useStartCafeMenuImportJob = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCafeMenuImportJob>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof startCafeMenuImportJob>>,
+        TError,
+        {profileId: string;jobId: string},
+        TContext
+      > => {
+      return useMutation(getStartCafeMenuImportJobMutationOptions(options));
+    }
+
+export const getCancelCafeMenuImportJobUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/cancel`
+}
+
+/**
+ * @summary Cancel an import and delete its temporary files
+ */
+export const cancelCafeMenuImportJob = async (profileId: string,
+    jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportJobDetail> => {
+
+  return customFetch<CafeMenuImportJobDetail>(getCancelCafeMenuImportJobUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelCafeMenuImportJobMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelCafeMenuImportJob>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelCafeMenuImportJob>>, TError,{profileId: string;jobId: string}, TContext> => {
+
+const mutationKey = ['cancelCafeMenuImportJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelCafeMenuImportJob>>, {profileId: string;jobId: string}> = (props) => {
+          const {profileId,jobId} = props ?? {};
+
+          return  cancelCafeMenuImportJob(profileId,jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelCafeMenuImportJobMutationResult = NonNullable<Awaited<ReturnType<typeof cancelCafeMenuImportJob>>>
+
+    export type CancelCafeMenuImportJobMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Cancel an import and delete its temporary files
+ */
+export const useCancelCafeMenuImportJob = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelCafeMenuImportJob>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelCafeMenuImportJob>>,
+        TError,
+        {profileId: string;jobId: string},
+        TContext
+      > => {
+      return useMutation(getCancelCafeMenuImportJobMutationOptions(options));
+    }
+
+export const getRetryFailedCafeMenuImportPagesUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/retry-failed`
+}
+
+/**
+ * @summary Retry only pages that failed
+ */
+export const retryFailedCafeMenuImportPages = async (profileId: string,
+    jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportJobDetail> => {
+
+  return customFetch<CafeMenuImportJobDetail>(getRetryFailedCafeMenuImportPagesUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryFailedCafeMenuImportPagesMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFailedCafeMenuImportPages>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryFailedCafeMenuImportPages>>, TError,{profileId: string;jobId: string}, TContext> => {
+
+const mutationKey = ['retryFailedCafeMenuImportPages'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryFailedCafeMenuImportPages>>, {profileId: string;jobId: string}> = (props) => {
+          const {profileId,jobId} = props ?? {};
+
+          return  retryFailedCafeMenuImportPages(profileId,jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryFailedCafeMenuImportPagesMutationResult = NonNullable<Awaited<ReturnType<typeof retryFailedCafeMenuImportPages>>>
+
+    export type RetryFailedCafeMenuImportPagesMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Retry only pages that failed
+ */
+export const useRetryFailedCafeMenuImportPages = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFailedCafeMenuImportPages>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof retryFailedCafeMenuImportPages>>,
+        TError,
+        {profileId: string;jobId: string},
+        TContext
+      > => {
+      return useMutation(getRetryFailedCafeMenuImportPagesMutationOptions(options));
+    }
+
+export const getContinueCafeMenuImportWithReadPagesUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/continue`
+}
+
+/**
+ * @summary Review what was read and leave failed pages out
+ */
+export const continueCafeMenuImportWithReadPages = async (profileId: string,
+    jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportJobDetail> => {
+
+  return customFetch<CafeMenuImportJobDetail>(getContinueCafeMenuImportWithReadPagesUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getContinueCafeMenuImportWithReadPagesMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof continueCafeMenuImportWithReadPages>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof continueCafeMenuImportWithReadPages>>, TError,{profileId: string;jobId: string}, TContext> => {
+
+const mutationKey = ['continueCafeMenuImportWithReadPages'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof continueCafeMenuImportWithReadPages>>, {profileId: string;jobId: string}> = (props) => {
+          const {profileId,jobId} = props ?? {};
+
+          return  continueCafeMenuImportWithReadPages(profileId,jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ContinueCafeMenuImportWithReadPagesMutationResult = NonNullable<Awaited<ReturnType<typeof continueCafeMenuImportWithReadPages>>>
+
+    export type ContinueCafeMenuImportWithReadPagesMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Review what was read and leave failed pages out
+ */
+export const useContinueCafeMenuImportWithReadPages = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof continueCafeMenuImportWithReadPages>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof continueCafeMenuImportWithReadPages>>,
+        TError,
+        {profileId: string;jobId: string},
+        TContext
+      > => {
+      return useMutation(getContinueCafeMenuImportWithReadPagesMutationOptions(options));
+    }
+
+export const getGetCafeMenuImportReviewUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/review`
+}
+
+/**
+ * @summary Get extracted categories and dishes for review
+ */
+export const getCafeMenuImportReview = async (profileId: string,
+    jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportReview> => {
+
+  return customFetch<CafeMenuImportReview>(getGetCafeMenuImportReviewUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeMenuImportReviewQueryKey = (profileId: string,
+    jobId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/review`
+    ] as const;
+    }
+
+
+export const getGetCafeMenuImportReviewQueryOptions = <TData = Awaited<ReturnType<typeof getCafeMenuImportReview>>, TError = ErrorType<ErrorResponse | void>>(profileId: string,
+    jobId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportReview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeMenuImportReviewQueryKey(profileId,jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeMenuImportReview>>> = ({ signal }) => getCafeMenuImportReview(profileId,jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined && jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportReview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeMenuImportReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeMenuImportReview>>>
+export type GetCafeMenuImportReviewQueryError = ErrorType<ErrorResponse | void>
+
+
+/**
+ * @summary Get extracted categories and dishes for review
+ */
+
+export function useGetCafeMenuImportReview<TData = Awaited<ReturnType<typeof getCafeMenuImportReview>>, TError = ErrorType<ErrorResponse | void>>(
+ profileId: string,
+    jobId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportReview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeMenuImportReviewQueryOptions(profileId,jobId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCafeMenuImportItemUrl = (profileId: string,
+    jobId: string,
+    itemId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/items/${itemId}`
+}
+
+/**
+ * @summary Edit, confirm or exclude one extracted dish
+ */
+export const updateCafeMenuImportItem = async (profileId: string,
+    jobId: string,
+    itemId: string,
+    cafeMenuImportItemEdit: CafeMenuImportItemEdit, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportReviewItem> => {
+
+  return customFetch<CafeMenuImportReviewItem>(getUpdateCafeMenuImportItemUrl(profileId,jobId,itemId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeMenuImportItemEdit)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeMenuImportItemMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeMenuImportItem>>, TError,{profileId: string;jobId: string;itemId: string;data: BodyType<CafeMenuImportItemEdit>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeMenuImportItem>>, TError,{profileId: string;jobId: string;itemId: string;data: BodyType<CafeMenuImportItemEdit>}, TContext> => {
+
+const mutationKey = ['updateCafeMenuImportItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeMenuImportItem>>, {profileId: string;jobId: string;itemId: string;data: BodyType<CafeMenuImportItemEdit>}> = (props) => {
+          const {profileId,jobId,itemId,data} = props ?? {};
+
+          return  updateCafeMenuImportItem(profileId,jobId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeMenuImportItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeMenuImportItem>>>
+    export type UpdateCafeMenuImportItemMutationBody = BodyType<CafeMenuImportItemEdit>
+    export type UpdateCafeMenuImportItemMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Edit, confirm or exclude one extracted dish
+ */
+export const useUpdateCafeMenuImportItem = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeMenuImportItem>>, TError,{profileId: string;jobId: string;itemId: string;data: BodyType<CafeMenuImportItemEdit>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeMenuImportItem>>,
+        TError,
+        {profileId: string;jobId: string;itemId: string;data: BodyType<CafeMenuImportItemEdit>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeMenuImportItemMutationOptions(options));
+    }
+
+export const getUpdateCafeMenuImportCategoryUrl = (profileId: string,
+    jobId: string,
+    categoryId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/categories/${categoryId}`
+}
+
+/**
+ * @summary Rename, exclude or re-match one extracted category
+ */
+export const updateCafeMenuImportCategory = async (profileId: string,
+    jobId: string,
+    categoryId: string,
+    cafeMenuImportCategoryEdit: CafeMenuImportCategoryEdit, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportCategoryResult> => {
+
+  return customFetch<CafeMenuImportCategoryResult>(getUpdateCafeMenuImportCategoryUrl(profileId,jobId,categoryId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeMenuImportCategoryEdit)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeMenuImportCategoryMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeMenuImportCategory>>, TError,{profileId: string;jobId: string;categoryId: string;data: BodyType<CafeMenuImportCategoryEdit>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeMenuImportCategory>>, TError,{profileId: string;jobId: string;categoryId: string;data: BodyType<CafeMenuImportCategoryEdit>}, TContext> => {
+
+const mutationKey = ['updateCafeMenuImportCategory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeMenuImportCategory>>, {profileId: string;jobId: string;categoryId: string;data: BodyType<CafeMenuImportCategoryEdit>}> = (props) => {
+          const {profileId,jobId,categoryId,data} = props ?? {};
+
+          return  updateCafeMenuImportCategory(profileId,jobId,categoryId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeMenuImportCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeMenuImportCategory>>>
+    export type UpdateCafeMenuImportCategoryMutationBody = BodyType<CafeMenuImportCategoryEdit>
+    export type UpdateCafeMenuImportCategoryMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Rename, exclude or re-match one extracted category
+ */
+export const useUpdateCafeMenuImportCategory = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeMenuImportCategory>>, TError,{profileId: string;jobId: string;categoryId: string;data: BodyType<CafeMenuImportCategoryEdit>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeMenuImportCategory>>,
+        TError,
+        {profileId: string;jobId: string;categoryId: string;data: BodyType<CafeMenuImportCategoryEdit>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeMenuImportCategoryMutationOptions(options));
+    }
+
+export const getConfirmClearCafeMenuImportItemsUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/confirm-clear`
+}
+
+/**
+ * @summary Confirm every dish that has no blocking warning
+ */
+export const confirmClearCafeMenuImportItems = async (profileId: string,
+    jobId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportBulkResult> => {
+
+  return customFetch<CafeMenuImportBulkResult>(getConfirmClearCafeMenuImportItemsUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmClearCafeMenuImportItemsMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmClearCafeMenuImportItems>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmClearCafeMenuImportItems>>, TError,{profileId: string;jobId: string}, TContext> => {
+
+const mutationKey = ['confirmClearCafeMenuImportItems'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmClearCafeMenuImportItems>>, {profileId: string;jobId: string}> = (props) => {
+          const {profileId,jobId} = props ?? {};
+
+          return  confirmClearCafeMenuImportItems(profileId,jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmClearCafeMenuImportItemsMutationResult = NonNullable<Awaited<ReturnType<typeof confirmClearCafeMenuImportItems>>>
+
+    export type ConfirmClearCafeMenuImportItemsMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Confirm every dish that has no blocking warning
+ */
+export const useConfirmClearCafeMenuImportItems = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmClearCafeMenuImportItems>>, TError,{profileId: string;jobId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmClearCafeMenuImportItems>>,
+        TError,
+        {profileId: string;jobId: string},
+        TContext
+      > => {
+      return useMutation(getConfirmClearCafeMenuImportItemsMutationOptions(options));
+    }
+
+export const getPreviewCafeMenuImportUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/preview`
+}
+
+/**
+ * @summary Preview what an import would change
+ */
+export const previewCafeMenuImport = async (profileId: string,
+    jobId: string,
+    cafeMenuImportPreviewInput: CafeMenuImportPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportPreview> => {
+
+  return customFetch<CafeMenuImportPreview>(getPreviewCafeMenuImportUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeMenuImportPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewCafeMenuImportMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCafeMenuImport>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCafeMenuImport>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportPreviewInput>}, TContext> => {
+
+const mutationKey = ['previewCafeMenuImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCafeMenuImport>>, {profileId: string;jobId: string;data: BodyType<CafeMenuImportPreviewInput>}> = (props) => {
+          const {profileId,jobId,data} = props ?? {};
+
+          return  previewCafeMenuImport(profileId,jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCafeMenuImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewCafeMenuImport>>>
+    export type PreviewCafeMenuImportMutationBody = BodyType<CafeMenuImportPreviewInput>
+    export type PreviewCafeMenuImportMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Preview what an import would change
+ */
+export const usePreviewCafeMenuImport = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCafeMenuImport>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewCafeMenuImport>>,
+        TError,
+        {profileId: string;jobId: string;data: BodyType<CafeMenuImportPreviewInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewCafeMenuImportMutationOptions(options));
+    }
+
+export const getApplyCafeMenuImportUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/import`
+}
+
+/**
+ * @summary Apply a previewed import to the draft menu
+ */
+export const applyCafeMenuImport = async (profileId: string,
+    jobId: string,
+    cafeMenuImportApplyInput: CafeMenuImportApplyInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportApplyResult> => {
+
+  return customFetch<CafeMenuImportApplyResult>(getApplyCafeMenuImportUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeMenuImportApplyInput)
+  }
+);}
+
+
+
+
+
+export const getApplyCafeMenuImportMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyCafeMenuImport>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportApplyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applyCafeMenuImport>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportApplyInput>}, TContext> => {
+
+const mutationKey = ['applyCafeMenuImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyCafeMenuImport>>, {profileId: string;jobId: string;data: BodyType<CafeMenuImportApplyInput>}> = (props) => {
+          const {profileId,jobId,data} = props ?? {};
+
+          return  applyCafeMenuImport(profileId,jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyCafeMenuImportMutationResult = NonNullable<Awaited<ReturnType<typeof applyCafeMenuImport>>>
+    export type ApplyCafeMenuImportMutationBody = BodyType<CafeMenuImportApplyInput>
+    export type ApplyCafeMenuImportMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Apply a previewed import to the draft menu
+ */
+export const useApplyCafeMenuImport = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyCafeMenuImport>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportApplyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof applyCafeMenuImport>>,
+        TError,
+        {profileId: string;jobId: string;data: BodyType<CafeMenuImportApplyInput>},
+        TContext
+      > => {
+      return useMutation(getApplyCafeMenuImportMutationOptions(options));
+    }
 

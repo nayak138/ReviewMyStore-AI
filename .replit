@@ -38,3 +38,4 @@ defaultBucketID = "replit-objstore-080439cc-c0ba-4318-831d-1f07982e68b1"
 
 [nix]
 channel = "stable-25_05"
+packages = ["poppler"]

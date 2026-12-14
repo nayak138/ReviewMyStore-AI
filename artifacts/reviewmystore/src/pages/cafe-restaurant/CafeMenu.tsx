@@ -21,6 +21,7 @@ import {
   CAFE_MENU_IMAGE_MAX_BYTES, compressCafeMenuImage, type CafeMenuCompressedImage,
 } from "@/pages/cafe-restaurant/cafeMenuImageCompression";
 import { isoToLocalDateTime, localDateTimeToIso } from "@/pages/cafe-restaurant/cafeMenuTimeZone";
+import { MenuImportWizard } from "@/pages/cafe-restaurant/menu-import/MenuImportWizard";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
 const panel = "rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] shadow-[0_12px_34px_-28px_rgba(38,59,58,.4)]";
@@ -88,6 +89,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   const [variants, setVariants] = useState<{ label: string; price: string }[]>([{ label: "Regular", price: "" }]);
   const [filter, setFilter] = useState("");
   const [draftPreview, setDraftPreview] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [dragCategoryId, setDragCategoryId] = useState("");
   const [dragItemId, setDragItemId] = useState("");
   const [prepared, setPrepared] = useState<{ itemId: string; sourceName: string; image: CafeMenuCompressedImage } | null>(null);
@@ -333,6 +335,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   if (query.isLoading) return <section className={`${panel} p-6`} aria-label="Loading menu draft" role="status" data-testid="status-menu-draft-loading"><div className="h-7 w-52 animate-pulse rounded bg-[#e5ebe2]" /><div className="mt-5 h-36 animate-pulse rounded-xl bg-[#e5ebe2]" /></section>;
   if (query.isError || !draft) return <section className={`${panel} p-6`} role="alert" data-testid="status-menu-draft-error"><h2 className="cafe-display text-2xl">Menu unavailable</h2><p className="mt-2 text-sm text-[#71827b]">Your menu could not be loaded.</p><button className={`${secondary} mt-4`} onClick={() => query.refetch()} data-testid="button-retry-menu-draft">Try again</button></section>;
 
+  if (importOpen && canManage) return <MenuImportWizard profileId={profileId} onClose={() => { setImportOpen(false); refresh(); }} />;
   const orderedCategories = [...draft.categories].sort((a, b) => a.sortOrder - b.sortOrder)
     .map((category) => ({ ...category, items: [...category.items].sort((a, b) => a.sortOrder - b.sortOrder) }));
   const specialMutationPending = createSpecial.isPending || updateSpecial.isPending;
@@ -343,6 +346,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
         <div className="flex flex-wrap gap-2">
           <button className={secondary} onClick={() => setDraftPreview((value) => !value)} aria-expanded={draftPreview} data-testid="button-toggle-private-menu-draft-preview">{draftPreview ? "Hide draft preview" : "Preview draft"}</button>
           {draft.publication && <Link href={`/cafe/${slug}/menu`} target="_blank" rel="noreferrer" className={secondary} data-testid="link-public-published-menu">Public published menu <ArrowUpRight className="h-4 w-4" /></Link>}
+          {canManage && <button className={secondary} onClick={() => setImportOpen(true)} data-testid="button-import-menu-with-ai">Import with AI</button>}
           {canManage && <button className={primary} disabled={publish.isPending} onClick={() => publish.mutate({ profileId })} data-testid="button-publish-cafe-menu">{publish.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}Publish menu</button>}
         </div>
       </header>

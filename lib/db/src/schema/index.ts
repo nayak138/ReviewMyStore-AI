@@ -36,3 +36,4 @@ export * from "./cafeRestaurantProfiles";
 export * from "./cafeRestaurantMemberships";
 export * from "./cafeRestaurantInvitations";
 export * from "./cafeRestaurantMenus";
+export * from "./cafeMenuImports";

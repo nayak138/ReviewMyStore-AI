@@ -5,6 +5,495 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CafeMenuImportLimits {
+  maxPages: number;
+  maxBytes: number;
+  maxJobsPerDay: number;
+  maxActiveJobs: number;
+  maxConcurrentPlatform: number;
+  maxAttemptsPerPage: number;
+  maxSpendPerImportUsd: number;
+  maxSpendPerRestaurantDayUsd: number;
+  maxSpendPlatformDayUsd: number;
+  retentionDays: number;
+  expiryWarningDays: number;
+  acceptedTypes: string[];
+}
+
+export type CafeMenuImportJobStatus = typeof CafeMenuImportJobStatus[keyof typeof CafeMenuImportJobStatus];
+
+
+export const CafeMenuImportJobStatus = {
+  DRAFT: 'DRAFT',
+  QUEUED: 'QUEUED',
+  PROCESSING: 'PROCESSING',
+  NEEDS_ATTENTION: 'NEEDS_ATTENTION',
+  READY_FOR_REVIEW: 'READY_FOR_REVIEW',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+  FAILED: 'FAILED',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export type CafeMenuImportJobDisplayState = typeof CafeMenuImportJobDisplayState[keyof typeof CafeMenuImportJobDisplayState];
+
+
+export const CafeMenuImportJobDisplayState = {
+  DRAFT: 'DRAFT',
+  WAITING: 'WAITING',
+  PROCESSING: 'PROCESSING',
+  PAUSED: 'PAUSED',
+  RESUMED: 'RESUMED',
+  NEEDS_ATTENTION: 'NEEDS_ATTENTION',
+  READY_FOR_REVIEW: 'READY_FOR_REVIEW',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+  FAILED: 'FAILED',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CafeMenuImportJobResultSummary = { [key: string]: unknown } | null;
+
+export interface CafeMenuImportJob {
+  id: string;
+  status: CafeMenuImportJobStatus;
+  displayState: CafeMenuImportJobDisplayState;
+  stage: string;
+  totalPages: number;
+  completedPages: number;
+  failedPages: number;
+  totalBytes: number;
+  cancelRequested: boolean;
+  /** @nullable */
+  importMode: string | null;
+  /** @nullable */
+  failureCode: string | null;
+  /** @nullable */
+  resultSummary: CafeMenuImportJobResultSummary;
+  expiresAt: string;
+  expiryWarning: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export type CafeMenuImportFileInfoStatus = typeof CafeMenuImportFileInfoStatus[keyof typeof CafeMenuImportFileInfoStatus];
+
+
+export const CafeMenuImportFileInfoStatus = {
+  PENDING: 'PENDING',
+  READY: 'READY',
+  REJECTED: 'REJECTED',
+} as const;
+
+export interface CafeMenuImportFileInfo {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: CafeMenuImportFileInfoStatus;
+  /** @nullable */
+  rejectionCode: string | null;
+  pageCount: number;
+}
+
+export interface CafeMenuImportPageProblem {
+  pageNumber: number;
+  status: string;
+  /** @nullable */
+  errorCode: string | null;
+  canRetry: boolean;
+}
+
+export type CafeMenuImportJobDetail = CafeMenuImportJob & {
+  files: CafeMenuImportFileInfo[];
+  pageProblems: CafeMenuImportPageProblem[];
+};
+
+export interface CafeMenuImportOverview {
+  available: boolean;
+  /** @nullable */
+  unavailableReason: string | null;
+  limits: CafeMenuImportLimits;
+  jobsToday: number;
+  jobsRemainingToday: number;
+  activeJob: CafeMenuImportJob | null;
+  history: CafeMenuImportJob[];
+}
+
+export type CafeMenuImportFileDeclarationMimeType = typeof CafeMenuImportFileDeclarationMimeType[keyof typeof CafeMenuImportFileDeclarationMimeType];
+
+
+export const CafeMenuImportFileDeclarationMimeType = {
+  'application/pdf': 'application/pdf',
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface CafeMenuImportFileDeclaration {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  fileName: string;
+  mimeType: CafeMenuImportFileDeclarationMimeType;
+  /** @minimum 1 */
+  sizeBytes: number;
+}
+
+export interface CafeMenuImportCreateInput {
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  files: CafeMenuImportFileDeclaration[];
+}
+
+export interface CafeMenuImportUploadTarget {
+  fileId: string;
+  uploadUrl: string;
+}
+
+export interface CafeMenuImportUploadUrls {
+  uploads: CafeMenuImportUploadTarget[];
+}
+
+export interface CafeMenuImportCreateResult {
+  job: CafeMenuImportJobDetail;
+  uploads: CafeMenuImportUploadTarget[];
+}
+
+export interface CafeMenuImportVariant {
+  label: string;
+  /** @nullable */
+  priceText: string | null;
+  /** @nullable */
+  pricePaise: number | null;
+}
+
+export interface CafeMenuImportWarning {
+  code: string;
+  label: string;
+  blocking: boolean;
+}
+
+export type CafeMenuImportCandidateKind = typeof CafeMenuImportCandidateKind[keyof typeof CafeMenuImportCandidateKind];
+
+
+export const CafeMenuImportCandidateKind = {
+  EXISTING: 'EXISTING',
+  STAGED: 'STAGED',
+} as const;
+
+export interface CafeMenuImportCandidate {
+  kind: CafeMenuImportCandidateKind;
+  id: string;
+  name: string;
+}
+
+/**
+ * @nullable
+ */
+export type CafeMenuImportReviewItemDiet = typeof CafeMenuImportReviewItemDiet[keyof typeof CafeMenuImportReviewItemDiet] | null;
+
+
+export const CafeMenuImportReviewItemDiet = {
+  VEG: 'VEG',
+  NON_VEG: 'NON_VEG',
+  VEGAN: 'VEGAN',
+  EGGETARIAN: 'EGGETARIAN',
+} as const;
+
+export type CafeMenuImportReviewItemReviewStatus = typeof CafeMenuImportReviewItemReviewStatus[keyof typeof CafeMenuImportReviewItemReviewStatus];
+
+
+export const CafeMenuImportReviewItemReviewStatus = {
+  PENDING: 'PENDING',
+  CONFIRMED: 'CONFIRMED',
+  EXCLUDED: 'EXCLUDED',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CafeMenuImportReviewItemMatchDecision = typeof CafeMenuImportReviewItemMatchDecision[keyof typeof CafeMenuImportReviewItemMatchDecision] | null;
+
+
+export const CafeMenuImportReviewItemMatchDecision = {
+  ADD_NEW: 'ADD_NEW',
+  UPDATE_EXISTING: 'UPDATE_EXISTING',
+} as const;
+
+export interface CafeMenuImportReviewItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  diet: CafeMenuImportReviewItemDiet;
+  allergens: string[];
+  /** @nullable */
+  servingSize: string | null;
+  variants: CafeMenuImportVariant[];
+  warnings: CafeMenuImportWarning[];
+  blocked: boolean;
+  reviewStatus: CafeMenuImportReviewItemReviewStatus;
+  candidates: CafeMenuImportCandidate[];
+  /** @nullable */
+  matchDecision: CafeMenuImportReviewItemMatchDecision;
+  /** @nullable */
+  matchedItemId: string | null;
+  edited: boolean;
+  /** @nullable */
+  pageNumber: number | null;
+  /** @nullable */
+  sourceText: string | null;
+  sortOrder: number;
+}
+
+export interface CafeMenuImportReviewCategory {
+  id: string;
+  name: string;
+  sortOrder: number;
+  excluded: boolean;
+  /** @nullable */
+  matchedCategoryId: string | null;
+  /** @nullable */
+  matchedCategoryName: string | null;
+  items: CafeMenuImportReviewItem[];
+}
+
+export type CafeMenuImportReviewJob = {
+  id: string;
+  failedPages: number;
+  totalPages: number;
+};
+
+export type CafeMenuImportReviewExistingCategoriesItem = {
+  id: string;
+  name: string;
+};
+
+export type CafeMenuImportReviewSummary = {
+  totalItems: number;
+  includedItems: number;
+  blockedItems: number;
+  confirmedItems: number;
+};
+
+export interface CafeMenuImportReview {
+  job: CafeMenuImportReviewJob;
+  categories: CafeMenuImportReviewCategory[];
+  existingCategories: CafeMenuImportReviewExistingCategoriesItem[];
+  summary: CafeMenuImportReviewSummary;
+}
+
+export interface CafeMenuImportVariantEdit {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     * @nullable
+     */
+  pricePaise?: number | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  priceText?: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type CafeMenuImportItemEditDiet = typeof CafeMenuImportItemEditDiet[keyof typeof CafeMenuImportItemEditDiet] | null;
+
+
+export const CafeMenuImportItemEditDiet = {
+  VEG: 'VEG',
+  NON_VEG: 'NON_VEG',
+  VEGAN: 'VEGAN',
+  EGGETARIAN: 'EGGETARIAN',
+} as const;
+
+export type CafeMenuImportItemEditReviewStatus = typeof CafeMenuImportItemEditReviewStatus[keyof typeof CafeMenuImportItemEditReviewStatus];
+
+
+export const CafeMenuImportItemEditReviewStatus = {
+  PENDING: 'PENDING',
+  CONFIRMED: 'CONFIRMED',
+  EXCLUDED: 'EXCLUDED',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CafeMenuImportItemEditMatchDecision = typeof CafeMenuImportItemEditMatchDecision[keyof typeof CafeMenuImportItemEditMatchDecision] | null;
+
+
+export const CafeMenuImportItemEditMatchDecision = {
+  ADD_NEW: 'ADD_NEW',
+  UPDATE_EXISTING: 'UPDATE_EXISTING',
+} as const;
+
+export interface CafeMenuImportItemEdit {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name?: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  description?: string | null;
+  /** @nullable */
+  diet?: CafeMenuImportItemEditDiet;
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 40
+     */
+  allergens?: string[];
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  servingSize?: string | null;
+  categoryId?: string;
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  variants?: CafeMenuImportVariantEdit[];
+  reviewStatus?: CafeMenuImportItemEditReviewStatus;
+  /** @nullable */
+  matchDecision?: CafeMenuImportItemEditMatchDecision;
+  /** @nullable */
+  matchedItemId?: string | null;
+}
+
+export interface CafeMenuImportCategoryEdit {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name?: string;
+  excluded?: boolean;
+  /** @nullable */
+  matchedCategoryId?: string | null;
+}
+
+export interface CafeMenuImportCategoryResult {
+  id: string;
+  name: string;
+  excluded: boolean;
+  /** @nullable */
+  matchedCategoryId: string | null;
+}
+
+export interface CafeMenuImportBulkResult {
+  updated: number;
+}
+
+export type CafeMenuImportPreviewInputMode = typeof CafeMenuImportPreviewInputMode[keyof typeof CafeMenuImportPreviewInputMode];
+
+
+export const CafeMenuImportPreviewInputMode = {
+  MERGE: 'MERGE',
+  REPLACE: 'REPLACE',
+  SELECTED_ONLY: 'SELECTED_ONLY',
+} as const;
+
+export interface CafeMenuImportPreviewInput {
+  mode: CafeMenuImportPreviewInputMode;
+}
+
+export type CafeMenuImportPreviewMode = typeof CafeMenuImportPreviewMode[keyof typeof CafeMenuImportPreviewMode];
+
+
+export const CafeMenuImportPreviewMode = {
+  MERGE: 'MERGE',
+  REPLACE: 'REPLACE',
+  SELECTED_ONLY: 'SELECTED_ONLY',
+} as const;
+
+export type CafeMenuImportPreviewBlockedItemsItem = {
+  id: string;
+  name: string;
+};
+
+export type CafeMenuImportPreviewCounts = {
+  added: number;
+  matchedUpdated: number;
+  excluded: number;
+  removed: number;
+  categoriesAdded: number;
+  categoriesRemoved: number;
+};
+
+export type CafeMenuImportPreviewChefSpecialImpact = {
+  itemLinksRemoved: number;
+  specialsRemoved: number;
+  affectedItemNames: string[];
+};
+
+export interface CafeMenuImportPreview {
+  mode: CafeMenuImportPreviewMode;
+  fingerprint: string;
+  canImport: boolean;
+  problems: string[];
+  blockedItems: CafeMenuImportPreviewBlockedItemsItem[];
+  counts: CafeMenuImportPreviewCounts;
+  addedNames: string[];
+  updatedNames: string[];
+  removedNames: string[];
+  chefSpecialImpact: CafeMenuImportPreviewChefSpecialImpact;
+  keepsPhotosAndAvailability: boolean;
+  publishNote: string;
+}
+
+export type CafeMenuImportApplyInputMode = typeof CafeMenuImportApplyInputMode[keyof typeof CafeMenuImportApplyInputMode];
+
+
+export const CafeMenuImportApplyInputMode = {
+  MERGE: 'MERGE',
+  REPLACE: 'REPLACE',
+  SELECTED_ONLY: 'SELECTED_ONLY',
+} as const;
+
+export interface CafeMenuImportApplyInput {
+  mode: CafeMenuImportApplyInputMode;
+  fingerprint: string;
+  /**
+     * @minLength 8
+     * @maxLength 80
+     */
+  idempotencyKey: string;
+  confirmReplace?: boolean;
+}
+
+/**
+ * @nullable
+ */
+export type CafeMenuImportApplyResultSummary = { [key: string]: unknown } | null;
+
+export interface CafeMenuImportApplyResult {
+  alreadyApplied: boolean;
+  /** @nullable */
+  summary: CafeMenuImportApplyResultSummary;
+}
+
 export interface HealthStatus {
   status: string;
 }

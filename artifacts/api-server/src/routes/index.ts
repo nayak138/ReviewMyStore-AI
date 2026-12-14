@@ -19,6 +19,7 @@ import socialMediaRouter from "./socialMedia";
 import teamsRouter from "./teams";
 import cafeRestaurantRouter from "./cafeRestaurant";
 import cafeRestaurantMenuRouter from "./cafeRestaurantMenu";
+import cafeRestaurantMenuImportRouter from "./cafeRestaurantMenuImport";
 
 const router: IRouter = Router();
 
@@ -42,5 +43,6 @@ router.use("/v1", socialMediaRouter);
 router.use("/v1", teamsRouter);
 router.use("/v1", cafeRestaurantRouter);
 router.use("/v1", cafeRestaurantMenuRouter);
+router.use("/v1", cafeRestaurantMenuImportRouter);
 
 export default router;

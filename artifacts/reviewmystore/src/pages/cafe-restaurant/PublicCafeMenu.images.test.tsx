@@ -243,3 +243,32 @@ describe("public Cafe menu image layouts", () => {
     });
   });
 });
+
+describe("Import with AI entry point", () => {
+  const renderManager = (canManage: boolean) => {
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: { profileId: "profile-1", timeZone: "Asia/Kolkata", categories: [], chefSpecials: [], publication: null },
+      isLoading: false, isError: false, refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    const loc = memoryLocation({ path: "/cafe-restaurant" });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Router hook={loc.hook}>
+          <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage={canManage} />
+        </Router>
+      </QueryClientProvider>,
+    );
+  };
+
+  it("is offered to managers only", () => {
+    renderManager(false);
+    expect(screen.queryByTestId("button-import-menu-with-ai")).toBeNull();
+  });
+
+  it("appears beside the menu actions for managers", () => {
+    renderManager(true);
+    expect(screen.getByTestId("button-import-menu-with-ai").textContent).toMatch(/Import with AI/);
+  });
+});

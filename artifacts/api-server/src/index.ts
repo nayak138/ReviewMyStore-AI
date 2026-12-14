@@ -20,6 +20,12 @@ import {
   PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
   PRODUCT_PAYMENT_RECONCILIATION_INTERVAL_MS,
 } from "./services/productOrderService";
+import {
+  expireOverdueMenuImportJobs,
+  retryPendingMenuImportCleanups,
+} from "./services/menuImport/cleanup";
+import { isMenuImportSchemaReady } from "./services/menuImport/readiness";
+import { startMenuImportWorker } from "./services/menuImport/worker";
 import { processBusinessSubscriptionRenewalReminders } from "./services/businessSubscriptionReminderService";
 
 const rawPort = process.env["PORT"];
@@ -266,6 +272,29 @@ const businessSubscriptionReminderTimer = setInterval(
 );
 businessSubscriptionReminderTimer.unref();
 
+const MENU_IMPORT_MAINTENANCE_INTERVAL_MS = 10 * 60 * 1000;
+
+async function runMenuImportMaintenance(): Promise<void> {
+  try {
+    if (!(await isMenuImportSchemaReady())) return;
+    const expired = await expireOverdueMenuImportJobs();
+    const retried = await retryPendingMenuImportCleanups();
+    if (expired > 0 || retried > 0) {
+      logger.info({ expired, retried, operation: "menu_import_maintenance" }, "Menu import maintenance finished");
+    }
+  } catch (err) {
+    logger.error({ err, operation: "menu_import_maintenance" }, "Menu import maintenance failed");
+  }
+}
+
+const menuImportWorker = startMenuImportWorker();
+void runMenuImportMaintenance();
+const menuImportMaintenanceTimer = setInterval(
+  runMenuImportMaintenance,
+  MENU_IMPORT_MAINTENANCE_INTERVAL_MS,
+);
+menuImportMaintenanceTimer.unref();
+
 /** How long to wait for in-flight requests to drain before forcing exit. */
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -277,6 +306,8 @@ function shutdown(signal: NodeJS.Signals): void {
   clearInterval(reservationCleanupTimer);
   clearInterval(pendingReservationRecoveryTimer);
   clearInterval(businessSubscriptionReminderTimer);
+  clearInterval(menuImportMaintenanceTimer);
+  void menuImportWorker.stop();
 
   logger.info({ signal }, "Received shutdown signal; draining connections");
 

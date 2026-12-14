@@ -4052,9 +4052,527 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import:
+    get:
+      operationId: getCafeMenuImportOverview
+      tags: [cafe-restaurant]
+      summary: Import with AI availability, limits, active job and history
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportOverview" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs:
+    post:
+      operationId: createCafeMenuImportJob
+      tags: [cafe-restaurant]
+      summary: Start an import draft and get private upload URLs
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuImportCreateInput" }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportCreateResult" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}:
+    get:
+      operationId: getCafeMenuImportJob
+      tags: [cafe-restaurant]
+      summary: Get import progress
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportJobDetail" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/upload-urls:
+    post:
+      operationId: refreshCafeMenuImportUploadUrls
+      tags: [cafe-restaurant]
+      summary: Get fresh upload URLs for files not yet uploaded
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportUploadUrls" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/start:
+    post:
+      operationId: startCafeMenuImportJob
+      tags: [cafe-restaurant]
+      summary: Validate uploaded files and queue extraction
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportJobDetail" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/cancel:
+    post:
+      operationId: cancelCafeMenuImportJob
+      tags: [cafe-restaurant]
+      summary: Cancel an import and delete its temporary files
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportJobDetail" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/retry-failed:
+    post:
+      operationId: retryFailedCafeMenuImportPages
+      tags: [cafe-restaurant]
+      summary: Retry only pages that failed
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportJobDetail" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/continue:
+    post:
+      operationId: continueCafeMenuImportWithReadPages
+      tags: [cafe-restaurant]
+      summary: Review what was read and leave failed pages out
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportJobDetail" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/review:
+    get:
+      operationId: getCafeMenuImportReview
+      tags: [cafe-restaurant]
+      summary: Get extracted categories and dishes for review
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportReview" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/items/{itemId}:
+    patch:
+      operationId: updateCafeMenuImportItem
+      tags: [cafe-restaurant]
+      summary: Edit, confirm or exclude one extracted dish
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuImportItemEdit" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportReviewItem" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/categories/{categoryId}:
+    patch:
+      operationId: updateCafeMenuImportCategory
+      tags: [cafe-restaurant]
+      summary: Rename, exclude or re-match one extracted category
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuImportCategoryEdit" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportCategoryResult" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/confirm-clear:
+    post:
+      operationId: confirmClearCafeMenuImportItems
+      tags: [cafe-restaurant]
+      summary: Confirm every dish that has no blocking warning
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportBulkResult" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/preview:
+    post:
+      operationId: previewCafeMenuImport
+      tags: [cafe-restaurant]
+      summary: Preview what an import would change
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuImportPreviewInput" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportPreview" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/import:
+    post:
+      operationId: applyCafeMenuImport
+      tags: [cafe-restaurant]
+      summary: Apply a previewed import to the draft menu
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuImportApplyInput" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportApplyResult" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
 
 components:
   schemas:
+    CafeMenuImportLimits:
+      type: object
+      properties:
+        maxPages: { type: integer }
+        maxBytes: { type: integer }
+        maxJobsPerDay: { type: integer }
+        maxActiveJobs: { type: integer }
+        maxConcurrentPlatform: { type: integer }
+        maxAttemptsPerPage: { type: integer }
+        maxSpendPerImportUsd: { type: number }
+        maxSpendPerRestaurantDayUsd: { type: number }
+        maxSpendPlatformDayUsd: { type: number }
+        retentionDays: { type: integer }
+        expiryWarningDays: { type: integer }
+        acceptedTypes: { type: array, items: { type: string } }
+      required: [maxPages, maxBytes, maxJobsPerDay, maxActiveJobs, maxConcurrentPlatform, maxAttemptsPerPage, maxSpendPerImportUsd, maxSpendPerRestaurantDayUsd, maxSpendPlatformDayUsd, retentionDays, expiryWarningDays, acceptedTypes]
+
+    CafeMenuImportJob:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [DRAFT, QUEUED, PROCESSING, NEEDS_ATTENTION, READY_FOR_REVIEW, COMPLETED, CANCELLED, FAILED, EXPIRED] }
+        displayState: { type: string, enum: [DRAFT, WAITING, PROCESSING, PAUSED, RESUMED, NEEDS_ATTENTION, READY_FOR_REVIEW, COMPLETED, CANCELLED, FAILED, EXPIRED] }
+        stage: { type: string }
+        totalPages: { type: integer }
+        completedPages: { type: integer }
+        failedPages: { type: integer }
+        totalBytes: { type: integer }
+        cancelRequested: { type: boolean }
+        importMode: { type: ["string", "null"] }
+        failureCode: { type: ["string", "null"] }
+        resultSummary: { type: ["object", "null"], additionalProperties: true }
+        expiresAt: { type: string, format: date-time }
+        expiryWarning: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        completedAt: { type: ["string", "null"], format: date-time }
+      required: [id, status, displayState, stage, totalPages, completedPages, failedPages, totalBytes, cancelRequested, importMode, failureCode, resultSummary, expiresAt, expiryWarning, createdAt, updatedAt, completedAt]
+
+    CafeMenuImportFileInfo:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fileName: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: integer }
+        status: { type: string, enum: [PENDING, READY, REJECTED] }
+        rejectionCode: { type: ["string", "null"] }
+        pageCount: { type: integer }
+      required: [id, fileName, mimeType, sizeBytes, status, rejectionCode, pageCount]
+
+    CafeMenuImportPageProblem:
+      type: object
+      properties:
+        pageNumber: { type: integer }
+        status: { type: string }
+        errorCode: { type: ["string", "null"] }
+        canRetry: { type: boolean }
+      required: [pageNumber, status, errorCode, canRetry]
+
+    CafeMenuImportJobDetail:
+      allOf:
+        - $ref: "#/components/schemas/CafeMenuImportJob"
+        - type: object
+          properties:
+            files: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportFileInfo" } }
+            pageProblems: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportPageProblem" } }
+          required: [files, pageProblems]
+
+    CafeMenuImportOverview:
+      type: object
+      properties:
+        available: { type: boolean }
+        unavailableReason: { type: ["string", "null"] }
+        limits: { $ref: "#/components/schemas/CafeMenuImportLimits" }
+        jobsToday: { type: integer }
+        jobsRemainingToday: { type: integer }
+        activeJob: { oneOf: [{ $ref: "#/components/schemas/CafeMenuImportJob" }, { type: "null" }] }
+        history: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportJob" } }
+      required: [available, unavailableReason, limits, jobsToday, jobsRemainingToday, activeJob, history]
+
+    CafeMenuImportFileDeclaration:
+      type: object
+      properties:
+        fileName: { type: string, minLength: 1, maxLength: 255 }
+        mimeType: { type: string, enum: [application/pdf, image/jpeg, image/png, image/webp] }
+        sizeBytes: { type: integer, minimum: 1 }
+      required: [fileName, mimeType, sizeBytes]
+
+    CafeMenuImportCreateInput:
+      type: object
+      properties:
+        files:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: "#/components/schemas/CafeMenuImportFileDeclaration" }
+      required: [files]
+
+    CafeMenuImportUploadTarget:
+      type: object
+      properties:
+        fileId: { type: string, format: uuid }
+        uploadUrl: { type: string }
+      required: [fileId, uploadUrl]
+
+    CafeMenuImportUploadUrls:
+      type: object
+      properties:
+        uploads: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportUploadTarget" } }
+      required: [uploads]
+
+    CafeMenuImportCreateResult:
+      type: object
+      properties:
+        job: { $ref: "#/components/schemas/CafeMenuImportJobDetail" }
+        uploads: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportUploadTarget" } }
+      required: [job, uploads]
+
+    CafeMenuImportVariant:
+      type: object
+      properties:
+        label: { type: string }
+        priceText: { type: ["string", "null"] }
+        pricePaise: { type: ["integer", "null"] }
+      required: [label, priceText, pricePaise]
+
+    CafeMenuImportWarning:
+      type: object
+      properties:
+        code: { type: string }
+        label: { type: string }
+        blocking: { type: boolean }
+      required: [code, label, blocking]
+
+    CafeMenuImportCandidate:
+      type: object
+      properties:
+        kind: { type: string, enum: [EXISTING, STAGED] }
+        id: { type: string }
+        name: { type: string }
+      required: [kind, id, name]
+
+    CafeMenuImportReviewItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
+        allergens: { type: array, items: { type: string } }
+        servingSize: { type: ["string", "null"] }
+        variants: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportVariant" } }
+        warnings: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportWarning" } }
+        blocked: { type: boolean }
+        reviewStatus: { type: string, enum: [PENDING, CONFIRMED, EXCLUDED] }
+        candidates: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportCandidate" } }
+        matchDecision: { type: ["string", "null"], enum: [ADD_NEW, UPDATE_EXISTING, null] }
+        matchedItemId: { type: ["string", "null"] }
+        edited: { type: boolean }
+        pageNumber: { type: ["integer", "null"] }
+        sourceText: { type: ["string", "null"] }
+        sortOrder: { type: integer }
+      required: [id, categoryId, name, description, diet, allergens, servingSize, variants, warnings, blocked, reviewStatus, candidates, matchDecision, matchedItemId, edited, pageNumber, sourceText, sortOrder]
+
+    CafeMenuImportReviewCategory:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        sortOrder: { type: integer }
+        excluded: { type: boolean }
+        matchedCategoryId: { type: ["string", "null"] }
+        matchedCategoryName: { type: ["string", "null"] }
+        items: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportReviewItem" } }
+      required: [id, name, sortOrder, excluded, matchedCategoryId, matchedCategoryName, items]
+
+    CafeMenuImportReview:
+      type: object
+      properties:
+        job:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            failedPages: { type: integer }
+            totalPages: { type: integer }
+          required: [id, failedPages, totalPages]
+        categories: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportReviewCategory" } }
+        existingCategories:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+            required: [id, name]
+        summary:
+          type: object
+          properties:
+            totalItems: { type: integer }
+            includedItems: { type: integer }
+            blockedItems: { type: integer }
+            confirmedItems: { type: integer }
+          required: [totalItems, includedItems, blockedItems, confirmedItems]
+      required: [job, categories, existingCategories, summary]
+
+    CafeMenuImportVariantEdit:
+      type: object
+      properties:
+        label: { type: string, minLength: 1, maxLength: 80 }
+        pricePaise: { type: ["integer", "null"], minimum: 1, maximum: 100000000 }
+        priceText: { type: ["string", "null"], maxLength: 40 }
+      required: [label]
+
+    CafeMenuImportItemEdit:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: ["string", "null"], maxLength: 500 }
+        diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
+        allergens: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 40 } }
+        servingSize: { type: ["string", "null"], maxLength: 60 }
+        categoryId: { type: string, format: uuid }
+        variants: { type: array, minItems: 1, maxItems: 12, items: { $ref: "#/components/schemas/CafeMenuImportVariantEdit" } }
+        reviewStatus: { type: string, enum: [PENDING, CONFIRMED, EXCLUDED] }
+        matchDecision: { type: ["string", "null"], enum: [ADD_NEW, UPDATE_EXISTING, null] }
+        matchedItemId: { type: ["string", "null"] }
+
+    CafeMenuImportCategoryEdit:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        excluded: { type: boolean }
+        matchedCategoryId: { type: ["string", "null"] }
+
+    CafeMenuImportCategoryResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        excluded: { type: boolean }
+        matchedCategoryId: { type: ["string", "null"] }
+      required: [id, name, excluded, matchedCategoryId]
+
+    CafeMenuImportBulkResult:
+      type: object
+      properties:
+        updated: { type: integer }
+      required: [updated]
+
+    CafeMenuImportPreviewInput:
+      type: object
+      properties:
+        mode: { type: string, enum: [MERGE, REPLACE, SELECTED_ONLY] }
+      required: [mode]
+
+    CafeMenuImportPreview:
+      type: object
+      properties:
+        mode: { type: string, enum: [MERGE, REPLACE, SELECTED_ONLY] }
+        fingerprint: { type: string }
+        canImport: { type: boolean }
+        problems: { type: array, items: { type: string } }
+        blockedItems:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+            required: [id, name]
+        counts:
+          type: object
+          properties:
+            added: { type: integer }
+            matchedUpdated: { type: integer }
+            excluded: { type: integer }
+            removed: { type: integer }
+            categoriesAdded: { type: integer }
+            categoriesRemoved: { type: integer }
+          required: [added, matchedUpdated, excluded, removed, categoriesAdded, categoriesRemoved]
+        addedNames: { type: array, items: { type: string } }
+        updatedNames: { type: array, items: { type: string } }
+        removedNames: { type: array, items: { type: string } }
+        chefSpecialImpact:
+          type: object
+          properties:
+            itemLinksRemoved: { type: integer }
+            specialsRemoved: { type: integer }
+            affectedItemNames: { type: array, items: { type: string } }
+          required: [itemLinksRemoved, specialsRemoved, affectedItemNames]
+        keepsPhotosAndAvailability: { type: boolean }
+        publishNote: { type: string }
+      required: [mode, fingerprint, canImport, problems, blockedItems, counts, addedNames, updatedNames, removedNames, chefSpecialImpact, keepsPhotosAndAvailability, publishNote]
+
+    CafeMenuImportApplyInput:
+      type: object
+      properties:
+        mode: { type: string, enum: [MERGE, REPLACE, SELECTED_ONLY] }
+        fingerprint: { type: string }
+        idempotencyKey: { type: string, minLength: 8, maxLength: 80 }
+        confirmReplace: { type: boolean }
+      required: [mode, fingerprint, idempotencyKey]
+
+    CafeMenuImportApplyResult:
+      type: object
+      properties:
+        alreadyApplied: { type: boolean }
+        summary: { type: ["object", "null"], additionalProperties: true }
+      required: [alreadyApplied, summary]
     HealthStatus:
       type: object
       properties:
