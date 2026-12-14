@@ -159,14 +159,14 @@ content_type = "text/markdown"
 id = "k5Z0B1MwUdv7xf9NoyO9c"
 uri = "file://generated-artifacts/marathon-2/marathon-2-evidence.zip"
 type = "unspecified"
-title = "Marathon 2 final evidence bundle"
-description = "All desktop and mobile screenshots, verification report, and Development checkpoint notes."
+title = "Marathon 2 Final Evidence (updated)"
+description = "Refreshed 13-file final verification archive; 609,328 bytes."
 logical_id = "b2c0ef10-6f7d-4098-99dd-8269e3e6ac5d"
 content_hash = "sha256:5986194f0cf76c8712af61ea1fcb67fdc7e3d352dfc065543353402167b9339e"
 size = 609328
 mtime_ms = 1797265997295
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/b2c0ef10-6f7d-4098-99dd-8269e3e6ac5d/ff2e4543-3d50-44e2-aedb-9f986f02a51f"
-storage_version_token = "1797266041669653"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/b2c0ef10-6f7d-4098-99dd-8269e3e6ac5d/68525171-cb2d-4011-958d-7dc5268d466e"
+storage_version_token = "1797266774220666"
 content_type = "application/octet-stream"
 
 [[outputs]]
