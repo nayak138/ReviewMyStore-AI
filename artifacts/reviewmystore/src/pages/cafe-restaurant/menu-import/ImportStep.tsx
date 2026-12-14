@@ -8,9 +8,9 @@ import { primary, secondary } from "./shared";
 
 type Mode = CafeMenuImportPreviewInput["mode"];
 const MODES: Array<{ value: Mode; title: string; body: string }> = [
-  { value: "MERGE", title: "Merge with my menu", body: "Add new dishes and update dishes you already have. Nothing is removed." },
-  { value: "SELECTED_ONLY", title: "Only the dishes I confirmed", body: "Import just the dishes you marked as confirmed." },
-  { value: "REPLACE", title: "Replace my draft menu", body: "Dishes that are not in this import are removed from your draft." },
+  { value: "MERGE", title: "Merge with my menu", body: "Add new dishes and update dishes you already have. Nothing is removed. Every dish must be confirmed or excluded first." },
+  { value: "SELECTED_ONLY", title: "Only the dishes I confirmed", body: "Import just the dishes you marked as confirmed. The rest are left out." },
+  { value: "REPLACE", title: "Replace my draft menu", body: "Dishes that are not in this import are removed from your draft. Every dish must be confirmed or excluded first." },
 ];
 
 const List = ({ title, names, testid }: { title: string; names: string[]; testid: string }) => names.length ? (
@@ -42,7 +42,11 @@ export function ImportStep({ profileId, jobId, onBack, onDone }: { profileId: st
     } catch (e) {
       const message = e instanceof Error ? e.message : "The import did not finish.";
       setError(message);
-      if (/changed since the preview/i.test(message)) await runPreview(mode);
+      if (/changed since the preview/i.test(message)) {
+        // Refreshing the preview clears the message, so say why nothing was imported.
+        await runPreview(mode);
+        setError("Your menu changed while this preview was open, so nothing was imported. The preview above is now up to date: check it and import again.");
+      }
     }
   }
 
@@ -75,6 +79,7 @@ export function ImportStep({ profileId, jobId, onBack, onDone }: { profileId: st
         <List title="Removed dishes" names={preview.removedNames} testid="list-preview-removed" />
         {(preview.chefSpecialImpact.itemLinksRemoved > 0 || preview.chefSpecialImpact.specialsRemoved > 0) && <p className="rounded-lg bg-[#fbf3df] px-3 py-2 text-sm text-[#7a5a14]" data-testid="text-preview-chef-special-impact">Chef’s Specials affected: {preview.chefSpecialImpact.itemLinksRemoved} dish link(s) removed{preview.chefSpecialImpact.specialsRemoved ? `, ${preview.chefSpecialImpact.specialsRemoved} special(s) that would be empty are removed` : ""} ({preview.chefSpecialImpact.affectedItemNames.join(", ")}).</p>}
         {preview.problems.length > 0 && <ul className="list-disc pl-5 text-sm text-[#8a3b2b]" data-testid="list-preview-problems">{preview.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+        {(preview.unconfirmedItems ?? 0) > 0 && <p className="rounded-lg bg-[#fbf3df] px-3 py-2 text-sm text-[#7a5a14]" data-testid="text-preview-unconfirmed">Nothing can be imported until a person has confirmed it. <button type="button" className="font-semibold underline" onClick={onBack} data-testid="button-preview-back-to-review">Go back and confirm or exclude the remaining {preview.unconfirmedItems} dish{preview.unconfirmedItems === 1 ? "" : "es"}</button></p>}
         <p className="text-xs text-[#78877f]">{preview.publishNote}</p>
         {mode === "REPLACE" && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmReplace} onChange={(e) => setConfirmReplace(e.target.checked)} data-testid="checkbox-confirm-replace" />{c.removed > 0 ? `I understand ${c.removed} dish(es) will be removed from my draft menu.` : "I understand this replaces my draft menu with the reviewed dishes."}</label>}
       </div>}

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeMenuImportCategoryEditMove } from './cafeMenuImportCategoryEditMove';
 
 export interface CafeMenuImportCategoryEdit {
   /**
@@ -15,4 +16,6 @@ export interface CafeMenuImportCategoryEdit {
   excluded?: boolean;
   /** @nullable */
   matchedCategoryId?: string | null;
+  /** Move the section one place earlier or later */
+  move?: CafeMenuImportCategoryEditMove;
 }

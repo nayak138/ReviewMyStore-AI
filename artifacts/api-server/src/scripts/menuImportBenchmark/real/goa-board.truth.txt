@@ -1,0 +1,8 @@
+# Todays Special
+Bombil = 300
+Prawns = 350
+Squids = 300
+Mackral ~ Mackerel = 100
+Muddoshi = 300
+King Fish = 400
+Mori Masala = ?

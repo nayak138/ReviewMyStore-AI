@@ -38,6 +38,11 @@ import {
   MENU_EXTRACTION_SYSTEM_PROMPT,
   type PromptPage,
 } from "./prompts";
+import {
+  EXTRACTION_OUTPUT_CEILING,
+  extractionOutputBudget,
+  extractionTimeoutMs,
+} from "./outputBudget";
 import { isMenuImportSchemaReady } from "./readiness";
 import { stageDuplicatesAndMatches } from "./staging";
 import { getMenuImportStorage } from "./storage";
@@ -51,7 +56,6 @@ import {
 
 const CLAIM_LOCK_KEY = 7_203_002;
 const TICK_MS = 3_000;
-const AI_TIMEOUT_MS = 120_000;
 const BACKOFF_BASE_MS = 5_000;
 
 type PageRow = {
@@ -296,6 +300,17 @@ async function preparePageInner(ctx: JobContext, row: PageRow): Promise<Prepared
       if (page.usable && page.text.replace(/\s/g, "").length >= MENU_IMPORT_TEXT_ROUTE_MIN_CHARS) {
         route = "TEXT";
         textLayout = { text: page.text, lines: page.lines };
+        // The page is read from its text; this private render exists only so a
+        // manager can check dishes against the page in review. It is never sent
+        // to the AI, and a failed render must not fail the page.
+        try {
+          rendered = await renderPdfPage(path, row.page_index + 1);
+        } catch (error) {
+          logger.warn(
+            { err: error, jobId: ctx.jobId, operation: "menu_import_page_preview" },
+            "Could not render a text page for the review viewer",
+          );
+        }
       } else {
         rendered = await renderPdfPage(path, row.page_index + 1);
       }
@@ -310,6 +325,23 @@ async function preparePageInner(ctx: JobContext, row: PageRow): Promise<Prepared
     hash = createHash("sha256")
       .update(normalizeName((textLayout as { text: string }).text))
       .digest("hex");
+    const preview = rendered as unknown as { data: Buffer; width: number; height: number } | null;
+    if (preview) {
+      try {
+        renderedKey = storage.newKey(ctx.profileId, ctx.jobId);
+        await storage.put(renderedKey, preview.data, "image/jpeg");
+        await pool.query(
+          `UPDATE cafe_restaurant_menu_import_pages SET width_px = $2, height_px = $3 WHERE id = $1`,
+          [row.id, preview.width, preview.height],
+        );
+      } catch (error) {
+        renderedKey = null;
+        logger.warn(
+          { err: error, jobId: ctx.jobId, operation: "menu_import_page_preview" },
+          "Could not store a text page preview for the review viewer",
+        );
+      }
+    }
   } else {
     const image = rendered as unknown as { data: Buffer; width: number; height: number };
     renderedKey = storage.newKey(ctx.profileId, ctx.jobId);
@@ -441,7 +473,12 @@ export async function processBatch(ctx: JobContext, rows: PageRow[]) {
   const textChars = toRun.reduce((n, p) => n + (p.text?.text.length ?? 0), 0);
   const images = toRun.filter((p) => p.imageDataUrl).length;
   const maxInput = Math.ceil(textChars / 2) + images * 2200 + 2500;
-  const maxOutput = Math.max(8192, 2500 * toRun.length);
+  const afterTruncation = toRun.some((p) => p.row.error_code === "OUTPUT_TRUNCATED");
+  const maxOutput = extractionOutputBudget({
+    pageCount: toRun.length,
+    primary: model.id === getMenuImportModelConfig()?.primary.id,
+    afterTruncation,
+  });
   const maxCost = estimateMaxCostMicroUsd(model, maxInput, maxOutput, images);
 
   // 3. Reserve the worst-case spend atomically before the request is sent.
@@ -485,7 +522,7 @@ export async function processBatch(ctx: JobContext, rows: PageRow[]) {
       user: buildMenuExtractionUserPrompt({ pages: promptPages, carriedCategory: carried, knownCategories: known }),
       images: toRun.filter((p) => p.imageDataUrl).map((p) => p.imageDataUrl as string),
       maxOutputTokens: maxOutput,
-      timeoutMs: AI_TIMEOUT_MS,
+      timeoutMs: extractionTimeoutMs(maxOutput),
     });
   } catch (error) {
     const call = error instanceof MenuAiCallError ? error : null;
@@ -517,6 +554,16 @@ export async function processBatch(ctx: JobContext, rows: PageRow[]) {
     },
     "Menu import AI call finished",
   );
+
+  // A reply cut short at the output limit is incomplete JSON. Dense pages are
+  // retried one at a time with the largest budget; a single page that still
+  // does not fit cannot be read in one piece.
+  if (response.truncated) {
+    const tooDense = toRun.length === 1 && maxOutput >= EXTRACTION_OUTPUT_CEILING;
+    await markPagesFailed(pageIds, tooDense ? "PAGE_TOO_DENSE" : "OUTPUT_TRUNCATED", tooDense ? "TERMINAL" : "RETRY_LATER");
+    await refreshJobCounts(ctx.jobId);
+    return;
+  }
 
   // 5. Validate, ground, and store.
   let parsed;

@@ -9,6 +9,7 @@ import type { CafeMenuImportCandidate } from './cafeMenuImportCandidate';
 import type { CafeMenuImportReviewItemDiet } from './cafeMenuImportReviewItemDiet';
 import type { CafeMenuImportReviewItemMatchDecision } from './cafeMenuImportReviewItemMatchDecision';
 import type { CafeMenuImportReviewItemReviewStatus } from './cafeMenuImportReviewItemReviewStatus';
+import type { CafeMenuImportSourceBox } from './cafeMenuImportSourceBox';
 import type { CafeMenuImportVariant } from './cafeMenuImportVariant';
 import type { CafeMenuImportWarning } from './cafeMenuImportWarning';
 
@@ -37,5 +38,6 @@ export interface CafeMenuImportReviewItem {
   pageNumber: number | null;
   /** @nullable */
   sourceText: string | null;
+  sourceBox: CafeMenuImportSourceBox | null;
   sortOrder: number;
 }

@@ -36,6 +36,8 @@ export type ImportPlan = {
   included: StagedItem[];
   excludedCount: number;
   blocked: Array<{ id: string; name: string }>;
+  /** Dishes this mode would import that no manager has confirmed. Always blocks. */
+  unconfirmed: number;
   add: StagedItem[];
   update: Array<{ staged: StagedItem; existing: ExistingItem }>;
   categoriesToCreate: StagedCat[];
@@ -112,7 +114,20 @@ export async function buildImportPlan(
   if (blocked.length) {
     problems.push(`${blocked.length} dish${blocked.length === 1 ? " needs" : "es need"} a fix or must be excluded first.`);
   }
-  if (included.length === 0) problems.push("There are no dishes to import.");
+  // Every imported dish needs an explicit human confirmation, in every mode.
+  // "Only the dishes I confirmed" leaves the rest out; the other modes refuse
+  // to run until each remaining dish is confirmed or excluded.
+  const unconfirmed = included.filter((i) => i.review_status !== "CONFIRMED").length;
+  if (unconfirmed > 0) {
+    problems.push(
+      `${unconfirmed} dish${unconfirmed === 1 ? " is" : "es are"} not confirmed yet. Confirm or exclude ${unconfirmed === 1 ? "it" : "each one"}, or choose "Only the dishes I confirmed".`,
+    );
+  }
+  if (included.length === 0) {
+    problems.push(
+      mode === "SELECTED_ONLY" ? "No dishes are confirmed yet. Confirm the dishes you want to import." : "There are no dishes to import.",
+    );
+  }
 
   const add: StagedItem[] = [];
   const update: ImportPlan["update"] = [];
@@ -131,9 +146,10 @@ export async function buildImportPlan(
   }
   const usedCategories = new Map<string, StagedCat>();
   for (const item of included) usedCategories.set(item.category_id, catById.get(item.category_id)!);
-  const categoriesToCreate = [...usedCategories.values()].filter(
-    (c) => !(c.matched_category_id && existingCatIds.has(c.matched_category_id)),
-  );
+  // New sections are created in the order shown in review, not in id order.
+  const categoriesToCreate = [...usedCategories.values()]
+    .filter((c) => !(c.matched_category_id && existingCatIds.has(c.matched_category_id)))
+    .sort((x, y) => x.sort_order - y.sort_order);
   for (const cat of categoriesToCreate) {
     if (!cat.name.trim() || cat.name.trim().length > IMPORT_LIMITS.categoryName) {
       problems.push(`Category "${cat.name.slice(0, 40)}" needs a name of 1–${IMPORT_LIMITS.categoryName} characters.`);
@@ -188,6 +204,7 @@ export async function buildImportPlan(
     included,
     excludedCount: staged.length - included.length,
     blocked,
+    unconfirmed,
     add,
     update,
     categoriesToCreate,
@@ -206,6 +223,7 @@ export function planPreviewDto(plan: ImportPlan) {
     canImport: plan.problems.length === 0,
     problems: plan.problems,
     blockedItems: plan.blocked,
+    unconfirmedItems: plan.unconfirmed,
     counts: {
       added: plan.add.length,
       matchedUpdated: plan.update.length,

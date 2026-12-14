@@ -70,6 +70,8 @@ import type {
   CafeMenuImageUploadInput,
   CafeMenuImportApplyInput,
   CafeMenuImportApplyResult,
+  CafeMenuImportBulkItemsInput,
+  CafeMenuImportBulkItemsResult,
   CafeMenuImportBulkResult,
   CafeMenuImportCategoryEdit,
   CafeMenuImportCategoryResult,
@@ -13478,6 +13480,167 @@ export const useConfirmClearCafeMenuImportItems = <TError = ErrorType<ErrorRespo
       > => {
       return useMutation(getConfirmClearCafeMenuImportItemsMutationOptions(options));
     }
+
+export const getBulkUpdateCafeMenuImportItemsUrl = (profileId: string,
+    jobId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/items/bulk`
+}
+
+/**
+ * @summary Confirm, exclude or restore several extracted dishes at once
+ */
+export const bulkUpdateCafeMenuImportItems = async (profileId: string,
+    jobId: string,
+    cafeMenuImportBulkItemsInput: CafeMenuImportBulkItemsInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeMenuImportBulkItemsResult> => {
+
+  return customFetch<CafeMenuImportBulkItemsResult>(getBulkUpdateCafeMenuImportItemsUrl(profileId,jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeMenuImportBulkItemsInput)
+  }
+);}
+
+
+
+
+
+export const getBulkUpdateCafeMenuImportItemsMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateCafeMenuImportItems>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportBulkItemsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateCafeMenuImportItems>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportBulkItemsInput>}, TContext> => {
+
+const mutationKey = ['bulkUpdateCafeMenuImportItems'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkUpdateCafeMenuImportItems>>, {profileId: string;jobId: string;data: BodyType<CafeMenuImportBulkItemsInput>}> = (props) => {
+          const {profileId,jobId,data} = props ?? {};
+
+          return  bulkUpdateCafeMenuImportItems(profileId,jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkUpdateCafeMenuImportItemsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkUpdateCafeMenuImportItems>>>
+    export type BulkUpdateCafeMenuImportItemsMutationBody = BodyType<CafeMenuImportBulkItemsInput>
+    export type BulkUpdateCafeMenuImportItemsMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Confirm, exclude or restore several extracted dishes at once
+ */
+export const useBulkUpdateCafeMenuImportItems = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateCafeMenuImportItems>>, TError,{profileId: string;jobId: string;data: BodyType<CafeMenuImportBulkItemsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkUpdateCafeMenuImportItems>>,
+        TError,
+        {profileId: string;jobId: string;data: BodyType<CafeMenuImportBulkItemsInput>},
+        TContext
+      > => {
+      return useMutation(getBulkUpdateCafeMenuImportItemsMutationOptions(options));
+    }
+
+export const getGetCafeMenuImportSourcePageUrl = (profileId: string,
+    jobId: string,
+    pageNumber: number,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/source-pages/${pageNumber}`
+}
+
+/**
+ * @summary View one private source page of an unfinished import (managers only)
+ */
+export const getCafeMenuImportSourcePage = async (profileId: string,
+    jobId: string,
+    pageNumber: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetCafeMenuImportSourcePageUrl(profileId,jobId,pageNumber),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeMenuImportSourcePageQueryKey = (profileId: string,
+    jobId: string,
+    pageNumber: number,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/menu-import/jobs/${jobId}/source-pages/${pageNumber}`
+    ] as const;
+    }
+
+
+export const getGetCafeMenuImportSourcePageQueryOptions = <TData = Awaited<ReturnType<typeof getCafeMenuImportSourcePage>>, TError = ErrorType<void | ErrorResponse>>(profileId: string,
+    jobId: string,
+    pageNumber: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportSourcePage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeMenuImportSourcePageQueryKey(profileId,jobId,pageNumber);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeMenuImportSourcePage>>> = ({ signal }) => getCafeMenuImportSourcePage(profileId,jobId,pageNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined && jobId !== null && jobId !== undefined && pageNumber !== null && pageNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportSourcePage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeMenuImportSourcePageQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeMenuImportSourcePage>>>
+export type GetCafeMenuImportSourcePageQueryError = ErrorType<void | ErrorResponse>
+
+
+/**
+ * @summary View one private source page of an unfinished import (managers only)
+ */
+
+export function useGetCafeMenuImportSourcePage<TData = Awaited<ReturnType<typeof getCafeMenuImportSourcePage>>, TError = ErrorType<void | ErrorResponse>>(
+ profileId: string,
+    jobId: string,
+    pageNumber: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeMenuImportSourcePage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeMenuImportSourcePageQueryOptions(profileId,jobId,pageNumber,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getPreviewCafeMenuImportUrl = (profileId: string,
     jobId: string,) => {

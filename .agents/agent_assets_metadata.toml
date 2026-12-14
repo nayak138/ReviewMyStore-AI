@@ -336,3 +336,101 @@ mtime_ms = 1797276399731
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/6d797949-fe17-46d2-829c-8d10ca575e4a/6f81cb0f-b37a-4830-892e-fbae3434714d"
 storage_version_token = "1797276405550192"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "4FZg7Wbe2DICa6BRW_hDl"
+uri = "file://screenshots/marathon-3/04-editor-source-text-page-desktop.jpg"
+type = "image"
+title = "Dish editor with source page (desktop)"
+description = "Expanded dish editor beside the original PDF page, with the line the dish was read from highlighted."
+logical_id = "e0f42e37-0835-423d-88f3-76b44cb736b5"
+content_hash = "sha256:4d239e8643c922c61ed15fba50e5143ef660d0c22d9367c92b58c29ae4d8f5ad"
+size = 90982
+mtime_ms = 1797281063479
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/e0f42e37-0835-423d-88f3-76b44cb736b5/017232f7-d751-4f99-a709-932412aef1ba"
+storage_version_token = "1797282853722093"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "-bTRonD9z4mh7BCkf3vXT"
+uri = "file://screenshots/marathon-3/04-editor-source-text-page-mobile.jpg"
+type = "image"
+title = "Dish editor with source page (mobile)"
+description = "The same editor and source viewer on a phone-width screen, with page number, zoom and the highlighted line."
+logical_id = "d0ebc120-4387-471f-b01d-530a42c74aed"
+content_hash = "sha256:d9990911f87fef031300f866c77c43ef6412036ac79ef77b42eba70d7e650079"
+size = 100869
+mtime_ms = 1797281337819
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/d0ebc120-4387-471f-b01d-530a42c74aed/efce1fa5-1c03-4b27-888d-885ad6cd2163"
+storage_version_token = "1797282855042190"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "LR-D3IQgNeGMCQPrpNnWO"
+uri = "file://screenshots/marathon-3/05-source-zoomed-desktop.jpg"
+type = "image"
+title = "Source page zoomed (desktop)"
+description = "Source viewer zoomed to 200% for checking a price."
+logical_id = "427ae1c1-7fb7-49d2-aa20-97c278bbced1"
+content_hash = "sha256:acaf18169896f0b4aac789e559e6b4ebc82c91dd1bc9634c86bd4629ff269862"
+size = 92720
+mtime_ms = 1797281064651
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/427ae1c1-7fb7-49d2-aa20-97c278bbced1/22875953-5e0a-4b7d-8613-7d24d600897d"
+storage_version_token = "1797282856360054"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "biS0EjP1L_hHL0Y20zUM0"
+uri = "file://screenshots/marathon-3/07-editor-source-photo-page-mobile.jpg"
+type = "image"
+title = "Photographed page with warnings (mobile)"
+description = "A photographed menu page: the quoted line is shown, warnings use the full width, and Confirm is disabled until the price is checked."
+logical_id = "36f375e9-fe85-4b3d-bc7b-d64d4e2d54a2"
+content_hash = "sha256:5706a28119e2927f78f58b69734de79e5e0d8fc7b2b62bc38c5558a7a7e97a8c"
+size = 123670
+mtime_ms = 1797281346619
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/36f375e9-fe85-4b3d-bc7b-d64d4e2d54a2/62ca4ae8-40a5-4f02-a116-a16511bcc4e3"
+storage_version_token = "1797282857686234"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "nxOpGbgI89jNNvvwCVu-f"
+uri = "file://screenshots/marathon-3/02b-extract-progress-desktop.jpg"
+type = "image"
+title = "Extraction progress counters and stages"
+description = "Categories, Dishes and Warnings counters with the four processing stages during a 10-page read."
+logical_id = "9b3745b6-3022-4d82-9cfe-83c799ca5ddb"
+content_hash = "sha256:9978871922754021d1ddc9f6bd8a7433f411ed1e413362f5b69bdbbce9377f73"
+size = 79462
+mtime_ms = 1797282540787
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9b3745b6-3022-4d82-9cfe-83c799ca5ddb/f39b4dca-32a0-4df5-9912-1a9c97829579"
+storage_version_token = "1797282859045228"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "2BX91V9e9MtST-Koo2zWK"
+uri = "file://screenshots/marathon-3/08-import-blocked-desktop.jpg"
+type = "image"
+title = "Import blocked until dishes are approved"
+description = "The import step refusing to proceed while dishes are unconfirmed."
+logical_id = "a31028a1-0efa-4e76-b86e-ea28ba5e2c90"
+content_hash = "sha256:2d2868ec7a8a2dd00d4af373411a392b705e5c4fb314847563fc1559c639cde6"
+size = 117136
+mtime_ms = 1797281135188
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/a31028a1-0efa-4e76-b86e-ea28ba5e2c90/79d7944f-57a3-4403-8b53-891df092ba1d"
+storage_version_token = "1797282860379033"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "roRU6fBrEyyglG0-rPe9H"
+uri = "file://generated-artifacts/marathon-3-screenshots.zip"
+type = "unspecified"
+title = "All Marathon 3 verification screenshots"
+description = "All 23 desktop and mobile screenshots from the signed-in Development walkthrough."
+logical_id = "84b175fb-5a7e-483c-96af-cdeaab21427a"
+content_hash = "sha256:9d7dc33bfcea4fb5349608a753d60f74465e8306920466c9b8665fc450af02bc"
+size = 1776075
+mtime_ms = 1797282851903
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/84b175fb-5a7e-483c-96af-cdeaab21427a/2389cb14-3f63-4ee0-a212-85c8094ddd1e"
+storage_version_token = "1797282861716137"
+content_type = "application/octet-stream"

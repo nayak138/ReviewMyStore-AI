@@ -9,10 +9,12 @@ import type { CafeMenuImportReviewCategory } from './cafeMenuImportReviewCategor
 import type { CafeMenuImportReviewExistingCategoriesItem } from './cafeMenuImportReviewExistingCategoriesItem';
 import type { CafeMenuImportReviewJob } from './cafeMenuImportReviewJob';
 import type { CafeMenuImportReviewSummary } from './cafeMenuImportReviewSummary';
+import type { CafeMenuImportSourcePageInfo } from './cafeMenuImportSourcePageInfo';
 
 export interface CafeMenuImportReview {
   job: CafeMenuImportReviewJob;
   categories: CafeMenuImportReviewCategory[];
   existingCategories: CafeMenuImportReviewExistingCategoriesItem[];
   summary: CafeMenuImportReviewSummary;
+  pages: CafeMenuImportSourcePageInfo[];
 }

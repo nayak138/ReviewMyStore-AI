@@ -1,0 +1,17 @@
+# Cocktails
+Mojito = 275
+Formula 1 = 275
+Bikini Martini = 275
+Blackberry Tequila = 275
+Caipirinha = 275
+Margarita = 325
+Long Island Iced Tea = 325
+Long Beach Iced Tea = 325
+Mumbai Iced Tea = 325
+Dirty Ashtray = 325
+Pebble Barman's Dinner = 395
+Bellini = 350
+Beer Buster = 175
+High & Fly = 175
+Sangria = Glass:450,Pitcher:1200
+Cocktail Pitcher = ?

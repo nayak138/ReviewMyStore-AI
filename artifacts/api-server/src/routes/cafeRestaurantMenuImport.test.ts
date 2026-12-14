@@ -47,6 +47,7 @@ let owner: User;
 const storage = new InMemoryMenuImportStorage();
 const modelCalls: MenuAiRequest[] = [];
 let aiBehavior: (request: MenuAiRequest, call: number) => Promise<string> | string = (r) => fakeMenuReply(r);
+let replyCutShort: (request: MenuAiRequest) => boolean = () => false;
 
 type Json = Record<string, any>;
 const readJson = async (response: Response): Promise<Json> => (await response.json()) as Json;
@@ -111,7 +112,7 @@ before(async () => {
     async complete(request) {
       modelCalls.push(request);
       const content = await aiBehavior(request, modelCalls.length);
-      return { content, inputTokens: 1200, outputTokens: 800, costUsd: null, latencyMs: 5 };
+      return { content, inputTokens: 1200, outputTokens: 800, costUsd: null, latencyMs: 5, truncated: replyCutShort(request) };
     },
   });
 
@@ -234,6 +235,7 @@ async function resetProfile() {
   modelCalls.length = 0;
   storage.objects.clear();
   aiBehavior = (r) => fakeMenuReply(r);
+  replyCutShort = () => false;
   delete process.env.CAFE_MENU_IMPORT_MAX_JOBS_PER_DAY;
   delete process.env.CAFE_MENU_IMPORT_MAX_SPEND_PER_IMPORT_MICRO_USD;
 }
@@ -431,6 +433,32 @@ test("failed pages are visible, retried, and the import never silently drops the
   }
 });
 
+test("a reply cut short is never half-saved: pages are re-read one at a time, and a page that still does not fit is reported", async () => {
+  await resetProfile();
+  const pdf = await makePdf([MENU_PAGE, ["Desserts", "Gulab Jamun 90", "Rasmalai 110"]]);
+  // The two-page call is cut short; alone, page 1 fits and page 2 is still too long.
+  replyCutShort = (r) => /page\(s\): (1, 2|2)\./.test(r.user);
+  const created = await readJson(await createJob([pdf]));
+  await uploadAll(created, [pdf]);
+  await request(importPath(`/jobs/${created.job.id}/start`), { user: managerClerkId, method: "POST" });
+  const settled = await runUntilIdle(created.job.id);
+
+  assert.equal(modelCalls.length, 3, "one joint call, then each page on its own");
+  assert.ok(modelCalls.every((c) => c.maxOutputTokens === 32_000), "the primary model always gets the largest reply budget");
+  assert.ok(modelCalls.every((c) => c.model.id === "test/primary"), "a long page is not a reason to switch model");
+  // A page that cannot be retried does not hold the import: the pages that were read go to review.
+  assert.equal(settled.status, "READY_FOR_REVIEW");
+  assert.deepEqual(
+    settled.pageProblems.map((p: Json) => [p.pageNumber, p.errorCode, p.canRetry]),
+    [[2, "PAGE_TOO_DENSE", false]],
+  );
+  const review = await readJson(await request(importPath(`/jobs/${created.job.id}/review`), { user: managerClerkId }));
+  const names = review.categories.flatMap((c: Json) => c.items.map((i: Json) => i.name));
+  assert.equal(names.length, MENU_PAGE.filter((l) => /\d$/.test(l)).length, "only the complete page was saved");
+  assert.ok(!names.includes("Gulab Jamun"), "nothing from the cut-short page is staged");
+  assert.equal(review.job.failedPages, 1);
+});
+
 test("a restaurant has one active import and a daily job limit", async () => {
   await resetProfile();
   const pdf = await makePdf([MENU_PAGE]);
@@ -510,4 +538,302 @@ test("expired imports delete their files and staged data but keep the audit row"
   const staged = await pool.query("SELECT count(*)::int AS n FROM cafe_restaurant_menu_import_items WHERE job_id = $1", [jobId]);
   assert.equal(staged.rows[0].n, 0);
   void cleanupMenuImportJob;
+});
+
+const post = (path: string, body?: unknown, user = managerClerkId) => request(path, { user, method: "POST", body });
+const menuItems = async () =>
+  (await readJson(await request(menuPath(), { user: managerClerkId }))).categories.flatMap((c: Json) => c.items) as Json[];
+
+async function clearMenu() {
+  await pool.query(`DELETE FROM cafe_restaurant_menu_items WHERE profile_id = $1`, [profileId]);
+  await pool.query(`DELETE FROM cafe_restaurant_menu_categories WHERE profile_id = $1`, [profileId]);
+}
+
+test("no dish reaches the menu without a person confirming it, in every import mode", async () => {
+  await resetProfile();
+  await clearMenu();
+  aiBehavior = (r) => {
+    const reply = JSON.parse(fakeMenuReply(r));
+    reply.pages[0].categories[0].items[0].variants[0].priceText = "999"; // a price that is not on the page
+    return JSON.stringify(reply);
+  };
+  const { jobId } = await newReviewableJob();
+  const review = await readJson(await request(importPath(`/jobs/${jobId}/review`), { user: managerClerkId }));
+  const all = review.categories.flatMap((c: Json) => c.items) as Json[];
+  const flagged = all.find((i) => i.blocked)!;
+  assert.equal(review.summary.unconfirmedItems, 6);
+  assert.equal(review.summary.blockedItems, 1);
+
+  // 1. Nothing confirmed: every mode refuses, at preview and again at import.
+  for (const mode of ["MERGE", "REPLACE", "SELECTED_ONLY"]) {
+    const preview = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode }));
+    assert.equal(preview.canImport, false, `${mode} preview must refuse`);
+    const refused = await post(importPath(`/jobs/${jobId}/import`), { mode, fingerprint: preview.fingerprint, idempotencyKey: `gate-a-${mode}-${runId}`, confirmReplace: true });
+    assert.equal(refused.status, 422, `${mode} import must refuse`);
+    assert.equal((await readJson(refused)).code, "IMPORT_BLOCKED");
+  }
+
+  // 2. A flagged dish cannot be confirmed: not one at a time, not in bulk, not by "confirm all".
+  const direct = await request(importPath(`/jobs/${jobId}/items/${flagged.id}`), { user: managerClerkId, method: "PATCH", body: { reviewStatus: "CONFIRMED" } });
+  assert.equal(direct.status, 422);
+  assert.equal((await readJson(direct)).code, "ITEM_BLOCKED");
+  const bulk = await readJson(await post(importPath(`/jobs/${jobId}/items/bulk`), { itemIds: all.map((i) => i.id), reviewStatus: "CONFIRMED" }));
+  assert.deepEqual(bulk, { updated: 5, skipped: 1 });
+  assert.equal((await readJson(await post(importPath(`/jobs/${jobId}/confirm-clear`)))).updated, 5);
+  const dbRow = await pool.query("SELECT review_status FROM cafe_restaurant_menu_import_items WHERE id = $1", [flagged.id]);
+  assert.equal(dbRow.rows[0].review_status, "PENDING");
+
+  // 3. Five confirmed, one flagged and unconfirmed: merge and replace still refuse.
+  for (const mode of ["MERGE", "REPLACE"]) {
+    const preview = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode }));
+    assert.equal(preview.canImport, false);
+    assert.equal(preview.unconfirmedItems, 1);
+    assert.deepEqual(preview.blockedItems.map((b: Json) => b.id), [flagged.id]);
+    const refused = await post(importPath(`/jobs/${jobId}/import`), { mode, fingerprint: preview.fingerprint, idempotencyKey: `gate-b-${mode}-${runId}`, confirmReplace: true });
+    assert.equal(refused.status, 422);
+  }
+  assert.equal((await menuItems()).length, 0, "nothing was written by any refused import");
+
+  // 4. Fixing the price clears the flag but does not confirm the dish: a person still has to.
+  const fixed = await readJson(await request(importPath(`/jobs/${jobId}/items/${flagged.id}`), { user: managerClerkId, method: "PATCH", body: { variants: [{ label: "Regular", pricePaise: 28000 }] } }));
+  assert.equal(fixed.blocked, false);
+  assert.equal(fixed.reviewStatus, "PENDING");
+  const stillWaiting = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode: "MERGE" }));
+  assert.equal(stillWaiting.canImport, false);
+  assert.equal(stillWaiting.unconfirmedItems, 1);
+
+  // 5. A confirmed dish that is edited back into a flagged state loses its confirmation.
+  const other = all.find((i) => !i.blocked)!;
+  const broken = await readJson(await request(importPath(`/jobs/${jobId}/items/${other.id}`), { user: managerClerkId, method: "PATCH", body: { variants: [{ label: "Regular", priceText: "ask" }] } }));
+  assert.equal(broken.blocked, true);
+  assert.equal(broken.reviewStatus, "PENDING");
+
+  // 6. "Only the dishes I confirmed" imports exactly the four confirmed dishes and nothing else.
+  const selected = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode: "SELECTED_ONLY" }));
+  assert.equal(selected.canImport, true);
+  assert.equal(selected.counts.added, 4);
+  const applied = await post(importPath(`/jobs/${jobId}/import`), { mode: "SELECTED_ONLY", fingerprint: selected.fingerprint, idempotencyKey: `gate-c-${runId}`, confirmReplace: false });
+  assert.equal(applied.status, 200);
+  const names = (await menuItems()).map((i) => i.name).sort();
+  assert.equal(names.length, 4);
+  assert.ok(!names.includes(flagged.name) && !names.includes(other.name), "the unconfirmed dishes were left out");
+});
+
+test("the source page viewer is private, scoped to the restaurant, and gone once the import ends", async () => {
+  await resetProfile();
+  await clearMenu();
+  const DESSERT_PAGE = ["Desserts", "Gulab Jamun 90", "Rasmalai 110", "Kesar Kulfi 120", "Gajar Halwa 130", "Moong Dal Halwa 140", "Shahi Tukda 150", "Phirni 100"];
+  const { jobId, settled } = await newReviewableJob([MENU_PAGE, DESSERT_PAGE]);
+  assert.equal(settled.status, "READY_FOR_REVIEW");
+  assert.ok(modelCalls.every((c) => c.images.length === 0), "page pictures are for the viewer only and are never sent to the model");
+  const review = await readJson(await request(importPath(`/jobs/${jobId}/review`), { user: managerClerkId }));
+  assert.deepEqual(review.pages.map((p: Json) => [p.pageNumber, p.kind, p.hasImage]), [[1, "TEXT", true], [2, "TEXT", true]]);
+  const jamun = review.categories.flatMap((c: Json) => c.items).find((i: Json) => i.name === "Gulab Jamun");
+  assert.equal(jamun.pageNumber, 2);
+  assert.equal(jamun.sourceText, "Gulab Jamun 90");
+  assert.ok(jamun.sourceBox && jamun.sourceBox.w > 0 && jamun.sourceBox.h > 0 && jamun.sourceBox.y < 0.5, "text pages carry the position of the line that was read");
+
+  const page = (n: number | string, user?: string, id = jobId) => request(importPath(`/jobs/${id}/source-pages/${n}`), { user });
+  const ok = await page(2, managerClerkId);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("content-type"), "image/jpeg");
+  assert.equal(ok.headers.get("cache-control"), "private, no-store");
+  const bytes = Buffer.from(await ok.arrayBuffer());
+  assert.ok(bytes.length > 2000 && bytes[0] === 0xff && bytes[1] === 0xd8, "a real JPEG of the page is returned");
+
+  assert.equal((await page(1)).status, 401);
+  assert.equal((await page(1, viewerClerkId)).status, 403);
+  assert.ok([403, 404].includes((await page(1, outsiderClerkId)).status), "another restaurant's manager cannot read the page");
+  assert.equal((await page(99, managerClerkId)).status, 404);
+  assert.equal((await page(1, managerClerkId, randomUUID())).status, 404);
+  assert.equal((await page("../1", managerClerkId)).status, 404);
+
+  await post(importPath(`/jobs/${jobId}/confirm-clear`));
+  const preview = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode: "MERGE" }));
+  assert.equal((await post(importPath(`/jobs/${jobId}/import`), { mode: "MERGE", fingerprint: preview.fingerprint, idempotencyKey: `viewer-${runId}`, confirmReplace: false })).status, 200);
+  assert.equal(storage.objects.size, 0, "page pictures are deleted with the upload");
+  assert.equal((await page(1, managerClerkId)).status, 404);
+});
+
+test("progress reports real counts and stages, and never claims a stage it has not reached", async () => {
+  await resetProfile();
+  await clearMenu();
+  const pdf = await makePdf([MENU_PAGE, ["Desserts", "Gulab Jamun 90", "Rasmalai 110", "Kesar Kulfi 120", "Gajar Halwa 130", "Moong Dal Halwa 140", "Shahi Tukda 150", "Phirni 100"]]);
+  const created = await readJson(await createJob([pdf]));
+  const stageMap = (d: Json) => Object.fromEntries(d.stages.map((s: Json) => [s.key, s.state]));
+  assert.deepEqual(created.job.counters ?? { categories: 0, dishes: 0, warnings: 0 }, { categories: 0, dishes: 0, warnings: 0 });
+  await uploadAll(created, [pdf]);
+  await post(importPath(`/jobs/${created.job.id}/start`));
+  const queued = await readJson(await request(importPath(`/jobs/${created.job.id}`), { user: managerClerkId }));
+  assert.deepEqual(queued.counters, { categories: 0, dishes: 0, warnings: 0 });
+  assert.deepEqual(stageMap(queued), { DOCUMENT_ANALYSIS: "PENDING", AI_EXTRACTION: "PENDING", VALIDATION: "PENDING", PREPARING_REVIEW: "PENDING" });
+  assert.equal(queued.displayState, "WAITING");
+
+  // One dish comes back with a price that is not on the page, so one warning is counted.
+  aiBehavior = (r) => {
+    const reply = JSON.parse(fakeMenuReply(r));
+    if (reply.pages[0]?.pageNumber === 1) reply.pages[0].categories[0].items[0].variants[0].priceText = "999";
+    return JSON.stringify(reply);
+  };
+  const done = await runUntilIdle(created.job.id);
+  assert.equal(done.status, "READY_FOR_REVIEW");
+  assert.deepEqual(done.counters, { categories: 4, dishes: 13, warnings: 1 });
+  assert.deepEqual(stageMap(done), { DOCUMENT_ANALYSIS: "DONE", AI_EXTRACTION: "DONE", VALIDATION: "DONE", PREPARING_REVIEW: "DONE" });
+  const extraction = done.stages.find((s: Json) => s.key === "AI_EXTRACTION");
+  assert.deepEqual([extraction.donePages, extraction.totalPages], [2, 2]);
+});
+
+test("while reading, stages and counts follow the real work; an unread page is never shown as finished", async () => {
+  await resetProfile();
+  await clearMenu();
+  const pdf = await makePdf([MENU_PAGE, ["Desserts", "Gulab Jamun 90", "Rasmalai 110", "Kesar Kulfi 120", "Gajar Halwa 130", "Moong Dal Halwa 140", "Shahi Tukda 150", "Phirni 100"]]);
+  const created = await readJson(await createJob([pdf]));
+  const jobId = created.job.id as string;
+  await uploadAll(created, [pdf]);
+  const snapshots: Json[] = [];
+  aiBehavior = async (r) => {
+    // Look at what the manager would see at the moment each model call is in flight.
+    snapshots.push(await readJson(await request(importPath(`/jobs/${jobId}`), { user: managerClerkId })));
+    // Page 2 is never read: it is missing from the shared reply and refused when retried alone.
+    if (r.user.includes("MENU PAGE 2") && !r.user.includes("MENU PAGE 1")) throw new MenuAiCallError("TERMINAL", "AI_REJECTED", false, "rejected");
+    const reply = JSON.parse(fakeMenuReply(r));
+    reply.pages = reply.pages.filter((p: Json) => p.pageNumber === 1);
+    return JSON.stringify(reply);
+  };
+  await post(importPath(`/jobs/${jobId}/start`));
+  const settled = await runUntilIdle(jobId);
+  const states = (d: Json) => Object.fromEntries(d.stages.map((s: Json) => [s.key, s.state]));
+
+  assert.ok(snapshots.length >= 2);
+  assert.equal(snapshots[0].status, "PROCESSING");
+  assert.deepEqual(states(snapshots[0]), { DOCUMENT_ANALYSIS: "DONE", AI_EXTRACTION: "ACTIVE", VALIDATION: "PENDING", PREPARING_REVIEW: "PENDING" });
+  assert.deepEqual(snapshots[0].counters, { categories: 0, dishes: 0, warnings: 0 }, "nothing is counted before a page is saved");
+  const later = snapshots.at(-1)!;
+  assert.deepEqual(states(later), { DOCUMENT_ANALYSIS: "DONE", AI_EXTRACTION: "ACTIVE", VALIDATION: "ACTIVE", PREPARING_REVIEW: "PENDING" });
+  assert.deepEqual(later.counters, { categories: 3, dishes: 6, warnings: 0 }, "counts grow as each page is saved");
+  assert.deepEqual(later.stages.find((s: Json) => s.key === "AI_EXTRACTION").donePages, 1);
+
+  // The unread page is reported, and only dishes from the page that was read are counted.
+  assert.equal(settled.status, "READY_FOR_REVIEW");
+  assert.equal(settled.failedPages, 1);
+  assert.equal(settled.completedPages, 1);
+  assert.equal(settled.counters.dishes, 6);
+  const review = await readJson(await request(importPath(`/jobs/${jobId}/review`), { user: managerClerkId }));
+  assert.equal(review.job.failedPages, 1);
+  assert.deepEqual(review.pages.map((p: Json) => [p.pageNumber, p.status]), [[1, "COMPLETED"], [2, "FAILED_TERMINAL"]]);
+
+  // Display mapping for an import that is waiting on the manager (state set directly; no worker involved).
+  await pool.query(`UPDATE cafe_restaurant_menu_import_jobs SET status = 'NEEDS_ATTENTION', stage = 'EXTRACT' WHERE id = $1`, [jobId]);
+  const waiting = await readJson(await request(importPath(`/jobs/${jobId}`), { user: managerClerkId }));
+  assert.deepEqual(states(waiting), { DOCUMENT_ANALYSIS: "DONE", AI_EXTRACTION: "ATTENTION", VALIDATION: "ACTIVE", PREPARING_REVIEW: "PENDING" });
+});
+
+test("bulk actions and section order: only this import's dishes change, and new sections keep the reviewed order", async () => {
+  await resetProfile();
+  await clearMenu();
+  const { jobId } = await newReviewableJob();
+  const review = await readJson(await request(importPath(`/jobs/${jobId}/review`), { user: managerClerkId }));
+  const ids = review.categories.flatMap((c: Json) => c.items).map((i: Json) => i.id) as string[];
+  assert.equal((await post(importPath(`/jobs/${jobId}/items/bulk`), { itemIds: ids, reviewStatus: "CONFIRMED" }, viewerClerkId)).status, 403);
+  assert.ok([403, 404].includes((await post(importPath(`/jobs/${jobId}/items/bulk`), { itemIds: ids, reviewStatus: "CONFIRMED" }, outsiderClerkId)).status));
+  assert.equal((await post(importPath(`/jobs/${jobId}/items/bulk`), { itemIds: [], reviewStatus: "CONFIRMED" })).status, 400);
+  assert.deepEqual(await readJson(await post(importPath(`/jobs/${jobId}/items/bulk`), { itemIds: [ids[0], ids[1], randomUUID()], reviewStatus: "EXCLUDED" })), { updated: 2, skipped: 1 });
+  assert.deepEqual(await readJson(await post(importPath(`/jobs/${jobId}/items/bulk`), { itemIds: [ids[0]], reviewStatus: "PENDING" })), { updated: 1, skipped: 0 });
+  assert.deepEqual(await readJson(await post(importPath(`/jobs/${jobId}/items/bulk`), { itemIds: ids.filter((id) => id !== ids[1]), reviewStatus: "CONFIRMED" })), { updated: 5, skipped: 0 });
+
+  // Move "Drinks" (third) to the top.
+  const drinks = review.categories[2];
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await request(importPath(`/jobs/${jobId}/categories/${drinks.id}`), { user: managerClerkId, method: "PATCH", body: { move: "UP" } })).status, 200);
+  }
+  assert.equal((await request(importPath(`/jobs/${jobId}/categories/${drinks.id}`), { user: managerClerkId, method: "PATCH", body: { move: "UP" } })).status, 200, "moving the first section up is harmless");
+  const reordered = await readJson(await request(importPath(`/jobs/${jobId}/review`), { user: managerClerkId }));
+  assert.deepEqual(reordered.categories.map((c: Json) => c.name), ["Drinks", "Starters", "Mains"]);
+
+  const preview = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode: "MERGE" }));
+  assert.equal(preview.canImport, true);
+  assert.equal(preview.counts.added, 5);
+  assert.equal(preview.counts.excluded, 1);
+  assert.equal((await post(importPath(`/jobs/${jobId}/import`), { mode: "MERGE", fingerprint: preview.fingerprint, idempotencyKey: `bulk-${runId}`, confirmReplace: false })).status, 200);
+  const menu = await readJson(await request(menuPath(), { user: managerClerkId }));
+  assert.deepEqual(menu.categories.map((c: Json) => c.name), ["Drinks", "Starters", "Mains"]);
+});
+
+test("a manual menu edit made while an import is being applied is never lost", async () => {
+  await resetProfile();
+  await clearMenu();
+  // Seed a draft menu by hand.
+  const category = await readJson(await post(`${menuPath()}/categories`, { name: "Starters" }));
+  const manualBody = (name: string, pricePaise: number) => ({
+    categoryId: category.id, name, description: null, diet: "VEG", allergens: [], portionLabel: null, badge: null, available: true,
+    variants: [{ label: "Regular", pricePaise }],
+  });
+  const seeded = await post(`${menuPath()}/items`, manualBody("Paneer Tikka", 25000));
+  assert.equal(seeded.status, 201);
+  const seededItem = await readJson(seeded);
+
+  const { jobId } = await newReviewableJob();
+  await post(importPath(`/jobs/${jobId}/confirm-clear`));
+  const importBody = (fingerprint: string, key: string, mode = "REPLACE") => ({ mode, fingerprint, idempotencyKey: key, confirmReplace: true });
+
+  // A. A manual insert that is still in flight when the import starts.
+  //    The import must wait for it, then refuse because the menu changed.
+  const preview = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode: "REPLACE" }));
+  assert.equal(preview.canImport, true);
+  const editor = await pool.connect();
+  let inFlight: Promise<Response>;
+  let settledEarly = false;
+  try {
+    await editor.query("BEGIN");
+    await editor.query(
+      `INSERT INTO cafe_restaurant_menu_categories (profile_id, name, sort_order) VALUES ($1, 'Chef Table (added by hand)', 50)`,
+      [profileId],
+    );
+    inFlight = post(importPath(`/jobs/${jobId}/import`), importBody(preview.fingerprint, `race-a-${runId}`));
+    void inFlight.then(() => { settledEarly = true; });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal(settledEarly, false, "the import waits for the in-flight manual edit instead of overwriting around it");
+    await editor.query("COMMIT");
+  } finally {
+    editor.release();
+  }
+  const raced = await inFlight;
+  assert.equal(raced.status, 409);
+  assert.equal((await readJson(raced)).code, "MENU_CHANGED");
+  let menu = await readJson(await request(menuPath(), { user: managerClerkId }));
+  assert.deepEqual(menu.categories.map((c: Json) => c.name).sort(), ["Chef Table (added by hand)", "Starters"], "the hand-added section is intact and the refused import wrote nothing");
+  assert.deepEqual(menu.categories.flatMap((c: Json) => c.items).map((i: Json) => i.name), ["Paneer Tikka"]);
+  assert.equal((await readJson(await request(importPath(`/jobs/${jobId}`), { user: managerClerkId }))).status, "READY_FOR_REVIEW", "the import is still open for a fresh preview");
+
+  // B. A manual insert and a manual price edit that commit after the preview: the old preview is refused.
+  const stalePreview = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode: "REPLACE" }));
+  assert.ok(stalePreview.removedNames.length === 0 || !stalePreview.removedNames.includes("Hand Rolled Momo"));
+  assert.equal((await post(`${menuPath()}/items`, manualBody("Hand Rolled Momo", 16000))).status, 201);
+  const edited = await request(`${menuPath()}/items/${seededItem.id}`, { user: managerClerkId, method: "PATCH", body: { ...manualBody("Paneer Tikka", 31000), variants: [{ id: seededItem.variants[0].id, label: "Regular", pricePaise: 31000 }] } });
+  assert.ok([200, 400].includes(edited.status));
+  const staleApply = await post(importPath(`/jobs/${jobId}/import`), importBody(stalePreview.fingerprint, `race-b-${runId}`));
+  assert.equal(staleApply.status, 409, "a replace previewed before the manual insert can never delete the new dish unseen");
+  assert.ok((await menuItems()).some((i) => i.name === "Hand Rolled Momo"));
+
+  // C. Imports and manual inserts fired at the same instant: every accepted manual insert survives.
+  const mergePreview = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode: "MERGE" }));
+  const names = Array.from({ length: 6 }, (_, i) => `Counter Special ${i + 1}`);
+  const [importResult, ...inserts] = await Promise.all([
+    post(importPath(`/jobs/${jobId}/import`), importBody(mergePreview.fingerprint, `race-c-${runId}`, "MERGE")),
+    ...names.map((name, i) => post(`${menuPath()}/items`, manualBody(name, 10000 + i * 100))),
+  ]);
+  assert.ok([200, 409].includes(importResult.status), `unexpected import status ${importResult.status}`);
+  const accepted = names.filter((_, i) => inserts[i].status === 201);
+  assert.equal(accepted.length, names.length, "manual inserts are never rejected by a running import");
+  const after = (await menuItems()).map((i) => i.name);
+  for (const name of [...accepted, "Hand Rolled Momo", "Paneer Tikka"]) assert.ok(after.includes(name), `${name} survived`);
+  if (importResult.status === 200) {
+    for (const name of ["Veg Spring Roll", "Dal Makhani", "Butter Chicken", "Masala Chai", "Cold Coffee"]) assert.ok(after.includes(name), `${name} was imported`);
+  } else {
+    assert.equal((await readJson(importResult)).code, "MENU_CHANGED");
+    assert.ok(!after.includes("Dal Makhani"), "a refused import writes nothing at all");
+  }
+  assert.equal(new Set(after).size, after.length, "no dish was duplicated");
+  menu = await readJson(await request(menuPath(), { user: managerClerkId }));
+  assert.equal(menu.publication, null, "nothing was published by any of this");
 });

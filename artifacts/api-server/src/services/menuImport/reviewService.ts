@@ -13,11 +13,24 @@ import {
 } from "./itemRules";
 import { loadJob } from "./jobService";
 import { parseInrPrice } from "./priceParser";
+import { getMenuImportStorage } from "./storage";
 
 type Row = Record<string, unknown>;
 
 function warningDto(code: string) {
   return { code, label: WARNING_LABELS[code] ?? code, blocking: BLOCKING_WARNINGS.has(code) };
+}
+
+type SourceBox = { x: number; y: number; w: number; h: number };
+
+/** Only well-formed, in-page boxes are exposed to the viewer. */
+function sourceBoxOf(evidence: unknown): SourceBox | null {
+  const box = (evidence as { box?: Partial<SourceBox> | null } | null)?.box;
+  if (!box) return null;
+  const values = [box.x, box.y, box.w, box.h];
+  if (!values.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1)) return null;
+  if (!(box.w! > 0 && box.h! > 0)) return null;
+  return { x: box.x!, y: box.y!, w: box.w!, h: box.h! };
 }
 
 export function itemDto(row: Row) {
@@ -40,6 +53,7 @@ export function itemDto(row: Row) {
     edited: row.edited as boolean,
     pageNumber: row.page_number === null || row.page_number === undefined ? null : Number(row.page_number),
     sourceText: ((row.evidence as { text?: string } | null)?.text ?? null) as string | null,
+    sourceBox: sourceBoxOf(row.evidence),
     sortOrder: Number(row.sort_order),
   };
 }
@@ -80,6 +94,14 @@ export async function getReview(profileId: string, jobId: string) {
     matchedCategoryName: (c.matched_name as string | null) ?? null,
     items: byCategory.get(c.id as string) ?? [],
   }));
+  const pages = await pool.query(
+    `SELECT p.page_number, p.status, p.route, p.width_px, p.height_px,
+            (p.rendered_key IS NOT NULL) AS has_image, f.file_name
+       FROM cafe_restaurant_menu_import_pages p
+       JOIN cafe_restaurant_menu_import_files f ON f.id = p.file_id
+      WHERE p.job_id = $1 ORDER BY p.page_number`,
+    [jobId],
+  );
   const all = categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryExcluded: c.excluded })));
   const active = all.filter((i) => !i.categoryExcluded && i.reviewStatus !== "EXCLUDED");
   return {
@@ -91,8 +113,43 @@ export async function getReview(profileId: string, jobId: string) {
       includedItems: active.length,
       blockedItems: active.filter((i) => i.blocked).length,
       confirmedItems: active.filter((i) => i.reviewStatus === "CONFIRMED").length,
+      unconfirmedItems: active.filter((i) => i.reviewStatus !== "CONFIRMED").length,
     },
+    pages: pages.rows.map((p) => ({
+      pageNumber: Number(p.page_number),
+      fileName: p.file_name as string,
+      status: p.status as string,
+      kind: p.route === "TEXT" || p.route === "VISION" ? (p.route as "TEXT" | "VISION") : null,
+      hasImage: p.has_image === true,
+      widthPx: p.width_px === null ? null : Number(p.width_px),
+      heightPx: p.height_px === null ? null : Number(p.height_px),
+    })),
   };
+}
+
+const SOURCE_VIEW_STATUSES = new Set(["QUEUED", "PROCESSING", "NEEDS_ATTENTION", "READY_FOR_REVIEW"]);
+
+/**
+ * Returns one whole source page for the review viewer. The job is looked up by
+ * restaurant, so another restaurant's job id is "not found". Finished,
+ * cancelled and expired imports have no pages left to show.
+ */
+export async function getSourcePageImage(profileId: string, jobId: string, pageNumber: number): Promise<Buffer> {
+  const job = await loadJob(profileId, jobId);
+  const gone = new MenuImportError("SOURCE_PAGE_UNAVAILABLE", "This page is not available to view.", 404);
+  if (!SOURCE_VIEW_STATUSES.has(job.status)) throw gone;
+  const { rows } = await pool.query<{ rendered_key: string | null }>(
+    `SELECT p.rendered_key FROM cafe_restaurant_menu_import_pages p
+       JOIN cafe_restaurant_menu_import_jobs j ON j.id = p.job_id
+      WHERE p.job_id = $1 AND j.profile_id = $2 AND p.page_number = $3`,
+    [jobId, profileId, pageNumber],
+  );
+  const key = rows[0]?.rendered_key;
+  // Keys are always <profile>/<job>/<uuid>; refuse anything that is not this job's.
+  if (!key || !key.startsWith(`${profileId}/${jobId}/`)) throw gone;
+  const data = await getMenuImportStorage().get(key);
+  if (!data) throw gone;
+  return data;
 }
 
 export type ItemPatch = {
@@ -203,7 +260,12 @@ export async function updateStagedItem(
     patch.diet !== undefined || patch.allergens !== undefined || patch.servingSize !== undefined ||
     patch.variants !== undefined || patch.categoryId !== undefined;
 
-  const reviewStatus = patch.reviewStatus ?? (current.review_status as string);
+  let reviewStatus = patch.reviewStatus ?? (current.review_status as string);
+  // An edit that leaves a confirmed dish flagged takes the confirmation away,
+  // so a flagged dish is never left marked as approved.
+  if (patch.reviewStatus === undefined && reviewStatus === "CONFIRMED" && isBlocking(warnings)) {
+    reviewStatus = "PENDING";
+  }
   if (reviewStatus === "CONFIRMED" && isBlocking(warnings)) {
     throw new MenuImportError("ITEM_BLOCKED", "Fix the highlighted problem before confirming this dish.", 422);
   }
@@ -229,7 +291,7 @@ export async function updateStagedCategory(
   profileId: string,
   jobId: string,
   categoryId: string,
-  patch: { name?: string; excluded?: boolean; matchedCategoryId?: string | null },
+  patch: { name?: string; excluded?: boolean; matchedCategoryId?: string | null; move?: "UP" | "DOWN" },
 ) {
   await assertEditable(profileId, jobId);
   const { rows } = await pool.query(
@@ -268,7 +330,61 @@ export async function updateStagedCategory(
       WHERE id = $1 AND job_id = $2`,
     [categoryId, jobId, name, patch.excluded ?? (current.excluded as boolean), matched],
   );
+  if (patch.move) {
+    // Swap places with the neighbouring section; a no-op at either end.
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const ordered = await client.query<{ id: string; sort_order: number }>(
+        `SELECT id, sort_order FROM cafe_restaurant_menu_import_categories
+          WHERE job_id = $1 ORDER BY sort_order, id FOR UPDATE`,
+        [jobId],
+      );
+      const index = ordered.rows.findIndex((c) => c.id === categoryId);
+      const other = ordered.rows[index + (patch.move === "UP" ? -1 : 1)];
+      if (index >= 0 && other) {
+        const ids = ordered.rows.map((c) => c.id);
+        ids[index] = other.id;
+        ids[index + (patch.move === "UP" ? -1 : 1)] = categoryId;
+        for (let i = 0; i < ids.length; i++) {
+          await client.query(
+            `UPDATE cafe_restaurant_menu_import_categories SET sort_order = $2, updated_at = now() WHERE id = $1`,
+            [ids[i], i],
+          );
+        }
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
   return { id: categoryId, name, excluded: patch.excluded ?? (current.excluded as boolean), matchedCategoryId: matched };
+}
+
+/**
+ * Confirms, excludes or restores a chosen set of dishes. Flagged dishes are
+ * never confirmed in bulk: they are skipped and reported back.
+ */
+export async function bulkSetReviewStatus(
+  profileId: string,
+  jobId: string,
+  itemIds: string[],
+  status: "PENDING" | "CONFIRMED" | "EXCLUDED",
+) {
+  await assertEditable(profileId, jobId);
+  const ids = [...new Set(itemIds)];
+  const result = await pool.query(
+    `UPDATE cafe_restaurant_menu_import_items
+        SET review_status = $4, updated_at = now()
+      WHERE job_id = $1 AND profile_id = $2 AND id = ANY($3::text[])
+        AND ($4 <> 'CONFIRMED' OR NOT (warnings && $5::text[]))`,
+    [jobId, profileId, ids, status, [...BLOCKING_WARNINGS]],
+  );
+  const updated = result.rowCount ?? 0;
+  return { updated, skipped: ids.length - updated };
 }
 
 /** Bulk status change used by "Confirm all clear dishes" / "Exclude" in the wizard. */

@@ -174,12 +174,86 @@ async function listPageProblems(jobId: string) {
   }));
 }
 
+type StageState = "PENDING" | "ACTIVE" | "DONE" | "ATTENTION";
+
+/**
+ * Real progress read from saved rows: how many pages were checked and read,
+ * and how many categories, dishes and warnings are staged so far. Nothing here
+ * is estimated or animated.
+ */
+async function progressSnapshot(job: MappedJob) {
+  // One statement, so the page counts and the staged counts come from the
+  // same database snapshot and can never disagree with each other on screen.
+  const snapshot = await pool.query<{
+    total: number; analysed: number; completed: number; failed: number;
+    categories: number; dishes: number; warnings: number;
+  }>(
+    `SELECT p.total, p.analysed, p.completed, p.failed, c.categories, i.dishes, i.warnings
+       FROM (SELECT count(*)::int AS total,
+                    count(*) FILTER (WHERE route IS NOT NULL)::int AS analysed,
+                    count(*) FILTER (WHERE status = 'COMPLETED')::int AS completed,
+                    count(*) FILTER (WHERE status IN ('FAILED_RECOVERABLE','FAILED_TERMINAL'))::int AS failed
+               FROM cafe_restaurant_menu_import_pages WHERE job_id = $1) p,
+            (SELECT count(*)::int AS categories
+               FROM cafe_restaurant_menu_import_categories WHERE job_id = $1) c,
+            (SELECT count(*)::int AS dishes,
+                    count(*) FILTER (WHERE cardinality(warnings) > 0)::int AS warnings
+               FROM cafe_restaurant_menu_import_items WHERE job_id = $1) i`,
+    [job.id],
+  );
+  const { total, analysed, completed, failed, categories, dishes, warnings } = snapshot.rows[0];
+  const finished = job.status === "READY_FOR_REVIEW" || job.status === "COMPLETED";
+  const running = job.status === "PROCESSING" || job.status === "QUEUED";
+  const settled = total > 0 && completed + failed >= total;
+  const attention = job.status === "NEEDS_ATTENTION" || (!finished && failed > 0 && settled);
+  const state = (done: boolean, active: boolean): StageState => (done ? "DONE" : active ? "ACTIVE" : "PENDING");
+  const stages: Array<{ key: string; label: string; state: StageState; donePages: number | null; totalPages: number | null }> = [
+    {
+      key: "DOCUMENT_ANALYSIS",
+      label: "Document analysis",
+      // Only a worker that is actually running counts as active; a queued import is still waiting.
+      state: state(finished || (total > 0 && analysed >= total), job.status === "PROCESSING"),
+      donePages: finished ? total : analysed,
+      totalPages: total,
+    },
+    {
+      key: "AI_EXTRACTION",
+      label: "AI extraction",
+      state: attention ? "ATTENTION" : state(finished || settled, running && analysed > 0),
+      donePages: completed,
+      totalPages: total,
+    },
+    {
+      // Every page's result is checked (structure, prices, source match) as it is saved.
+      key: "VALIDATION",
+      label: "Validation",
+      state: state(finished || (settled && !attention), !finished && completed > 0),
+      donePages: completed,
+      totalPages: total,
+    },
+    {
+      key: "PREPARING_REVIEW",
+      label: "Preparing review",
+      state: state(finished, job.status === "PROCESSING" && settled && failed < total),
+      donePages: null,
+      totalPages: null,
+    },
+  ];
+  return {
+    counters: { categories, dishes, warnings },
+    stages,
+    // While pages are being read, the page totals shown beside the counters come from the same snapshot.
+    ...(total > 0 ? { completedPages: completed, failedPages: failed } : {}),
+  };
+}
+
 export async function getJobDetail(profileId: string, jobId: string) {
   const job = await loadJob(profileId, jobId);
   return {
     ...jobDto(job),
     files: await listFiles(jobId),
     pageProblems: await listPageProblems(jobId),
+    ...(await progressSnapshot(job)),
   };
 }
 

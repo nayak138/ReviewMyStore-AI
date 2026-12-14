@@ -11,4 +11,5 @@ export type CafeMenuImportReviewSummary = {
   includedItems: number;
   blockedItems: number;
   confirmedItems: number;
+  unconfirmedItems: number;
 };

@@ -1,0 +1,34 @@
+# Radha Madhav's Mahaprasad
+Plain Idli 2pcs ~ Plain Idli = 30
+Rava Idli 2pcs ~ Rava Idli = 30
+Plain Dhosa = 40
+Butter Dhosa = 50
+Masala Dhosa = 50
+Cheese Dhosa = 60
+Butter Masala Dhosa = 60
+Cheese Masala Dhosa = 70
+Paneer Masala Dhosa = 70
+Paneer Dhosa = 60
+Dahi Vada 2pcs ~ Dahi Vada = 30
+Sambar Vada 2pcs ~ Sambar Vada = 30
+Pav Bhaji = 30
+Pizza = 60
+Pasta = 50
+Paneer Paratha = 40
+Alu Paratha = 30
+Paneer Bread Pakara = 25
+Bread Roll = 20
+Noodles = 30
+Hakha Nodles = 50
+Veg. Roll = 25
+Samosa = 10
+Khasta Kachuri = 10
+Jilebi 4pcs ~ Jilebi = 10
+Uthappam = 50
+Herbal Tea = 10
+Plain Soda = 20
+Lemon Soda = 30
+Hot Milk = 20
+# Ekadasi Items
+Sabu Vada = ?
+Alu Chips = ?

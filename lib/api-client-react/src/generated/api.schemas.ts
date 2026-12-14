@@ -109,10 +109,110 @@ export interface CafeMenuImportPageProblem {
   canRetry: boolean;
 }
 
+/**
+ * Real counts of what has been saved so far. Never estimated.
+ */
+export interface CafeMenuImportCounters {
+  categories: number;
+  dishes: number;
+  /** Dishes that carry at least one warning */
+  warnings: number;
+}
+
+export type CafeMenuImportStageKey = typeof CafeMenuImportStageKey[keyof typeof CafeMenuImportStageKey];
+
+
+export const CafeMenuImportStageKey = {
+  DOCUMENT_ANALYSIS: 'DOCUMENT_ANALYSIS',
+  AI_EXTRACTION: 'AI_EXTRACTION',
+  VALIDATION: 'VALIDATION',
+  PREPARING_REVIEW: 'PREPARING_REVIEW',
+} as const;
+
+export type CafeMenuImportStageState = typeof CafeMenuImportStageState[keyof typeof CafeMenuImportStageState];
+
+
+export const CafeMenuImportStageState = {
+  PENDING: 'PENDING',
+  ACTIVE: 'ACTIVE',
+  DONE: 'DONE',
+  ATTENTION: 'ATTENTION',
+} as const;
+
+export interface CafeMenuImportStage {
+  key: CafeMenuImportStageKey;
+  label: string;
+  state: CafeMenuImportStageState;
+  /** @nullable */
+  donePages: number | null;
+  /** @nullable */
+  totalPages: number | null;
+}
+
 export type CafeMenuImportJobDetail = CafeMenuImportJob & {
   files: CafeMenuImportFileInfo[];
   pageProblems: CafeMenuImportPageProblem[];
+  counters: CafeMenuImportCounters;
+  stages: CafeMenuImportStage[];
 };
+
+/**
+ * Position of the matched source line on its page, as fractions (0 to 1) of the page width and height.
+ */
+export interface CafeMenuImportSourceBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * @nullable
+ */
+export type CafeMenuImportSourcePageInfoKind = typeof CafeMenuImportSourcePageInfoKind[keyof typeof CafeMenuImportSourcePageInfoKind] | null;
+
+
+export const CafeMenuImportSourcePageInfoKind = {
+  TEXT: 'TEXT',
+  VISION: 'VISION',
+} as const;
+
+export interface CafeMenuImportSourcePageInfo {
+  pageNumber: number;
+  fileName: string;
+  status: string;
+  /** @nullable */
+  kind: CafeMenuImportSourcePageInfoKind;
+  hasImage: boolean;
+  /** @nullable */
+  widthPx: number | null;
+  /** @nullable */
+  heightPx: number | null;
+}
+
+export type CafeMenuImportBulkItemsInputReviewStatus = typeof CafeMenuImportBulkItemsInputReviewStatus[keyof typeof CafeMenuImportBulkItemsInputReviewStatus];
+
+
+export const CafeMenuImportBulkItemsInputReviewStatus = {
+  PENDING: 'PENDING',
+  CONFIRMED: 'CONFIRMED',
+  EXCLUDED: 'EXCLUDED',
+} as const;
+
+export interface CafeMenuImportBulkItemsInput {
+  /**
+     * @minItems 1
+     * @maxItems 1000
+     */
+  itemIds: string[];
+  reviewStatus: CafeMenuImportBulkItemsInputReviewStatus;
+}
+
+export interface CafeMenuImportBulkItemsResult {
+  updated: number;
+  /** Dishes left unchanged */
+  skipped: number;
+}
 
 export interface CafeMenuImportOverview {
   available: boolean;
@@ -254,6 +354,7 @@ export interface CafeMenuImportReviewItem {
   pageNumber: number | null;
   /** @nullable */
   sourceText: string | null;
+  sourceBox: CafeMenuImportSourceBox | null;
   sortOrder: number;
 }
 
@@ -285,6 +386,7 @@ export type CafeMenuImportReviewSummary = {
   includedItems: number;
   blockedItems: number;
   confirmedItems: number;
+  unconfirmedItems: number;
 };
 
 export interface CafeMenuImportReview {
@@ -292,6 +394,7 @@ export interface CafeMenuImportReview {
   categories: CafeMenuImportReviewCategory[];
   existingCategories: CafeMenuImportReviewExistingCategoriesItem[];
   summary: CafeMenuImportReviewSummary;
+  pages: CafeMenuImportSourcePageInfo[];
 }
 
 export interface CafeMenuImportVariantEdit {
@@ -383,6 +486,17 @@ export interface CafeMenuImportItemEdit {
   matchedItemId?: string | null;
 }
 
+/**
+ * Move the section one place earlier or later
+ */
+export type CafeMenuImportCategoryEditMove = typeof CafeMenuImportCategoryEditMove[keyof typeof CafeMenuImportCategoryEditMove];
+
+
+export const CafeMenuImportCategoryEditMove = {
+  UP: 'UP',
+  DOWN: 'DOWN',
+} as const;
+
 export interface CafeMenuImportCategoryEdit {
   /**
      * @minLength 1
@@ -392,6 +506,8 @@ export interface CafeMenuImportCategoryEdit {
   excluded?: boolean;
   /** @nullable */
   matchedCategoryId?: string | null;
+  /** Move the section one place earlier or later */
+  move?: CafeMenuImportCategoryEditMove;
 }
 
 export interface CafeMenuImportCategoryResult {
@@ -454,6 +570,8 @@ export interface CafeMenuImportPreview {
   canImport: boolean;
   problems: string[];
   blockedItems: CafeMenuImportPreviewBlockedItemsItem[];
+  /** Dishes in this import mode that a manager has not confirmed yet */
+  unconfirmedItems: number;
   counts: CafeMenuImportPreviewCounts;
   addedNames: string[];
   updatedNames: string[];

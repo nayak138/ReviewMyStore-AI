@@ -47,6 +47,8 @@ export const PAGE_ERROR_COPY: Record<string, string> = {
   AI_RATE_LIMITED: "The reader was busy",
   AI_PROVIDER_ERROR: "A temporary reading error",
   AI_CONNECTION_ERROR: "Could not reach the reader",
+  OUTPUT_TRUNCATED: "This page has a lot of dishes and is being read on its own",
+  PAGE_TOO_DENSE: "Too many dishes on one page. Upload it as two smaller photos",
   IMPORT_SPEND_CAP: "This import reached its reading allowance",
   RESTAURANT_DAILY_SPEND_CAP: "Today's reading allowance is used up",
   PLATFORM_DAILY_SPEND_CAP: "Daily platform allowance reached",

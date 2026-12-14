@@ -14,3 +14,5 @@ As of 2026-12-14, 11 deterministic API tests and 12 deterministic web tests fail
 
 **Why:** the user requires every failure to be classified against a baseline before approval, and the user has not approved fixing these unrelated failures.
 **How to apply:** compare new failures against this list (including shared-Redis rate-limit window flakiness and parallel DB contention), and do not fix these failures without explicit approval. `pnpm --filter @workspace/api-server run test` refuses to run in the workspace because `REPLIT_ENVIRONMENT=production`. Run `tsx --test` directly instead.
+
+Web baseline recheck, 2026-12-15: the Marathon 2 checkpoint and the Marathon 3 code both give 12 web failures in the same three files. A full-suite run can also show 2 extra failures in `marketing-prerender.test.tsx`; that file predates Cafe, passes alone and on a rerun, and fails only when the machine is loaded (timing). Count it as a flake, keep the baseline at 12, and rerun before reporting a higher number.

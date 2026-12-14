@@ -36,3 +36,9 @@ Usage caps and model selection are importer-specific. Reserve maximum possible s
 Development writes require verification of the actual connected database using multiple independent identity fields, not just its name. Establish a pre-change Marathon 2 baseline and compare it with Marathon 3 using equivalent isolated test conditions. Protect concurrent manual item edits/inserts during import; if safe protection requires modifying Marathon 2 services, ask the user first.
 
 Test isolation: the brief forbids production Redis or object storage in tests. The workspace Upstash variables point at shared live Redis and the project has a single storage bucket, so importer tests need the Upstash variables removed from the test process and a storage stand-in instead of the real bucket.
+
+Human approval rule, stated by the user 2026-12-15: "flagged or unconfirmed dishes cannot be imported without required human approval. Enforce server-side across all import modes."
+
+**Why:** the user asked; model prices on photos are not reliable enough to import unchecked.
+
+**How to apply:** every staged dish needs an explicit confirm or exclude by a person, whether or not it carries a warning, and a dish with a blocking warning cannot be confirmed until it is fixed. Merge, selected-only and replace must all refuse on the server; a disabled button alone is not enforcement. Photographed pages show the quoted source line beside the page, not a box drawn on the image (the model returns no coordinates for images).

@@ -16,6 +16,8 @@ export interface CafeMenuImportPreview {
   canImport: boolean;
   problems: string[];
   blockedItems: CafeMenuImportPreviewBlockedItemsItem[];
+  /** Dishes in this import mode that a manager has not confirmed yet */
+  unconfirmedItems: number;
   counts: CafeMenuImportPreviewCounts;
   addedNames: string[];
   updatedNames: string[];

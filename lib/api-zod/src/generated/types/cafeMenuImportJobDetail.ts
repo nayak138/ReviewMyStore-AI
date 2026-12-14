@@ -5,11 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeMenuImportCounters } from './cafeMenuImportCounters';
 import type { CafeMenuImportFileInfo } from './cafeMenuImportFileInfo';
 import type { CafeMenuImportJob } from './cafeMenuImportJob';
 import type { CafeMenuImportPageProblem } from './cafeMenuImportPageProblem';
+import type { CafeMenuImportStage } from './cafeMenuImportStage';
 
 export type CafeMenuImportJobDetail = CafeMenuImportJob & {
   files: CafeMenuImportFileInfo[];
   pageProblems: CafeMenuImportPageProblem[];
+  counters: CafeMenuImportCounters;
+  stages: CafeMenuImportStage[];
 };

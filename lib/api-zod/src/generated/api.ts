@@ -6209,6 +6209,18 @@ export const CreateCafeMenuImportJobResponse = zod.object({
   "status": zod.string(),
   "errorCode": zod.string().nullable(),
   "canRetry": zod.boolean()
+})),
+  "counters": zod.object({
+  "categories": zod.int(),
+  "dishes": zod.int(),
+  "warnings": zod.int().describe('Dishes that carry at least one warning')
+}).describe('Real counts of what has been saved so far. Never estimated.'),
+  "stages": zod.array(zod.object({
+  "key": zod.enum(['DOCUMENT_ANALYSIS', 'AI_EXTRACTION', 'VALIDATION', 'PREPARING_REVIEW']),
+  "label": zod.string(),
+  "state": zod.enum(['PENDING', 'ACTIVE', 'DONE', 'ATTENTION']),
+  "donePages": zod.int().nullable(),
+  "totalPages": zod.int().nullable()
 }))
 })),
   "uploads": zod.array(zod.object({
@@ -6259,6 +6271,18 @@ export const GetCafeMenuImportJobResponse = zod.object({
   "status": zod.string(),
   "errorCode": zod.string().nullable(),
   "canRetry": zod.boolean()
+})),
+  "counters": zod.object({
+  "categories": zod.int(),
+  "dishes": zod.int(),
+  "warnings": zod.int().describe('Dishes that carry at least one warning')
+}).describe('Real counts of what has been saved so far. Never estimated.'),
+  "stages": zod.array(zod.object({
+  "key": zod.enum(['DOCUMENT_ANALYSIS', 'AI_EXTRACTION', 'VALIDATION', 'PREPARING_REVIEW']),
+  "label": zod.string(),
+  "state": zod.enum(['PENDING', 'ACTIVE', 'DONE', 'ATTENTION']),
+  "donePages": zod.int().nullable(),
+  "totalPages": zod.int().nullable()
 }))
 }))
 
@@ -6320,6 +6344,18 @@ export const StartCafeMenuImportJobResponse = zod.object({
   "status": zod.string(),
   "errorCode": zod.string().nullable(),
   "canRetry": zod.boolean()
+})),
+  "counters": zod.object({
+  "categories": zod.int(),
+  "dishes": zod.int(),
+  "warnings": zod.int().describe('Dishes that carry at least one warning')
+}).describe('Real counts of what has been saved so far. Never estimated.'),
+  "stages": zod.array(zod.object({
+  "key": zod.enum(['DOCUMENT_ANALYSIS', 'AI_EXTRACTION', 'VALIDATION', 'PREPARING_REVIEW']),
+  "label": zod.string(),
+  "state": zod.enum(['PENDING', 'ACTIVE', 'DONE', 'ATTENTION']),
+  "donePages": zod.int().nullable(),
+  "totalPages": zod.int().nullable()
 }))
 }))
 
@@ -6365,6 +6401,18 @@ export const CancelCafeMenuImportJobResponse = zod.object({
   "status": zod.string(),
   "errorCode": zod.string().nullable(),
   "canRetry": zod.boolean()
+})),
+  "counters": zod.object({
+  "categories": zod.int(),
+  "dishes": zod.int(),
+  "warnings": zod.int().describe('Dishes that carry at least one warning')
+}).describe('Real counts of what has been saved so far. Never estimated.'),
+  "stages": zod.array(zod.object({
+  "key": zod.enum(['DOCUMENT_ANALYSIS', 'AI_EXTRACTION', 'VALIDATION', 'PREPARING_REVIEW']),
+  "label": zod.string(),
+  "state": zod.enum(['PENDING', 'ACTIVE', 'DONE', 'ATTENTION']),
+  "donePages": zod.int().nullable(),
+  "totalPages": zod.int().nullable()
 }))
 }))
 
@@ -6410,6 +6458,18 @@ export const RetryFailedCafeMenuImportPagesResponse = zod.object({
   "status": zod.string(),
   "errorCode": zod.string().nullable(),
   "canRetry": zod.boolean()
+})),
+  "counters": zod.object({
+  "categories": zod.int(),
+  "dishes": zod.int(),
+  "warnings": zod.int().describe('Dishes that carry at least one warning')
+}).describe('Real counts of what has been saved so far. Never estimated.'),
+  "stages": zod.array(zod.object({
+  "key": zod.enum(['DOCUMENT_ANALYSIS', 'AI_EXTRACTION', 'VALIDATION', 'PREPARING_REVIEW']),
+  "label": zod.string(),
+  "state": zod.enum(['PENDING', 'ACTIVE', 'DONE', 'ATTENTION']),
+  "donePages": zod.int().nullable(),
+  "totalPages": zod.int().nullable()
 }))
 }))
 
@@ -6455,6 +6515,18 @@ export const ContinueCafeMenuImportWithReadPagesResponse = zod.object({
   "status": zod.string(),
   "errorCode": zod.string().nullable(),
   "canRetry": zod.boolean()
+})),
+  "counters": zod.object({
+  "categories": zod.int(),
+  "dishes": zod.int(),
+  "warnings": zod.int().describe('Dishes that carry at least one warning')
+}).describe('Real counts of what has been saved so far. Never estimated.'),
+  "stages": zod.array(zod.object({
+  "key": zod.enum(['DOCUMENT_ANALYSIS', 'AI_EXTRACTION', 'VALIDATION', 'PREPARING_REVIEW']),
+  "label": zod.string(),
+  "state": zod.enum(['PENDING', 'ACTIVE', 'DONE', 'ATTENTION']),
+  "donePages": zod.int().nullable(),
+  "totalPages": zod.int().nullable()
 }))
 }))
 
@@ -6510,6 +6582,12 @@ export const GetCafeMenuImportReviewResponse = zod.object({
   "edited": zod.boolean(),
   "pageNumber": zod.int().nullable(),
   "sourceText": zod.string().nullable(),
+  "sourceBox": zod.union([zod.object({
+  "x": zod.number(),
+  "y": zod.number(),
+  "w": zod.number(),
+  "h": zod.number()
+}).describe('Position of the matched source line on its page, as fractions (0 to 1) of the page width and height.'),zod.null()]),
   "sortOrder": zod.int()
 }))
 })),
@@ -6521,8 +6599,18 @@ export const GetCafeMenuImportReviewResponse = zod.object({
   "totalItems": zod.int(),
   "includedItems": zod.int(),
   "blockedItems": zod.int(),
-  "confirmedItems": zod.int()
-})
+  "confirmedItems": zod.int(),
+  "unconfirmedItems": zod.int()
+}),
+  "pages": zod.array(zod.object({
+  "pageNumber": zod.int(),
+  "fileName": zod.string(),
+  "status": zod.string(),
+  "kind": zod.union([zod.literal('TEXT'),zod.literal('VISION'),zod.literal(null)]).nullable(),
+  "hasImage": zod.boolean(),
+  "widthPx": zod.int().nullable(),
+  "heightPx": zod.int().nullable()
+}))
 })
 
 
@@ -6602,6 +6690,12 @@ export const UpdateCafeMenuImportItemResponse = zod.object({
   "edited": zod.boolean(),
   "pageNumber": zod.int().nullable(),
   "sourceText": zod.string().nullable(),
+  "sourceBox": zod.union([zod.object({
+  "x": zod.number(),
+  "y": zod.number(),
+  "w": zod.number(),
+  "h": zod.number()
+}).describe('Position of the matched source line on its page, as fractions (0 to 1) of the page width and height.'),zod.null()]),
   "sortOrder": zod.int()
 })
 
@@ -6622,7 +6716,8 @@ export const updateCafeMenuImportCategoryBodyNameMax = 80;
 export const UpdateCafeMenuImportCategoryBody = zod.object({
   "name": zod.string().min(1).max(updateCafeMenuImportCategoryBodyNameMax).optional(),
   "excluded": zod.boolean().optional(),
-  "matchedCategoryId": zod.string().nullish()
+  "matchedCategoryId": zod.string().nullish(),
+  "move": zod.enum(['UP', 'DOWN']).optional().describe('Move the section one place earlier or later')
 })
 
 export const UpdateCafeMenuImportCategoryResponse = zod.object({
@@ -6647,6 +6742,45 @@ export const ConfirmClearCafeMenuImportItemsResponse = zod.object({
 
 
 /**
+ * @summary Confirm, exclude or restore several extracted dishes at once
+ */
+export const BulkUpdateCafeMenuImportItemsParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid()
+})
+
+export const bulkUpdateCafeMenuImportItemsBodyItemIdsMax = 1000;
+
+
+
+export const BulkUpdateCafeMenuImportItemsBody = zod.object({
+  "itemIds": zod.array(zod.uuid()).min(1).max(bulkUpdateCafeMenuImportItemsBodyItemIdsMax),
+  "reviewStatus": zod.enum(['PENDING', 'CONFIRMED', 'EXCLUDED'])
+})
+
+export const BulkUpdateCafeMenuImportItemsResponse = zod.object({
+  "updated": zod.int(),
+  "skipped": zod.int().describe('Dishes left unchanged')
+})
+
+
+/**
+ * @summary View one private source page of an unfinished import (managers only)
+ */
+export const getCafeMenuImportSourcePagePathPageNumberMax = 1000;
+
+
+
+export const GetCafeMenuImportSourcePageParams = zod.object({
+  "profileId": zod.uuid(),
+  "jobId": zod.uuid(),
+  "pageNumber": zod.coerce.number().int().min(1).max(getCafeMenuImportSourcePagePathPageNumberMax)
+})
+
+export const GetCafeMenuImportSourcePageResponse = zod.unknown()
+
+
+/**
  * @summary Preview what an import would change
  */
 export const PreviewCafeMenuImportParams = zod.object({
@@ -6667,6 +6801,7 @@ export const PreviewCafeMenuImportResponse = zod.object({
   "id": zod.string(),
   "name": zod.string()
 })),
+  "unconfirmedItems": zod.int().describe('Dishes in this import mode that a manager has not confirmed yet'),
   "counts": zod.object({
   "added": zod.int(),
   "matchedUpdated": zod.int(),

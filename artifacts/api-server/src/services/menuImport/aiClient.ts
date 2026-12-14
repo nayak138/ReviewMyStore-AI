@@ -22,6 +22,8 @@ export type MenuAiResponse = {
   /** Provider-reported cost in USD when available. */
   costUsd: number | null;
   latencyMs: number;
+  /** True when the provider cut the reply short at the output-token limit. */
+  truncated?: boolean;
 };
 
 export class MenuAiCallError extends Error {
@@ -91,8 +93,9 @@ class OpenRouterMenuImportAiClient implements MenuImportAiClient {
         } as never,
         { timeout: request.timeoutMs, signal: AbortSignal.timeout(request.timeoutMs) },
       );
-      const message = (completion as { choices?: Array<{ message?: { content?: string | null } }> })
-        .choices?.[0]?.message?.content;
+      const choice = (completion as { choices?: Array<{ finish_reason?: string | null; message?: { content?: string | null } }> })
+        .choices?.[0];
+      const message = choice?.message?.content;
       const usage = (completion as { usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } }).usage;
       return {
         content: typeof message === "string" ? message : "",
@@ -100,6 +103,7 @@ class OpenRouterMenuImportAiClient implements MenuImportAiClient {
         outputTokens: usage?.completion_tokens ?? 0,
         costUsd: typeof usage?.cost === "number" ? usage.cost : null,
         latencyMs: Date.now() - started,
+        truncated: choice?.finish_reason === "length",
       };
     } catch (error) {
       throw classify(error);

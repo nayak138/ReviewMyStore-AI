@@ -3,6 +3,9 @@ import {
   ApplyCafeMenuImportBody,
   ApplyCafeMenuImportParams,
   ApplyCafeMenuImportResponse,
+  BulkUpdateCafeMenuImportItemsBody,
+  BulkUpdateCafeMenuImportItemsParams,
+  BulkUpdateCafeMenuImportItemsResponse,
   CancelCafeMenuImportJobParams,
   CancelCafeMenuImportJobResponse,
   ConfirmClearCafeMenuImportItemsParams,
@@ -18,6 +21,7 @@ import {
   GetCafeMenuImportOverviewResponse,
   GetCafeMenuImportReviewParams,
   GetCafeMenuImportReviewResponse,
+  GetCafeMenuImportSourcePageParams,
   PreviewCafeMenuImportBody,
   PreviewCafeMenuImportParams,
   PreviewCafeMenuImportResponse,
@@ -61,7 +65,9 @@ import {
 } from "../services/menuImport/jobService";
 import { MenuImportUnavailableError } from "../services/menuImport/readiness";
 import {
+  bulkSetReviewStatus,
   getReview,
+  getSourcePageImage,
   setReviewStatusForClearItems,
   updateStagedCategory,
   updateStagedItem,
@@ -217,6 +223,45 @@ router.patch(`${BASE}/jobs/:jobId/items/:itemId`, requireCafeAuth, async (req, r
         await updateStagedItem(params.profileId, params.jobId, params.itemId, body),
       ),
     );
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+router.post(`${BASE}/jobs/:jobId/items/bulk`, requireCafeAuth, async (req, res) => {
+  const params = parseParams(BulkUpdateCafeMenuImportItemsParams, req.params, res);
+  const body = parseBody(BulkUpdateCafeMenuImportItemsBody, req.body, res);
+  if (!params || !body) return;
+  try {
+    await requireMenuImportManager(params.profileId, req.appUser!);
+    res.json(
+      BulkUpdateCafeMenuImportItemsResponse.parse(
+        await bulkSetReviewStatus(params.profileId, params.jobId, body.itemIds, body.reviewStatus),
+      ),
+    );
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+// Private source page for the review viewer. Access is checked on every request
+// (manager of this restaurant only); the response is never cached or shared.
+router.get(`${BASE}/jobs/:jobId/source-pages/:pageNumber`, requireCafeAuth, async (req, res) => {
+  const params = parseParams(GetCafeMenuImportSourcePageParams, req.params, res);
+  if (!params) return;
+  try {
+    await requireMenuImportManager(params.profileId, req.appUser!);
+    const image = await getSourcePageImage(params.profileId, params.jobId, params.pageNumber);
+    res
+      .status(200)
+      .set({
+        "Content-Type": "image/jpeg",
+        "Content-Length": String(image.length),
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "inline",
+      })
+      .end(image);
   } catch (error) {
     sendError(res, error);
   }

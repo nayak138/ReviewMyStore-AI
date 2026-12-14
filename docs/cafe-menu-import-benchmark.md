@@ -57,3 +57,43 @@ Every raw price error is on the two deliberately degraded photo samples:
 2. Sharpness check on photo pages (`MIN_PAGE_SHARPNESS`): blurry photos block every dish until prices are checked.
 3. Missing price on a photographed page flags the whole page (`PRICE_ROWS_MISALIGNED`).
 4. Prices on text-route pages must appear in the page text (`PRICE_NOT_IN_SOURCE`).
+
+## Real menus (final verification, 2026-12-15)
+
+Seven real, publicly available menus, 22 pages, 503 dishes. Sources and licences are in `artifacts/api-server/src/scripts/menuImportBenchmark/real/manifest.json`; the files themselves stay in the git-ignored `generated-artifacts/menu-import-benchmark/real`. Run with `runReal.ts`, which uses the import worker's prompt, schema, parser, batching, output budget and cut-short handling.
+
+Limits of this evidence: the expected dishes and prices were labelled by the agent from the images, not by the restaurants. Wikimedia photos were used at 1920 px. Godavary (low-resolution Marathi banner) and the cocktail card (blurred) have moderate-confidence labels. The legible/degraded grouping was fixed before any run. "Flagged" means a blocking warning: the dish cannot be confirmed until a person fixes or checks it. Every dish needs a person's confirmation regardless.
+
+| Menu | Group | Traits |
+| --- | --- | --- |
+| Maharashtra Sadan canteen (10-page PDF, no text layer) | legible | multi-page, many sections, Half/Full, one Devanagari line |
+| NCERT canteen rate list (3 pages) | legible | true flatbed scan, table, paise prices |
+| Alex's Kitchen Indo-Chinese card | legible | photo, five columns, 157 dishes on one page, prices printed as `105-00` |
+| Radha Madhav's Mahaprasad signboard | legible | photo, single column, prices pasted over |
+| Godavary Fast Food Plaza banner | degraded | Marathi script and numerals, Full/Half columns, low resolution |
+| Goa fish price chalkboard | degraded | handwritten |
+| Bar cocktail card | degraded | blur, steep angle, Glass/Pitcher |
+
+### Final run
+
+| Model | Group | Dishes found | Raw price accuracy | Wrong, flagged | Wrong, not flagged | Variants right | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Haiku 5.5 (primary) | legible | 422 / 423 (99.8%) | 253 / 416 (60.8%) | 161 | 1 | 1 / 2 | $0.0328 |
+| Haiku 5.5 (primary) | degraded | 79 / 80 (98.8%) | 20 / 75 (26.7%) | 53 | 1 (+1 unreadable price guessed) | 0 / 32 | $0.0087 |
+| Sonnet 5.5 (fallback) | legible | 422 / 423 (99.8%) | 257 / 416 (61.8%) | 157 | 1 | 2 / 2 | $0.6457 |
+| Sonnet 5.5 (fallback) | degraded | 80 / 80 (100%) | 21 / 75 (28.0%) | 54 | 0 (+1 unreadable price guessed) | 1 / 32 | $0.2741 |
+
+Per menu, Haiku 5.5: Sadan 184/185 dishes, 183/185 prices; NCERT 49/49, 49/49; Alex 157/157, 0/152; Radha 32/32, 21/30; Godavary 56/57, 0/54; Goa board 7/7, 6/6; cocktail 16/16, 14/15.
+
+What the numbers mean:
+
+- Raw price accuracy is low because of two menus whose price format is not read at all. Alex prints rupees and paise as `105-00`; the parser treats that as ambiguous and flags it (151 of 152). Godavary prints `९०/- रु.`; the rupee word is not parsed, so every price is flagged (53 of 54). On the other five menus Haiku read 273 of 285 prices (95.8%). These two formats are left blank and flagged, never guessed.
+- Wrong and not flagged, Haiku: Egg Drop Soup on the Alex card read as `11500` (₹11,500 instead of ₹115; both models read it the same way), and the Sangria pitcher on the blurred cocktail card (₹1,250 against a label of ₹1,200 that was itself read from a blurred crop). One unreadable cocktail price was guessed without a flag. These reach the menu only if a person confirms them.
+- Variants: 31 of the 34 Full/Half pairs are on the Godavary banner, where no price is read, so variant accuracy there is 0. Sadan's two Half/Full dishes: Haiku 1 of 2 (the other flagged), Sonnet 2 of 2.
+
+### Defects this benchmark found, and what changed
+
+1. Long replies were cut off. First run: Alex 0 of 157 dishes and Sadan pages 6–10 lost (invalid JSON at the old 8,192/12,500-token reply limit); legible recall was 39.2%. Fix: `outputBudget.ts` (32,000-token ceiling for the primary model), cut-short replies are detected (`finish_reason: length`), never half-saved, re-read one page at a time, and a single page that still does not fit is reported as `PAGE_TOO_DENSE`. After the fix legible recall is 99.8% with no cut-short replies on Haiku.
+2. Reading Devanagari rupee words was tried and withdrawn. With `रु.` stripped, Godavary went from 0 prices read to 23 right and 30 wrong without a flag (Full/Half columns shifted on the low-resolution photo). The parser was put back so these prices stay blank and flagged.
+
+Runs and spend: Haiku first run $0.0364, Haiku with both changes $0.0425, Haiku final $0.0415, Sonnet final $0.9199. Benchmark ledger total after all rounds: $1.9421 of the $5.00 allowance.

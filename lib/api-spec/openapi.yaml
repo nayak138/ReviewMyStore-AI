@@ -4223,6 +4223,39 @@ paths:
         "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
         "403": { description: Manage permission required }
         "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/items/bulk:
+    post:
+      operationId: bulkUpdateCafeMenuImportItems
+      tags: [cafe-restaurant]
+      summary: Confirm, exclude or restore several extracted dishes at once
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeMenuImportBulkItemsInput" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuImportBulkItemsResult" } } } }
+        "400": { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "403": { description: Manage permission required }
+        "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/source-pages/{pageNumber}:
+    get:
+      operationId: getCafeMenuImportSourcePage
+      tags: [cafe-restaurant]
+      summary: View one private source page of an unfinished import (managers only)
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: pageNumber, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        "200":
+          description: The whole source page as an image. Never a dish photo or a crop.
+          content: { image/jpeg: { schema: { type: string, format: binary } } }
+        "403": { description: Manage permission required }
+        "404": { description: Page image not available, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /v1/cafe-restaurant/profiles/{profileId}/menu-import/jobs/{jobId}/preview:
     post:
       operationId: previewCafeMenuImport
@@ -4329,7 +4362,64 @@ components:
           properties:
             files: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportFileInfo" } }
             pageProblems: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportPageProblem" } }
-          required: [files, pageProblems]
+            counters: { $ref: "#/components/schemas/CafeMenuImportCounters" }
+            stages: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportStage" } }
+          required: [files, pageProblems, counters, stages]
+
+    CafeMenuImportCounters:
+      type: object
+      description: Real counts of what has been saved so far. Never estimated.
+      properties:
+        categories: { type: integer }
+        dishes: { type: integer }
+        warnings: { type: integer, description: Dishes that carry at least one warning }
+      required: [categories, dishes, warnings]
+
+    CafeMenuImportStage:
+      type: object
+      properties:
+        key: { type: string, enum: [DOCUMENT_ANALYSIS, AI_EXTRACTION, VALIDATION, PREPARING_REVIEW] }
+        label: { type: string }
+        state: { type: string, enum: [PENDING, ACTIVE, DONE, ATTENTION] }
+        donePages: { type: ["integer", "null"] }
+        totalPages: { type: ["integer", "null"] }
+      required: [key, label, state, donePages, totalPages]
+
+    CafeMenuImportSourceBox:
+      type: object
+      description: Position of the matched source line on its page, as fractions (0 to 1) of the page width and height.
+      properties:
+        x: { type: number }
+        y: { type: number }
+        w: { type: number }
+        h: { type: number }
+      required: [x, y, w, h]
+
+    CafeMenuImportSourcePageInfo:
+      type: object
+      properties:
+        pageNumber: { type: integer }
+        fileName: { type: string }
+        status: { type: string }
+        kind: { type: ["string", "null"], enum: [TEXT, VISION, null] }
+        hasImage: { type: boolean }
+        widthPx: { type: ["integer", "null"] }
+        heightPx: { type: ["integer", "null"] }
+      required: [pageNumber, fileName, status, kind, hasImage, widthPx, heightPx]
+
+    CafeMenuImportBulkItemsInput:
+      type: object
+      properties:
+        itemIds: { type: array, minItems: 1, maxItems: 1000, items: { type: string, format: uuid } }
+        reviewStatus: { type: string, enum: [PENDING, CONFIRMED, EXCLUDED] }
+      required: [itemIds, reviewStatus]
+
+    CafeMenuImportBulkItemsResult:
+      type: object
+      properties:
+        updated: { type: integer }
+        skipped: { type: integer, description: Dishes left unchanged, for example flagged dishes that cannot be confirmed }
+      required: [updated, skipped]
 
     CafeMenuImportOverview:
       type: object
@@ -4425,8 +4515,9 @@ components:
         edited: { type: boolean }
         pageNumber: { type: ["integer", "null"] }
         sourceText: { type: ["string", "null"] }
+        sourceBox: { oneOf: [{ $ref: "#/components/schemas/CafeMenuImportSourceBox" }, { type: "null" }] }
         sortOrder: { type: integer }
-      required: [id, categoryId, name, description, diet, allergens, servingSize, variants, warnings, blocked, reviewStatus, candidates, matchDecision, matchedItemId, edited, pageNumber, sourceText, sortOrder]
+      required: [id, categoryId, name, description, diet, allergens, servingSize, variants, warnings, blocked, reviewStatus, candidates, matchDecision, matchedItemId, edited, pageNumber, sourceText, sourceBox, sortOrder]
 
     CafeMenuImportReviewCategory:
       type: object
@@ -4466,8 +4557,10 @@ components:
             includedItems: { type: integer }
             blockedItems: { type: integer }
             confirmedItems: { type: integer }
-          required: [totalItems, includedItems, blockedItems, confirmedItems]
-      required: [job, categories, existingCategories, summary]
+            unconfirmedItems: { type: integer }
+          required: [totalItems, includedItems, blockedItems, confirmedItems, unconfirmedItems]
+        pages: { type: array, items: { $ref: "#/components/schemas/CafeMenuImportSourcePageInfo" } }
+      required: [job, categories, existingCategories, summary, pages]
 
     CafeMenuImportVariantEdit:
       type: object
@@ -4497,6 +4590,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 80 }
         excluded: { type: boolean }
         matchedCategoryId: { type: ["string", "null"] }
+        move: { type: string, enum: [UP, DOWN], description: Move the section one place earlier or later }
 
     CafeMenuImportCategoryResult:
       type: object
@@ -4534,6 +4628,7 @@ components:
               id: { type: string }
               name: { type: string }
             required: [id, name]
+        unconfirmedItems: { type: integer, description: Dishes in this import mode that a manager has not confirmed yet }
         counts:
           type: object
           properties:
@@ -4556,7 +4651,7 @@ components:
           required: [itemLinksRemoved, specialsRemoved, affectedItemNames]
         keepsPhotosAndAvailability: { type: boolean }
         publishNote: { type: string }
-      required: [mode, fingerprint, canImport, problems, blockedItems, counts, addedNames, updatedNames, removedNames, chefSpecialImpact, keepsPhotosAndAvailability, publishNote]
+      required: [mode, fingerprint, canImport, problems, blockedItems, unconfirmedItems, counts, addedNames, updatedNames, removedNames, chefSpecialImpact, keepsPhotosAndAvailability, publishNote]
 
     CafeMenuImportApplyInput:
       type: object

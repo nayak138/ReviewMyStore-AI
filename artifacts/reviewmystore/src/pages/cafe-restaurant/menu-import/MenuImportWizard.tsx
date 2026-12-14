@@ -47,6 +47,19 @@ export function MenuImportWizard({ profileId, onClose }: { profileId: string; on
         {overview.data?.available && !finished && step === "Upload" && (detail?.status === "DRAFT"
           ? <div className="space-y-3" data-testid="step-import-draft-leftover"><h3 className="cafe-display text-xl">{STATE_COPY.DRAFT.title}</h3><p className="text-sm text-[#71827b]">{STATE_COPY.DRAFT.body} Cancel it to start again.</p><button className={secondary} disabled={cancel.isPending} onClick={async () => { await cancel.mutateAsync({ profileId, jobId: detail.id }); await refreshAll(); }} data-testid="button-cancel-draft-import">Cancel and start again</button></div>
           : <UploadStep profileId={profileId} overview={overview.data} onStarted={refreshAll} />)}
+        {overview.data && !finished && step === "Upload" && (overview.data.history ?? []).length > 0 && <div className="mt-5 rounded-xl border border-[#e0e6dc] bg-[#fffefa]" data-testid="panel-import-history">
+          <p className="border-b border-[#e6e9e1] px-3 py-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#819187]">Recent imports</p>
+          <ul className="divide-y divide-[#e6e9e1] text-sm">
+            {overview.data.history.map((past) => {
+              const summary = (past.resultSummary ?? null) as Record<string, number> | null;
+              return <li key={past.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3 py-2" data-testid={`import-history-${past.id}`}>
+                <span className="font-semibold">{STATE_COPY[past.status]?.title ?? past.status}</span>
+                <span className="text-xs text-[#71827b]">{new Date(past.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {past.totalPages} page{past.totalPages === 1 ? "" : "s"}{past.status === "COMPLETED" && summary ? ` · ${summary.added ?? 0} added, ${summary.matchedUpdated ?? 0} updated, ${summary.removed ?? 0} removed` : ""}</span>
+              </li>;
+            })}
+          </ul>
+          <p className="border-t border-[#e6e9e1] px-3 py-2 text-[11px] text-[#8a978f]">Only these totals are kept. Uploaded files and pages are deleted when an import ends.</p>
+        </div>}
         {overview.data?.available && step === "Extract" && detail && <ExtractStep profileId={profileId} job={detail} onChanged={refreshAll} />}
         {overview.data?.available && step === "Review" && activeId && <ReviewStep profileId={profileId} jobId={activeId} onNext={() => setReviewDone(true)} />}
         {overview.data?.available && step === "Import" && (activeId || importedId) && <ImportStep profileId={profileId} jobId={activeId || importedId} onBack={() => setReviewDone(false)} onDone={async () => { setImportedId(activeId || importedId); setFinished(true); await cache.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).includes("/menu") }); }} />}
