@@ -343,7 +343,10 @@ test("buyer contact, consent, and business details are server enforced; business
   assert.equal(pdf.order.amount, 99900);
   assert.equal((await db.select().from(businessesTable).where(eq(businessesTable.id, pdf.order.id))).length, 0);
   assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, pdf.order.id))).length, 0);
-  assert.equal((await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].buyerEmail, data.buyerEmail);
+  const [savedOrder] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id));
+  assert.equal(savedOrder.buyerEmail, data.buyerEmail);
+  assert.equal(savedOrder.buyerPhone, data.buyerPhone);
+  assert.match(savedOrder.orderReference, /^[A-Z0-9]{11}$/);
   const savedBusiness = (await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdf.order.id)))[0].businessDetails as {
     address: string; businessCategory: string; businessSubcategory: string;
     productKeywords: string[]; experienceKeywords: string[];
@@ -371,7 +374,7 @@ test("retries use one local/provider order and reject changed details or credent
   const status = await req(`/product-orders/${pdf.order.id}/status`, { accessToken: data.accessToken });
   const body = await status.json() as Record<string, unknown>;
   assert.equal(body.paymentStatus, "PENDING");
-  for (const key of ["buyerEmail", "shipping", "accessHash", "paymentEmail"]) assert.ok(!(key in body));
+  for (const key of ["buyerEmail", "buyerPhone", "shipping", "accessHash", "paymentEmail"]) assert.ok(!(key in body));
   assert.equal((await req(`/product-orders/${pdf.order.id}/status`, { accessToken: "0".repeat(64) })).status, 404);
 });
 
@@ -970,6 +973,7 @@ test("abandoned checkout cleanup is bounded, reconciles ambiguous creation, and 
   assert.equal(scrubbed.accessHash, null);
   assert.equal(scrubbed.inputHash, null);
   assert.equal(scrubbed.buyerEmail, null);
+  assert.equal(scrubbed.buyerPhone, null);
   assert.equal(scrubbed.paymentEmail, null);
   assert.equal(scrubbed.businessDetails, null);
   assert.equal(scrubbed.shipping, null);
@@ -1215,6 +1219,59 @@ test("active product-order queue hides stale unpaid orders but keeps them search
   const retainedById = new Map(retained.map(order => [order.id, order]));
   assert.equal(retainedById.get(stalePending.order.id)?.paymentStatus, "PENDING");
   assert.equal(retainedById.get(staleFailed.order.id)?.paymentStatus, "FAILED");
+});
+
+test("Admin order references are short and search covers product, name, pincode and all stored phones", async () => {
+  const standeeInput = input("NFC_STANDEE");
+  standeeInput.buyerPhone = "+91911110001";
+  standeeInput.buyerEmail = `standee-${run}@example.com`;
+  standeeInput.business.name = `Pincode Shop ${run}`;
+  standeeInput.business.phone = "+91911110002";
+  const standee = await create(standeeInput);
+  await db.update(productOrdersTable).set({
+    shipping: {
+      recipient: `Recipient ${run}`,
+      phone: "+91911110003",
+      line1: "1 Test Road",
+      city: "Patiala",
+      state: "Punjab",
+      postalCode: "147001",
+      country: "IN",
+    },
+  }).where(eq(productOrdersTable.id, standee.order.id));
+
+  const pdfInput = input("QR_PDF");
+  pdfInput.buyerPhone = "+91911110004";
+  pdfInput.business.name = `PDF Shop ${run}`;
+  const pdfOrder = await create(pdfInput);
+  const [standeeRow] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, standee.order.id));
+  const [pdfRow] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pdfOrder.order.id));
+
+  assert.match(standeeRow.orderReference, /^[A-Z0-9]{11}$/);
+  assert.match(pdfRow.orderReference, /^[A-Z0-9]{11}$/);
+  assert.notEqual(standeeRow.orderReference, pdfRow.orderReference);
+  assert.equal(standeeRow.buyerPhone, standeeInput.buyerPhone);
+
+  const byShortId = await listProductOrders(adminId, 1, standeeRow.orderReference);
+  assert.ok(byShortId.orders.some(order => order.id === standee.order.id));
+  const byBusinessName = await listProductOrders(adminId, 1, `Pincode Shop ${run}`);
+  assert.ok(byBusinessName.orders.some(order => order.id === standee.order.id));
+  const byRecipient = await listProductOrders(adminId, 1, `Recipient ${run}`);
+  assert.ok(byRecipient.orders.some(order => order.id === standee.order.id));
+  const byPincode = await listProductOrders(adminId, 1, "147001");
+  assert.ok(byPincode.orders.some(order => order.id === standee.order.id));
+  const byBuyerPhone = await listProductOrders(adminId, 1, "911110001");
+  assert.ok(byBuyerPhone.orders.some(order => order.id === standee.order.id));
+  const byBusinessPhone = await listProductOrders(adminId, 1, "911110002");
+  assert.ok(byBusinessPhone.orders.some(order => order.id === standee.order.id));
+  const byShippingPhone = await listProductOrders(adminId, 1, "911110003");
+  assert.ok(byShippingPhone.orders.some(order => order.id === standee.order.id));
+  const standees = await listProductOrders(adminId, 1, "", "NFC_STANDEE");
+  assert.ok(standees.orders.some(order => order.id === standee.order.id));
+  assert.ok(!standees.orders.some(order => order.id === pdfOrder.order.id));
+  const pdfs = await listProductOrders(adminId, 1, "", "QR_PDF");
+  assert.ok(pdfs.orders.some(order => order.id === pdfOrder.order.id));
+  assert.ok(!pdfs.orders.some(order => order.id === standee.order.id));
 });
 
 test("concurrent validation failures claim only one operator alert", async () => {

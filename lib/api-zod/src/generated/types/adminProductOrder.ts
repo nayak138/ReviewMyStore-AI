@@ -11,8 +11,12 @@ import type { ProductOrderStatus } from './productOrderStatus';
 import type { ProductShipping } from './productShipping';
 
 export type AdminProductOrder = ProductOrderStatus & ({
+  /** @pattern ^[A-Z0-9]{11}$ */
+  orderReference: string;
   /** @nullable */
   buyerEmail: string | null;
+  /** @nullable */
+  buyerPhone: string | null;
   /** @nullable */
   paymentEmail: string | null;
   businessDetails: ProductOrderBusinessDetails | null;

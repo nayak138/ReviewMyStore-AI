@@ -151,7 +151,7 @@ router.use("/admin/product-orders", requireAuth, (_req, res, next) => {
 });
 router.get("/admin/product-orders", async (req, res) => {
   const query = ListProductOrdersQueryParams.parse(req.query);
-  res.json(ListProductOrdersResponse.parse(await listProductOrders(req.appUser!.id, query.page, query.search)));
+  res.json(ListProductOrdersResponse.parse(await listProductOrders(req.appUser!.id, query.page, query.search, query.productId)));
 });
 router.patch("/admin/product-orders/:id", async (req, res) => {
   res.json(UpdateProductFulfilmentResponse.parse(await updateProductFulfilment(req.appUser!.id, id(req.params), UpdateProductFulfilmentBody.parse(req.body))));

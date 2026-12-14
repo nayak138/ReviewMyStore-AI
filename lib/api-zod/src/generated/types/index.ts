@@ -131,6 +131,7 @@ export * from './listManagedReviewsParams';
 export * from './listPrivateFeedbackParams';
 export * from './listPrivateFeedbackResult';
 export * from './listProductOrdersParams';
+export * from './listProductOrdersProductId';
 export * from './listSocialMediaCommentsParams';
 export * from './listSocialMediaPostsParams';
 export * from './lookupRedirect200';

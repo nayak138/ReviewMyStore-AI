@@ -8,6 +8,7 @@ import { campaignsTable } from "./campaigns";
 // review APIs. Receipt IDs and prices are server-owned.
 export const productOrdersTable = pgTable("product_orders", {
   id: text("id").primaryKey(),
+  orderReference: text("order_reference").notNull().default(sql`upper(substr(translate(encode(uuid_send(gen_random_uuid()), 'base64'), '+/=', 'ABC'), 1, 11))`),
   requestId: text("request_id").notNull().unique(),
   accessHash: text("access_hash"),
   inputHash: text("input_hash"),
@@ -18,6 +19,7 @@ export const productOrdersTable = pgTable("product_orders", {
   currency: text("currency").notNull().default("INR"),
   mode: text("mode").notNull().$type<"TEST" | "LIVE">(),
   buyerEmail: text("buyer_email"),
+  buyerPhone: text("buyer_phone"),
   paymentEmail: text("payment_email"),
   businessDetails: jsonb("business_details").$type<Record<string, unknown>>(),
   shipping: jsonb("shipping").$type<Record<string, unknown>>(),
@@ -46,7 +48,10 @@ export const productOrdersTable = pgTable("product_orders", {
   personalDataScrubbedAt: timestamp("personal_data_scrubbed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, table => [index("product_orders_created_idx").on(table.createdAt)]);
+}, table => [
+  index("product_orders_created_idx").on(table.createdAt),
+  uniqueIndex("product_orders_order_reference_idx").on(table.orderReference),
+]);
 export const insertProductOrderSchema = createInsertSchema(productOrdersTable);
 export type ProductOrder = typeof productOrdersTable.$inferSelect;
 

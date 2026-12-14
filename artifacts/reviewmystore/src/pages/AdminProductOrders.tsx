@@ -12,6 +12,7 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { OrderCard } from "@/components/product-orders/order-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ const TITLE = "Product orders";
 function OrderList({ enabled, canManageStaff }: { enabled: boolean; canManageStaff: boolean }) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [productFilter, setProductFilter] = useState<"ALL" | "QR_PDF" | "NFC_STANDEE">("ALL");
   const [page, setPage] = useState(1);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -29,7 +31,11 @@ function OrderList({ enabled, canManageStaff }: { enabled: boolean; canManageSta
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  const params = { page, ...(search ? { search } : {}) };
+  const params = {
+    page,
+    ...(search ? { search } : {}),
+    ...(productFilter === "ALL" ? {} : { productId: productFilter }),
+  };
   const list = useListProductOrders(params, {
     query: {
       queryKey: getListProductOrdersQueryKey(params),
@@ -54,12 +60,30 @@ function OrderList({ enabled, canManageStaff }: { enabled: boolean; canManageSta
         className="rounded-xl border border-border bg-card/60 px-4 py-3 text-sm text-muted-foreground"
         data-testid="text-stale-order-policy"
       >
-        Unpaid pending or failed orders older than 24 hours are hidden from this active list but retained for payment reconciliation. Search by business, email, or order ID to find them.
+        Unpaid pending or failed orders older than 24 hours are hidden from this active list but retained for payment reconciliation. Search by name, email, order ID, pincode, or phone to find them.
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search business, email or order ID" className="pl-9" aria-label="Search product orders" data-testid="input-search-orders" />
+        <div className="flex w-full flex-col gap-3 sm:max-w-2xl sm:flex-row">
+          <div className="relative w-full sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search name, phone, pincode, email or order ID" className="pl-9" aria-label="Search product orders" data-testid="input-search-orders" />
+          </div>
+          <Select
+            value={productFilter}
+            onValueChange={(value) => {
+              setProductFilter(value as typeof productFilter);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="w-full sm:w-48" aria-label="Filter by product" data-testid="select-product-filter">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All products</SelectItem>
+              <SelectItem value="NFC_STANDEE">NFC standees</SelectItem>
+              <SelectItem value="QR_PDF">QR PDFs</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex items-center gap-3">
           <p className="text-xs tabular-nums text-muted-foreground" data-testid="text-order-total">{list.data ? `${total.toLocaleString("en-IN")} order${total === 1 ? "" : "s"}` : ""}</p>
@@ -80,7 +104,7 @@ function OrderList({ enabled, canManageStaff }: { enabled: boolean; canManageSta
         <div className="rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center" data-testid="status-orders-empty">
           <PackageOpen className="mx-auto h-8 w-8 text-muted-foreground" />
           <p className="mt-3 font-display text-lg font-semibold text-foreground">{search ? `Nothing matches "${search}"` : "No product orders yet"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{search ? "Try an email or part of the business name." : "Orders from the public offer page land here for manual setup."}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{search ? "Try another name, phone number, pincode, email or order ID." : "Orders from the public offer page land here for manual setup."}</p>
         </div>
       ) : (
         <ul className={cn("space-y-3", list.isFetching && "opacity-80")}>

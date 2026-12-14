@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListProductOrdersProductId } from './listProductOrdersProductId';
 
 export type ListProductOrdersParams = {
 /**
@@ -16,4 +17,5 @@ page?: number;
  * @maxLength 120
  */
 search?: string;
+productId?: ListProductOrdersProductId;
 };

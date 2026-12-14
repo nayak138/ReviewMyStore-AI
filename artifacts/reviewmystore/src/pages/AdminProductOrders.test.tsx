@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import AdminProductOrders from "./AdminProductOrders";
 const m = vi.hoisted(() => ({
   access: { canManageBusinesses: true, canManageStaff: false },
   orders: [] as unknown[],
+  listParams: [] as unknown[],
   retry: vi.fn(),
   resend: vi.fn(),
 }));
@@ -18,15 +19,18 @@ vi.mock("@workspace/api-client-react", () => ({
   getGetManagedBusinessAccessQueryKey: () => ["access"],
   getListProductOrdersQueryKey: (p?: unknown) => ["orders", p],
   useGetManagedBusinessAccess: () => ({ data: m.access, isLoading: false, isError: false }),
-  useListProductOrders: () => ({ data: { orders: m.orders, total: m.orders.length, pageSize: 20 }, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() }),
+  useListProductOrders: (params: unknown) => {
+    m.listParams.push(params);
+    return { data: { orders: m.orders, total: m.orders.length, pageSize: 20 }, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() };
+  },
   useUpdateProductFulfilment: () => ({ mutate: vi.fn(), isPending: false }),
   useRetryProductProvisioning: () => ({ mutate: m.retry, isPending: false }),
   useResendProductOrderEmail: () => ({ mutate: m.resend, isPending: false }),
 }));
 
 const order = {
-  id: "po_1", productId: "QR_PDF", productName: "QR Code PDF", amount: 99900, shippingAmount: 0, currency: "INR", mode: "LIVE",
-  paymentStatus: "PAID", provisioningStatus: "NEEDS_REVIEW", fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null,
+  id: "po_1", orderReference: "AB234567CDE", productId: "QR_PDF", productName: "QR Code PDF", amount: 99900, shippingAmount: 0, currency: "INR", mode: "LIVE",
+  paymentStatus: "PAID", provisioningStatus: "NEEDS_REVIEW", fulfilmentStatus: "CONFIGURATION_PENDING", reviewPath: null, buyerPhone: "+91911112222",
   message: "Needs review", createdAt: "2025-01-01T00:00:00Z", buyerEmail: "owner@sharmasweets.in", paymentEmail: null,
   businessDetails: { name: "Sharma Sweets", category: "Sweet shop", phone: "+919829012345" }, shipping: null,
   personalDataScrubbedAt: null, businessId: null,
@@ -41,6 +45,7 @@ describe("AdminProductOrders", () => {
   beforeEach(() => {
     m.access = { canManageBusinesses: true, canManageStaff: false };
     m.orders = [order];
+    m.listParams = [];
     m.retry.mockReset();
     m.resend.mockReset();
   });
@@ -75,6 +80,42 @@ describe("AdminProductOrders", () => {
     expect(screen.queryByTestId("button-separate-business-po_1")).toBeNull();
     await userEvent.click(screen.getByTestId("button-retry-po_1"));
     expect(m.retry).toHaveBeenCalledWith({ id: "po_1", data: { allowSeparateBusiness: false } });
+  });
+
+  it("shows the short reference on order and shipping details and the buyer phone", async () => {
+    m.orders = [{
+      ...order,
+      productId: "NFC_STANDEE",
+      shipping: {
+        recipient: "Buyer Name",
+        phone: "+91933334444",
+        line1: "1 Test Road",
+        city: "Patiala",
+        state: "Punjab",
+        postalCode: "147001",
+        country: "IN",
+      },
+    }];
+    renderPage();
+    await userEvent.click(screen.getByTestId("button-toggle-order-po_1"));
+    expect(screen.getByTestId("text-order-reference-po_1")).toHaveTextContent("AB234567CDE");
+    expect(screen.getByTestId("text-buyer-phone-po_1")).toHaveTextContent("+91911112222");
+    expect(screen.getByTestId("text-shipping-order-reference-po_1")).toHaveTextContent("AB234567CDE");
+  });
+
+  it("sends the product filter and search term to the server query", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByTestId("select-product-filter"));
+    await user.click(screen.getByRole("option", { name: "NFC standees" }));
+    await waitFor(() => expect(m.listParams.at(-1)).toEqual({ page: 1, productId: "NFC_STANDEE" }));
+
+    await user.type(screen.getByTestId("input-search-orders"), "147001");
+    await waitFor(() => expect(m.listParams.at(-1)).toEqual({
+      page: 1,
+      search: "147001",
+      productId: "NFC_STANDEE",
+    }));
   });
 
   it("explains when abandoned checkout details have been removed", async () => {

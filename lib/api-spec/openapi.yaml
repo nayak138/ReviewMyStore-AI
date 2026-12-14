@@ -263,6 +263,7 @@ paths:
       parameters:
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
         - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: productId, in: query, schema: { type: string, enum: [QR_PDF, NFC_STANDEE] } }
       responses:
         "200":
           description: Platform-team order and fulfilment workspace
@@ -4775,9 +4776,11 @@ components:
       allOf:
         - $ref: "#/components/schemas/ProductOrderStatus"
         - type: object
-          required: [buyerEmail, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, personalDataScrubbedAt, emailStatus, emailSentAt, emailErrorCode, emailAttempts, emailRecipientOverride]
+          required: [orderReference, buyerEmail, buyerPhone, paymentEmail, businessDetails, shipping, businessId, campaignId, razorpayOrderId, paymentId, issue, fulfilmentNotes, personalDataScrubbedAt, emailStatus, emailSentAt, emailErrorCode, emailAttempts, emailRecipientOverride]
           properties:
+            orderReference: { type: string, pattern: "^[A-Z0-9]{11}$" }
             buyerEmail: { type: ["string", "null"] }
+            buyerPhone: { type: ["string", "null"] }
             paymentEmail: { type: [string, "null"] }
             businessDetails: { anyOf: [{ $ref: "#/components/schemas/ProductOrderBusinessDetails" }, { type: "null" }] }
             shipping: { anyOf: [{ $ref: "#/components/schemas/ProductShipping" }, { type: "null" }] }

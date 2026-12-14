@@ -194,6 +194,11 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
                 <Row k="Name" v={b.name} />
                 <Row k="Category" v={b.category} />
                 <Row k="Phone" v={b.phone} />
+                <Row
+                  k="Buyer phone"
+                  v={order.buyerPhone ?? (order.personalDataScrubbedAt ? "Removed by retention policy" : null)}
+                  testId={`text-buyer-phone-${order.id}`}
+                />
                 <Row k="Address" v={b.address} />
                 <Row k="Google place" v={b.googlePlaceId ? <code className="text-xs">{b.googlePlaceId}</code> : null} />
                 <Row k="Website" v={b.website} />
@@ -211,7 +216,12 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Order and payment</h4>
               <dl className="mt-2 divide-y divide-border/60">
-                <Row k="Order ID" v={<code className="text-xs">{order.id}</code>} />
+                <Row
+                  k="Short order ID"
+                  v={<code className="text-sm font-semibold tracking-wide">{order.orderReference}</code>}
+                  testId={`text-order-reference-${order.id}`}
+                />
+                <Row k="Internal order ID" v={<code className="text-xs">{order.id}</code>} />
                 <Row
                   k="Checkout email"
                   v={order.paymentEmail ?? order.buyerEmail ?? (order.personalDataScrubbedAt ? "Removed by retention policy" : null)}
@@ -288,7 +298,8 @@ export function OrderCard({ order, canManageStaff }: { order: AdminProductOrder;
             {order.shipping ? (
               <div className="rounded-xl border border-accent/30 bg-accent/[0.06] p-3.5" data-testid={`panel-shipping-${order.id}`}>
                 <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-foreground"><Truck className="h-3.5 w-3.5" /> Ship to</h4>
-                <p className="mt-2 text-sm text-foreground">
+                <p className="mt-2 text-sm text-foreground" data-testid={`text-shipping-order-reference-${order.id}`}>
+                  Order ref: <strong className="font-mono tracking-wide">{order.orderReference}</strong><br />
                   {order.shipping.recipient} · {order.shipping.phone}<br />
                   {order.shipping.line1}{order.shipping.line2 ? `, ${order.shipping.line2}` : ""}<br />
                   {order.shipping.city}, {order.shipping.state} {order.shipping.postalCode}, India

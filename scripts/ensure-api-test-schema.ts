@@ -155,7 +155,24 @@ try {
     ALTER TABLE "product_orders"
       ADD COLUMN IF NOT EXISTS "reconciliation_checked_at" timestamp with time zone,
       ADD COLUMN IF NOT EXISTS "email_recipient_override" text,
-      ADD COLUMN IF NOT EXISTS "email_send_key" text;
+      ADD COLUMN IF NOT EXISTS "email_send_key" text,
+      ADD COLUMN IF NOT EXISTS "order_reference" text,
+      ADD COLUMN IF NOT EXISTS "buyer_phone" text;
+
+    ALTER TABLE "product_orders"
+      ALTER COLUMN "order_reference" SET DEFAULT
+        (upper(substr(translate(encode(uuid_send(gen_random_uuid()), 'base64'), '+/=', 'ABC'), 1, 11)));
+
+    UPDATE "product_orders"
+      SET "order_reference" =
+        upper(substr(translate(encode(uuid_send(gen_random_uuid()), 'base64'), '+/=', 'ABC'), 1, 11))
+      WHERE "order_reference" IS NULL;
+
+    ALTER TABLE "product_orders"
+      ALTER COLUMN "order_reference" SET NOT NULL;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS "product_orders_order_reference_idx"
+      ON "product_orders" ("order_reference");
 
     CREATE TABLE IF NOT EXISTS "product_order_email_events" (
       "provider_event_id" text PRIMARY KEY,

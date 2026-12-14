@@ -482,7 +482,8 @@ export async function productOrderStatus(order: ProductOrder) {
 
 async function adminView(order: ProductOrder) {
   return {
-    ...await productOrderStatus(order), buyerEmail: order.buyerEmail, paymentEmail: order.paymentEmail,
+    ...await productOrderStatus(order), orderReference: order.orderReference,
+    buyerEmail: order.buyerEmail, buyerPhone: order.buyerPhone, paymentEmail: order.paymentEmail,
     businessDetails: order.businessDetails, shipping: order.shipping, businessId: order.businessId,
     campaignId: order.campaignId, razorpayOrderId: order.razorpayOrderId, paymentId: order.paymentId,
     issue: order.issue, fulfilmentNotes: order.fulfilmentNotes,
@@ -597,7 +598,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
       id: randomUUID(), requestId: input.requestId, accessHash: hash(input.accessToken), inputHash,
       productId: product.id, productName: product.name,
       amount: product.price + product.shipping - offerDiscount, shippingAmount: product.shipping,
-      mode, buyerEmail, businessDetails: business, shipping: null,
+      mode, buyerEmail, buyerPhone, businessDetails: business, shipping: null,
       emailStatus: "WAITING_FOR_PAYMENT",
       termsVersion: offerConfig.affordabilityOffer
         ? mode === "LIVE" ? SINGLE_AFFORDABILITY_TERMS_VERSION : TEST_AFFORDABILITY_TERMS_VERSION
@@ -1103,6 +1104,7 @@ async function scrubAbandonedProductOrderPersonalData(
       accessHash: null,
       inputHash: null,
       buyerEmail: null,
+      buyerPhone: null,
       paymentEmail: null,
       businessDetails: null,
       shipping: null,
@@ -1189,18 +1191,43 @@ export async function cleanupAbandonedProductOrderPersonalData(options: {
   return result;
 }
 
-export async function listProductOrders(actorId: string, page = 1, search = "") {
+export async function listProductOrders(
+  actorId: string,
+  page = 1,
+  search = "",
+  productId?: "QR_PDF" | "NFC_STANDEE",
+) {
   await requirePlatformBusinessAccess(actorId);
   const normalizedSearch = search.trim();
   const escaped = `%${normalizedSearch.replace(/[\\%_]/g, "\\$&")}%`;
-  const where = normalizedSearch
-    ? or(ilike(productOrdersTable.id, escaped),
-      ilike(productOrdersTable.buyerEmail, escaped), ilike(productOrdersTable.paymentEmail, escaped),
-      sql`${productOrdersTable.businessDetails}->>'name' ILIKE ${escaped}`)
+  const digits = normalizedSearch.replace(/\D/g, "");
+  const phonePattern = `%${digits}%`;
+  const searchFilter = normalizedSearch
+    ? or(
+      ilike(productOrdersTable.id, escaped),
+      ilike(productOrdersTable.orderReference, escaped),
+      ilike(productOrdersTable.buyerEmail, escaped),
+      ilike(productOrdersTable.paymentEmail, escaped),
+      sql`${productOrdersTable.businessDetails}->>'name' ILIKE ${escaped}`,
+      sql`${productOrdersTable.shipping}->>'recipient' ILIKE ${escaped}`,
+      sql`${productOrdersTable.shipping}->>'postalCode' ILIKE ${escaped}`,
+      ...(digits.length >= 3 ? [
+        sql`regexp_replace(coalesce(${productOrdersTable.buyerPhone}, ''), '[^0-9]', '', 'g') LIKE ${phonePattern}`,
+        sql`regexp_replace(coalesce(${productOrdersTable.businessDetails}->>'phone', ''), '[^0-9]', '', 'g') LIKE ${phonePattern}`,
+        sql`regexp_replace(coalesce(${productOrdersTable.shipping}->>'phone', ''), '[^0-9]', '', 'g') LIKE ${phonePattern}`,
+      ] : []),
+    )
+    : undefined;
+  const visibilityFilter = normalizedSearch
+    ? searchFilter
     : or(
       gt(productOrdersTable.createdAt, new Date(Date.now() - DAY_MS)),
       notInArray(productOrdersTable.paymentStatus, ["PENDING", "FAILED"]),
     );
+  const where = and(
+    productId ? eq(productOrdersTable.productId, productId) : undefined,
+    visibilityFilter,
+  );
   const [total] = await db.select({ value: count() }).from(productOrdersTable).where(where);
   const rows = await db.select().from(productOrdersTable).where(where).orderBy(desc(productOrdersTable.createdAt))
     .limit(20).offset((page - 1) * 20);

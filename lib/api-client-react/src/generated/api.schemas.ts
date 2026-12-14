@@ -1224,8 +1224,12 @@ export const AdminProductOrderEmailStatus = {
 } as const;
 
 export type AdminProductOrder = ProductOrderStatus & ({
+  /** @pattern ^[A-Z0-9]{11}$ */
+  orderReference: string;
   /** @nullable */
   buyerEmail: string | null;
+  /** @nullable */
+  buyerPhone: string | null;
   /** @nullable */
   paymentEmail: string | null;
   businessDetails: ProductOrderBusinessDetails | null;
@@ -2693,7 +2697,16 @@ page?: number;
  * @maxLength 120
  */
 search?: string;
+productId?: ListProductOrdersProductId;
 };
+
+export type ListProductOrdersProductId = typeof ListProductOrdersProductId[keyof typeof ListProductOrdersProductId];
+
+
+export const ListProductOrdersProductId = {
+  QR_PDF: 'QR_PDF',
+  NFC_STANDEE: 'NFC_STANDEE',
+} as const;
 
 export type ListManagedBusinessesParams = {
 /**

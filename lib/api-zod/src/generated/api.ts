@@ -526,9 +526,11 @@ export const listProductOrdersQuerySearchMax = 120;
 
 export const ListProductOrdersQueryParams = zod.object({
   "page": zod.coerce.number().int().min(1).max(listProductOrdersQueryPageMax).default(listProductOrdersQueryPageDefault),
-  "search": zod.coerce.string().max(listProductOrdersQuerySearchMax).optional()
+  "search": zod.coerce.string().max(listProductOrdersQuerySearchMax).optional(),
+  "productId": zod.enum(['QR_PDF', 'NFC_STANDEE']).optional()
 })
 
+export const listProductOrdersResponseOrdersItemTwoOrderReferenceRegExp = new RegExp('^[A-Z0-9]{11}$');
 export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneOneNameMax = 200;
 
 export const listProductOrdersResponseOrdersItemTwoBusinessDetailsOneOneCategoryMax = 120;
@@ -605,7 +607,9 @@ export const ListProductOrdersResponse = zod.object({
   "message": zod.string(),
   "createdAt": zod.coerce.date()
 }).and(zod.object({
+  "orderReference": zod.string().regex(listProductOrdersResponseOrdersItemTwoOrderReferenceRegExp),
   "buyerEmail": zod.string().nullable(),
+  "buyerPhone": zod.string().nullable(),
   "paymentEmail": zod.string().nullable(),
   "businessDetails": zod.union([zod.object({
   "name": zod.string().min(1).max(listProductOrdersResponseOrdersItemTwoBusinessDetailsOneOneNameMax),
@@ -669,6 +673,7 @@ export const UpdateProductFulfilmentBody = zod.object({
   "fulfilmentNotes": zod.string().max(updateProductFulfilmentBodyFulfilmentNotesMax)
 })
 
+export const updateProductFulfilmentResponseTwoOrderReferenceRegExp = new RegExp('^[A-Z0-9]{11}$');
 export const updateProductFulfilmentResponseTwoBusinessDetailsOneOneNameMax = 200;
 
 export const updateProductFulfilmentResponseTwoBusinessDetailsOneOneCategoryMax = 120;
@@ -744,7 +749,9 @@ export const UpdateProductFulfilmentResponse = zod.object({
   "message": zod.string(),
   "createdAt": zod.coerce.date()
 }).and(zod.object({
+  "orderReference": zod.string().regex(updateProductFulfilmentResponseTwoOrderReferenceRegExp),
   "buyerEmail": zod.string().nullable(),
+  "buyerPhone": zod.string().nullable(),
   "paymentEmail": zod.string().nullable(),
   "businessDetails": zod.union([zod.object({
   "name": zod.string().min(1).max(updateProductFulfilmentResponseTwoBusinessDetailsOneOneNameMax),
@@ -802,6 +809,7 @@ export const RetryProductProvisioningBody = zod.object({
   "allowSeparateBusiness": zod.boolean().default(retryProductProvisioningBodyAllowSeparateBusinessDefault)
 })
 
+export const retryProductProvisioningResponseTwoOrderReferenceRegExp = new RegExp('^[A-Z0-9]{11}$');
 export const retryProductProvisioningResponseTwoBusinessDetailsOneOneNameMax = 200;
 
 export const retryProductProvisioningResponseTwoBusinessDetailsOneOneCategoryMax = 120;
@@ -877,7 +885,9 @@ export const RetryProductProvisioningResponse = zod.object({
   "message": zod.string(),
   "createdAt": zod.coerce.date()
 }).and(zod.object({
+  "orderReference": zod.string().regex(retryProductProvisioningResponseTwoOrderReferenceRegExp),
   "buyerEmail": zod.string().nullable(),
+  "buyerPhone": zod.string().nullable(),
   "paymentEmail": zod.string().nullable(),
   "businessDetails": zod.union([zod.object({
   "name": zod.string().min(1).max(retryProductProvisioningResponseTwoBusinessDetailsOneOneNameMax),
@@ -938,6 +948,7 @@ export const ResendProductOrderEmailBody = zod.object({
   "customerConfirmed": zod.literal(true)
 })
 
+export const resendProductOrderEmailResponseTwoOrderReferenceRegExp = new RegExp('^[A-Z0-9]{11}$');
 export const resendProductOrderEmailResponseTwoBusinessDetailsOneOneNameMax = 200;
 
 export const resendProductOrderEmailResponseTwoBusinessDetailsOneOneCategoryMax = 120;
@@ -1013,7 +1024,9 @@ export const ResendProductOrderEmailResponse = zod.object({
   "message": zod.string(),
   "createdAt": zod.coerce.date()
 }).and(zod.object({
+  "orderReference": zod.string().regex(resendProductOrderEmailResponseTwoOrderReferenceRegExp),
   "buyerEmail": zod.string().nullable(),
+  "buyerPhone": zod.string().nullable(),
   "paymentEmail": zod.string().nullable(),
   "businessDetails": zod.union([zod.object({
   "name": zod.string().min(1).max(resendProductOrderEmailResponseTwoBusinessDetailsOneOneNameMax),
