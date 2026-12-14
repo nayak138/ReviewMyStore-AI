@@ -21,14 +21,17 @@ import {
   unpublishCafeRestaurantProfile,
   updateCafeRestaurantProfile,
 } from "../services/cafeRestaurantService";
+import { setCafeRestaurantSchemaReadinessProbeForTests } from "../services/cafeRestaurantSchemaReadiness";
 
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
 const ownerClerkId = `cafe-test-owner-${runId}`;
+const otherOwnerClerkId = `cafe-test-other-owner-${runId}`;
 const viewerClerkId = `cafe-test-viewer-${runId}`;
 const managerClerkId = `cafe-test-manager-${runId}`;
 const inviteeClerkId = `cafe-test-invitee-${runId}`;
 
 let organizationId = "";
+let otherOrganizationId = "";
 let viewerId = "";
 let managerId = "";
 let inviteeId = "";
@@ -149,8 +152,34 @@ before(async () => {
     },
   ]);
 
-  const [{ default: cafeRouter }, { default: businessesRouter }] =
-    await Promise.all([import("./cafeRestaurant.ts"), import("./businesses.ts")]);
+  const [otherOrganization] = await db
+    .insert(organizationsTable)
+    .values({
+      name: `Other Cafe Agency ${runId}`,
+      slug: `other-cafe-agency-${runId}`,
+      status: "ACTIVE",
+    })
+    .returning();
+  otherOrganizationId = otherOrganization.id;
+
+  await db.insert(usersTable).values({
+    organizationId: otherOrganizationId,
+    clerkUserId: otherOwnerClerkId,
+    name: "Other Agency Owner",
+    email: `other-cafe-owner-${runId}@example.com`,
+    role: "OWNER",
+    status: "ACTIVE",
+  });
+
+  const [
+    { default: authRouter },
+    { default: cafeRouter },
+    { default: businessesRouter },
+  ] = await Promise.all([
+    import("./auth.ts"),
+    import("./cafeRestaurant.ts"),
+    import("./businesses.ts"),
+  ]);
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
@@ -166,6 +195,7 @@ before(async () => {
     };
     next();
   });
+  app.use("/v1", authRouter);
   app.use("/v1", cafeRouter);
   app.use("/v1", businessesRouter);
   await new Promise<void>((resolve, reject) => {
@@ -182,10 +212,16 @@ before(async () => {
 after(async () => {
   server?.close();
   setCafeInvitationDeliveryForTests(undefined);
+  setCafeRestaurantSchemaReadinessProbeForTests(undefined);
   if (organizationId) {
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, organizationId));
+  }
+  if (otherOrganizationId) {
+    await db
+      .delete(organizationsTable)
+      .where(eq(organizationsTable.id, otherOrganizationId));
   }
   await pool.end();
 });
@@ -397,4 +433,60 @@ test("Cafe profiles seed module data without changing business records", async (
   assert.equal(business[0]?.address, "First Street, Test City");
   assert.equal(business[0]?.brandColor, "#315e4c");
   assert.equal(business[0]?.welcomeMessage, "Welcome to our test cafe");
+});
+
+test("other organizations cannot read, modify, or manage another agency's Cafe profile", async () => {
+  const getResp = await request(
+    `/v1/cafe-restaurant/profiles/${firstProfileId}`,
+    { user: otherOwnerClerkId },
+  );
+  assert.equal(getResp.status, 404);
+
+  const patchResp = await request(
+    `/v1/cafe-restaurant/profiles/${firstProfileId}`,
+    {
+      user: otherOwnerClerkId,
+      method: "PATCH",
+      body: { displayName: "Cross-tenant tamper" },
+    },
+  );
+  assert.equal(patchResp.status, 404);
+
+  const teamResp = await request(
+    `/v1/cafe-restaurant/profiles/${firstProfileId}/team`,
+    { user: otherOwnerClerkId },
+  );
+  assert.equal(teamResp.status, 404);
+
+  const createForForeignBusiness = await request(
+    "/v1/cafe-restaurant/profiles",
+    {
+      user: otherOwnerClerkId,
+      method: "POST",
+      body: { businessId: firstBusinessId },
+    },
+  );
+  assert.equal(createForForeignBusiness.status, 404);
+});
+
+test("existing auth and business APIs keep working when Cafe schema is absent", async () => {
+  setCafeRestaurantSchemaReadinessProbeForTests(async () => false);
+  try {
+    const meResp = await request("/v1/auth/me", { user: ownerClerkId });
+    assert.equal(meResp.status, 200);
+
+    const bizResp = await request("/v1/businesses", { user: ownerClerkId });
+    assert.equal(bizResp.status, 200);
+
+    const cafeResp = await request("/v1/cafe-restaurant/profiles", {
+      user: ownerClerkId,
+    });
+    assert.equal(cafeResp.status, 503);
+    assert.equal(
+      ((await cafeResp.json()) as { code: string }).code,
+      "CAFE_RESTAURANT_SCHEMA_NOT_READY",
+    );
+  } finally {
+    setCafeRestaurantSchemaReadinessProbeForTests(undefined);
+  }
 });

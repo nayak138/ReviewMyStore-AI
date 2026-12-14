@@ -42,3 +42,31 @@ mtime_ms = 1795981898676
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/5746586c-2174-4a19-af62-fbaa6b84000a/5d3cde7c-fd60-41ef-8b19-2dbc97890bcf"
 storage_version_token = "1795981943419353"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "ej5G23yOwRTD1PWeP76_v"
+uri = "file://screenshots/cafe-public-published-mobile.jpg"
+type = "image"
+title = "Published Mobile Cafe Public Page (402x874)"
+description = "Mobile preview of a published Cafe/Restaurant page showing the header card, scrollable circular action bar, and six Coming soon feature tiles."
+logical_id = "40530520-ad7b-40f2-a3ee-e796145db112"
+content_hash = "sha256:243bf765f326c4287041aa7aee81c59f820e7dc0fe90bdc022f1697b43c4f712"
+size = 38278
+mtime_ms = 1797255338934
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/40530520-ad7b-40f2-a3ee-e796145db112/922a3c77-0cc6-47f5-aec0-1f641bddb90a"
+storage_version_token = "1797255370655507"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "bquvq3O9GojZwrdolXnAg"
+uri = "file://screenshots/landing-unchanged.jpg"
+type = "image"
+title = "Existing Landing Page (Unchanged)"
+description = "Verification screenshot confirming the existing 5-STAR.AI public landing page remains unaffected."
+logical_id = "3b7b4b99-ad74-42a9-bdb7-e7baabad090d"
+content_hash = "sha256:d4f99586ca9e1cf2195ffe3ea1ed02d6a499aac888565aa4edad3f9936f4f01b"
+size = 99229
+mtime_ms = 1797254910434
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/3b7b4b99-ad74-42a9-bdb7-e7baabad090d/c506e968-41da-4929-867e-c444fc7ae871"
+storage_version_token = "1797255372000685"
+content_type = "image/jpeg"

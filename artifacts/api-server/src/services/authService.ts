@@ -16,6 +16,10 @@ import {
   type User,
 } from "@workspace/db";
 import { assertTeamSchemaReady } from "./teamSchemaReadiness";
+import {
+  assertCafeRestaurantSchemaReady,
+  isCafeRestaurantSchemaReady,
+} from "./cafeRestaurantSchemaReadiness";
 
 /** Postgres error code for a unique-constraint violation. */
 const UNIQUE_VIOLATION = "23505";
@@ -412,6 +416,7 @@ export async function getOrCreateUserForClerkId(
         }
 
         if (options.cafeInvitationToken) {
+          await assertCafeRestaurantSchemaReady();
           const [cafeInvitation] = await tx
             .select({
               organizationId: cafeRestaurantInvitationsTable.organizationId,
@@ -526,7 +531,10 @@ export async function getOrCreateUserForClerkId(
           }
         }
 
-        if (!options.teamInvitationToken) {
+        if (
+          !options.teamInvitationToken &&
+          (await isCafeRestaurantSchemaReady())
+        ) {
           const [pendingCafeInvitation] = await tx
             .select({ id: cafeRestaurantInvitationsTable.id })
             .from(cafeRestaurantInvitationsTable)

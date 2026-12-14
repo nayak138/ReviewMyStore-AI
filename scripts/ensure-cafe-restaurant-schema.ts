@@ -1,6 +1,45 @@
 import { pool } from "@workspace/db";
 
+if (
+  process.env.REPLIT_DEPLOYMENT === "1" ||
+  process.env.NODE_ENV === "production"
+) {
+  throw new Error(
+    "Cafe/Restaurant schema bootstrap is development-only and cannot run in a deployed or production environment.",
+  );
+}
+
+const databaseUrl = process.env.DATABASE_URL ?? "";
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL must be set.");
+}
+
+let parsedHost = "";
 try {
+  parsedHost = new URL(databaseUrl).hostname.toLowerCase();
+} catch {
+  throw new Error("DATABASE_URL is not a valid connection URL.");
+}
+
+if (parsedHost.includes("neon.tech")) {
+  throw new Error(
+    "Refusing to run Cafe/Restaurant schema bootstrap against a Neon production host.",
+  );
+}
+
+try {
+  const identityResult = await pool.query<{ db: string; db_oid: string }>(`
+    SELECT current_database() AS db,
+           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS db_oid
+  `);
+  const dbName = identityResult.rows[0]?.db ?? "";
+  const dbOid = identityResult.rows[0]?.db_oid ?? "";
+  if (dbName !== "heliumdb") {
+    throw new Error(
+      `Refusing to run Cafe/Restaurant schema bootstrap against unexpected database "${dbName || "unknown"}" (expected development database "heliumdb").`,
+    );
+  }
+
   // Commit each enum-label addition before table defaults use those labels.
   await pool.query(
     `ALTER TYPE "user_role" ADD VALUE IF NOT EXISTS 'CAFE_TEAM_MEMBER'`,
@@ -132,7 +171,7 @@ try {
       WHERE "status" = 'PENDING';
   `);
   process.stdout.write(
-    "Cafe/Restaurant schema additions are applied to the development database.\n",
+    `Cafe/Restaurant schema additions are applied to the development database (${dbName}, oid ${dbOid}).\n`,
   );
 } finally {
   await pool.end();
