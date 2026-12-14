@@ -4,6 +4,7 @@ import { useAuth, useClerk } from "@clerk/react";
 import { 
   Store, 
   BarChart3, 
+  Coffee,
   Settings,
   ShieldCheck,
   Building2,
@@ -35,6 +36,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { name: "Businesses", icon: Store, href: "/businesses", ready: true },
   { name: "Insights", icon: BarChart3, href: "/insights", ready: true },
+  { name: "Cafe/Restaurant", icon: Coffee, href: "/cafe-restaurant", ready: true },
   { name: "Settings", icon: Settings, href: "/settings", ready: true },
 ];
 

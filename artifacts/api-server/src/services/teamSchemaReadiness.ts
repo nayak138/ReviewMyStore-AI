@@ -38,11 +38,16 @@ export type TeamSchemaCatalog = {
 };
 
 export const expectedEnums = new Map<string, string[]>([
-  ["user_role", ["SUPER_ADMIN", "OWNER", "TEAM_MEMBER"]],
   ["team_permission", ["NONE", "VIEW", "MANAGE"]],
   ["analytics_permission", ["NONE", "VIEW"]],
   ["team_invitation_status", ["PENDING", "ACCEPTED", "REVOKED", "EXPIRED"]],
 ]);
+
+const requiredUserRoleLabels = ["SUPER_ADMIN", "OWNER", "TEAM_MEMBER"];
+const additiveCafeUserRoleLabels = [
+  ...requiredUserRoleLabels,
+  "CAFE_TEAM_MEMBER",
+];
 
 export const requiredColumns = [
   ["users", "role", "USER-DEFINED", "user_role", "NO"],
@@ -158,6 +163,13 @@ export function isTeamSchemaCatalogReady(catalog: TeamSchemaCatalog): boolean {
   const enums = new Map(
     catalog.enums.map((row) => [row.enum_name, row.labels]),
   );
+  const userRoleLabels = enums.get("user_role");
+  if (
+    JSON.stringify(userRoleLabels) !== JSON.stringify(requiredUserRoleLabels) &&
+    JSON.stringify(userRoleLabels) !== JSON.stringify(additiveCafeUserRoleLabels)
+  ) {
+    return false;
+  }
   for (const [name, labels] of expectedEnums) {
     if (JSON.stringify(enums.get(name)) !== JSON.stringify(labels)) {
       return false;

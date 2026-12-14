@@ -520,6 +520,261 @@ paths:
         "200": { description: Membership created, content: { application/json: { schema: { $ref: "#/components/schemas/TeamMemberActionResult" } } } }
         "403": { description: Email mismatch or unavailable account }
         "404": { description: Invitation not found or expired }
+  /v1/cafe-restaurant/profiles:
+    get:
+      operationId: listCafeRestaurantProfiles
+      tags: [cafe-restaurant]
+      summary: List Cafe profiles available to the signed-in owner or teammate
+      responses:
+        "200": { description: Cafe profiles, content: { application/json: { schema: { $ref: "#/components/schemas/CafeProfileList" } } } }
+        "403": { description: Cafe access required }
+    post:
+      operationId: createCafeRestaurantProfile
+      tags: [cafe-restaurant]
+      summary: Create a Cafe profile for an owned business
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeProfileCreateInput" }
+      responses:
+        "201": { description: Cafe profile, content: { application/json: { schema: { $ref: "#/components/schemas/CafeProfile" } } } }
+        "404": { description: Owned business not found }
+        "409": { description: Business already has a Cafe profile }
+  /v1/cafe-restaurant/profiles/{profileId}:
+    get:
+      operationId: getCafeRestaurantProfile
+      tags: [cafe-restaurant]
+      summary: Get a Cafe profile the caller can access
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Cafe profile, content: { application/json: { schema: { $ref: "#/components/schemas/CafeProfile" } } } }
+        "404": { description: Profile not found }
+    patch:
+      operationId: updateCafeRestaurantProfile
+      tags: [cafe-restaurant]
+      summary: Update a Cafe profile draft
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeProfileUpdateInput" }
+      responses:
+        "200": { description: Updated Cafe profile, content: { application/json: { schema: { $ref: "#/components/schemas/CafeProfile" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Profile not found }
+        "409": { description: Slug is already in use }
+  /v1/cafe-restaurant/profiles/{profileId}/publish:
+    post:
+      operationId: publishCafeRestaurantProfile
+      tags: [cafe-restaurant]
+      summary: Publish the current Cafe profile draft snapshot
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Published Cafe profile, content: { application/json: { schema: { $ref: "#/components/schemas/CafeProfile" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Profile not found }
+  /v1/cafe-restaurant/profiles/{profileId}/unpublish:
+    post:
+      operationId: unpublishCafeRestaurantProfile
+      tags: [cafe-restaurant]
+      summary: Unpublish a Cafe profile without deleting its data
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Unpublished Cafe profile, content: { application/json: { schema: { $ref: "#/components/schemas/CafeProfile" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Profile not found }
+  /v1/cafe-restaurant/profiles/{profileId}/team:
+    get:
+      operationId: listCafeRestaurantTeam
+      tags: [cafe-restaurant]
+      summary: List Cafe teammates and invitations
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Cafe team, content: { application/json: { schema: { $ref: "#/components/schemas/CafeTeamList" } } } }
+        "403": { description: No access to this Cafe }
+        "404": { description: Profile not found }
+  /v1/cafe-restaurant/profiles/{profileId}/invitations:
+    post:
+      operationId: createCafeRestaurantInvitation
+      tags: [cafe-restaurant]
+      summary: Invite a teammate to this Cafe profile
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeInvitationCreateInput" }
+      responses:
+        "201": { description: Invitation and delivery status, content: { application/json: { schema: { $ref: "#/components/schemas/CafeInvitationResult" } } } }
+        "403": { description: Owner access required }
+        "409": { description: "Duplicate invitation, incompatible account, or full Cafe team" }
+  /v1/cafe-restaurant/invitations/{id}:
+    patch:
+      operationId: updateCafeRestaurantInvitation
+      tags: [cafe-restaurant]
+      summary: Change permissions on a pending Cafe invitation
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafePermissionInput" }
+      responses:
+        "200": { description: Updated invitation, content: { application/json: { schema: { $ref: "#/components/schemas/CafeInvitation" } } } }
+        "403": { description: Owner access required }
+        "404": { description: Invitation not found }
+    delete:
+      operationId: revokeCafeRestaurantInvitation
+      tags: [cafe-restaurant]
+      summary: Revoke a pending Cafe invitation
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Revoked invitation, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Owner access required }
+        "404": { description: Invitation not found }
+  /v1/cafe-restaurant/invitations/{id}/resend:
+    post:
+      operationId: resendCafeRestaurantInvitation
+      tags: [cafe-restaurant]
+      summary: Rotate and resend a pending Cafe invitation
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resent invitation, content: { application/json: { schema: { $ref: "#/components/schemas/CafeInvitationResult" } } } }
+        "403": { description: Owner access required }
+        "404": { description: Invitation not found }
+  /v1/cafe-restaurant/members/{id}:
+    patch:
+      operationId: updateCafeRestaurantMember
+      tags: [cafe-restaurant]
+      summary: Change an active Cafe teammate's permission
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafePermissionInput" }
+      responses:
+        "200": { description: Updated Cafe teammate, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMember" } } } }
+        "403": { description: Owner access required }
+        "404": { description: Member not found }
+    delete:
+      operationId: removeCafeRestaurantMember
+      tags: [cafe-restaurant]
+      summary: Revoke an active Cafe teammate's access
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Removed Cafe teammate, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Owner access required }
+        "404": { description: Member not found }
+  /v1/cafe-team/accept:
+    post:
+      operationId: acceptCafeRestaurantInvitation
+      tags: [cafe-restaurant]
+      summary: Accept an invitation using the signed-in invited email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeInvitationAcceptInput" }
+      responses:
+        "200": { description: Cafe membership created, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Email mismatch or incompatible existing role }
+        "404": { description: Invitation not found or expired }
+  /v1/public/cafe-team-invitations/{token}:
+    get:
+      operationId: getPublicCafeRestaurantInvitation
+      tags: [cafe-restaurant]
+      summary: Preview a Cafe team invitation
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 20 } }
+      responses:
+        "200": { description: Invitation preview, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeInvitation" } } } }
+        "404": { description: Invitation not found or expired }
+  /v1/cafe-restaurant/profiles/{profileId}/assets/upload-url:
+    post:
+      operationId: requestCafeRestaurantAssetUpload
+      tags: [cafe-restaurant]
+      summary: Request an upload URL for a Cafe logo or cover image
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeAssetUploadInput" }
+      responses:
+        "200": { description: Private object upload URL, content: { application/json: { schema: { $ref: "#/components/schemas/CafeAssetUploadResult" } } } }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/assets/finalize:
+    post:
+      operationId: finalizeCafeRestaurantAssetUpload
+      tags: [cafe-restaurant]
+      summary: Attach a completed private image upload to a Cafe profile draft
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeAssetFinalizeInput" }
+      responses:
+        "200": { description: Updated profile, content: { application/json: { schema: { $ref: "#/components/schemas/CafeProfile" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Uploaded object not found }
+  /v1/cafe-restaurant/profiles/{profileId}/assets/{assetType}:
+    get:
+      operationId: getCafeRestaurantProfileAsset
+      tags: [cafe-restaurant]
+      summary: Read a private Cafe image for an authorized profile teammate
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: assetType, in: path, required: true, schema: { type: string, enum: [logo, cover] } }
+      responses:
+        "200":
+          description: Authorized Cafe image
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        "403": { description: Profile access required }
+        "404": { description: Asset not found }
+  /v1/public/cafes/{slug}:
+    get:
+      operationId: getPublicCafeRestaurant
+      tags: [cafe-restaurant]
+      summary: Get the published public Cafe page
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200": { description: Published Cafe page, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafe" } } } }
+        "404": { description: Cafe not found or unpublished }
+  /v1/public/cafes/{slug}/assets/{assetType}:
+    get:
+      operationId: getPublicCafeRestaurantAsset
+      tags: [cafe-restaurant]
+      summary: Read a logo or cover asset from a published Cafe profile
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+        - { name: assetType, in: path, required: true, schema: { type: string, enum: [logo, cover] } }
+      responses:
+        "200": { description: Published image asset }
+        "404": { description: Asset not found or Cafe unpublished }
   /v1/review-management:
     get:
       operationId: getReviewDashboard
@@ -3656,7 +3911,7 @@ components:
 
     UserRole:
       type: string
-      enum: [SUPER_ADMIN, OWNER, TEAM_MEMBER]
+      enum: [SUPER_ADMIN, OWNER, TEAM_MEMBER, CAFE_TEAM_MEMBER]
 
     OrganizationStatus:
       type: string
@@ -6999,3 +7254,214 @@ components:
         status: { type: string }
         businessId: { type: string, format: uuid }
       required: [id, status]
+
+    CafeFeatureFlags:
+      type: object
+      properties:
+        menu: { type: boolean }
+        surpriseMe: { type: boolean }
+        wifi: { type: boolean }
+        games: { type: boolean }
+        googleReviews: { type: boolean }
+        offers: { type: boolean }
+      required: [menu, surpriseMe, wifi, games, googleReviews, offers]
+
+    CafeBusinessContact:
+      type: object
+      properties:
+        address: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        website: { type: ["string", "null"] }
+        instagramUrl: { type: ["string", "null"] }
+        facebookUrl: { type: ["string", "null"] }
+        whatsappNumber: { type: ["string", "null"] }
+        latitude: { type: ["number", "null"] }
+        longitude: { type: ["number", "null"] }
+        placeImageUrl: { type: ["string", "null"] }
+      required: [address, phone, website, instagramUrl, facebookUrl, whatsappNumber, latitude, longitude, placeImageUrl]
+
+    CafeProfileCreateInput:
+      type: object
+      properties:
+        businessId: { type: string, format: uuid }
+      required: [businessId]
+
+    CafeProfileUpdateInput:
+      type: object
+      properties:
+        slug: { type: string, minLength: 1, maxLength: 80 }
+        displayName: { type: string, minLength: 1, maxLength: 160 }
+        description: { type: ["string", "null"], maxLength: 1000 }
+        brandColor: { type: ["string", "null"], maxLength: 20 }
+        welcomeMessage: { type: ["string", "null"], maxLength: 300 }
+        xUrl: { type: ["string", "null"], maxLength: 500 }
+        youtubeUrl: { type: ["string", "null"], maxLength: 500 }
+        features: { $ref: "#/components/schemas/CafeFeatureFlags" }
+      minProperties: 1
+
+    CafeProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        businessId: { type: string, format: uuid }
+        businessName: { type: string }
+        displayName: { type: string }
+        slug: { type: string }
+        description: { type: ["string", "null"] }
+        brandColor: { type: ["string", "null"] }
+        welcomeMessage: { type: ["string", "null"] }
+        logoObjectPath: { type: ["string", "null"] }
+        coverObjectPath: { type: ["string", "null"] }
+        logoUrl: { type: ["string", "null"] }
+        coverUrl: { type: ["string", "null"] }
+        xUrl: { type: ["string", "null"] }
+        youtubeUrl: { type: ["string", "null"] }
+        features: { $ref: "#/components/schemas/CafeFeatureFlags" }
+        status: { type: string, enum: [DRAFT, PUBLISHED] }
+        publishedAt: { type: ["string", "null"], format: date-time }
+        canManage: { type: boolean }
+        canManageTeam: { type: boolean }
+        businessContact: { $ref: "#/components/schemas/CafeBusinessContact" }
+      required: [id, organizationId, businessId, businessName, displayName, slug, description, brandColor, welcomeMessage, logoObjectPath, coverObjectPath, logoUrl, coverUrl, xUrl, youtubeUrl, features, status, publishedAt, canManage, canManageTeam, businessContact]
+
+    CafeProfileList:
+      type: object
+      properties:
+        profiles:
+          type: array
+          items: { $ref: "#/components/schemas/CafeProfile" }
+      required: [profiles]
+
+    CafePermission:
+      type: string
+      enum: [VIEW, MANAGE]
+
+    CafePermissionInput:
+      type: object
+      properties:
+        permission: { $ref: "#/components/schemas/CafePermission" }
+      required: [permission]
+
+    CafeInvitationCreateInput:
+      type: object
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        invitedName: { type: ["string", "null"], maxLength: 200 }
+        permission: { $ref: "#/components/schemas/CafePermission" }
+        expiresInDays: { type: integer, minimum: 1, maximum: 90 }
+      required: [email, permission]
+
+    CafeInvitation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        profileId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        invitedName: { type: ["string", "null"] }
+        permission: { $ref: "#/components/schemas/CafePermission" }
+        status: { type: string, enum: [PENDING, ACCEPTED, REVOKED, EXPIRED] }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        deliveryStatus: { type: string }
+        deliveryError: { type: ["string", "null"] }
+        joinPath: { type: ["string", "null"] }
+      required: [id, profileId, email, invitedName, permission, status, expiresAt, createdAt, deliveryStatus, deliveryError, joinPath]
+
+    CafeMember:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        permission: { $ref: "#/components/schemas/CafePermission" }
+        createdAt: { type: string, format: date-time }
+      required: [id, userId, name, email, permission, createdAt]
+
+    CafeTeamList:
+      type: object
+      properties:
+        profileId: { type: string, format: uuid }
+        seatLimit: { type: integer }
+        seatsUsed: { type: integer }
+        members: { type: array, items: { $ref: "#/components/schemas/CafeMember" } }
+        invitations: { type: array, items: { $ref: "#/components/schemas/CafeInvitation" } }
+      required: [profileId, seatLimit, seatsUsed, members, invitations]
+
+    CafeInvitationResult:
+      type: object
+      properties:
+        invitation: { $ref: "#/components/schemas/CafeInvitation" }
+        delivery:
+          type: object
+          properties:
+            sent: { type: boolean }
+            error: { type: ["string", "null"] }
+          required: [sent, error]
+      required: [invitation, delivery]
+
+    PublicCafeInvitation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        profileId: { type: string, format: uuid }
+        cafeName: { type: string }
+        organizationName: { type: string }
+        invitedName: { type: ["string", "null"] }
+        permission: { $ref: "#/components/schemas/CafePermission" }
+        expiresAt: { type: string, format: date-time }
+      required: [id, email, profileId, cafeName, organizationName, invitedName, permission, expiresAt]
+
+    CafeInvitationAcceptInput:
+      type: object
+      properties:
+        token: { type: string, minLength: 20 }
+      required: [token]
+
+    CafeActionResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string }
+        profileId: { type: string, format: uuid }
+      required: [id, status]
+
+    CafeAssetUploadInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        size: { type: integer, minimum: 1 }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        assetType: { type: string, enum: [logo, cover] }
+      required: [name, size, contentType, assetType]
+
+    CafeAssetUploadResult:
+      type: object
+      properties:
+        uploadURL: { type: string, format: uri }
+        objectPath: { type: string }
+      required: [uploadURL, objectPath]
+
+    CafeAssetFinalizeInput:
+      type: object
+      properties:
+        objectPath: { type: string, minLength: 1 }
+        assetType: { type: string, enum: [logo, cover] }
+      required: [objectPath, assetType]
+
+    PublicCafe:
+      type: object
+      properties:
+        displayName: { type: string }
+        description: { type: ["string", "null"] }
+        brandColor: { type: ["string", "null"] }
+        welcomeMessage: { type: ["string", "null"] }
+        logoUrl: { type: ["string", "null"] }
+        coverUrl: { type: ["string", "null"] }
+        xUrl: { type: ["string", "null"] }
+        youtubeUrl: { type: ["string", "null"] }
+        features: { $ref: "#/components/schemas/CafeFeatureFlags" }
+        businessContact: { $ref: "#/components/schemas/CafeBusinessContact" }
+      required: [displayName, description, brandColor, welcomeMessage, logoUrl, coverUrl, xUrl, youtubeUrl, features, businessContact]

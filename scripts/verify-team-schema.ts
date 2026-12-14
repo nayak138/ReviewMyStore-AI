@@ -32,7 +32,6 @@ type ConstraintRow = {
 };
 
 const expectedEnums = new Map<string, string[]>([
-  ["user_role", ["SUPER_ADMIN", "OWNER", "TEAM_MEMBER"]],
   ["team_permission", ["NONE", "VIEW", "MANAGE"]],
   ["analytics_permission", ["NONE", "VIEW"]],
   ["team_invitation_status", ["PENDING", "ACCEPTED", "REVOKED", "EXPIRED"]],
@@ -179,6 +178,14 @@ const constraintResult = await pool.query<ConstraintRow>(`
 
 const errors: string[] = [];
 const enumRows = new Map(enumResult.rows.map((row) => [row.enum_name, row.labels]));
+const userRoleLabels = enumRows.get("user_role");
+const allowedUserRoleLabels = [
+  ["SUPER_ADMIN", "OWNER", "TEAM_MEMBER"],
+  ["SUPER_ADMIN", "OWNER", "TEAM_MEMBER", "CAFE_TEAM_MEMBER"],
+];
+if (!allowedUserRoleLabels.some((labels) => JSON.stringify(labels) === JSON.stringify(userRoleLabels))) {
+  errors.push(`enum user_role labels are ${JSON.stringify(userRoleLabels)}, expected the existing team roles with optional Cafe role`);
+}
 for (const [name, labels] of expectedEnums) {
   if (!enumRows.has(name)) {
     errors.push(`missing enum ${name}`);

@@ -8,6 +8,7 @@ export const userRoleEnum = pgEnum("user_role", [
   "SUPER_ADMIN",
   "OWNER",
   "TEAM_MEMBER",
+  "CAFE_TEAM_MEMBER",
 ]);
 
 export const userStatusEnum = pgEnum("user_status", ["ACTIVE", "SUSPENDED"]);

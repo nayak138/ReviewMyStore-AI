@@ -7,6 +7,8 @@ import {
   agencyInvitationsTable,
   businessMembershipsTable,
   businessesTable,
+  cafeRestaurantInvitationsTable,
+  cafeRestaurantProfilesTable,
   db,
   organizationsTable,
   teamInvitationsTable,
@@ -32,6 +34,13 @@ export class VerifiedEmailRequiredError extends Error {
   constructor() {
     super("A verified primary email address is required to create an account");
     this.name = "VerifiedEmailRequiredError";
+  }
+}
+
+export class CafeInvitationRequiredError extends Error {
+  constructor() {
+    super("An active Cafe invitation is required to create a Cafe workspace account.");
+    this.name = "CafeInvitationRequiredError";
   }
 }
 
@@ -295,7 +304,11 @@ export async function generateUniqueOrgSlug(
  */
 export async function getOrCreateUserForClerkId(
   clerkUserId: string,
-  options: { teamInvitationToken?: string } = {},
+  options: {
+    teamInvitationToken?: string;
+    cafeInvitationToken?: string;
+    requireCafeInvitation?: boolean;
+  } = {},
 ): Promise<User> {
   const existing = await findUserByClerkId(clerkUserId);
   if (existing) {
@@ -398,6 +411,68 @@ export async function getOrCreateUserForClerkId(
           return created;
         }
 
+        if (options.cafeInvitationToken) {
+          const [cafeInvitation] = await tx
+            .select({
+              organizationId: cafeRestaurantInvitationsTable.organizationId,
+            })
+            .from(cafeRestaurantInvitationsTable)
+            .innerJoin(
+              organizationsTable,
+              eq(
+                cafeRestaurantInvitationsTable.organizationId,
+                organizationsTable.id,
+              ),
+            )
+            .innerJoin(
+              cafeRestaurantProfilesTable,
+              eq(
+                cafeRestaurantProfilesTable.id,
+                cafeRestaurantInvitationsTable.profileId,
+              ),
+            )
+            .innerJoin(
+              businessesTable,
+              eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
+            )
+            .where(
+              and(
+                eq(
+                  cafeRestaurantInvitationsTable.tokenHash,
+                  hashInvitationToken(options.cafeInvitationToken),
+                ),
+                eq(cafeRestaurantInvitationsTable.email, normalizedEmail),
+                eq(cafeRestaurantInvitationsTable.status, "PENDING"),
+                gt(cafeRestaurantInvitationsTable.expiresAt, new Date()),
+                eq(organizationsTable.status, "ACTIVE"),
+                eq(businessesTable.status, "ACTIVE"),
+                isNull(businessesTable.archivedAt),
+                isNull(businessesTable.deletedAt),
+              ),
+            )
+            .limit(1);
+
+          if (cafeInvitation) {
+            const [created] = await tx
+              .insert(usersTable)
+              .values({
+                organizationId: cafeInvitation.organizationId,
+                clerkUserId,
+                name,
+                email,
+                role: "CAFE_TEAM_MEMBER",
+                status: "ACTIVE",
+                lastLoginAt: new Date(),
+              })
+              .returning();
+            return created;
+          }
+        }
+
+        if (options.requireCafeInvitation) {
+          throw new CafeInvitationRequiredError();
+        }
+
         // The explicit team acceptance request carries its opaque token in
         // the request body. Prefer that exact invitation before the agency
         // email lookup so a user who happens to have both invitations cannot
@@ -448,6 +523,48 @@ export async function getOrCreateUserForClerkId(
               })
               .returning();
             return created;
+          }
+        }
+
+        if (!options.teamInvitationToken) {
+          const [pendingCafeInvitation] = await tx
+            .select({ id: cafeRestaurantInvitationsTable.id })
+            .from(cafeRestaurantInvitationsTable)
+            .innerJoin(
+              organizationsTable,
+              eq(
+                cafeRestaurantInvitationsTable.organizationId,
+                organizationsTable.id,
+              ),
+            )
+            .innerJoin(
+              cafeRestaurantProfilesTable,
+              eq(
+                cafeRestaurantProfilesTable.id,
+                cafeRestaurantInvitationsTable.profileId,
+              ),
+            )
+            .innerJoin(
+              businessesTable,
+              eq(
+                businessesTable.id,
+                cafeRestaurantProfilesTable.businessId,
+              ),
+            )
+            .where(
+              and(
+                eq(cafeRestaurantInvitationsTable.email, normalizedEmail),
+                eq(cafeRestaurantInvitationsTable.status, "PENDING"),
+                gt(cafeRestaurantInvitationsTable.expiresAt, new Date()),
+                eq(organizationsTable.status, "ACTIVE"),
+                eq(businessesTable.status, "ACTIVE"),
+                isNull(businessesTable.archivedAt),
+                isNull(businessesTable.deletedAt),
+              ),
+            )
+            .limit(1);
+          if (pendingCafeInvitation) {
+            throw new CafeInvitationRequiredError();
           }
         }
 

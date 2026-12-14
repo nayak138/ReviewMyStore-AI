@@ -8,7 +8,10 @@ import {
   UpdateEmailPreferencesBody,
   UpdateEmailPreferencesResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
+import {
+  requireAccountAuth,
+  requireAuth,
+} from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
 import {
   createAccountDataExport,
@@ -43,7 +46,7 @@ const accountDeactivationRateLimit = rateLimit({
   },
 });
 
-router.get("/auth/me", requireAuth, async (req, res) => {
+router.get("/auth/me", requireAccountAuth, async (req, res) => {
   const user = req.appUser!;
   const organization = user.organizationId
     ? await getOrganizationById(user.organizationId)

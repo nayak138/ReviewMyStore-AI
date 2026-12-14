@@ -17,6 +17,7 @@ import reviewManagementRouter from "./reviewManagement";
 import feedbackRouter from "./feedback";
 import socialMediaRouter from "./socialMedia";
 import teamsRouter from "./teams";
+import cafeRestaurantRouter from "./cafeRestaurant";
 
 const router: IRouter = Router();
 
@@ -38,5 +39,6 @@ router.use("/v1", reviewManagementRouter);
 router.use("/v1", feedbackRouter);
 router.use("/v1", socialMediaRouter);
 router.use("/v1", teamsRouter);
+router.use("/v1", cafeRestaurantRouter);
 
 export default router;

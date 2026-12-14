@@ -1873,6 +1873,702 @@ export const AcceptTeamInvitationResponse = zod.object({
 
 
 /**
+ * @summary List Cafe profiles available to the signed-in owner or teammate
+ */
+export const ListCafeRestaurantProfilesResponse = zod.object({
+  "profiles": zod.array(zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "businessId": zod.uuid(),
+  "businessName": zod.string(),
+  "displayName": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoObjectPath": zod.string().nullable(),
+  "coverObjectPath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "publishedAt": zod.coerce.date().nullable(),
+  "canManage": zod.boolean(),
+  "canManageTeam": zod.boolean(),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable()
+})
+}))
+})
+
+
+/**
+ * @summary Create a Cafe profile for an owned business
+ */
+export const CreateCafeRestaurantProfileBody = zod.object({
+  "businessId": zod.uuid()
+})
+
+export const CreateCafeRestaurantProfileResponse = zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "businessId": zod.uuid(),
+  "businessName": zod.string(),
+  "displayName": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoObjectPath": zod.string().nullable(),
+  "coverObjectPath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "publishedAt": zod.coerce.date().nullable(),
+  "canManage": zod.boolean(),
+  "canManageTeam": zod.boolean(),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Get a Cafe profile the caller can access
+ */
+export const GetCafeRestaurantProfileParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const GetCafeRestaurantProfileResponse = zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "businessId": zod.uuid(),
+  "businessName": zod.string(),
+  "displayName": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoObjectPath": zod.string().nullable(),
+  "coverObjectPath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "publishedAt": zod.coerce.date().nullable(),
+  "canManage": zod.boolean(),
+  "canManageTeam": zod.boolean(),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Update a Cafe profile draft
+ */
+export const UpdateCafeRestaurantProfileParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const updateCafeRestaurantProfileBodySlugMax = 80;
+
+export const updateCafeRestaurantProfileBodyDisplayNameMax = 160;
+
+export const updateCafeRestaurantProfileBodyDescriptionMax = 1000;
+
+export const updateCafeRestaurantProfileBodyBrandColorMax = 20;
+
+export const updateCafeRestaurantProfileBodyWelcomeMessageMax = 300;
+
+export const updateCafeRestaurantProfileBodyXUrlMax = 500;
+
+export const updateCafeRestaurantProfileBodyYoutubeUrlMax = 500;
+
+
+
+export const UpdateCafeRestaurantProfileBody = zod.object({
+  "slug": zod.string().min(1).max(updateCafeRestaurantProfileBodySlugMax).optional(),
+  "displayName": zod.string().min(1).max(updateCafeRestaurantProfileBodyDisplayNameMax).optional(),
+  "description": zod.string().max(updateCafeRestaurantProfileBodyDescriptionMax).nullish(),
+  "brandColor": zod.string().max(updateCafeRestaurantProfileBodyBrandColorMax).nullish(),
+  "welcomeMessage": zod.string().max(updateCafeRestaurantProfileBodyWelcomeMessageMax).nullish(),
+  "xUrl": zod.string().max(updateCafeRestaurantProfileBodyXUrlMax).nullish(),
+  "youtubeUrl": zod.string().max(updateCafeRestaurantProfileBodyYoutubeUrlMax).nullish(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}).optional()
+})
+
+export const UpdateCafeRestaurantProfileResponse = zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "businessId": zod.uuid(),
+  "businessName": zod.string(),
+  "displayName": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoObjectPath": zod.string().nullable(),
+  "coverObjectPath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "publishedAt": zod.coerce.date().nullable(),
+  "canManage": zod.boolean(),
+  "canManageTeam": zod.boolean(),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Publish the current Cafe profile draft snapshot
+ */
+export const PublishCafeRestaurantProfileParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const PublishCafeRestaurantProfileResponse = zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "businessId": zod.uuid(),
+  "businessName": zod.string(),
+  "displayName": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoObjectPath": zod.string().nullable(),
+  "coverObjectPath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "publishedAt": zod.coerce.date().nullable(),
+  "canManage": zod.boolean(),
+  "canManageTeam": zod.boolean(),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Unpublish a Cafe profile without deleting its data
+ */
+export const UnpublishCafeRestaurantProfileParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const UnpublishCafeRestaurantProfileResponse = zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "businessId": zod.uuid(),
+  "businessName": zod.string(),
+  "displayName": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoObjectPath": zod.string().nullable(),
+  "coverObjectPath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "publishedAt": zod.coerce.date().nullable(),
+  "canManage": zod.boolean(),
+  "canManageTeam": zod.boolean(),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary List Cafe teammates and invitations
+ */
+export const ListCafeRestaurantTeamParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const ListCafeRestaurantTeamResponse = zod.object({
+  "profileId": zod.uuid(),
+  "seatLimit": zod.int(),
+  "seatsUsed": zod.int(),
+  "members": zod.array(zod.object({
+  "id": zod.uuid(),
+  "userId": zod.uuid(),
+  "name": zod.string(),
+  "email": zod.email(),
+  "permission": zod.enum(['VIEW', 'MANAGE']),
+  "createdAt": zod.coerce.date()
+})),
+  "invitations": zod.array(zod.object({
+  "id": zod.uuid(),
+  "profileId": zod.uuid(),
+  "email": zod.email(),
+  "invitedName": zod.string().nullable(),
+  "permission": zod.enum(['VIEW', 'MANAGE']),
+  "status": zod.enum(['PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED']),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date(),
+  "deliveryStatus": zod.string(),
+  "deliveryError": zod.string().nullable(),
+  "joinPath": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Invite a teammate to this Cafe profile
+ */
+export const CreateCafeRestaurantInvitationParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const createCafeRestaurantInvitationBodyEmailMax = 320;
+
+export const createCafeRestaurantInvitationBodyInvitedNameMax = 200;
+
+export const createCafeRestaurantInvitationBodyExpiresInDaysMax = 90;
+
+
+
+export const CreateCafeRestaurantInvitationBody = zod.object({
+  "email": zod.email().max(createCafeRestaurantInvitationBodyEmailMax),
+  "invitedName": zod.string().max(createCafeRestaurantInvitationBodyInvitedNameMax).nullish(),
+  "permission": zod.enum(['VIEW', 'MANAGE']),
+  "expiresInDays": zod.int().min(1).max(createCafeRestaurantInvitationBodyExpiresInDaysMax).optional()
+})
+
+export const CreateCafeRestaurantInvitationResponse = zod.object({
+  "invitation": zod.object({
+  "id": zod.uuid(),
+  "profileId": zod.uuid(),
+  "email": zod.email(),
+  "invitedName": zod.string().nullable(),
+  "permission": zod.enum(['VIEW', 'MANAGE']),
+  "status": zod.enum(['PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED']),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date(),
+  "deliveryStatus": zod.string(),
+  "deliveryError": zod.string().nullable(),
+  "joinPath": zod.string().nullable()
+}),
+  "delivery": zod.object({
+  "sent": zod.boolean(),
+  "error": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Change permissions on a pending Cafe invitation
+ */
+export const UpdateCafeRestaurantInvitationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const UpdateCafeRestaurantInvitationBody = zod.object({
+  "permission": zod.enum(['VIEW', 'MANAGE'])
+})
+
+export const UpdateCafeRestaurantInvitationResponse = zod.object({
+  "id": zod.uuid(),
+  "profileId": zod.uuid(),
+  "email": zod.email(),
+  "invitedName": zod.string().nullable(),
+  "permission": zod.enum(['VIEW', 'MANAGE']),
+  "status": zod.enum(['PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED']),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date(),
+  "deliveryStatus": zod.string(),
+  "deliveryError": zod.string().nullable(),
+  "joinPath": zod.string().nullable()
+})
+
+
+/**
+ * @summary Revoke a pending Cafe invitation
+ */
+export const RevokeCafeRestaurantInvitationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RevokeCafeRestaurantInvitationResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.string(),
+  "profileId": zod.uuid().optional()
+})
+
+
+/**
+ * @summary Rotate and resend a pending Cafe invitation
+ */
+export const ResendCafeRestaurantInvitationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ResendCafeRestaurantInvitationResponse = zod.object({
+  "invitation": zod.object({
+  "id": zod.uuid(),
+  "profileId": zod.uuid(),
+  "email": zod.email(),
+  "invitedName": zod.string().nullable(),
+  "permission": zod.enum(['VIEW', 'MANAGE']),
+  "status": zod.enum(['PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED']),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date(),
+  "deliveryStatus": zod.string(),
+  "deliveryError": zod.string().nullable(),
+  "joinPath": zod.string().nullable()
+}),
+  "delivery": zod.object({
+  "sent": zod.boolean(),
+  "error": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Change an active Cafe teammate's permission
+ */
+export const UpdateCafeRestaurantMemberParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const UpdateCafeRestaurantMemberBody = zod.object({
+  "permission": zod.enum(['VIEW', 'MANAGE'])
+})
+
+export const UpdateCafeRestaurantMemberResponse = zod.object({
+  "id": zod.uuid(),
+  "userId": zod.uuid(),
+  "name": zod.string(),
+  "email": zod.email(),
+  "permission": zod.enum(['VIEW', 'MANAGE']),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Revoke an active Cafe teammate's access
+ */
+export const RemoveCafeRestaurantMemberParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RemoveCafeRestaurantMemberResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.string(),
+  "profileId": zod.uuid().optional()
+})
+
+
+/**
+ * @summary Accept an invitation using the signed-in invited email
+ */
+export const acceptCafeRestaurantInvitationBodyTokenMin = 20;
+
+
+
+export const AcceptCafeRestaurantInvitationBody = zod.object({
+  "token": zod.string().min(acceptCafeRestaurantInvitationBodyTokenMin)
+})
+
+export const AcceptCafeRestaurantInvitationResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.string(),
+  "profileId": zod.uuid().optional()
+})
+
+
+/**
+ * @summary Preview a Cafe team invitation
+ */
+export const getPublicCafeRestaurantInvitationPathTokenMin = 20;
+
+
+
+export const GetPublicCafeRestaurantInvitationParams = zod.object({
+  "token": zod.coerce.string().min(getPublicCafeRestaurantInvitationPathTokenMin)
+})
+
+export const GetPublicCafeRestaurantInvitationResponse = zod.object({
+  "id": zod.uuid(),
+  "email": zod.email(),
+  "profileId": zod.uuid(),
+  "cafeName": zod.string(),
+  "organizationName": zod.string(),
+  "invitedName": zod.string().nullable(),
+  "permission": zod.enum(['VIEW', 'MANAGE']),
+  "expiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Request an upload URL for a Cafe logo or cover image
+ */
+export const RequestCafeRestaurantAssetUploadParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const requestCafeRestaurantAssetUploadBodyNameMax = 255;
+
+
+
+
+export const RequestCafeRestaurantAssetUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestCafeRestaurantAssetUploadBodyNameMax),
+  "size": zod.int().min(1),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
+  "assetType": zod.enum(['logo', 'cover'])
+})
+
+export const RequestCafeRestaurantAssetUploadResponse = zod.object({
+  "uploadURL": zod.url(),
+  "objectPath": zod.string()
+})
+
+
+/**
+ * @summary Attach a completed private image upload to a Cafe profile draft
+ */
+export const FinalizeCafeRestaurantAssetUploadParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+
+
+
+export const FinalizeCafeRestaurantAssetUploadBody = zod.object({
+  "objectPath": zod.string().min(1),
+  "assetType": zod.enum(['logo', 'cover'])
+})
+
+export const FinalizeCafeRestaurantAssetUploadResponse = zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "businessId": zod.uuid(),
+  "businessName": zod.string(),
+  "displayName": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoObjectPath": zod.string().nullable(),
+  "coverObjectPath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "publishedAt": zod.coerce.date().nullable(),
+  "canManage": zod.boolean(),
+  "canManageTeam": zod.boolean(),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Read a private Cafe image for an authorized profile teammate
+ */
+export const GetCafeRestaurantProfileAssetParams = zod.object({
+  "profileId": zod.uuid(),
+  "assetType": zod.enum(['logo', 'cover'])
+})
+
+export const GetCafeRestaurantProfileAssetResponse = zod.unknown()
+
+
+/**
+ * @summary Get the published public Cafe page
+ */
+
+
+
+export const GetPublicCafeRestaurantParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const GetPublicCafeRestaurantResponse = zod.object({
+  "displayName": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Read a logo or cover asset from a published Cafe profile
+ */
+
+
+
+export const GetPublicCafeRestaurantAssetParams = zod.object({
+  "slug": zod.coerce.string().min(1),
+  "assetType": zod.enum(['logo', 'cover'])
+})
+
+export const GetPublicCafeRestaurantAssetResponse = zod.unknown()
+
+
+/**
  * @summary Get the caller's provider connection, locations, and review inbox summary
  */
 export const GetReviewDashboardQueryParams = zod.object({
@@ -2650,7 +3346,7 @@ export const GetCurrentUserResponse = zod.object({
   "organizationId": zod.uuid().nullable(),
   "name": zod.string(),
   "email": zod.email(),
-  "role": zod.enum(['SUPER_ADMIN', 'OWNER', 'TEAM_MEMBER']),
+  "role": zod.enum(['SUPER_ADMIN', 'OWNER', 'TEAM_MEMBER', 'CAFE_TEAM_MEMBER']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED']),
   "lastLoginAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date()
@@ -2724,7 +3420,7 @@ export const RequestAccountDataExportResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email(),
-  "role": zod.enum(['SUPER_ADMIN', 'OWNER', 'TEAM_MEMBER']),
+  "role": zod.enum(['SUPER_ADMIN', 'OWNER', 'TEAM_MEMBER', 'CAFE_TEAM_MEMBER']),
   "status": zod.enum(['ACTIVE', 'SUSPENDED']),
   "lastLoginAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date()

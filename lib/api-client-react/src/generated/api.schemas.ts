@@ -134,6 +134,7 @@ export const UserRole = {
   SUPER_ADMIN: 'SUPER_ADMIN',
   OWNER: 'OWNER',
   TEAM_MEMBER: 'TEAM_MEMBER',
+  CAFE_TEAM_MEMBER: 'CAFE_TEAM_MEMBER',
 } as const;
 
 export type OrganizationStatus = typeof OrganizationStatus[keyof typeof OrganizationStatus];
@@ -2657,6 +2658,299 @@ export interface TeamMemberActionResult {
   id: string;
   status: string;
   businessId?: string;
+}
+
+export interface CafeFeatureFlags {
+  menu: boolean;
+  surpriseMe: boolean;
+  wifi: boolean;
+  games: boolean;
+  googleReviews: boolean;
+  offers: boolean;
+}
+
+export interface CafeBusinessContact {
+  /** @nullable */
+  address: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  website: string | null;
+  /** @nullable */
+  instagramUrl: string | null;
+  /** @nullable */
+  facebookUrl: string | null;
+  /** @nullable */
+  whatsappNumber: string | null;
+  /** @nullable */
+  latitude: number | null;
+  /** @nullable */
+  longitude: number | null;
+  /** @nullable */
+  placeImageUrl: string | null;
+}
+
+export interface CafeProfileCreateInput {
+  businessId: string;
+}
+
+export interface CafeProfileUpdateInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  slug?: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  displayName?: string;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  brandColor?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  welcomeMessage?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  xUrl?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  youtubeUrl?: string | null;
+  features?: CafeFeatureFlags;
+}
+
+export type CafeProfileStatus = typeof CafeProfileStatus[keyof typeof CafeProfileStatus];
+
+
+export const CafeProfileStatus = {
+  DRAFT: 'DRAFT',
+  PUBLISHED: 'PUBLISHED',
+} as const;
+
+export interface CafeProfile {
+  id: string;
+  organizationId: string;
+  businessId: string;
+  businessName: string;
+  displayName: string;
+  slug: string;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  brandColor: string | null;
+  /** @nullable */
+  welcomeMessage: string | null;
+  /** @nullable */
+  logoObjectPath: string | null;
+  /** @nullable */
+  coverObjectPath: string | null;
+  /** @nullable */
+  logoUrl: string | null;
+  /** @nullable */
+  coverUrl: string | null;
+  /** @nullable */
+  xUrl: string | null;
+  /** @nullable */
+  youtubeUrl: string | null;
+  features: CafeFeatureFlags;
+  status: CafeProfileStatus;
+  /** @nullable */
+  publishedAt: string | null;
+  canManage: boolean;
+  canManageTeam: boolean;
+  businessContact: CafeBusinessContact;
+}
+
+export interface CafeProfileList {
+  profiles: CafeProfile[];
+}
+
+export type CafePermission = typeof CafePermission[keyof typeof CafePermission];
+
+
+export const CafePermission = {
+  VIEW: 'VIEW',
+  MANAGE: 'MANAGE',
+} as const;
+
+export interface CafePermissionInput {
+  permission: CafePermission;
+}
+
+export interface CafeInvitationCreateInput {
+  /** @maxLength 320 */
+  email: string;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  invitedName?: string | null;
+  permission: CafePermission;
+  /**
+     * @minimum 1
+     * @maximum 90
+     */
+  expiresInDays?: number;
+}
+
+export type CafeInvitationStatus = typeof CafeInvitationStatus[keyof typeof CafeInvitationStatus];
+
+
+export const CafeInvitationStatus = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  REVOKED: 'REVOKED',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export interface CafeInvitation {
+  id: string;
+  profileId: string;
+  email: string;
+  /** @nullable */
+  invitedName: string | null;
+  permission: CafePermission;
+  status: CafeInvitationStatus;
+  expiresAt: string;
+  createdAt: string;
+  deliveryStatus: string;
+  /** @nullable */
+  deliveryError: string | null;
+  /** @nullable */
+  joinPath: string | null;
+}
+
+export interface CafeMember {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  permission: CafePermission;
+  createdAt: string;
+}
+
+export interface CafeTeamList {
+  profileId: string;
+  seatLimit: number;
+  seatsUsed: number;
+  members: CafeMember[];
+  invitations: CafeInvitation[];
+}
+
+export type CafeInvitationResultDelivery = {
+  sent: boolean;
+  /** @nullable */
+  error: string | null;
+};
+
+export interface CafeInvitationResult {
+  invitation: CafeInvitation;
+  delivery: CafeInvitationResultDelivery;
+}
+
+export interface PublicCafeInvitation {
+  id: string;
+  email: string;
+  profileId: string;
+  cafeName: string;
+  organizationName: string;
+  /** @nullable */
+  invitedName: string | null;
+  permission: CafePermission;
+  expiresAt: string;
+}
+
+export interface CafeInvitationAcceptInput {
+  /** @minLength 20 */
+  token: string;
+}
+
+export interface CafeActionResult {
+  id: string;
+  status: string;
+  profileId?: string;
+}
+
+export type CafeAssetUploadInputContentType = typeof CafeAssetUploadInputContentType[keyof typeof CafeAssetUploadInputContentType];
+
+
+export const CafeAssetUploadInputContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export type CafeAssetUploadInputAssetType = typeof CafeAssetUploadInputAssetType[keyof typeof CafeAssetUploadInputAssetType];
+
+
+export const CafeAssetUploadInputAssetType = {
+  logo: 'logo',
+  cover: 'cover',
+} as const;
+
+export interface CafeAssetUploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name: string;
+  /** @minimum 1 */
+  size: number;
+  contentType: CafeAssetUploadInputContentType;
+  assetType: CafeAssetUploadInputAssetType;
+}
+
+export interface CafeAssetUploadResult {
+  uploadURL: string;
+  objectPath: string;
+}
+
+export type CafeAssetFinalizeInputAssetType = typeof CafeAssetFinalizeInputAssetType[keyof typeof CafeAssetFinalizeInputAssetType];
+
+
+export const CafeAssetFinalizeInputAssetType = {
+  logo: 'logo',
+  cover: 'cover',
+} as const;
+
+export interface CafeAssetFinalizeInput {
+  /** @minLength 1 */
+  objectPath: string;
+  assetType: CafeAssetFinalizeInputAssetType;
+}
+
+export interface PublicCafe {
+  displayName: string;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  brandColor: string | null;
+  /** @nullable */
+  welcomeMessage: string | null;
+  /** @nullable */
+  logoUrl: string | null;
+  /** @nullable */
+  coverUrl: string | null;
+  /** @nullable */
+  xUrl: string | null;
+  /** @nullable */
+  youtubeUrl: string | null;
+  features: CafeFeatureFlags;
+  businessContact: CafeBusinessContact;
 }
 
 export type GetProductOfferPromotionsParams = {

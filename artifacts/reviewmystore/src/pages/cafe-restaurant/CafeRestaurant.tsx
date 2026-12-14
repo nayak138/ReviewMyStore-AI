@@ -1,0 +1,774 @@
+import { useEffect, useState } from "react";
+import { Link, useParams, useLocation } from "wouter";
+import { useClerk } from "@clerk/react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  CircleUserRound,
+  Coffee,
+  Copy,
+  ImagePlus,
+  LoaderCircle,
+  MailPlus,
+  MapPin,
+  PencilLine,
+  Plus,
+  Save,
+  Send,
+  ShieldCheck,
+  Store,
+  Users,
+  Utensils,
+  Wifi,
+  Gamepad2,
+  Sparkles,
+  Star,
+  Tag,
+  Eye,
+  EyeOff,
+  Trash2,
+  RotateCw,
+  X,
+} from "lucide-react";
+import {
+  getGetCafeRestaurantProfileQueryKey,
+  getListBusinessesQueryKey,
+  getListCafeRestaurantProfilesQueryKey,
+  getListCafeRestaurantTeamQueryKey,
+  useCreateCafeRestaurantInvitation,
+  useCreateCafeRestaurantProfile,
+  useFinalizeCafeRestaurantAssetUpload,
+  useGetCafeRestaurantProfile,
+  useListBusinesses,
+  useListCafeRestaurantProfiles,
+  useListCafeRestaurantTeam,
+  usePublishCafeRestaurantProfile,
+  useRemoveCafeRestaurantMember,
+  useRequestCafeRestaurantAssetUpload,
+  useResendCafeRestaurantInvitation,
+  useRevokeCafeRestaurantInvitation,
+  useUnpublishCafeRestaurantProfile,
+  useUpdateCafeRestaurantInvitation,
+  useUpdateCafeRestaurantMember,
+  useUpdateCafeRestaurantProfile,
+  getGetCurrentUserQueryKey,
+  useGetCurrentUser,
+  type CafeFeatureFlags,
+  type CafePermission,
+  type CafeProfile,
+} from "@workspace/api-client-react";
+import { AppLayout } from "@/components/layout/app-layout";
+import { BrandLogo } from "@/components/brand-logo";
+import { signInRedirectFor } from "@/auth/redirect";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import "@/pages/cafe-restaurant/cafe-restaurant.css";
+
+const FEATURE_TILES: {
+  key: keyof CafeFeatureFlags;
+  label: string;
+  icon: typeof Utensils;
+}[] = [
+  { key: "menu", label: "Menu", icon: Utensils },
+  { key: "surpriseMe", label: "Surprise Me", icon: Sparkles },
+  { key: "wifi", label: "Wi-Fi", icon: Wifi },
+  { key: "games", label: "Games", icon: Gamepad2 },
+  { key: "googleReviews", label: "Google Reviews", icon: Star },
+  { key: "offers", label: "Offers & Discounts", icon: Tag },
+];
+
+const initialFeatures: CafeFeatureFlags = {
+  menu: true,
+  surpriseMe: true,
+  wifi: true,
+  games: true,
+  googleReviews: true,
+  offers: true,
+};
+
+function ProfileSkeleton() {
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 p-5 md:p-8" role="status" aria-label="Loading Cafe workspace">
+      <Skeleton className="h-8 w-64" />
+      <Skeleton className="h-44 w-full rounded-2xl" />
+      <div className="grid gap-4 md:grid-cols-2"><Skeleton className="h-52 rounded-2xl" /><Skeleton className="h-52 rounded-2xl" /></div>
+    </div>
+  );
+}
+
+function CafeOnlyLayout({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  const { signOut } = useClerk();
+  return (
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-[#f4f3ec] text-[#263b3a]">
+      <header className="z-10 flex h-16 shrink-0 items-center justify-between border-b border-[#dce2d9] bg-[#fbfaf5] px-4 sm:px-7">
+        <Link href="/cafe-restaurant" aria-label="Cafe workspace" className="flex items-center gap-3">
+          <BrandLogo className="h-8 w-auto max-w-[9rem]" />
+          <span className="hidden border-l border-[#dce2d9] pl-3 text-xs font-semibold text-[#667b71] sm:inline">
+            Cafe workspace
+          </span>
+        </Link>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-sm font-medium text-[#52675f] sm:block">{title}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => signOut({ redirectUrl: signInRedirectFor("/cafe-restaurant") })}
+            data-testid="button-cafe-sign-out"
+          >
+            Sign out
+          </Button>
+        </div>
+      </header>
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</main>
+    </div>
+  );
+}
+
+function CafeWorkspaceFrame({
+  title,
+  businessName,
+  role,
+  children,
+}: {
+  title: string;
+  businessName?: string | null;
+  role?: string;
+  children: React.ReactNode;
+}) {
+  if (role === "OWNER") {
+    return (
+      <AppLayout title={title} businessName={businessName}>
+        {children}
+      </AppLayout>
+    );
+  }
+  return <CafeOnlyLayout title={title}>{children}</CafeOnlyLayout>;
+}
+
+export default function CafeRestaurant() {
+  const params = useParams<{ profileId?: string }>();
+  const profileId = params.profileId;
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const sessionQuery = useGetCurrentUser({
+    query: { queryKey: getGetCurrentUserQueryKey() },
+  });
+  const role = sessionQuery.data?.user.role;
+  const isCafeTeamMember = role === "CAFE_TEAM_MEMBER";
+  const [selectedBusinessId, setSelectedBusinessId] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
+  const [invitePermission, setInvitePermission] = useState<CafePermission>("VIEW");
+  const [copyingInvite, setCopyingInvite] = useState("");
+  const [latestInviteLink, setLatestInviteLink] = useState<{
+    id: string;
+    joinPath: string;
+  } | null>(null);
+  const [form, setForm] = useState({
+    displayName: "",
+    slug: "",
+    description: "",
+    welcomeMessage: "",
+    brandColor: "#527a70",
+    xUrl: "",
+    youtubeUrl: "",
+    features: initialFeatures,
+  });
+
+  const profileList = useListCafeRestaurantProfiles({
+    query: {
+      enabled: !!role,
+      queryKey: getListCafeRestaurantProfilesQueryKey(),
+    },
+  });
+  const businessesQuery = useListBusinesses(undefined, {
+    query: {
+      enabled: !profileId && role === "OWNER",
+      queryKey: getListBusinessesQueryKey(),
+    },
+  });
+  const profileQuery = useGetCafeRestaurantProfile(profileId ?? "", {
+    query: {
+      enabled: !!profileId && !!role,
+      queryKey: getGetCafeRestaurantProfileQueryKey(profileId ?? ""),
+    },
+  });
+  const profile = profileQuery.data;
+  const teamQuery = useListCafeRestaurantTeam(profileId ?? "", {
+    query: {
+      enabled: !!profileId && !!profile?.canManageTeam,
+      queryKey: getListCafeRestaurantTeamQueryKey(profileId ?? ""),
+    },
+  });
+  const invalidateProfiles = () => {
+    queryClient.invalidateQueries({ queryKey: getListCafeRestaurantProfilesQueryKey() });
+    if (profileId) {
+      queryClient.invalidateQueries({ queryKey: getGetCafeRestaurantProfileQueryKey(profileId) });
+      queryClient.invalidateQueries({ queryKey: getListCafeRestaurantTeamQueryKey(profileId) });
+    }
+  };
+
+  const createProfile = useCreateCafeRestaurantProfile({
+    mutation: {
+      onSuccess: (created) => {
+        queryClient.invalidateQueries({ queryKey: getListCafeRestaurantProfilesQueryKey() });
+        toast({ title: "Cafe profile created", description: `${created.businessName} is ready to shape.` });
+        setLocation(`/cafe-restaurant/${created.id}`);
+      },
+      onError: (error) => toast({ title: "Could not create profile", description: error.message, variant: "destructive" }),
+    },
+  });
+  const updateProfile = useUpdateCafeRestaurantProfile({
+    mutation: {
+      onSuccess: () => {
+        invalidateProfiles();
+        toast({ title: "Changes saved", description: "Your Cafe page details are up to date." });
+      },
+      onError: (error) => toast({ title: "Could not save changes", description: error.message, variant: "destructive" }),
+    },
+  });
+  const publishProfile = usePublishCafeRestaurantProfile({
+    mutation: { onSuccess: invalidateProfiles, onError: (error) => toast({ title: "Could not publish", description: error.message, variant: "destructive" }) },
+  });
+  const unpublishProfile = useUnpublishCafeRestaurantProfile({
+    mutation: { onSuccess: invalidateProfiles, onError: (error) => toast({ title: "Could not unpublish", description: error.message, variant: "destructive" }) },
+  });
+  const createInvitation = useCreateCafeRestaurantInvitation({
+    mutation: {
+      onSuccess: (result) => {
+        if (result.invitation.joinPath) {
+          setLatestInviteLink({
+            id: result.invitation.id,
+            joinPath: result.invitation.joinPath,
+          });
+        }
+        queryClient.invalidateQueries({ queryKey: getListCafeRestaurantTeamQueryKey(profileId ?? "") });
+        setInviteEmail("");
+        setInviteName("");
+        toast({
+          title: result.delivery.sent ? "Invitation sent" : "Invitation created",
+          description: result.delivery.sent ? "Your teammate will receive a link by email." : result.delivery.error || "Email delivery needs attention. You can copy the join link below.",
+          variant: result.delivery.sent ? "default" : "destructive",
+        });
+      },
+      onError: (error) => toast({ title: "Could not invite teammate", description: error.message, variant: "destructive" }),
+    },
+  });
+  const updateInvitation = useUpdateCafeRestaurantInvitation({
+    mutation: {
+      onSuccess: invalidateProfiles,
+      onError: (error) => toast({ title: "Invitation permission could not be changed", description: error.message, variant: "destructive" }),
+    },
+  });
+  const revokeInvitation = useRevokeCafeRestaurantInvitation({
+    mutation: {
+      onSuccess: invalidateProfiles,
+      onError: (error) => toast({ title: "Invitation could not be revoked", description: error.message, variant: "destructive" }),
+    },
+  });
+  const resendInvitation = useResendCafeRestaurantInvitation({
+    mutation: {
+      onSuccess: (result) => {
+        invalidateProfiles();
+        if (result.invitation.joinPath) {
+          setLatestInviteLink({
+            id: result.invitation.id,
+            joinPath: result.invitation.joinPath,
+          });
+        }
+        toast({ title: result.delivery.sent ? "Invitation resent" : "Invitation not delivered", description: result.delivery.error || undefined, variant: result.delivery.sent ? "default" : "destructive" });
+      },
+    },
+  });
+  const updateMember = useUpdateCafeRestaurantMember({
+    mutation: {
+      onSuccess: invalidateProfiles,
+      onError: (error) => toast({ title: "Permission could not be changed", description: error.message, variant: "destructive" }),
+    },
+  });
+  const removeMember = useRemoveCafeRestaurantMember({
+    mutation: {
+      onSuccess: invalidateProfiles,
+      onError: (error) => toast({ title: "Teammate could not be removed", description: error.message, variant: "destructive" }),
+    },
+  });
+  const requestAsset = useRequestCafeRestaurantAssetUpload();
+  const finalizeAsset = useFinalizeCafeRestaurantAssetUpload({
+    mutation: { onSuccess: invalidateProfiles, onError: (error) => toast({ title: "Image could not be attached", description: error.message, variant: "destructive" }) },
+  });
+
+  useEffect(() => {
+    if (!profile) return;
+    setForm({
+      displayName: profile.displayName,
+      slug: profile.slug,
+      description: profile.description ?? "",
+      welcomeMessage: profile.welcomeMessage ?? "",
+      brandColor: profile.brandColor || "#527a70",
+      xUrl: profile.xUrl ?? "",
+      youtubeUrl: profile.youtubeUrl ?? "",
+      features: profile.features,
+    });
+  }, [profile]);
+
+  const saveProfile = () => {
+    if (!profileId || !profile?.canManage) return;
+    updateProfile.mutate({
+      profileId,
+      data: {
+        displayName: form.displayName.trim(),
+        slug: form.slug.trim().toLowerCase(),
+        description: form.description.trim() || null,
+        welcomeMessage: form.welcomeMessage.trim() || null,
+        brandColor: form.brandColor,
+        xUrl: form.xUrl.trim() || null,
+        youtubeUrl: form.youtubeUrl.trim() || null,
+        features: form.features,
+      },
+    });
+  };
+
+  const uploadAsset = async (file: File, assetType: "logo" | "cover") => {
+    if (!profileId || !profile?.canManage) return;
+    const accepted = ["image/jpeg", "image/png", "image/webp"];
+    if (!accepted.includes(file.type)) {
+      toast({ title: "Choose a JPG, PNG, or WebP image", variant: "destructive" });
+      return;
+    }
+    try {
+      const upload = await requestAsset.mutateAsync({
+        profileId,
+        data: { name: file.name, size: file.size, contentType: file.type as "image/jpeg" | "image/png" | "image/webp", assetType },
+      });
+      const response = await fetch(upload.uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!response.ok) throw new Error("The image upload did not complete.");
+      await finalizeAsset.mutateAsync({ profileId, data: { objectPath: upload.objectPath, assetType } });
+      toast({ title: assetType === "logo" ? "Logo updated" : "Cover image updated" });
+    } catch (error) {
+      toast({ title: "Image upload failed", description: error instanceof Error ? error.message : "Try again in a moment.", variant: "destructive" });
+    }
+  };
+
+  const handleInvite = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!profileId || !inviteEmail.trim()) return;
+    createInvitation.mutate({
+      profileId,
+      data: { email: inviteEmail.trim(), invitedName: inviteName.trim() || null, permission: invitePermission, expiresInDays: 14 },
+    });
+  };
+
+  if (!profileId) {
+    const profiles = profileList.data?.profiles ?? [];
+    const ownedBusinessIds = new Set(profiles.map((item) => item.businessId));
+    const availableBusinesses = (businessesQuery.data?.businesses ?? []).filter((business) => !ownedBusinessIds.has(business.id));
+    return (
+      <CafeWorkspaceFrame title="Cafe & Restaurant" role={role}>
+        <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec]">
+          <div className="cafe-soft-grid mx-auto min-h-[100dvh] max-w-7xl px-4 py-8 sm:px-7 lg:px-10">
+            <header className="cafe-enter mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+              <div>
+                <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.19em] text-[#6f817c]">
+                  <span className="h-px w-7 bg-[#97aaa0]" /> Cafe & Restaurant
+                </p>
+                <h1 className="cafe-display max-w-2xl text-4xl font-medium leading-tight text-[#263b3a] md:text-5xl">A warm welcome, <em className="font-normal text-[#789185]">online too.</em></h1>
+                <p className="mt-3 max-w-xl text-sm leading-6 text-[#6f817c]">Shape a thoughtful home for each cafe. Profiles stay separate, so every place has its own voice.</p>
+              </div>
+              <div className="flex items-center gap-2 self-start rounded-full border border-[#dce2d9] bg-[#fbfaf5] px-3 py-2 text-xs font-medium text-[#657771] sm:self-auto">
+                <ShieldCheck className="h-4 w-4 text-[#527a70]" /> Private to your business
+              </div>
+            </header>
+
+            {profileList.isLoading || businessesQuery.isLoading ? (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-52 rounded-2xl" />)}
+              </div>
+            ) : profileList.isError ? (
+              <div className="rounded-2xl border border-[#e1c6bf] bg-[#fff9f5] p-8 text-center" role="alert">
+                <h2 className="text-lg font-semibold">Cafe profiles are unavailable</h2>
+                <p className="mt-2 text-sm text-[#6f817c]">Please try loading your workspace again.</p>
+                <Button className="mt-5" onClick={() => profileList.refetch()} data-testid="button-retry-cafe-profiles">Try again</Button>
+              </div>
+            ) : (
+              <>
+                <section aria-labelledby="cafe-profile-heading">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h2 id="cafe-profile-heading" className="text-sm font-semibold uppercase tracking-[.15em] text-[#6f817c]">Your profiles <span className="ml-2 text-[#9aaa9e]">{profiles.length}</span></h2>
+                    <span className="text-xs text-[#7d8d86]" data-testid="text-cafe-profile-count">{profiles.length} {profiles.length === 1 ? "place" : "places"}</span>
+                  </div>
+                  {profiles.length ? (
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {profiles.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setLocation(`/cafe-restaurant/${item.id}`)}
+                          className="group overflow-hidden rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] text-left shadow-[0_12px_30px_-24px_rgba(38,59,58,.42)] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]"
+                          data-testid={`card-cafe-profile-${item.id}`}
+                        >
+                          <div className="relative h-28 overflow-hidden bg-[#dfe7de]">
+                            {item.coverUrl ? <img src={item.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="cafe-soft-grid h-full w-full" />}
+                            <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[.12em] ${item.status === "PUBLISHED" ? "bg-[#e8f1e8] text-[#426c5a]" : "bg-[#f7ead9] text-[#94693e]"}`} data-testid={`status-cafe-profile-${item.id}`}>
+                              {item.status === "PUBLISHED" ? "Published" : "Draft"}
+                            </span>
+                            <span className="absolute bottom-3 left-4 flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border-2 border-[#fbfaf5] bg-[#fbfaf5] text-[#527a70] shadow-sm">
+                              {item.logoUrl ? <img src={item.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-5 w-5" />}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3 p-4 pt-5">
+                            <div className="min-w-0">
+                              <h3 className="truncate text-base font-semibold text-[#263b3a]" data-testid={`text-cafe-profile-name-${item.id}`}>{item.displayName}</h3>
+                              <p className="mt-1 truncate text-xs text-[#778780]">{item.businessName} <span className="mx-1 text-[#b1bbb3]">·</span> /cafe/{item.slug}</p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[#8c9c92] transition-transform group-hover:translate-x-1" />
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="cafe-soft-grid rounded-2xl border border-dashed border-[#cbd6cb] bg-[#f8f8f1] px-6 py-11 text-center">
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e3ebe1] text-[#527a70]"><Store className="h-6 w-6" /></div>
+                      <h3 className="mt-4 text-lg font-semibold">{isCafeTeamMember ? "No Cafe workspace is assigned yet" : "Your first Cafe profile starts here"}</h3>
+                      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#71827b]">{isCafeTeamMember ? "Ask the agency owner to invite you to a Cafe workspace." : "Choose one of your businesses below to create its own welcoming public page."}</p>
+                    </div>
+                  )}
+                </section>
+                {!isCafeTeamMember && !businessesQuery.isError && availableBusinesses.length > 0 && (
+                  <section className="mt-9" aria-labelledby="add-cafe-heading">
+                    <div className="mb-4 flex items-center gap-2">
+                      <Plus className="h-4 w-4 text-[#527a70]" />
+                      <h2 id="add-cafe-heading" className="text-sm font-semibold uppercase tracking-[.15em] text-[#6f817c]">Add a Cafe profile</h2>
+                    </div>
+                    <div className="flex flex-col gap-3 rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-4 sm:flex-row sm:items-end">
+                      <div className="min-w-0 flex-1">
+                        <label htmlFor="business-to-profile" className="mb-2 block text-xs font-semibold text-[#657771]">Business</label>
+                        <select id="business-to-profile" value={selectedBusinessId} onChange={(event) => setSelectedBusinessId(event.target.value)} className="h-10 w-full rounded-lg border border-[#d4ddd4] bg-[#fffefa] px-3 text-sm text-[#263b3a] outline-none focus:ring-2 focus:ring-[#527a70]/30" data-testid="select-cafe-business">
+                          <option value="">Choose a business…</option>
+                          {availableBusinesses.map((business) => <option key={business.id} value={business.id}>{business.name}</option>)}
+                        </select>
+                      </div>
+                      <Button
+                        disabled={!selectedBusinessId || createProfile.isPending}
+                        onClick={() => createProfile.mutate({ data: { businessId: selectedBusinessId } })}
+                        className="h-10 shrink-0 bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]"
+                        data-testid="button-create-cafe-profile"
+                      >
+                        {createProfile.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />} Create profile
+                      </Button>
+                    </div>
+                  </section>
+                )}
+                {!isCafeTeamMember && businessesQuery.isError && <p className="mt-5 text-sm text-[#a34f42]" role="alert" data-testid="error-cafe-business-list">Businesses could not be loaded. Try again to choose a profile.</p>}
+                {!isCafeTeamMember && businessesQuery.isError && <Button variant="outline" size="sm" onClick={() => businessesQuery.refetch()} className="mt-2" data-testid="button-retry-cafe-businesses">Retry business list</Button>}
+                {!isCafeTeamMember && !businessesQuery.isLoading && !businessesQuery.isError && profiles.length === 0 && availableBusinesses.length === 0 && (
+                  <p className="mt-5 text-sm text-[#7d8d86]" data-testid="text-no-businesses-for-cafe">There are no businesses available for a Cafe profile yet.</p>
+                )}
+                {!isCafeTeamMember && profiles.length > 0 && availableBusinesses.length === 0 && (
+                  <p className="mt-5 text-sm text-[#7d8d86]" data-testid="text-no-unprofiled-businesses">Every available business already has a Cafe profile.</p>
+                )}
+              </>
+            )}
+          </div>
+        </main>
+      </CafeWorkspaceFrame>
+    );
+  }
+
+  if (profileQuery.isLoading || !profile) {
+    if (profileQuery.isError) {
+      return <CafeWorkspaceFrame title="Cafe workspace" role={role}><div className="cafe-page p-8 text-center" role="alert"><h2 className="text-xl font-semibold">This Cafe workspace could not be opened</h2><p className="mt-2 text-sm text-muted-foreground">The profile may no longer be available to this account.</p><Button className="mt-5" onClick={() => setLocation("/cafe-restaurant")} data-testid="button-back-cafe-profiles"><ArrowLeft className="mr-2 h-4 w-4" />Back to profiles</Button></div></CafeWorkspaceFrame>;
+    }
+    return <CafeWorkspaceFrame title="Cafe workspace" role={role}><ProfileSkeleton /></CafeWorkspaceFrame>;
+  }
+
+  const canManage = profile.canManage;
+  const team = teamQuery.data;
+  const activeInvites = team?.invitations.filter((item) => item.status === "PENDING") ?? [];
+
+  return (
+    <CafeWorkspaceFrame title="Cafe & Restaurant" businessName={profile.businessName} role={role}>
+      <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec]">
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-7 lg:px-10">
+          <button type="button" onClick={() => setLocation("/cafe-restaurant")} className="mb-5 inline-flex items-center gap-2 rounded-md text-sm font-medium text-[#70817a] hover:text-[#263b3a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-back-cafe-list">
+            <ArrowLeft className="h-4 w-4" /> All Cafe profiles
+          </button>
+          <header className="cafe-enter relative overflow-hidden rounded-[1.65rem] border border-[#d5dfd5] bg-[#e6ede4]">
+            <div className="absolute inset-0">
+              {profile.coverUrl ? <img src={profile.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="cafe-soft-grid h-full w-full" />}
+              <div className="absolute inset-0 bg-gradient-to-r from-[#e6ede4]/95 via-[#e6ede4]/85 to-[#e6ede4]/20" />
+            </div>
+            <div className="relative flex min-h-[240px] flex-col justify-between gap-8 p-6 sm:p-9 md:flex-row md:items-end">
+              <div className="max-w-2xl">
+                <div className="mb-5 flex items-center gap-3">
+                  <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-white/70 bg-[#fbfaf5] text-[#527a70] shadow-sm">
+                    {profile.logoUrl ? <img src={profile.logoUrl} alt={`${profile.displayName} logo`} className="h-full w-full object-cover" /> : <Coffee className="h-6 w-6" />}
+                  </div>
+                  <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] ${profile.status === "PUBLISHED" ? "bg-[#e8f1e8] text-[#426c5a]" : "bg-[#f7ead9] text-[#94693e]"}`} data-testid="status-cafe-publish">{profile.status === "PUBLISHED" ? "Published" : "Draft"}</span>
+                </div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[.2em] text-[#687d73]">{profile.businessName}</p>
+                <h1 className="cafe-display text-4xl font-medium leading-tight text-[#263b3a] md:text-5xl" data-testid="text-cafe-workspace-name">{profile.displayName}</h1>
+                <p className="mt-3 max-w-lg text-sm leading-6 text-[#60756d]">{canManage ? "A dedicated page for your guests to discover your cafe." : "Your assigned Cafe workspace. You can view the page, but profile changes are managed by the owner."}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {profile.status === "PUBLISHED" && (
+                  <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#cbd8cd] bg-[#fbfaf5]/80 px-4 text-sm font-semibold text-[#35584e] hover:bg-[#fbfaf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="link-view-public-cafe">
+                    View public page <ArrowUpRight className="h-4 w-4" />
+                  </a>
+                )}
+                {canManage && (
+                  <Button
+                    onClick={() => profile.status === "PUBLISHED" ? unpublishProfile.mutate({ profileId }) : publishProfile.mutate({ profileId })}
+                    disabled={publishProfile.isPending || unpublishProfile.isPending}
+                    className="h-10 bg-[#36564e] px-4 text-[#fbfaf5] hover:bg-[#29463f]"
+                    data-testid="button-toggle-cafe-publish"
+                  >
+                    {profile.status === "PUBLISHED" ? <EyeOff className="mr-2 h-4 w-4" /> : <Send className="mr-2 h-4 w-4" />}
+                    {profile.status === "PUBLISHED" ? "Unpublish" : "Publish page"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {canManage ? (
+            <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(290px,.65fr)]">
+              <div className="space-y-6">
+                <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-7" aria-labelledby="edit-cafe-profile-heading">
+                  <div className="mb-6 flex items-start justify-between gap-4">
+                    <div>
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">Your place, your story</p>
+                      <h2 id="edit-cafe-profile-heading" className="cafe-display text-2xl font-medium">Cafe page details</h2>
+                    </div>
+                    <PencilLine className="mt-1 h-5 w-5 text-[#8b9d91]" />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Public name" id="cafe-display-name">
+                      <Input id="cafe-display-name" value={form.displayName} onChange={(event) => setForm((prev) => ({ ...prev, displayName: event.target.value }))} maxLength={160} data-testid="input-cafe-display-name" />
+                    </Field>
+                    <Field label="Page address" id="cafe-profile-slug" hint={`/cafe/${form.slug || "your-cafe"}`}>
+                      <Input id="cafe-profile-slug" value={form.slug} onChange={(event) => setForm((prev) => ({ ...prev, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-") }))} maxLength={80} data-testid="input-cafe-slug" />
+                    </Field>
+                    <div className="sm:col-span-2">
+                      <Field label="About this place" id="cafe-description" hint="A few details help guests know what to expect.">
+                        <textarea id="cafe-description" value={form.description} onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))} rows={3} maxLength={1000} className="min-h-24 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="input-cafe-description" />
+                      </Field>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Field label="Welcome message" id="cafe-welcome" hint="Shown near the top of your public page.">
+                        <Input id="cafe-welcome" value={form.welcomeMessage} onChange={(event) => setForm((prev) => ({ ...prev, welcomeMessage: event.target.value }))} maxLength={300} placeholder="A little note for your guests…" data-testid="input-cafe-welcome-message" />
+                      </Field>
+                    </div>
+                    <Field label="Brand colour" id="cafe-brand-color">
+                      <div className="flex h-10 items-center gap-3 rounded-lg border border-input bg-background px-3">
+                        <input id="cafe-brand-color" type="color" value={form.brandColor} onChange={(event) => setForm((prev) => ({ ...prev, brandColor: event.target.value }))} className="h-7 w-8 cursor-pointer rounded border-0 bg-transparent p-0" aria-label="Choose brand colour" data-testid="input-cafe-brand-color" />
+                        <span className="font-mono text-xs uppercase text-muted-foreground">{form.brandColor}</span>
+                      </div>
+                    </Field>
+                    <div />
+                    <Field label="X / Twitter URL" id="cafe-x-url">
+                      <Input id="cafe-x-url" type="url" value={form.xUrl} onChange={(event) => setForm((prev) => ({ ...prev, xUrl: event.target.value }))} placeholder="https://x.com/yourcafe" data-testid="input-cafe-x-url" />
+                    </Field>
+                    <Field label="YouTube URL" id="cafe-youtube-url">
+                      <Input id="cafe-youtube-url" type="url" value={form.youtubeUrl} onChange={(event) => setForm((prev) => ({ ...prev, youtubeUrl: event.target.value }))} placeholder="https://youtube.com/@yourcafe" data-testid="input-cafe-youtube-url" />
+                    </Field>
+                  </div>
+                  <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#e7e9e1] pt-5 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-[#87968d]" data-testid="text-profile-publish-tip">Publish when your page feels ready. You can unpublish at any time.</p>
+                    <Button onClick={saveProfile} disabled={updateProfile.isPending || !form.displayName.trim() || !form.slug.trim()} className="bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-save-cafe-profile">
+                      {updateProfile.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Save changes
+                    </Button>
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-7" aria-labelledby="cafe-features-heading">
+                  <div className="mb-5">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">Choose what guests see</p>
+                    <h2 id="cafe-features-heading" className="cafe-display text-2xl font-medium">Page highlights</h2>
+                    <p className="mt-2 text-sm text-[#73837b]">Turn on only the highlights that belong on this Cafe page. These features are marked coming soon for now.</p>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {FEATURE_TILES.map(({ key, label, icon: Icon }) => (
+                      <label key={key} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${form.features[key] ? "border-[#cbd9cd] bg-[#f0f4ec]" : "border-[#e3e7df] bg-[#fcfbf7]"}`}>
+                        <span className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e1eae0] text-[#527a70]"><Icon className="h-4 w-4" /></span>
+                          <span className="min-w-0"><span className="block truncate text-sm font-semibold">{label}</span><span className="text-[11px] text-[#87968d]">Coming soon</span></span>
+                        </span>
+                        <input type="checkbox" checked={form.features[key]} onChange={(event) => setForm((prev) => ({ ...prev, features: { ...prev.features, [key]: event.target.checked } }))} aria-label={`Show ${label} tile`} className="h-4 w-4 accent-[#527a70]" data-testid={`toggle-cafe-feature-${key}`} />
+                      </label>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-7" aria-labelledby="cafe-images-heading">
+                  <div className="mb-5">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">A recognizable first impression</p>
+                    <h2 id="cafe-images-heading" className="cafe-display text-2xl font-medium">Cafe imagery</h2>
+                    <p className="mt-2 text-sm text-[#73837b]">JPG, PNG or WebP. Your saved business imagery appears when available.</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <AssetUpload label="Logo" imageUrl={profile.logoUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "logo")} testId="cafe-logo" />
+                    <AssetUpload label="Cover image" imageUrl={profile.coverUrl ?? profile.businessContact.placeImageUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "cover")} testId="cafe-cover" wide />
+                  </div>
+                </section>
+              </div>
+
+              <aside className="space-y-6">
+                <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-6" aria-labelledby="cafe-preview-heading">
+                  <div className="mb-4 flex items-center justify-between">
+                    <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">Guest view</p><h2 id="cafe-preview-heading" className="cafe-display text-xl">Page preview</h2></div>
+                    <Eye className="h-4 w-4 text-[#8b9d91]" />
+                  </div>
+                  <div className="overflow-hidden rounded-xl border border-[#dce2d9] bg-[#f6f5ef]">
+                    <div className="relative h-28 bg-[#dfe7de]">{profile.coverUrl ? <img src={profile.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="cafe-soft-grid h-full" />}</div>
+                    <div className="px-4 pb-4">
+                      <div className="-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#f6f5ef] bg-[#fbfaf5] text-[#527a70]">{profile.logoUrl ? <img src={profile.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-6 w-6" />}</div>
+                      <h3 className="cafe-display mt-3 text-xl font-medium" data-testid="text-preview-cafe-name">{form.displayName || "Your Cafe name"}</h3>
+                      <p className="mt-1 text-xs text-[#778780]">{profile.businessName}</p>
+                      <p className="mt-3 line-clamp-3 text-sm leading-5 text-[#657771]">{form.welcomeMessage || form.description || "A welcoming note for guests will appear here."}</p>
+                      <div className="mt-4 flex flex-wrap gap-1.5">
+                        {FEATURE_TILES.filter(({ key }) => form.features[key]).map(({ key, label }) => <span key={key} className="rounded-full bg-[#e5ece2] px-2.5 py-1 text-[10px] font-medium text-[#557168]">{label} · Soon</span>)}
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {profile.canManageTeam ? (
+                <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-6" aria-labelledby="cafe-team-heading">
+                  <div className="mb-4 flex items-start justify-between gap-3">
+                    <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">People with access</p><h2 id="cafe-team-heading" className="cafe-display text-xl">Cafe team</h2></div>
+                    <span className="rounded-full bg-[#e8eee6] px-2.5 py-1 text-xs font-semibold text-[#557168]" data-testid="status-cafe-team-seats">{team ? `${team.seatsUsed} / ${team.seatLimit} seats` : "5 seats"}</span>
+                  </div>
+                  {teamQuery.isLoading ? <div className="space-y-3"><Skeleton className="h-12" /><Skeleton className="h-12" /></div> : teamQuery.isError ? (
+                    <div className="rounded-xl bg-[#fbf1ec] p-4 text-sm text-[#93564a]" role="alert"><p>Team information could not be loaded.</p><Button variant="ghost" size="sm" onClick={() => teamQuery.refetch()} className="mt-2" data-testid="button-retry-cafe-team">Try again</Button></div>
+                  ) : (
+                    <>
+                      <div className="space-y-2">
+                        {team?.members.length ? team.members.map((member) => (
+                          <div key={member.id} className="flex items-center gap-3 rounded-xl border border-[#e5e8e0] bg-[#f8f8f2] p-3" data-testid={`row-cafe-member-${member.id}`}>
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e4ebe2] text-xs font-bold text-[#527a70]">{member.name.split(/\s+/).map((chunk) => chunk[0]).slice(0, 2).join("").toUpperCase()}</span>
+                            <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{member.name}</p><p className="truncate text-xs text-[#87968d]">{member.email}</p></div>
+                            <select aria-label={`Permission for ${member.name}`} value={member.permission} onChange={(event) => updateMember.mutate({ id: member.id, data: { permission: event.target.value as CafePermission } })} className="h-8 rounded-md border border-[#dce2d9] bg-[#fbfaf5] px-2 text-xs" data-testid={`select-cafe-member-permission-${member.id}`}>
+                              <option value="VIEW">View</option><option value="MANAGE">Manage</option>
+                            </select>
+                            <button type="button" onClick={() => { if (window.confirm(`Remove ${member.name} from this Cafe workspace?`)) removeMember.mutate({ id: member.id }); }} aria-label={`Remove ${member.name}`} className="rounded-md p-1.5 text-[#a16b60] hover:bg-[#f8e9e3]" data-testid={`button-remove-cafe-member-${member.id}`}><Trash2 className="h-4 w-4" /></button>
+                          </div>
+                        )) : <div className="rounded-xl border border-dashed border-[#d9e0d7] px-4 py-5 text-center"><Users className="mx-auto h-5 w-5 text-[#87968d]" /><p className="mt-2 text-sm font-medium">Just you for now</p><p className="mt-1 text-xs text-[#87968d]">Invite a teammate to this Cafe only.</p></div>}
+                      </div>
+                      <form onSubmit={handleInvite} className="mt-5 space-y-3 border-t border-[#e7e9e1] pt-5">
+                        <div className="flex items-center gap-2 text-sm font-semibold"><MailPlus className="h-4 w-4 text-[#527a70]" /> Invite to this Cafe</div>
+                        <Input type="email" required value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="teammate@example.com" aria-label="Teammate email" data-testid="input-cafe-invite-email" />
+                        <Input value={inviteName} onChange={(event) => setInviteName(event.target.value)} placeholder="Name (optional)" aria-label="Teammate name (optional)" data-testid="input-cafe-invite-name" />
+                        <label className="block text-xs font-medium text-[#697a72]" htmlFor="cafe-invite-permission">Access level</label>
+                        <select id="cafe-invite-permission" value={invitePermission} onChange={(event) => setInvitePermission(event.target.value as CafePermission)} className="h-10 w-full rounded-lg border border-[#d4ddd4] bg-[#fffefa] px-3 text-sm" data-testid="select-cafe-invite-permission">
+                          <option value="VIEW">View only</option><option value="MANAGE">Manage this Cafe</option>
+                        </select>
+                        <Button type="submit" disabled={!inviteEmail.trim() || createInvitation.isPending || (team?.seatsUsed ?? 0) >= (team?.seatLimit ?? 5)} className="w-full bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-send-cafe-invitation">
+                          {createInvitation.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Send invitation
+                        </Button>
+                        {(team?.seatsUsed ?? 0) >= (team?.seatLimit ?? 5) && <p className="text-xs text-[#94693e]" role="status">All Cafe seats are in use.</p>}
+                      </form>
+                      {activeInvites.length > 0 && (
+                        <div className="mt-5 space-y-2 border-t border-[#e7e9e1] pt-5">
+                          <p className="text-xs font-semibold uppercase tracking-[.12em] text-[#87968d]">Pending invitations</p>
+                          {activeInvites.map((invitation) => (
+                            <div key={invitation.id} className="rounded-xl border border-[#e5e8e0] bg-[#f8f8f2] p-3" data-testid={`row-cafe-invitation-${invitation.id}`}>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0"><p className="truncate text-sm font-semibold">{invitation.invitedName || invitation.email}</p><p className="truncate text-xs text-[#87968d]">{invitation.email}</p></div>
+                                <button type="button" onClick={() => revokeInvitation.mutate({ id: invitation.id })} className="rounded-md p-1.5 text-[#a16b60] hover:bg-[#f8e9e3]" aria-label={`Revoke invitation for ${invitation.email}`} data-testid={`button-revoke-cafe-invitation-${invitation.id}`}><X className="h-4 w-4" /></button>
+                              </div>
+                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                <select aria-label={`Invitation permission for ${invitation.email}`} value={invitation.permission} onChange={(event) => updateInvitation.mutate({ id: invitation.id, data: { permission: event.target.value as CafePermission } })} className="h-8 rounded-md border border-[#dce2d9] bg-[#fbfaf5] px-2 text-xs" data-testid={`select-cafe-invitation-permission-${invitation.id}`}><option value="VIEW">View</option><option value="MANAGE">Manage</option></select>
+                                <span className="text-[11px] text-[#87968d]" data-testid={`status-cafe-invitation-delivery-${invitation.id}`}>{invitation.deliveryStatus === "SENT" ? "Email sent" : invitation.deliveryStatus.toLowerCase()}</span>
+                                <Button type="button" variant="outline" size="sm" onClick={() => resendInvitation.mutate({ id: invitation.id })} disabled={resendInvitation.isPending} data-testid={`button-resend-cafe-invitation-${invitation.id}`}><RotateCw className="mr-1.5 h-3.5 w-3.5" /> Resend</Button>
+                              </div>
+                              {invitation.deliveryError && <p className="mt-2 text-xs text-[#a45649]">{invitation.deliveryError}</p>}
+                              {(latestInviteLink?.id === invitation.id
+                                ? latestInviteLink.joinPath
+                                : invitation.joinPath) && (
+                                <Button type="button" variant="ghost" size="sm" className="mt-1 h-8 px-2 text-xs" onClick={async () => {
+                                  try {
+                                    const joinPath = latestInviteLink?.id === invitation.id ? latestInviteLink.joinPath : invitation.joinPath!;
+                                    const joinUrl = new URL(joinPath, window.location.origin).toString();
+                                    await navigator.clipboard.writeText(joinUrl);
+                                    setCopyingInvite(invitation.id);
+                                    window.setTimeout(() => setCopyingInvite(""), 1800);
+                                  }
+                                  catch { toast({ title: "Could not copy link", description: "Copy the address from the browser after opening the invitation.", variant: "destructive" }); }
+                                }} data-testid={`button-copy-cafe-invitation-${invitation.id}`}>
+                                  {copyingInvite === invitation.id ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+                                  {copyingInvite === invitation.id ? "Copied" : "Copy join link"}
+                                </Button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </section>
+                ) : (
+                  <section className="rounded-2xl border border-[#dce2d9] bg-[#e9eee6] p-5 sm:p-6">
+                    <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 text-[#527a70]" /><div><h2 className="text-sm font-semibold">Cafe manager access</h2><p className="mt-2 text-sm leading-6 text-[#687b72]">You can update this Cafe profile. Only the agency owner can invite teammates or change their access.</p></div></div>
+                  </section>
+                )}
+                <section className="rounded-2xl border border-[#dce2d9] bg-[#e9eee6] p-5">
+                  <div className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#527a70]" /><div><h3 className="text-sm font-semibold">Business contact details</h3><p className="mt-1 text-xs leading-5 text-[#73837b]">Public contact actions use the saved details from your business profile. Update those details in Businesses.</p>{profile.businessContact.address && <p className="mt-3 text-xs leading-5 text-[#52675f]" data-testid="text-cafe-contact-address">{profile.businessContact.address}</p>}</div></div>
+                </section>
+              </aside>
+            </div>
+          ) : (
+            <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,.75fr)]">
+              <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-7">
+                <div className="mb-5 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e4ebe2] text-[#527a70]"><CircleUserRound className="h-5 w-5" /></span><div><h2 className="cafe-display text-2xl">Cafe workspace</h2><p className="text-sm text-[#778780]">Your access is limited to this Cafe.</p></div></div>
+                <div className="flex items-center gap-3 rounded-xl border border-[#dce2d9] bg-[#f8f8f2] p-4">
+                  <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-[#e4ebe2] text-[#527a70]">{profile.logoUrl ? <img src={profile.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-5 w-5" />}</div>
+                  <div className="min-w-0 flex-1"><p className="truncate font-semibold">{profile.displayName}</p><p className="mt-0.5 truncate text-xs text-[#87968d]">{profile.businessName}</p></div>
+                  <span className="rounded-full bg-[#e6eee5] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#557168]" data-testid="status-cafe-teammate-permission">View access</span>
+                </div>
+                <p className="mt-5 text-sm leading-6 text-[#73837b]">{profile.description || "The Cafe owner has not added a description yet."}</p>
+                {profile.status === "PUBLISHED" && <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#426a5d] hover:underline" data-testid="link-teammate-public-cafe">Open the public page <ArrowUpRight className="h-4 w-4" /></a>}
+              </section>
+              <section className="rounded-2xl border border-[#dce2d9] bg-[#e9eee6] p-5 sm:p-6">
+                <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 text-[#527a70]" /><div><h2 className="text-sm font-semibold">View-only access</h2><p className="mt-2 text-sm leading-6 text-[#687b72]">You can review this Cafe’s workspace and public page. Profile editing and team actions are reserved for a Cafe manager.</p></div></div>
+              </section>
+            </div>
+          )}
+        </div>
+      </main>
+    </CafeWorkspaceFrame>
+  );
+}
+
+function Field({ label, id, hint, children }: { label: string; id: string; hint?: string; children: React.ReactNode }) {
+  return <div className="space-y-1.5"><label htmlFor={id} className="block text-xs font-semibold text-[#657771]">{label}</label>{children}{hint && <p className="text-[11px] leading-4 text-[#87968d]">{hint}</p>}</div>;
+}
+
+function AssetUpload({ label, imageUrl, disabled, onSelect, testId, wide = false }: { label: string; imageUrl?: string; disabled: boolean; onSelect: (file: File) => void; testId: string; wide?: boolean }) {
+  return (
+    <label className={`group relative flex cursor-pointer flex-col justify-end overflow-hidden rounded-xl border border-dashed border-[#cbd8cd] bg-[#f0f3ec] ${wide ? "min-h-36" : "min-h-36"}`} data-testid={`upload-${testId}`}>
+      {imageUrl ? <img src={imageUrl} alt={`${label} preview`} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-[1.02]" /> : <div className="cafe-soft-grid absolute inset-0" />}
+      <div className="relative flex items-center justify-between gap-3 bg-gradient-to-t from-[#243b36]/75 to-transparent p-4 pt-12 text-white">
+        <span><span className="block text-sm font-semibold">{label}</span><span className="text-[11px] text-white/80">{imageUrl ? "Choose a new image" : "Add an image"}</span></span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fbfaf5] text-[#36564e]"><ImagePlus className="h-4 w-4" /></span>
+      </div>
+      <input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={(event) => { const file = event.target.files?.[0]; if (file) onSelect(file); event.currentTarget.value = ""; }} className="sr-only" aria-label={`Upload ${label.toLowerCase()}`} data-testid={`input-${testId}`} />
+    </label>
+  );
+}

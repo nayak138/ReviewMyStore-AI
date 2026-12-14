@@ -51,6 +51,21 @@ import type {
   BusinessUpdateInput,
   BusinessUsageBilling,
   BusinessUsagePricingInput,
+  CafeActionResult,
+  CafeAssetFinalizeInput,
+  CafeAssetUploadInput,
+  CafeAssetUploadResult,
+  CafeInvitation,
+  CafeInvitationAcceptInput,
+  CafeInvitationCreateInput,
+  CafeInvitationResult,
+  CafeMember,
+  CafePermissionInput,
+  CafeProfile,
+  CafeProfileCreateInput,
+  CafeProfileList,
+  CafeProfileUpdateInput,
+  CafeTeamList,
   Campaign,
   CampaignCreateInput,
   CampaignListResult,
@@ -134,6 +149,8 @@ import type {
   ProductShippingInfoResponse,
   ProductWebhookEnvelope,
   PublicAgencyInvitation,
+  PublicCafe,
+  PublicCafeInvitation,
   PublicDemoGenerateReviewInput,
   PublicGenerateReviewInput,
   PublicGenerateReviewResult,
@@ -2943,6 +2960,1484 @@ export const useAcceptTeamInvitation = <TError = ErrorType<void>,
       > => {
       return useMutation(getAcceptTeamInvitationMutationOptions(options));
     }
+
+export const getListCafeRestaurantProfilesUrl = () => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles`
+}
+
+/**
+ * @summary List Cafe profiles available to the signed-in owner or teammate
+ */
+export const listCafeRestaurantProfiles = async ( options?: Parameters<typeof customFetch>[1]): Promise<CafeProfileList> => {
+
+  return customFetch<CafeProfileList>(getListCafeRestaurantProfilesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCafeRestaurantProfilesQueryKey = () => {
+    return [
+    `/api/v1/cafe-restaurant/profiles`
+    ] as const;
+    }
+
+
+export const getListCafeRestaurantProfilesQueryOptions = <TData = Awaited<ReturnType<typeof listCafeRestaurantProfiles>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCafeRestaurantProfiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCafeRestaurantProfilesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCafeRestaurantProfiles>>> = ({ signal }) => listCafeRestaurantProfiles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCafeRestaurantProfiles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCafeRestaurantProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof listCafeRestaurantProfiles>>>
+export type ListCafeRestaurantProfilesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List Cafe profiles available to the signed-in owner or teammate
+ */
+
+export function useListCafeRestaurantProfiles<TData = Awaited<ReturnType<typeof listCafeRestaurantProfiles>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCafeRestaurantProfiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCafeRestaurantProfilesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCafeRestaurantProfileUrl = () => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles`
+}
+
+/**
+ * @summary Create a Cafe profile for an owned business
+ */
+export const createCafeRestaurantProfile = async (cafeProfileCreateInput: CafeProfileCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
+
+  return customFetch<CafeProfile>(getCreateCafeRestaurantProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeProfileCreateInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCafeRestaurantProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCafeRestaurantProfile>>, TError,{data: BodyType<CafeProfileCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCafeRestaurantProfile>>, TError,{data: BodyType<CafeProfileCreateInput>}, TContext> => {
+
+const mutationKey = ['createCafeRestaurantProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCafeRestaurantProfile>>, {data: BodyType<CafeProfileCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCafeRestaurantProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCafeRestaurantProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createCafeRestaurantProfile>>>
+    export type CreateCafeRestaurantProfileMutationBody = BodyType<CafeProfileCreateInput>
+    export type CreateCafeRestaurantProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a Cafe profile for an owned business
+ */
+export const useCreateCafeRestaurantProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCafeRestaurantProfile>>, TError,{data: BodyType<CafeProfileCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCafeRestaurantProfile>>,
+        TError,
+        {data: BodyType<CafeProfileCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCafeRestaurantProfileMutationOptions(options));
+    }
+
+export const getGetCafeRestaurantProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}`
+}
+
+/**
+ * @summary Get a Cafe profile the caller can access
+ */
+export const getCafeRestaurantProfile = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
+
+  return customFetch<CafeProfile>(getGetCafeRestaurantProfileUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeRestaurantProfileQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}`
+    ] as const;
+    }
+
+
+export const getGetCafeRestaurantProfileQueryOptions = <TData = Awaited<ReturnType<typeof getCafeRestaurantProfile>>, TError = ErrorType<void>>(profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeRestaurantProfileQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeRestaurantProfile>>> = ({ signal }) => getCafeRestaurantProfile(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeRestaurantProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeRestaurantProfile>>>
+export type GetCafeRestaurantProfileQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a Cafe profile the caller can access
+ */
+
+export function useGetCafeRestaurantProfile<TData = Awaited<ReturnType<typeof getCafeRestaurantProfile>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeRestaurantProfileQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCafeRestaurantProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}`
+}
+
+/**
+ * @summary Update a Cafe profile draft
+ */
+export const updateCafeRestaurantProfile = async (profileId: string,
+    cafeProfileUpdateInput: CafeProfileUpdateInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
+
+  return customFetch<CafeProfile>(getUpdateCafeRestaurantProfileUrl(profileId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeProfileUpdateInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeRestaurantProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantProfile>>, TError,{profileId: string;data: BodyType<CafeProfileUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantProfile>>, TError,{profileId: string;data: BodyType<CafeProfileUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateCafeRestaurantProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeRestaurantProfile>>, {profileId: string;data: BodyType<CafeProfileUpdateInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  updateCafeRestaurantProfile(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeRestaurantProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeRestaurantProfile>>>
+    export type UpdateCafeRestaurantProfileMutationBody = BodyType<CafeProfileUpdateInput>
+    export type UpdateCafeRestaurantProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a Cafe profile draft
+ */
+export const useUpdateCafeRestaurantProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantProfile>>, TError,{profileId: string;data: BodyType<CafeProfileUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeRestaurantProfile>>,
+        TError,
+        {profileId: string;data: BodyType<CafeProfileUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeRestaurantProfileMutationOptions(options));
+    }
+
+export const getPublishCafeRestaurantProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/publish`
+}
+
+/**
+ * @summary Publish the current Cafe profile draft snapshot
+ */
+export const publishCafeRestaurantProfile = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
+
+  return customFetch<CafeProfile>(getPublishCafeRestaurantProfileUrl(profileId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPublishCafeRestaurantProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishCafeRestaurantProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishCafeRestaurantProfile>>, TError,{profileId: string}, TContext> => {
+
+const mutationKey = ['publishCafeRestaurantProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishCafeRestaurantProfile>>, {profileId: string}> = (props) => {
+          const {profileId} = props ?? {};
+
+          return  publishCafeRestaurantProfile(profileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishCafeRestaurantProfileMutationResult = NonNullable<Awaited<ReturnType<typeof publishCafeRestaurantProfile>>>
+
+    export type PublishCafeRestaurantProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Publish the current Cafe profile draft snapshot
+ */
+export const usePublishCafeRestaurantProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishCafeRestaurantProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof publishCafeRestaurantProfile>>,
+        TError,
+        {profileId: string},
+        TContext
+      > => {
+      return useMutation(getPublishCafeRestaurantProfileMutationOptions(options));
+    }
+
+export const getUnpublishCafeRestaurantProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/unpublish`
+}
+
+/**
+ * @summary Unpublish a Cafe profile without deleting its data
+ */
+export const unpublishCafeRestaurantProfile = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
+
+  return customFetch<CafeProfile>(getUnpublishCafeRestaurantProfileUrl(profileId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnpublishCafeRestaurantProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpublishCafeRestaurantProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unpublishCafeRestaurantProfile>>, TError,{profileId: string}, TContext> => {
+
+const mutationKey = ['unpublishCafeRestaurantProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unpublishCafeRestaurantProfile>>, {profileId: string}> = (props) => {
+          const {profileId} = props ?? {};
+
+          return  unpublishCafeRestaurantProfile(profileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnpublishCafeRestaurantProfileMutationResult = NonNullable<Awaited<ReturnType<typeof unpublishCafeRestaurantProfile>>>
+
+    export type UnpublishCafeRestaurantProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Unpublish a Cafe profile without deleting its data
+ */
+export const useUnpublishCafeRestaurantProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpublishCafeRestaurantProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unpublishCafeRestaurantProfile>>,
+        TError,
+        {profileId: string},
+        TContext
+      > => {
+      return useMutation(getUnpublishCafeRestaurantProfileMutationOptions(options));
+    }
+
+export const getListCafeRestaurantTeamUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/team`
+}
+
+/**
+ * @summary List Cafe teammates and invitations
+ */
+export const listCafeRestaurantTeam = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeTeamList> => {
+
+  return customFetch<CafeTeamList>(getListCafeRestaurantTeamUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCafeRestaurantTeamQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/team`
+    ] as const;
+    }
+
+
+export const getListCafeRestaurantTeamQueryOptions = <TData = Awaited<ReturnType<typeof listCafeRestaurantTeam>>, TError = ErrorType<void>>(profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCafeRestaurantTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCafeRestaurantTeamQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCafeRestaurantTeam>>> = ({ signal }) => listCafeRestaurantTeam(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCafeRestaurantTeam>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCafeRestaurantTeamQueryResult = NonNullable<Awaited<ReturnType<typeof listCafeRestaurantTeam>>>
+export type ListCafeRestaurantTeamQueryError = ErrorType<void>
+
+
+/**
+ * @summary List Cafe teammates and invitations
+ */
+
+export function useListCafeRestaurantTeam<TData = Awaited<ReturnType<typeof listCafeRestaurantTeam>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCafeRestaurantTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCafeRestaurantTeamQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCafeRestaurantInvitationUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/invitations`
+}
+
+/**
+ * @summary Invite a teammate to this Cafe profile
+ */
+export const createCafeRestaurantInvitation = async (profileId: string,
+    cafeInvitationCreateInput: CafeInvitationCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeInvitationResult> => {
+
+  return customFetch<CafeInvitationResult>(getCreateCafeRestaurantInvitationUrl(profileId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeInvitationCreateInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCafeRestaurantInvitationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCafeRestaurantInvitation>>, TError,{profileId: string;data: BodyType<CafeInvitationCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCafeRestaurantInvitation>>, TError,{profileId: string;data: BodyType<CafeInvitationCreateInput>}, TContext> => {
+
+const mutationKey = ['createCafeRestaurantInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCafeRestaurantInvitation>>, {profileId: string;data: BodyType<CafeInvitationCreateInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  createCafeRestaurantInvitation(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCafeRestaurantInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof createCafeRestaurantInvitation>>>
+    export type CreateCafeRestaurantInvitationMutationBody = BodyType<CafeInvitationCreateInput>
+    export type CreateCafeRestaurantInvitationMutationError = ErrorType<void>
+
+    /**
+ * @summary Invite a teammate to this Cafe profile
+ */
+export const useCreateCafeRestaurantInvitation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCafeRestaurantInvitation>>, TError,{profileId: string;data: BodyType<CafeInvitationCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCafeRestaurantInvitation>>,
+        TError,
+        {profileId: string;data: BodyType<CafeInvitationCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCafeRestaurantInvitationMutationOptions(options));
+    }
+
+export const getUpdateCafeRestaurantInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/invitations/${id}`
+}
+
+/**
+ * @summary Change permissions on a pending Cafe invitation
+ */
+export const updateCafeRestaurantInvitation = async (id: string,
+    cafePermissionInput: CafePermissionInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeInvitation> => {
+
+  return customFetch<CafeInvitation>(getUpdateCafeRestaurantInvitationUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafePermissionInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeRestaurantInvitationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantInvitation>>, TError,{id: string;data: BodyType<CafePermissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantInvitation>>, TError,{id: string;data: BodyType<CafePermissionInput>}, TContext> => {
+
+const mutationKey = ['updateCafeRestaurantInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeRestaurantInvitation>>, {id: string;data: BodyType<CafePermissionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCafeRestaurantInvitation(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeRestaurantInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeRestaurantInvitation>>>
+    export type UpdateCafeRestaurantInvitationMutationBody = BodyType<CafePermissionInput>
+    export type UpdateCafeRestaurantInvitationMutationError = ErrorType<void>
+
+    /**
+ * @summary Change permissions on a pending Cafe invitation
+ */
+export const useUpdateCafeRestaurantInvitation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantInvitation>>, TError,{id: string;data: BodyType<CafePermissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeRestaurantInvitation>>,
+        TError,
+        {id: string;data: BodyType<CafePermissionInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeRestaurantInvitationMutationOptions(options));
+    }
+
+export const getRevokeCafeRestaurantInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/invitations/${id}`
+}
+
+/**
+ * @summary Revoke a pending Cafe invitation
+ */
+export const revokeCafeRestaurantInvitation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeActionResult> => {
+
+  return customFetch<CafeActionResult>(getRevokeCafeRestaurantInvitationUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeCafeRestaurantInvitationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeCafeRestaurantInvitation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeCafeRestaurantInvitation>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['revokeCafeRestaurantInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeCafeRestaurantInvitation>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  revokeCafeRestaurantInvitation(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeCafeRestaurantInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof revokeCafeRestaurantInvitation>>>
+
+    export type RevokeCafeRestaurantInvitationMutationError = ErrorType<void>
+
+    /**
+ * @summary Revoke a pending Cafe invitation
+ */
+export const useRevokeCafeRestaurantInvitation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeCafeRestaurantInvitation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeCafeRestaurantInvitation>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRevokeCafeRestaurantInvitationMutationOptions(options));
+    }
+
+export const getResendCafeRestaurantInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/invitations/${id}/resend`
+}
+
+/**
+ * @summary Rotate and resend a pending Cafe invitation
+ */
+export const resendCafeRestaurantInvitation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeInvitationResult> => {
+
+  return customFetch<CafeInvitationResult>(getResendCafeRestaurantInvitationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResendCafeRestaurantInvitationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendCafeRestaurantInvitation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendCafeRestaurantInvitation>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['resendCafeRestaurantInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendCafeRestaurantInvitation>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  resendCafeRestaurantInvitation(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendCafeRestaurantInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof resendCafeRestaurantInvitation>>>
+
+    export type ResendCafeRestaurantInvitationMutationError = ErrorType<void>
+
+    /**
+ * @summary Rotate and resend a pending Cafe invitation
+ */
+export const useResendCafeRestaurantInvitation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendCafeRestaurantInvitation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resendCafeRestaurantInvitation>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getResendCafeRestaurantInvitationMutationOptions(options));
+    }
+
+export const getUpdateCafeRestaurantMemberUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/members/${id}`
+}
+
+/**
+ * @summary Change an active Cafe teammate's permission
+ */
+export const updateCafeRestaurantMember = async (id: string,
+    cafePermissionInput: CafePermissionInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeMember> => {
+
+  return customFetch<CafeMember>(getUpdateCafeRestaurantMemberUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafePermissionInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeRestaurantMemberMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantMember>>, TError,{id: string;data: BodyType<CafePermissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantMember>>, TError,{id: string;data: BodyType<CafePermissionInput>}, TContext> => {
+
+const mutationKey = ['updateCafeRestaurantMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeRestaurantMember>>, {id: string;data: BodyType<CafePermissionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCafeRestaurantMember(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeRestaurantMemberMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeRestaurantMember>>>
+    export type UpdateCafeRestaurantMemberMutationBody = BodyType<CafePermissionInput>
+    export type UpdateCafeRestaurantMemberMutationError = ErrorType<void>
+
+    /**
+ * @summary Change an active Cafe teammate's permission
+ */
+export const useUpdateCafeRestaurantMember = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantMember>>, TError,{id: string;data: BodyType<CafePermissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeRestaurantMember>>,
+        TError,
+        {id: string;data: BodyType<CafePermissionInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeRestaurantMemberMutationOptions(options));
+    }
+
+export const getRemoveCafeRestaurantMemberUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/members/${id}`
+}
+
+/**
+ * @summary Revoke an active Cafe teammate's access
+ */
+export const removeCafeRestaurantMember = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeActionResult> => {
+
+  return customFetch<CafeActionResult>(getRemoveCafeRestaurantMemberUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveCafeRestaurantMemberMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeCafeRestaurantMember>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeCafeRestaurantMember>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['removeCafeRestaurantMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeCafeRestaurantMember>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  removeCafeRestaurantMember(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveCafeRestaurantMemberMutationResult = NonNullable<Awaited<ReturnType<typeof removeCafeRestaurantMember>>>
+
+    export type RemoveCafeRestaurantMemberMutationError = ErrorType<void>
+
+    /**
+ * @summary Revoke an active Cafe teammate's access
+ */
+export const useRemoveCafeRestaurantMember = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeCafeRestaurantMember>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeCafeRestaurantMember>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRemoveCafeRestaurantMemberMutationOptions(options));
+    }
+
+export const getAcceptCafeRestaurantInvitationUrl = () => {
+
+
+
+
+  return `/api/v1/cafe-team/accept`
+}
+
+/**
+ * @summary Accept an invitation using the signed-in invited email
+ */
+export const acceptCafeRestaurantInvitation = async (cafeInvitationAcceptInput: CafeInvitationAcceptInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeActionResult> => {
+
+  return customFetch<CafeActionResult>(getAcceptCafeRestaurantInvitationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeInvitationAcceptInput)
+  }
+);}
+
+
+
+
+
+export const getAcceptCafeRestaurantInvitationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptCafeRestaurantInvitation>>, TError,{data: BodyType<CafeInvitationAcceptInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptCafeRestaurantInvitation>>, TError,{data: BodyType<CafeInvitationAcceptInput>}, TContext> => {
+
+const mutationKey = ['acceptCafeRestaurantInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptCafeRestaurantInvitation>>, {data: BodyType<CafeInvitationAcceptInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  acceptCafeRestaurantInvitation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptCafeRestaurantInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof acceptCafeRestaurantInvitation>>>
+    export type AcceptCafeRestaurantInvitationMutationBody = BodyType<CafeInvitationAcceptInput>
+    export type AcceptCafeRestaurantInvitationMutationError = ErrorType<void>
+
+    /**
+ * @summary Accept an invitation using the signed-in invited email
+ */
+export const useAcceptCafeRestaurantInvitation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptCafeRestaurantInvitation>>, TError,{data: BodyType<CafeInvitationAcceptInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof acceptCafeRestaurantInvitation>>,
+        TError,
+        {data: BodyType<CafeInvitationAcceptInput>},
+        TContext
+      > => {
+      return useMutation(getAcceptCafeRestaurantInvitationMutationOptions(options));
+    }
+
+export const getGetPublicCafeRestaurantInvitationUrl = (token: string,) => {
+
+
+
+
+  return `/api/v1/public/cafe-team-invitations/${token}`
+}
+
+/**
+ * @summary Preview a Cafe team invitation
+ */
+export const getPublicCafeRestaurantInvitation = async (token: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCafeInvitation> => {
+
+  return customFetch<PublicCafeInvitation>(getGetPublicCafeRestaurantInvitationUrl(token),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCafeRestaurantInvitationQueryKey = (token: string,) => {
+    return [
+    `/api/v1/public/cafe-team-invitations/${token}`
+    ] as const;
+    }
+
+
+export const getGetPublicCafeRestaurantInvitationQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCafeRestaurantInvitation>>, TError = ErrorType<void>>(token: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurantInvitation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCafeRestaurantInvitationQueryKey(token);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCafeRestaurantInvitation>>> = ({ signal }) => getPublicCafeRestaurantInvitation(token, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: token !== null && token !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurantInvitation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCafeRestaurantInvitationQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCafeRestaurantInvitation>>>
+export type GetPublicCafeRestaurantInvitationQueryError = ErrorType<void>
+
+
+/**
+ * @summary Preview a Cafe team invitation
+ */
+
+export function useGetPublicCafeRestaurantInvitation<TData = Awaited<ReturnType<typeof getPublicCafeRestaurantInvitation>>, TError = ErrorType<void>>(
+ token: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurantInvitation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCafeRestaurantInvitationQueryOptions(token,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestCafeRestaurantAssetUploadUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/assets/upload-url`
+}
+
+/**
+ * @summary Request an upload URL for a Cafe logo or cover image
+ */
+export const requestCafeRestaurantAssetUpload = async (profileId: string,
+    cafeAssetUploadInput: CafeAssetUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeAssetUploadResult> => {
+
+  return customFetch<CafeAssetUploadResult>(getRequestCafeRestaurantAssetUploadUrl(profileId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeAssetUploadInput)
+  }
+);}
+
+
+
+
+
+export const getRequestCafeRestaurantAssetUploadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestCafeRestaurantAssetUpload>>, TError,{profileId: string;data: BodyType<CafeAssetUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestCafeRestaurantAssetUpload>>, TError,{profileId: string;data: BodyType<CafeAssetUploadInput>}, TContext> => {
+
+const mutationKey = ['requestCafeRestaurantAssetUpload'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestCafeRestaurantAssetUpload>>, {profileId: string;data: BodyType<CafeAssetUploadInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  requestCafeRestaurantAssetUpload(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestCafeRestaurantAssetUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestCafeRestaurantAssetUpload>>>
+    export type RequestCafeRestaurantAssetUploadMutationBody = BodyType<CafeAssetUploadInput>
+    export type RequestCafeRestaurantAssetUploadMutationError = ErrorType<void>
+
+    /**
+ * @summary Request an upload URL for a Cafe logo or cover image
+ */
+export const useRequestCafeRestaurantAssetUpload = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestCafeRestaurantAssetUpload>>, TError,{profileId: string;data: BodyType<CafeAssetUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestCafeRestaurantAssetUpload>>,
+        TError,
+        {profileId: string;data: BodyType<CafeAssetUploadInput>},
+        TContext
+      > => {
+      return useMutation(getRequestCafeRestaurantAssetUploadMutationOptions(options));
+    }
+
+export const getFinalizeCafeRestaurantAssetUploadUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/assets/finalize`
+}
+
+/**
+ * @summary Attach a completed private image upload to a Cafe profile draft
+ */
+export const finalizeCafeRestaurantAssetUpload = async (profileId: string,
+    cafeAssetFinalizeInput: CafeAssetFinalizeInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
+
+  return customFetch<CafeProfile>(getFinalizeCafeRestaurantAssetUploadUrl(profileId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeAssetFinalizeInput)
+  }
+);}
+
+
+
+
+
+export const getFinalizeCafeRestaurantAssetUploadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finalizeCafeRestaurantAssetUpload>>, TError,{profileId: string;data: BodyType<CafeAssetFinalizeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof finalizeCafeRestaurantAssetUpload>>, TError,{profileId: string;data: BodyType<CafeAssetFinalizeInput>}, TContext> => {
+
+const mutationKey = ['finalizeCafeRestaurantAssetUpload'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finalizeCafeRestaurantAssetUpload>>, {profileId: string;data: BodyType<CafeAssetFinalizeInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  finalizeCafeRestaurantAssetUpload(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinalizeCafeRestaurantAssetUploadMutationResult = NonNullable<Awaited<ReturnType<typeof finalizeCafeRestaurantAssetUpload>>>
+    export type FinalizeCafeRestaurantAssetUploadMutationBody = BodyType<CafeAssetFinalizeInput>
+    export type FinalizeCafeRestaurantAssetUploadMutationError = ErrorType<void>
+
+    /**
+ * @summary Attach a completed private image upload to a Cafe profile draft
+ */
+export const useFinalizeCafeRestaurantAssetUpload = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finalizeCafeRestaurantAssetUpload>>, TError,{profileId: string;data: BodyType<CafeAssetFinalizeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof finalizeCafeRestaurantAssetUpload>>,
+        TError,
+        {profileId: string;data: BodyType<CafeAssetFinalizeInput>},
+        TContext
+      > => {
+      return useMutation(getFinalizeCafeRestaurantAssetUploadMutationOptions(options));
+    }
+
+export const getGetCafeRestaurantProfileAssetUrl = (profileId: string,
+    assetType: 'logo' | 'cover',) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/assets/${assetType}`
+}
+
+/**
+ * @summary Read a private Cafe image for an authorized profile teammate
+ */
+export const getCafeRestaurantProfileAsset = async (profileId: string,
+    assetType: 'logo' | 'cover', options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetCafeRestaurantProfileAssetUrl(profileId,assetType),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeRestaurantProfileAssetQueryKey = (profileId: string,
+    assetType: 'logo' | 'cover',) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/assets/${assetType}`
+    ] as const;
+    }
+
+
+export const getGetCafeRestaurantProfileAssetQueryOptions = <TData = Awaited<ReturnType<typeof getCafeRestaurantProfileAsset>>, TError = ErrorType<void>>(profileId: string,
+    assetType: 'logo' | 'cover', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantProfileAsset>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeRestaurantProfileAssetQueryKey(profileId,assetType);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeRestaurantProfileAsset>>> = ({ signal }) => getCafeRestaurantProfileAsset(profileId,assetType, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined && assetType !== null && assetType !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantProfileAsset>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeRestaurantProfileAssetQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeRestaurantProfileAsset>>>
+export type GetCafeRestaurantProfileAssetQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read a private Cafe image for an authorized profile teammate
+ */
+
+export function useGetCafeRestaurantProfileAsset<TData = Awaited<ReturnType<typeof getCafeRestaurantProfileAsset>>, TError = ErrorType<void>>(
+ profileId: string,
+    assetType: 'logo' | 'cover', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantProfileAsset>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeRestaurantProfileAssetQueryOptions(profileId,assetType,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicCafeRestaurantUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}`
+}
+
+/**
+ * @summary Get the published public Cafe page
+ */
+export const getPublicCafeRestaurant = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCafe> => {
+
+  return customFetch<PublicCafe>(getGetPublicCafeRestaurantUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCafeRestaurantQueryKey = (slug: string,) => {
+    return [
+    `/api/v1/public/cafes/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicCafeRestaurantQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCafeRestaurant>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurant>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCafeRestaurantQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCafeRestaurant>>> = ({ signal }) => getPublicCafeRestaurant(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurant>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCafeRestaurantQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCafeRestaurant>>>
+export type GetPublicCafeRestaurantQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the published public Cafe page
+ */
+
+export function useGetPublicCafeRestaurant<TData = Awaited<ReturnType<typeof getPublicCafeRestaurant>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurant>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCafeRestaurantQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicCafeRestaurantAssetUrl = (slug: string,
+    assetType: 'logo' | 'cover',) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/assets/${assetType}`
+}
+
+/**
+ * @summary Read a logo or cover asset from a published Cafe profile
+ */
+export const getPublicCafeRestaurantAsset = async (slug: string,
+    assetType: 'logo' | 'cover', options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getGetPublicCafeRestaurantAssetUrl(slug,assetType),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCafeRestaurantAssetQueryKey = (slug: string,
+    assetType: 'logo' | 'cover',) => {
+    return [
+    `/api/v1/public/cafes/${slug}/assets/${assetType}`
+    ] as const;
+    }
+
+
+export const getGetPublicCafeRestaurantAssetQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCafeRestaurantAsset>>, TError = ErrorType<void>>(slug: string,
+    assetType: 'logo' | 'cover', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurantAsset>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCafeRestaurantAssetQueryKey(slug,assetType);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCafeRestaurantAsset>>> = ({ signal }) => getPublicCafeRestaurantAsset(slug,assetType, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined && assetType !== null && assetType !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurantAsset>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCafeRestaurantAssetQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCafeRestaurantAsset>>>
+export type GetPublicCafeRestaurantAssetQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read a logo or cover asset from a published Cafe profile
+ */
+
+export function useGetPublicCafeRestaurantAsset<TData = Awaited<ReturnType<typeof getPublicCafeRestaurantAsset>>, TError = ErrorType<void>>(
+ slug: string,
+    assetType: 'logo' | 'cover', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeRestaurantAsset>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCafeRestaurantAssetQueryOptions(slug,assetType,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetReviewDashboardUrl = (params: GetReviewDashboardParams,) => {
   const normalizedParams = new URLSearchParams();

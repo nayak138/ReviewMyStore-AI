@@ -20,9 +20,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetCurrentUserQueryKey,
   getGetPublicAgencyInvitationQueryKey,
+  getGetPublicCafeRestaurantInvitationQueryKey,
   getGetPublicTeamInvitationQueryKey,
   useGetCurrentUser,
   useGetPublicAgencyInvitation,
+  useGetPublicCafeRestaurantInvitation,
   useGetPublicTeamInvitation,
 } from "@workspace/api-client-react";
 import {
@@ -54,6 +56,8 @@ const TeamAccept = lazy(async () => {
   const module = await import("@/pages/TeamJoin");
   return { default: module.TeamAccept };
 });
+const CafeRestaurant = lazy(() => import("@/pages/cafe-restaurant/CafeRestaurant"));
+const CafeTeamJoin = lazy(() => import("@/pages/cafe-restaurant/CafeTeamJoin"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const Businesses = lazy(() => import("@/pages/Businesses"));
 const Campaigns = lazy(() => import("@/pages/Campaigns"));
@@ -247,6 +251,8 @@ function SignUpPage() {
   const returnTo = safeReturnPath(
     new URLSearchParams(window.location.search).get("redirect_url"),
   );
+  const cafeInviteToken =
+    new URLSearchParams(window.location.search).get("cafe_invite") ?? "";
   const { data: invitation, isLoading } = useGetPublicAgencyInvitation(
     teamInviteToken ? "" : inviteToken,
     {
@@ -263,8 +269,15 @@ function SignUpPage() {
         queryKey: getGetPublicTeamInvitationQueryKey(teamInviteToken),
       },
     });
+  const { data: cafeInvitation, isLoading: isCafeInvitationLoading } =
+    useGetPublicCafeRestaurantInvitation(cafeInviteToken, {
+      query: {
+        enabled: isLoaded && !isSignedIn && !!cafeInviteToken,
+        queryKey: getGetPublicCafeRestaurantInvitationQueryKey(cafeInviteToken),
+      },
+    });
 
-  if (!isLoaded || isLoading || isTeamInvitationLoading) {
+  if (!isLoaded || isLoading || isTeamInvitationLoading || isCafeInvitationLoading) {
     return <AuthPageLoader />;
   }
 
@@ -276,7 +289,11 @@ function SignUpPage() {
     return <Redirect to="/sign-in" />;
   }
 
-  if (!teamInviteToken && !invitation) {
+  if (cafeInviteToken && !cafeInvitation) {
+    return <Redirect to="/sign-in" />;
+  }
+
+  if (!teamInviteToken && !cafeInviteToken && !invitation) {
     return <Redirect to="/sign-in" />;
   }
 
@@ -285,15 +302,23 @@ function SignUpPage() {
       <div className="auth-form-section w-full">
         <div className="border-b border-slate-200 pb-6">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-            {teamInviteToken ? "Business team invitation" : "Agency invitation"}
+            {cafeInviteToken
+              ? "Cafe team invitation"
+              : teamInviteToken
+                ? "Business team invitation"
+                : "Agency invitation"}
           </p>
           <h1 className="font-sans text-2xl font-semibold tracking-tight text-slate-950">
-            {teamInviteToken ? "Create your teammate account" : "Create your owner account"}
+            {cafeInviteToken || teamInviteToken
+              ? "Create your teammate account"
+              : "Create your owner account"}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            {teamInviteToken
-              ? `Invitation for ${teamInvitation?.businessName}`
-              : `Invitation for ${invitation?.organizationName}`}
+            {cafeInviteToken
+              ? `Invitation to manage ${cafeInvitation?.cafeName}`
+              : teamInviteToken
+                ? `Invitation for ${teamInvitation?.businessName}`
+                : `Invitation for ${invitation?.organizationName}`}
           </p>
         </div>
         <div className="pt-6">
@@ -302,9 +327,11 @@ function SignUpPage() {
             path={`${basePath}/sign-up`}
             signInUrl={`${basePath}/sign-in`}
             initialValues={{
-              emailAddress: teamInviteToken
-                ? teamInvitation!.email
-                : invitation!.email,
+              emailAddress: cafeInviteToken
+                ? cafeInvitation!.email
+                : teamInviteToken
+                  ? teamInvitation!.email
+                  : invitation!.email,
             }}
              fallbackRedirectUrl={withBasePath(returnTo)}
           />
@@ -384,6 +411,8 @@ function RoleAwareRedirect() {
           ? "/admin/portal"
           : session.user.role === "TEAM_MEMBER"
             ? "/team/accept"
+          : session.user.role === "CAFE_TEAM_MEMBER"
+            ? "/cafe-restaurant"
           : "/businesses"
       }
     />
@@ -406,17 +435,47 @@ export function AuthenticatedRoutes() {
   const { isLoaded, isSignedIn } = useAuth();
   const [location] = useLocation();
   const path = location.split("?")[0];
+  const cafeWorkspacePath =
+    path === "/cafe-restaurant" || path.startsWith("/cafe-restaurant/");
+  const cafeInvitePath = path.startsWith("/cafe-team/join/");
   const publicAuthRoute =
     path === "/sign-in" ||
     path.startsWith("/sign-in/") ||
     path === "/sign-up" ||
     path.startsWith("/sign-up/") ||
     path.startsWith("/agency/join/") ||
-    path.startsWith("/team/join/");
+    path.startsWith("/team/join/") ||
+    cafeInvitePath;
+  const {
+    data: session,
+    isLoading: isSessionLoading,
+  } = useGetCurrentUser({
+    query: {
+      enabled: isLoaded && !!isSignedIn && !publicAuthRoute,
+      queryKey: getGetCurrentUserQueryKey(),
+    },
+  });
 
   if (!isLoaded) return <AuthPageLoader />;
   if (!isSignedIn && !publicAuthRoute) {
     return <Redirect to={signInRedirectFor(location)} />;
+  }
+  if (isSignedIn && !publicAuthRoute && isSessionLoading) return <AuthPageLoader />;
+  if (
+    isSignedIn &&
+    session?.user.role === "CAFE_TEAM_MEMBER" &&
+    !cafeWorkspacePath &&
+    !cafeInvitePath
+  ) {
+    return <Redirect to="/cafe-restaurant" />;
+  }
+  if (
+    isSignedIn &&
+    cafeWorkspacePath &&
+    session?.user.role !== "OWNER" &&
+    session?.user.role !== "CAFE_TEAM_MEMBER"
+  ) {
+    return <Redirect to="/businesses" />;
   }
 
   return (
@@ -426,6 +485,7 @@ export function AuthenticatedRoutes() {
         <Route path="/sign-up/*?" component={SignUpPage} />
         <Route path="/agency/join/:token" component={AgencyJoin} />
         <Route path="/team/join/:token" component={TeamJoin} />
+        <Route path="/cafe-team/join/:token" component={CafeTeamJoin} />
         <Route path="/team/accept" component={TeamAccept} />
         <Route path="/post-sign-in" component={RoleAwareRedirect} />
         <Route path="/dashboard" component={RoleAwareRedirect} />
@@ -440,6 +500,8 @@ export function AuthenticatedRoutes() {
         <Route path="/insights" component={Analytics} />
         <Route path="/insigts" component={Analytics} />
         <Route path="/settings" component={Settings} />
+        <Route path="/cafe-restaurant" component={CafeRestaurant} />
+        <Route path="/cafe-restaurant/:profileId" component={CafeRestaurant} />
         <Route path="/admin/leads" component={AdminLeads} />
         <Route path="/admin/portal" component={AdminPortal} />
         <Route path="/admin/businesses" component={AdminManagedBusinesses} />

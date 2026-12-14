@@ -113,6 +113,18 @@ export async function sendTeamInvitationEmail(
   });
 }
 
+export async function sendCafeRestaurantInvitationEmail(data: {
+  to: string;
+  expiresAt: string;
+  joinUrl: string;
+}): Promise<InvitationDeliveryResult> {
+  return sendInvitationEmail({
+    to: data.to,
+    expiresAt: data.expiresAt,
+    joinUrl: data.joinUrl,
+  });
+}
+
 export async function sendAgencyOwnerInvitationEmail(data: {
   to: string;
   agencyName: string;

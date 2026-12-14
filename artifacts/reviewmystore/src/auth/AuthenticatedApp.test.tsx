@@ -13,6 +13,7 @@ import {
 const mocks = vi.hoisted(() => ({
   isLoaded: true,
   isSignedIn: false,
+  session: { user: { role: "OWNER" as string } },
   addListener: vi.fn(),
 }));
 
@@ -42,7 +43,7 @@ vi.mock("@workspace/api-client-react", () => ({
   useGetManagedBusinessAccess: () => ({ data: undefined }),
   getGetCurrentUserQueryKey: () => ["current-user"],
   getGetPublicAgencyInvitationQueryKey: () => ["agency-invitation"],
-  useGetCurrentUser: () => ({ data: undefined, isLoading: false }),
+  useGetCurrentUser: () => ({ data: mocks.session, isLoading: false }),
   useGetPublicAgencyInvitation: () => ({ data: undefined, isLoading: false }),
 }));
 
@@ -105,6 +106,7 @@ describe("AuthenticatedRoutes", () => {
   beforeEach(() => {
     mocks.isLoaded = true;
     mocks.isSignedIn = true;
+    mocks.session = { user: { role: "OWNER" } };
   });
 
   it("redirects a mounted private route to sign-in without showing stale workspace content after sign-out", async () => {
@@ -126,6 +128,21 @@ describe("AuthenticatedRoutes", () => {
     });
     expect(screen.queryByText("Private workspace content")).not.toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Sign-in form" })).toBeInTheDocument();
+  });
+
+  it("keeps Cafe-only teammates out of agency routes", async () => {
+    mocks.session = { user: { role: "CAFE_TEAM_MEMBER" } };
+    const location = memoryLocation({ path: "/businesses", record: true });
+    render(
+      <Router hook={location.hook}>
+        <AuthenticatedRoutes />
+      </Router>,
+    );
+
+    await waitFor(() => {
+      expect(location.history.at(-1)).toBe("/cafe-restaurant");
+    });
+    expect(screen.queryByText("Private workspace content")).not.toBeInTheDocument();
   });
 });
 

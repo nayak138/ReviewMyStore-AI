@@ -1,0 +1,400 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import express from "express";
+import type { Server } from "node:http";
+import { eq } from "drizzle-orm";
+import {
+  businessesTable,
+  cafeRestaurantMembershipsTable,
+  db,
+  type User,
+  organizationsTable,
+  pool,
+  usersTable,
+} from "@workspace/db";
+import {
+  createCafeRestaurantProfile,
+  getPublicCafeRestaurant,
+  publishCafeRestaurantProfile,
+  setCafeInvitationDeliveryForTests,
+  unpublishCafeRestaurantProfile,
+  updateCafeRestaurantProfile,
+} from "../services/cafeRestaurantService";
+
+const runId = randomUUID().replaceAll("-", "").slice(0, 12);
+const ownerClerkId = `cafe-test-owner-${runId}`;
+const viewerClerkId = `cafe-test-viewer-${runId}`;
+const managerClerkId = `cafe-test-manager-${runId}`;
+const inviteeClerkId = `cafe-test-invitee-${runId}`;
+
+let organizationId = "";
+let viewerId = "";
+let managerId = "";
+let inviteeId = "";
+let firstProfileId = "";
+let secondProfileId = "";
+let server: Server;
+let base = "";
+let owner: User;
+let viewer: User;
+let manager: User;
+let invitee: User;
+let firstBusinessId = "";
+
+before(async () => {
+  setCafeInvitationDeliveryForTests(async () => ({ sent: true }));
+
+  const [organization] = await db
+    .insert(organizationsTable)
+    .values({
+      name: `Cafe Module Test ${runId}`,
+      slug: `cafe-module-test-${runId}`,
+      status: "ACTIVE",
+    })
+    .returning();
+  organizationId = organization.id;
+
+  [owner] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: ownerClerkId,
+      name: "Cafe Test Owner",
+      email: `cafe-owner-${runId}@example.com`,
+      role: "OWNER",
+      status: "ACTIVE",
+    })
+    .returning();
+  [viewer] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: viewerClerkId,
+      name: "Cafe Test Viewer",
+      email: `cafe-viewer-${runId}@example.com`,
+      role: "CAFE_TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+  [manager] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: managerClerkId,
+      name: "Cafe Test Manager",
+      email: `cafe-manager-${runId}@example.com`,
+      role: "CAFE_TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+  [invitee] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: inviteeClerkId,
+      name: "Cafe Test Invitee",
+      email: `cafe-invitee-${runId}@example.com`,
+      role: "CAFE_TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+  viewerId = viewer.id;
+  managerId = manager.id;
+  inviteeId = invitee.id;
+
+  const businesses = await Promise.all(
+    ["First", "Second"].map((label) =>
+      db
+        .insert(businessesTable)
+        .values({
+          organizationId,
+          name: `${label} Cafe ${runId}`,
+          category: "Food and Beverage",
+          slug: `${label.toLowerCase()}-cafe-${runId}`,
+          status: "ACTIVE",
+          address: `${label} Street, Test City`,
+          phone: "+911234567890",
+          brandColor: "#315e4c",
+          welcomeMessage: "Welcome to our test cafe",
+        })
+        .returning(),
+    ),
+  );
+  firstBusinessId = businesses[0][0].id;
+  const secondBusinessId = businesses[1][0].id;
+  const firstProfile = await createCafeRestaurantProfile(
+    { businessId: firstBusinessId },
+    owner,
+  );
+  const secondProfile = await createCafeRestaurantProfile(
+    { businessId: secondBusinessId },
+    owner,
+  );
+  firstProfileId = firstProfile.id;
+  secondProfileId = secondProfile.id;
+
+  await db.insert(cafeRestaurantMembershipsTable).values([
+    {
+      organizationId,
+      profileId: firstProfileId,
+      userId: viewerId,
+      permission: "VIEW",
+    },
+    {
+      organizationId,
+      profileId: firstProfileId,
+      userId: managerId,
+      permission: "MANAGE",
+    },
+  ]);
+
+  const [{ default: cafeRouter }, { default: businessesRouter }] =
+    await Promise.all([import("./cafeRestaurant.ts"), import("./businesses.ts")]);
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    const clerkUserId = req.header("x-test-clerk-user") ?? null;
+    const authFn = () => ({ userId: clerkUserId, tokenType: "session_token" });
+    Object.assign(authFn, {
+      [Symbol.for("@clerk/express.auth")]: true,
+    });
+    (req as unknown as { auth: typeof authFn }).auth = authFn;
+    (req as unknown as { log: { error: () => void; warn: () => void } }).log = {
+      error: () => {},
+      warn: () => {},
+    };
+    next();
+  });
+  app.use("/v1", cafeRouter);
+  app.use("/v1", businessesRouter);
+  await new Promise<void>((resolve, reject) => {
+    server = app.listen(0, () => resolve());
+    server.once("error", reject);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") {
+    throw new Error("Could not determine Cafe test server address");
+  }
+  base = `http://127.0.0.1:${address.port}`;
+});
+
+after(async () => {
+  server?.close();
+  setCafeInvitationDeliveryForTests(undefined);
+  if (organizationId) {
+    await db
+      .delete(organizationsTable)
+      .where(eq(organizationsTable.id, organizationId));
+  }
+  await pool.end();
+});
+
+function request(
+  path: string,
+  options: {
+    user?: string;
+    method?: string;
+    body?: unknown;
+  } = {},
+) {
+  return fetch(`${base}${path}`, {
+    method: options.method ?? "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.user ? { "x-test-clerk-user": options.user } : {}),
+    },
+    ...(options.body === undefined
+      ? {}
+      : { body: JSON.stringify(options.body) }),
+  });
+}
+
+test("Cafe accounts see only assigned profiles and cannot use agency APIs", async () => {
+  const listResponse = await request("/v1/cafe-restaurant/profiles", {
+    user: viewerClerkId,
+  });
+  assert.equal(listResponse.status, 200);
+  const list = (await listResponse.json()) as {
+    profiles: Array<{ id: string; canManage: boolean; canManageTeam: boolean }>;
+  };
+  assert.deepEqual(list.profiles.map((profile) => profile.id), [firstProfileId]);
+  assert.equal(list.profiles[0]?.canManage, false);
+  assert.equal(list.profiles[0]?.canManageTeam, false);
+
+  const hiddenProfile = await request(
+    `/v1/cafe-restaurant/profiles/${secondProfileId}`,
+    { user: viewerClerkId },
+  );
+  assert.equal(hiddenProfile.status, 404);
+
+  const agencyBusinessList = await request("/v1/businesses", {
+    user: viewerClerkId,
+  });
+  assert.equal(agencyBusinessList.status, 403);
+  assert.equal(
+    (await agencyBusinessList.json() as { code: string }).code,
+    "CAFE_WORKSPACE_ONLY",
+  );
+});
+
+test("Cafe permissions separate profile management from team administration", async () => {
+  const viewPatch = await request(
+    `/v1/cafe-restaurant/profiles/${firstProfileId}`,
+    {
+      user: viewerClerkId,
+      method: "PATCH",
+      body: { displayName: "Should not save" },
+    },
+  );
+  assert.equal(viewPatch.status, 403);
+
+  const managerPatch = await request(
+    `/v1/cafe-restaurant/profiles/${firstProfileId}`,
+    {
+      user: managerClerkId,
+      method: "PATCH",
+      body: { displayName: "Manager Updated Cafe" },
+    },
+  );
+  assert.equal(managerPatch.status, 200);
+  assert.equal(
+    ((await managerPatch.json()) as { displayName: string }).displayName,
+    "Manager Updated Cafe",
+  );
+
+  const managerTeamList = await request(
+    `/v1/cafe-restaurant/profiles/${firstProfileId}/team`,
+    { user: managerClerkId },
+  );
+  assert.equal(managerTeamList.status, 403);
+});
+
+test("agency owners have separate five-seat limits for each Cafe", async () => {
+  for (let index = 0; index < 5; index += 1) {
+    const response = await request(
+      `/v1/cafe-restaurant/profiles/${secondProfileId}/invitations`,
+      {
+        user: ownerClerkId,
+        method: "POST",
+        body: {
+          email: `seat-${index}-${runId}@example.com`,
+          permission: "VIEW",
+        },
+      },
+    );
+    assert.equal(response.status, 201);
+  }
+
+  const fullTeam = await request(
+    `/v1/cafe-restaurant/profiles/${secondProfileId}/team`,
+    { user: ownerClerkId },
+  );
+  assert.equal(fullTeam.status, 200);
+  const team = (await fullTeam.json()) as {
+    seatLimit: number;
+    seatsUsed: number;
+  };
+  assert.equal(team.seatLimit, 5);
+  assert.equal(team.seatsUsed, 5);
+
+  const sixthSeat = await request(
+    `/v1/cafe-restaurant/profiles/${secondProfileId}/invitations`,
+    {
+      user: ownerClerkId,
+      method: "POST",
+      body: {
+        email: `seat-six-${runId}@example.com`,
+        permission: "VIEW",
+      },
+    },
+  );
+  assert.equal(sixthSeat.status, 409);
+
+  const otherCafeSeat = await request(
+    `/v1/cafe-restaurant/profiles/${firstProfileId}/invitations`,
+    {
+      user: ownerClerkId,
+      method: "POST",
+      body: {
+        email: `another-cafe-${runId}@example.com`,
+        permission: "VIEW",
+      },
+    },
+  );
+  assert.equal(otherCafeSeat.status, 201);
+});
+
+test("Cafe invitation acceptance creates an isolated membership", async () => {
+  const inviteResponse = await request(
+    `/v1/cafe-restaurant/profiles/${firstProfileId}/invitations`,
+    {
+      user: ownerClerkId,
+      method: "POST",
+      body: {
+        email: invitee.email,
+        permission: "MANAGE",
+      },
+    },
+  );
+  assert.equal(inviteResponse.status, 201);
+  const invite = (await inviteResponse.json()) as {
+    invitation: { joinPath: string };
+  };
+  const token = invite.invitation.joinPath.split("/").at(-1);
+  assert.ok(token);
+
+  const acceptResponse = await request("/v1/cafe-team/accept", {
+    user: inviteeClerkId,
+    method: "POST",
+    body: { token },
+  });
+  assert.equal(acceptResponse.status, 200);
+  const membership = await db
+    .select()
+    .from(cafeRestaurantMembershipsTable)
+    .where(eq(cafeRestaurantMembershipsTable.userId, inviteeId));
+  assert.equal(membership.length, 1);
+  assert.equal(membership[0]?.profileId, firstProfileId);
+  assert.equal(membership[0]?.permission, "MANAGE");
+});
+
+test("published Cafe pages expose a snapshot and unpublish hides it", async () => {
+  const profile = await publishCafeRestaurantProfile(firstProfileId, owner);
+  assert.equal(profile.status, "PUBLISHED");
+  const publicCafe = await getPublicCafeRestaurant(profile.slug);
+  assert.equal(publicCafe.displayName, "Manager Updated Cafe");
+
+  await updateCafeRestaurantProfile(
+    firstProfileId,
+    { displayName: "Draft after publish" },
+    owner,
+  );
+  assert.equal(
+    (await getPublicCafeRestaurant(profile.slug)).displayName,
+    "Manager Updated Cafe",
+  );
+
+  await unpublishCafeRestaurantProfile(firstProfileId, owner);
+  await assert.rejects(
+    () => getPublicCafeRestaurant(profile.slug),
+    /Published Cafe page not found/,
+  );
+});
+
+test("Cafe profiles seed module data without changing business records", async () => {
+  const business = await db
+    .select({
+      name: businessesTable.name,
+      address: businessesTable.address,
+      brandColor: businessesTable.brandColor,
+      welcomeMessage: businessesTable.welcomeMessage,
+    })
+    .from(businessesTable)
+    .where(eq(businessesTable.id, firstBusinessId))
+    .limit(1);
+  assert.equal(business.length, 1);
+  assert.equal(business[0]?.address, "First Street, Test City");
+  assert.equal(business[0]?.brandColor, "#315e4c");
+  assert.equal(business[0]?.welcomeMessage, "Welcome to our test cafe");
+});

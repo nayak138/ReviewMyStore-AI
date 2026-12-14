@@ -11,8 +11,10 @@
     "ensure-business-subscription-schema": "tsx ensure-business-subscription-schema.ts",
     "ensure-platform-business-schema": "tsx src/ensure-platform-business-schema.ts",
     "ensure-team-schema": "tsx ensure-team-schema.ts",
+    "ensure-cafe-restaurant-schema": "tsx ensure-cafe-restaurant-schema.ts",
     "cleanup-legacy-redirect-columns": "tsx cleanup-legacy-redirect-columns.ts",
-    "verify-team-schema": "tsx verify-team-schema.ts"
+    "verify-team-schema": "tsx verify-team-schema.ts",
+    "verify-cafe-restaurant-schema": "tsx verify-cafe-restaurant-schema.ts"
   },
   "dependencies": {
     "@workspace/db": "workspace:*"

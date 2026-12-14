@@ -1,0 +1,49 @@
+.cafe-page {
+  --cafe-ink: #263b3a;
+  --cafe-muted: #6f817c;
+  --cafe-paper: #f4f3ec;
+  --cafe-line: #dce2d9;
+  color: var(--cafe-ink);
+}
+
+.cafe-page .cafe-display {
+  font-family: var(--app-font-display), Georgia, serif;
+  letter-spacing: -0.035em;
+}
+
+.cafe-page .cafe-soft-grid {
+  background-image:
+    linear-gradient(to right, rgb(38 59 58 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(38 59 58 / 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.cafe-page .cafe-action-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #c9d2c8 transparent;
+  overscroll-behavior-inline: contain;
+}
+
+.cafe-page .cafe-action-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.cafe-page .cafe-action-scroll::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: #c9d2c8;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cafe-page .cafe-enter {
+    animation: cafe-enter 420ms cubic-bezier(.2,.75,.25,1) both;
+  }
+
+  .cafe-page .cafe-enter-delay {
+    animation-delay: 90ms;
+  }
+
+  @keyframes cafe-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

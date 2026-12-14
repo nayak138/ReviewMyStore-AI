@@ -13,4 +13,5 @@ export const UserRole = {
   SUPER_ADMIN: 'SUPER_ADMIN',
   OWNER: 'OWNER',
   TEAM_MEMBER: 'TEAM_MEMBER',
+  CAFE_TEAM_MEMBER: 'CAFE_TEAM_MEMBER',
 } as const;
