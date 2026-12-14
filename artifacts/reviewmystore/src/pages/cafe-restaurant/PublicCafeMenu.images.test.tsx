@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Route, Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -6,22 +7,42 @@ import type { CafeMenuItem, PublicCafeMenu } from "@workspace/api-client-react";
 
 const apiMocks = vi.hoisted(() => ({
   getMenu: vi.fn(),
+  getDraftMenu: vi.fn(),
   getImage: vi.fn(),
   getPrivateImage: vi.fn(),
+  reorderMutate: vi.fn(),
 }));
 
 vi.mock("@workspace/api-client-react", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@workspace/api-client-react")>();
+  const noopMutation = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false });
   return {
     ...actual,
     useGetPublicCafeMenu: apiMocks.getMenu,
+    useGetCafeRestaurantMenu: apiMocks.getDraftMenu,
     useGetPublicCafeMenuItemImage: apiMocks.getImage,
     useGetCafeMenuItemImage: apiMocks.getPrivateImage,
+    useReorderCafeMenu: () => ({ mutate: apiMocks.reorderMutate, isPending: false }),
+    useUpdateCafeRestaurantMenuSettings: noopMutation,
+    useCreateCafeMenuCategory: noopMutation,
+    useUpdateCafeMenuCategory: noopMutation,
+    useDeleteCafeMenuCategory: noopMutation,
+    useCreateCafeMenuItem: noopMutation,
+    useUpdateCafeMenuItem: noopMutation,
+    useDeleteCafeMenuItem: noopMutation,
+    useDuplicateCafeMenuItem: noopMutation,
+    useRequestCafeMenuImageUpload: noopMutation,
+    useFinalizeCafeMenuImageUpload: noopMutation,
+    useRemoveCafeMenuItemImage: noopMutation,
+    useCreateCafeChefSpecial: noopMutation,
+    useUpdateCafeChefSpecial: noopMutation,
+    useDeleteCafeChefSpecial: noopMutation,
+    usePublishCafeRestaurantMenu: noopMutation,
   };
 });
 
-import { PublicCafeMenu } from "./CafeMenu";
+import { CafeMenuManager, PublicCafeMenu } from "./CafeMenu";
 
 const variant = {
   id: "variant-1",
@@ -129,5 +150,96 @@ describe("public Cafe menu image layouts", () => {
     await waitFor(() => expect(container.querySelectorAll("img")).toHaveLength(0));
     expect(screen.getByText("Dish photo-1")).toBeInTheDocument();
     expect(screen.queryByText(/placeholder/i)).not.toBeInTheDocument();
+  });
+
+  it("renders dish detail pages with and without photos without empty placeholders", async () => {
+    apiMocks.getMenu.mockReturnValue({
+      data: menu([dish("photo-1", "/images/one"), dish("text-1", null)]),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getImage.mockImplementation((_slug: string, itemId: string) => ({
+      data: itemId === "photo-1" ? new Blob(["webp"], { type: "image/webp" }) : undefined,
+    }));
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+
+    const withPhotoLoc = memoryLocation({ path: "/cafe/test-cafe/menu/photo-1" });
+    const withPhoto = render(
+      <Router hook={withPhotoLoc.hook}>
+        <Route path="/cafe/:slug/menu/:itemId">{() => <PublicCafeMenu detail />}</Route>
+      </Router>,
+    );
+    expect(await withPhoto.findByRole("img", { name: "Dish photo-1" })).toBeInTheDocument();
+    withPhoto.unmount();
+
+    const withoutPhotoLoc = memoryLocation({ path: "/cafe/test-cafe/menu/text-1" });
+    const withoutPhoto = render(
+      <Router hook={withoutPhotoLoc.hook}>
+        <Route path="/cafe/:slug/menu/:itemId">{() => <PublicCafeMenu detail />}</Route>
+      </Router>,
+    );
+    expect(await withoutPhoto.findByText("Dish text-1")).toBeInTheDocument();
+    expect(withoutPhoto.container.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("supports drag-and-drop category reordering and cross-category dish movement", () => {
+    apiMocks.reorderMutate.mockReset();
+    const catA = { id: "cat-a", name: "Starters", sortOrder: 0, items: [{ ...dish("dish-1", null), categoryId: "cat-a" }] };
+    const catB = { id: "cat-b", name: "Mains", sortOrder: 1, items: [{ ...dish("dish-2", null), categoryId: "cat-b" }] };
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1",
+        timeZone: "Asia/Kolkata",
+        categories: [catA, catB],
+        chefSpecials: [],
+        publication: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    const qc = new QueryClient();
+    const loc = memoryLocation({ path: "/cafe-restaurant" });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook}>
+          <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+        </Router>
+      </QueryClientProvider>,
+    );
+
+    // Drag category A onto category B
+    fireEvent.dragStart(screen.getByTestId("button-drag-menu-category-cat-a"));
+    fireEvent.dragOver(screen.getByTestId("section-menu-category-cat-b"));
+    fireEvent.drop(screen.getByTestId("section-menu-category-cat-b"));
+    expect(apiMocks.reorderMutate).toHaveBeenCalledWith({
+      profileId: "profile-1",
+      data: {
+        categoryIds: ["cat-b", "cat-a"],
+        categories: [
+          { categoryId: "cat-b", itemIds: ["dish-2"] },
+          { categoryId: "cat-a", itemIds: ["dish-1"] },
+        ],
+      },
+    });
+
+    // Drag dish-1 from Starters onto Mains section (cross-category move)
+    apiMocks.reorderMutate.mockReset();
+    fireEvent.dragStart(screen.getByTestId("menu-item-dish-1"));
+    fireEvent.dragOver(screen.getByTestId("section-menu-category-cat-b"));
+    fireEvent.drop(screen.getByTestId("section-menu-category-cat-b"));
+    expect(apiMocks.reorderMutate).toHaveBeenCalledWith({
+      profileId: "profile-1",
+      data: {
+        categoryIds: ["cat-a", "cat-b"],
+        categories: [
+          { categoryId: "cat-a", itemIds: [] },
+          { categoryId: "cat-b", itemIds: ["dish-2", "dish-1"] },
+        ],
+      },
+    });
   });
 });

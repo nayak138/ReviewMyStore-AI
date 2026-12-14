@@ -89,14 +89,14 @@ content_type = "image/jpeg"
 id = "rIYWu_i_T-qoCtnl32zrt"
 uri = "file://generated-artifacts/marathon-2/screenshots/menu-no-photos.jpg"
 type = "image"
-title = "Menu without photos"
-description = "Development preview fixture showing full-width text-only dishes."
+title = "Desktop menu without photos (corrected)"
+description = "Genuinely image-free desktop menu with zero img elements and full-width rows."
 logical_id = "41d00a48-0c79-4917-8409-672f5d88a376"
-content_hash = "sha256:c8ecfc4d52567e0c086d565114924069f98eeac46be67e679467aaf05fc48aee"
-size = 68565
-mtime_ms = 1797261876289
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/41d00a48-0c79-4917-8409-672f5d88a376/72c70ad0-0060-49cf-bf00-a65a523dcd66"
-storage_version_token = "1797262155308436"
+content_hash = "sha256:1fd675e7197a30b7c42d3b6950826327efef63d86de4a12d9d7c75052dedef77"
+size = 85392
+mtime_ms = 1797265920175
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/41d00a48-0c79-4917-8409-672f5d88a376/a2e67487-025a-42cf-b305-c7ce0f55a55e"
+storage_version_token = "1797266029558769"
 content_type = "image/jpeg"
 
 [[outputs]]
@@ -145,26 +145,124 @@ content_type = "image/jpeg"
 id = "YVLR4YTyTOYts8IyZeYLG"
 uri = "file://generated-artifacts/marathon-2/development-checkpoint-notes.md"
 type = "text"
-title = "Development checkpoint notes"
-description = "Development database identity, checkpoint status, delivered scope, and verification summary."
+title = "Development checkpoint notes (updated)"
+description = "Development database identity, checkpoint status, and final verification summary."
 logical_id = "9b7dc045-944f-4cea-8c24-ae67bd75ea8b"
-content_hash = "sha256:bf03743439e99e892724b66d19238607d7377e7f6fb69ec65fe7698d3bc9b01c"
-size = 1596
-mtime_ms = 1797262122353
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9b7dc045-944f-4cea-8c24-ae67bd75ea8b/bd941b0e-f31c-4e47-a894-ac8b0c6a33f7"
-storage_version_token = "1797262160659357"
+content_hash = "sha256:2b232a4f2f5fb11d9efb7ddfd1587fe26bdce6bf37b44600d2ee41292ddd2af1"
+size = 1979
+mtime_ms = 1797265976651
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9b7dc045-944f-4cea-8c24-ae67bd75ea8b/616e2806-bcd9-4664-80f0-2fbd5da0e34c"
+storage_version_token = "1797266040301545"
 content_type = "text/markdown"
 
 [[outputs]]
 id = "k5Z0B1MwUdv7xf9NoyO9c"
 uri = "file://generated-artifacts/marathon-2/marathon-2-evidence.zip"
 type = "unspecified"
-title = "Marathon 2 evidence bundle"
-description = "All five screenshots plus Development checkpoint notes."
+title = "Marathon 2 final evidence bundle"
+description = "All desktop and mobile screenshots, verification report, and Development checkpoint notes."
 logical_id = "b2c0ef10-6f7d-4098-99dd-8269e3e6ac5d"
-content_hash = "sha256:65494ac0461085e4eb9078508a54810251b954fc949e65ce0465a065aee800cc"
-size = 301008
-mtime_ms = 1797262136209
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/b2c0ef10-6f7d-4098-99dd-8269e3e6ac5d/ee3d0e15-25dc-4829-b42b-301c93a97e9c"
-storage_version_token = "1797262161991966"
+content_hash = "sha256:5986194f0cf76c8712af61ea1fcb67fdc7e3d352dfc065543353402167b9339e"
+size = 609328
+mtime_ms = 1797265997295
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/b2c0ef10-6f7d-4098-99dd-8269e3e6ac5d/ff2e4543-3d50-44e2-aedb-9f986f02a51f"
+storage_version_token = "1797266041669653"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "oFGnd4vRZR6P6oYmRU8WE"
+uri = "file://generated-artifacts/marathon-2/screenshots/mobile-menu-with-photos.jpg"
+type = "image"
+title = "Mobile menu with photos (390px)"
+description = "390px mobile menu showing compressed WebP dish photos."
+logical_id = "0b6cb51f-2abd-4626-95a2-00902d460011"
+content_hash = "sha256:5609bdb2c4183e9c1a9543aa4be3432c0200a343fdd52637463fc1bc132ef51c"
+size = 79506
+mtime_ms = 1797265892392
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0b6cb51f-2abd-4626-95a2-00902d460011/f3ec2662-f08f-45f3-9f26-ece3bd638dce"
+storage_version_token = "1797266030908059"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "cy3Ibdul4ni-u1hGLzPIC"
+uri = "file://generated-artifacts/marathon-2/screenshots/mobile-menu-no-photos.jpg"
+type = "image"
+title = "Mobile menu without photos (390px)"
+description = "390px mobile image-free menu with full-width text rows and zero placeholders."
+logical_id = "765aa325-af85-4b54-8fef-7bb42e2dfc65"
+content_hash = "sha256:3ab5a4b8098062e57a5c1eac326968fcfe730a7ecb8368d5e9b3603114d4b435"
+size = 71187
+mtime_ms = 1797265894464
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/765aa325-af85-4b54-8fef-7bb42e2dfc65/ffe08ae8-299d-4524-9a03-a0c700935c5a"
+storage_version_token = "1797266032231728"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "EfqfUSFrVTHrC3tiquJ9B"
+uri = "file://generated-artifacts/marathon-2/screenshots/mobile-menu-mixed.jpg"
+type = "image"
+title = "Mobile mixed menu (390px)"
+description = "390px mobile mixed menu with photo rows alongside full-width text-only rows."
+logical_id = "9d269a66-f0a8-419c-97d4-ff548904b173"
+content_hash = "sha256:2d958dc350e9488f9e72ddaae7d216fcb543e7fa7422d6c92c9de2fe3ec3b822"
+size = 76092
+mtime_ms = 1797265896560
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9d269a66-f0a8-419c-97d4-ff548904b173/7351bb50-05df-46e3-8225-9445bce16694"
+storage_version_token = "1797266033619614"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "uv6E0yzHhtEpiyQWlo4E1"
+uri = "file://generated-artifacts/marathon-2/screenshots/mobile-dish-detail-with-photo.jpg"
+type = "image"
+title = "Mobile dish details with photo (390px)"
+description = "390px mobile dish detail view with compressed WebP photo, variants, and allergens."
+logical_id = "816af34d-d392-422c-a256-600bef0c257d"
+content_hash = "sha256:e82ec355a3d34de69bf11c20a20f118c0b337439dc9bdfa2bca9b06d7187a745"
+size = 38642
+mtime_ms = 1797265922067
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/816af34d-d392-422c-a256-600bef0c257d/a64d48f6-d253-4bc8-a877-941b11b4f292"
+storage_version_token = "1797266034946359"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "nV3yne5W0J2AY9khQ3NeU"
+uri = "file://generated-artifacts/marathon-2/screenshots/mobile-dish-detail-no-photo.jpg"
+type = "image"
+title = "Mobile dish details without photo (390px)"
+description = "390px mobile dish detail view without photo, placeholder, or empty space."
+logical_id = "58f91581-1a26-4d03-a88a-95764343319c"
+content_hash = "sha256:30c605e344fc04c2a32aaa074e4d4e718b631be8220821ea6b5356bcb3517254"
+size = 21110
+mtime_ms = 1797265923877
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/58f91581-1a26-4d03-a88a-95764343319c/8b2974db-cc28-4646-8c3e-85f52b5b7217"
+storage_version_token = "1797266036253048"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "KhBtVz51lHS62cW6J2kWN"
+uri = "file://generated-artifacts/marathon-2/screenshots/mobile-chefs-special.jpg"
+type = "image"
+title = "Mobile Chef’s Special (390px)"
+description = "390px mobile active one-time Chef’s Special banner with featured dishes and special prices."
+logical_id = "3d2f023f-8622-4302-9d84-48de70152aeb"
+content_hash = "sha256:27fa81a9c039c607d8c0d7a5562dcb6c1293c982da7c63606fb68f1098ccefcb"
+size = 37499
+mtime_ms = 1797265925716
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/3d2f023f-8622-4302-9d84-48de70152aeb/cdfcc0ad-1f70-4f4e-82be-ab2cb3fa55bc"
+storage_version_token = "1797266037608331"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "_5DhI80r9aLEI9OvlcmCP"
+uri = "file://generated-artifacts/marathon-2/verification-report.md"
+type = "text"
+title = "Marathon 2 final verification report"
+description = "Complete answers, smartphone compression table, functional checks, and regression comparison."
+logical_id = "13e771f2-e61e-4dd2-a961-35cb6499e4f0"
+content_hash = "sha256:3e8bccc2e8a41e1aefec72638fb686fcb55155452a5c445df4cf721ff3ff6077"
+size = 10153
+mtime_ms = 1797265976575
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/13e771f2-e61e-4dd2-a961-35cb6499e4f0/1d5adfe3-eda4-43d6-aec1-0af220024236"
+storage_version_token = "1797266038923621"
+content_type = "text/markdown"

@@ -1181,11 +1181,16 @@ export async function getPublicCafeMenu(slug: string) {
   const revision = record.revision;
   const snapshot = revision?.snapshot as CafePublishedMenuSnapshot | undefined;
   const now = Date.now();
+  const availableItemIds = new Set(
+    (snapshot?.categories ?? [])
+      .flatMap((category) => category.items)
+      .filter((item) => item.available)
+      .map((item) => item.id),
+  );
   const chefSpecials = (snapshot?.chefSpecials ?? [])
     .filter(
       (special) =>
         special.enabled &&
-        special.items.length > 0 &&
         new Date(special.startsAt).getTime() <= now &&
         new Date(special.endsAt).getTime() > now,
     )
@@ -1196,8 +1201,11 @@ export async function getPublicCafeMenu(slug: string) {
       endsAt: new Date(special.endsAt),
       timeZone: special.timeZone,
       enabled: true,
-      items: special.items.map((item) => ({ ...item })),
-    }));
+      items: special.items
+        .filter((item) => availableItemIds.has(item.itemId))
+        .map((item) => ({ ...item })),
+    }))
+    .filter((special) => special.items.length > 0);
   return {
     displayName:
       typeof record.profile.publishedSnapshot?.displayName === "string"

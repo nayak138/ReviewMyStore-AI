@@ -4,15 +4,19 @@ import { after, before, test } from "node:test";
 import express from "express";
 import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import {
   businessesTable,
   cafeRestaurantMembershipsTable,
+  cafeRestaurantMenuRevisionAssetsTable,
   db,
+  objectUploadsTable,
   organizationsTable,
   pool,
   usersTable,
   type User,
 } from "@workspace/db";
+import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { setCafeRestaurantSchemaReadinessProbeForTests } from "../services/cafeRestaurantSchemaReadiness";
 import { setCafeMenuSchemaReadinessProbeForTests } from "../services/cafeMenuSchemaReadiness";
 
@@ -506,4 +510,253 @@ test("Cafe menu CRUD, permissions, one-time specials, and publication are tenant
     { user: ownerClerkId, method: "DELETE" },
   );
   assert.equal(deletedCategory.status, 200);
+});
+
+async function makeWebpBuffer(color: { r: number; g: number; b: number }, size = 64, quality = 75) {
+  return sharp({
+    create: { width: size, height: size, channels: 3, background: color },
+  })
+    .webp({ quality })
+    .toBuffer();
+}
+
+test("teammate permissions stay isolated per restaurant and expired specials do not appear publicly", async () => {
+  const managerOtherRead = await request(
+    `/v1/cafe-restaurant/profiles/${secondProfileId}/menu`,
+    { user: managerClerkId },
+  );
+  assert.equal(managerOtherRead.status, 404);
+  const managerOtherWrite = await request(
+    `/v1/cafe-restaurant/profiles/${secondProfileId}/menu/categories`,
+    { user: managerClerkId, method: "POST", body: { name: "Blocked" } },
+  );
+  assert.equal(managerOtherWrite.status, 404);
+  const viewerOtherRead = await request(
+    `/v1/cafe-restaurant/profiles/${secondProfileId}/menu`,
+    { user: viewerClerkId },
+  );
+  assert.equal(viewerOtherRead.status, 404);
+  const viewerPublish = await request(`${menuPath()}/publish`, {
+    user: viewerClerkId,
+    method: "POST",
+    body: {},
+  });
+  assert.equal(viewerPublish.status, 403);
+
+  const catRes = await request(`${menuPath()}/categories`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: { name: "Specials Test" },
+  });
+  assert.equal(catRes.status, 201);
+  const cat = await readJson<TestMenuCategory>(catRes);
+  const dishRes = await request(`${menuPath()}/items`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      categoryId: cat.id,
+      name: "Evening Soup",
+      description: "Warm seasonal soup.",
+      diet: "VEG",
+      allergens: [],
+      portionLabel: null,
+      badge: null,
+      available: true,
+      variants: [{ label: "Bowl", pricePaise: 18000 }],
+    },
+  });
+  assert.equal(dishRes.status, 201);
+  const dish = await readJson<TestMenuItem>(dishRes);
+
+  const now = Date.now();
+  const expiredSpecial = await request(`${menuPath()}/chef-specials`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      description: "Expired lunch special",
+      startsAt: new Date(now - 3 * 60 * 60_000).toISOString(),
+      endsAt: new Date(now - 60 * 60_000).toISOString(),
+      enabled: true,
+      items: [{ itemId: dish.id, specialPricePaise: 14900 }],
+    },
+  });
+  assert.equal(expiredSpecial.status, 201);
+  const futureSpecial = await request(`${menuPath()}/chef-specials`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      description: "Future dinner special",
+      startsAt: new Date(now + 60 * 60_000).toISOString(),
+      endsAt: new Date(now + 3 * 60 * 60_000).toISOString(),
+      enabled: true,
+      items: [{ itemId: dish.id, specialPricePaise: 15900 }],
+    },
+  });
+  assert.equal(futureSpecial.status, 201);
+  const pausedSpecial = await request(`${menuPath()}/chef-specials`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      description: "Paused active window special",
+      startsAt: new Date(now - 30 * 60_000).toISOString(),
+      endsAt: new Date(now + 30 * 60_000).toISOString(),
+      enabled: false,
+      items: [{ itemId: dish.id, specialPricePaise: 13900 }],
+    },
+  });
+  assert.equal(pausedSpecial.status, 201);
+
+  const pubRes = await request(`${menuPath()}/publish`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {},
+  });
+  assert.equal(pubRes.status, 200);
+  const publicMenu = await readJson<TestMenu>(
+    await request(`/v1/public/cafes/${encodeURIComponent(profileSlug)}/menu`),
+  );
+  assert.equal(publicMenu.chefSpecials.length, 0);
+
+  await request(`${menuPath()}/items/${dish.id}`, {
+    user: ownerClerkId,
+    method: "DELETE",
+  });
+  await request(`${menuPath()}/categories/${cat.id}`, {
+    user: ownerClerkId,
+    method: "DELETE",
+  });
+});
+
+test("photo replacement, deletion, orphan cleanup, and server-side >20KB finalize rejection", async () => {
+  const objectStorage = new ObjectStorageService();
+  const catRes = await request(`${menuPath()}/categories`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: { name: "Photo Lifecycle" },
+  });
+  assert.equal(catRes.status, 201);
+  const cat = await readJson<TestMenuCategory>(catRes);
+  const dishRes = await request(`${menuPath()}/items`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      categoryId: cat.id,
+      name: "Photo Dish",
+      description: "Dish with lifecycle photos.",
+      diet: "VEG",
+      allergens: [],
+      portionLabel: null,
+      badge: null,
+      available: true,
+      variants: [{ label: "Regular", pricePaise: 25000 }],
+    },
+  });
+  assert.equal(dishRes.status, 201);
+  const dish = await readJson<TestMenuItem>(dishRes);
+
+  async function uploadAndFinalize(buffer: Buffer, claimedSize = buffer.length) {
+    const reqRes = await request(`${menuPath()}/items/${dish.id}/image/upload-url`, {
+      user: ownerClerkId,
+      method: "POST",
+      body: { name: "dish.webp", size: claimedSize, contentType: "image/webp" },
+    });
+    assert.equal(reqRes.status, 200);
+    const { uploadURL, objectPath } = await readJson<{ uploadURL: string; objectPath: string }>(reqRes);
+    const putRes = await fetch(uploadURL, {
+      method: "PUT",
+      headers: { "Content-Type": "image/webp" },
+      body: new Uint8Array(buffer),
+    });
+    assert.equal(putRes.ok, true);
+    const finRes = await request(`${menuPath()}/items/${dish.id}/image/finalize`, {
+      user: ownerClerkId,
+      method: "POST",
+      body: { objectPath },
+    });
+    return { finRes, objectPath };
+  }
+
+  // 1) Server-side finalize rejects an actually oversized (>20,000 B) WebP even if upload-url claimed <=20,000 B
+  const noisePixels = Buffer.alloc(320 * 320 * 3);
+  for (let i = 0; i < noisePixels.length; i += 1) {
+    noisePixels[i] = (i * 73 + Math.floor(i / 5) * 29) % 256;
+  }
+  const oversizedWebp = await sharp(noisePixels, { raw: { width: 320, height: 320, channels: 3 } })
+    .webp({ quality: 95 })
+    .toBuffer();
+  assert.ok(oversizedWebp.length > 20_000, `Expected >20KB WebP, got ${oversizedWebp.length}`);
+  const oversizedAttempt = await uploadAndFinalize(oversizedWebp, 10_000);
+  assert.equal(oversizedAttempt.finRes.status, 400);
+  await assert.rejects(
+    objectStorage.getObjectEntityFile(oversizedAttempt.objectPath),
+    ObjectNotFoundError,
+  );
+
+  // 2) Upload photo #1 and publish revision — photo #1 becomes referenced by published revision
+  const photo1 = await makeWebpBuffer({ r: 210, g: 120, b: 60 });
+  const firstUpload = await uploadAndFinalize(photo1);
+  assert.equal(firstUpload.finRes.status, 200);
+  const pub1 = await request(`${menuPath()}/publish`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {},
+  });
+  assert.equal(pub1.status, 200);
+  const publicImg = await request(
+    `/v1/public/cafes/${encodeURIComponent(profileSlug)}/menu/items/${dish.id}/image`,
+  );
+  assert.equal(publicImg.status, 200);
+  assert.equal(publicImg.headers.get("content-type"), "image/webp");
+
+  // 3) Replace with draft-only photo #2 — photo #1 must stay preserved because published revision references it
+  const photo2 = await makeWebpBuffer({ r: 60, g: 160, b: 120 });
+  const secondUpload = await uploadAndFinalize(photo2);
+  assert.equal(secondUpload.finRes.status, 200);
+  const revAssetRows = await db
+    .select({ id: cafeRestaurantMenuRevisionAssetsTable.id })
+    .from(cafeRestaurantMenuRevisionAssetsTable)
+    .where(eq(cafeRestaurantMenuRevisionAssetsTable.objectPath, firstUpload.objectPath));
+  assert.ok(revAssetRows.length >= 1);
+  assert.ok(await objectStorage.getObjectEntityFile(firstUpload.objectPath));
+
+  // 4) Replace with draft-only photo #3 — unreferenced photo #2 must be cleaned up (orphan cleanup)
+  const photo3 = await makeWebpBuffer({ r: 90, g: 110, b: 190 });
+  const thirdUpload = await uploadAndFinalize(photo3);
+  assert.equal(thirdUpload.finRes.status, 200);
+  await assert.rejects(
+    objectStorage.getObjectEntityFile(secondUpload.objectPath),
+    ObjectNotFoundError,
+  );
+  const photo2UploadRows = await db
+    .select({ id: objectUploadsTable.id })
+    .from(objectUploadsTable)
+    .where(eq(objectUploadsTable.objectPath, secondUpload.objectPath));
+  assert.equal(photo2UploadRows.length, 0);
+
+  // 5) Delete photo — unreferenced draft photo #3 must be cleaned up and imageUrl becomes null
+  const removeRes = await request(`${menuPath()}/items/${dish.id}/image`, {
+    user: ownerClerkId,
+    method: "DELETE",
+  });
+  assert.equal(removeRes.status, 200);
+  await assert.rejects(
+    objectStorage.getObjectEntityFile(thirdUpload.objectPath),
+    ObjectNotFoundError,
+  );
+  const draftAfterRemove = await readJson<TestMenu>(
+    await request(menuPath(), { user: ownerClerkId }),
+  );
+  const updatedDish = draftAfterRemove.categories
+    .flatMap((c) => c.items)
+    .find((i) => i.id === dish.id);
+  assert.equal(updatedDish?.imageUrl, null);
+
+  await request(`${menuPath()}/items/${dish.id}`, {
+    user: ownerClerkId,
+    method: "DELETE",
+  });
+  await request(`${menuPath()}/categories/${cat.id}`, {
+    user: ownerClerkId,
+    method: "DELETE",
+  });
 });
