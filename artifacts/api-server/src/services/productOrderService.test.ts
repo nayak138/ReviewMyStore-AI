@@ -318,11 +318,11 @@ test("buyer contact, consent, and business details are server enforced; business
     { business: { ...valid.business, name: "" } }]) {
     const r = await req("/product-orders", { ...valid, ...patch }); assert.equal(r.status, 400);
   }
-  const missingProfile = input();
+  const missingProfile = input("QR_PDF", false);
   delete missingProfile.business.businessCategory;
-  const mismatchedProfile = input();
+  const mismatchedProfile = input("QR_PDF", false);
   mismatchedProfile.business.businessSubcategory = "Gym";
-  const OtherWithPreset = input();
+  const OtherWithPreset = input("QR_PDF", false);
   OtherWithPreset.business.businessCategory = "Other";
   OtherWithPreset.business.businessSubcategory = "Cafe";
   OtherWithPreset.business.productKeywords = [];
@@ -1272,6 +1272,18 @@ test("Admin order references are short and search covers product, name, pincode 
   const pdfs = await listProductOrders(adminId, 1, "", "QR_PDF");
   assert.ok(pdfs.orders.some(order => order.id === pdfOrder.order.id));
   assert.ok(!pdfs.orders.some(order => order.id === standee.order.id));
+  const routeResponse = await req(
+    `/admin/product-orders?search=911110001&productId=NFC_STANDEE`,
+    undefined,
+    staffId,
+  );
+  assert.equal(routeResponse.status, 200);
+  const routeOrders = await routeResponse.json() as { orders: Array<{ id: string; orderReference: string; buyerPhone: string | null }> };
+  assert.ok(routeOrders.orders.some(order =>
+    order.id === standee.order.id &&
+    order.orderReference === standeeRow.orderReference &&
+    order.buyerPhone === standeeInput.buyerPhone,
+  ));
 });
 
 test("concurrent validation failures claim only one operator alert", async () => {
