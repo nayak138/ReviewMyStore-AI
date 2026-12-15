@@ -137,10 +137,7 @@ function squash(value: string): string {
 
 function digitTokens(text: string): Set<string> {
   const tokens = new Set<string>();
-  const ascii = text.replace(/[\u0966-\u096F\u0B66-\u0B6F]/g, (c) => {
-    const code = c.charCodeAt(0);
-    return String(code >= 0x0b66 ? code - 0x0b66 : code - 0x0966);
-  });
+  const ascii = normalizeDecimalDigits(text);
   for (const match of ascii.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
     const raw = match[0].replace(/,/g, "");
     tokens.add(raw);
@@ -169,16 +166,29 @@ function escapeRegExp(value: string): string {
 }
 
 function labeledSourcePrice(source: string, label: string): number | null {
+  const normalized = normalizeDecimalDigits(source);
   const amount = "([\\p{Nd}][\\p{Nd},]*(?:\\.[\\p{Nd}]+)?(?:\\s*-\\s*[\\p{Nd}]{2})?)";
   const escaped = escapeRegExp(label.trim());
-  const pattern = new RegExp(
-    `(?:${escaped})[^\\p{Nd}]{0,24}${amount}|${amount}[^\\p{Nd}]{0,24}(?:${escaped})`,
+  const gap = "[^\\p{Nd}/|,;\\n]{0,24}";
+  const labelFirst = new RegExp(
+    `(?:^|[^\\p{L}\\p{Nd}])${escaped}(?:[^\\p{L}\\p{Nd}]|$)${gap}${amount}`,
     "iu",
   );
-  const match = normalizeDecimalDigits(source).match(pattern);
-  if (!match) return null;
-  const parsed = parseInrPrice(match[1] ?? match[2]);
-  return parsed.ok ? parsed.pricePaise : null;
+  const m1 = normalized.match(labelFirst);
+  if (m1) {
+    const parsed = parseInrPrice(m1[1]);
+    return parsed.ok ? parsed.pricePaise : null;
+  }
+  const amountFirst = new RegExp(
+    `${amount}${gap}(?:^|[^\\p{L}\\p{Nd}])${escaped}(?:[^\\p{L}\\p{Nd}]|$)`,
+    "iu",
+  );
+  const m2 = normalized.match(amountFirst);
+  if (m2) {
+    const parsed = parseInrPrice(m2[1]);
+    return parsed.ok ? parsed.pricePaise : null;
+  }
+  return null;
 }
 
 /**
@@ -192,6 +202,7 @@ function priceNeedsHumanReview(item: RawItem, evidenceText: string | null): bool
   const expected = variants.map((v) => parseInrPrice(v.priceText));
   if (expected.some((p) => !p.ok)) return false; // its normal blocking price warning is clearer
   if (!evidenceText?.trim()) return true;
+  if (!normalizeName(evidenceText).includes(normalizeName(item.name))) return true;
 
   let residual = removeFirstIgnoreCase(evidenceText, item.name);
   if (variants.length > 1) {
@@ -282,7 +293,16 @@ export function normalizePage(
       } else if (raw.sourceText) {
         evidence = { text: raw.sourceText.slice(0, 500), box: null };
       }
-      if (priceNeedsHumanReview(raw, raw.sourceText || evidence?.text || null)) {
+      // A vision model can repeat its own mistaken price in sourceText. That
+      // quote is not independent evidence. Require an individual source check
+      // for photo prices; only independently grounded text prices can be bulk
+      // confirmed. For text pages, use actual dish lines, not the model quote.
+      const actualLines = pageText
+        ? pageText.text.split("\n").filter((line) =>
+          normalizeName(line).includes(normalizeName(name)),
+        ).join("\n")
+        : null;
+      if (!pageText || priceNeedsHumanReview(raw, actualLines || null)) {
         warnings.push("PRICE_REVIEW_REQUIRED");
       }
       const diet = raw.diet && (DIETS as readonly string[]).includes(raw.diet) ? raw.diet : null;
@@ -318,10 +338,18 @@ export function normalizePage(
       }
     }
   }
+  applyCategoryPriceChecks(drafts);
+  return drafts;
+}
+
+/** Shared with offline benchmark replay; never rewrites a price. */
+export function applyCategoryPriceChecks(
+  drafts: Array<Pick<StagedItemDraft, "categoryName" | "variants" | "warnings">>,
+): void {
   // A single extreme price among a section's otherwise similar dishes is a
   // likely decimal/magnitude or row-association error. Never rewrite it;
   // require a person to inspect that dish's own source line.
-  const byCategory = new Map<string, StagedItemDraft[]>();
+  const byCategory = new Map<string, typeof drafts>();
   for (const draft of drafts) {
     byCategory.set(draft.categoryName, [...(byCategory.get(draft.categoryName) ?? []), draft]);
   }
@@ -336,13 +364,12 @@ export function normalizePage(
     for (const draft of categoryDrafts) {
       if (draft.variants.some((variant) =>
         variant.pricePaise !== null &&
-        (variant.pricePaise > median * 20 || variant.pricePaise * 20 < median),
+         (variant.pricePaise >= median * 10 || variant.pricePaise * 10 <= median),
       )) {
         if (!draft.warnings.includes("PRICE_REVIEW_REQUIRED")) draft.warnings.push("PRICE_REVIEW_REQUIRED");
       }
     }
   }
-  return drafts;
 }
 
 /**

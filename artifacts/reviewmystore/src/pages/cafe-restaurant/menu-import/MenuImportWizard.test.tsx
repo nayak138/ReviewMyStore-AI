@@ -303,6 +303,29 @@ describe("Import with AI wizard", () => {
     expect(screen.getByTestId("import-stage-PREPARING_REVIEW").getAttribute("data-state")).toBe("PENDING");
   });
 
+  it("offers an explicit individual price check, but keeps other blocking problems disabled", async () => {
+    const detail = job({ status: "READY_FOR_REVIEW", displayState: "READY_FOR_REVIEW" });
+    mockReview(detail, [
+      { id: "c1", name: "Starters", sortOrder: 0, excluded: false, matchedCategoryId: null, matchedCategoryName: null, items: [
+        reviewItem("price-check", { blocked: true, warnings: [
+          { code: "PRICE_REVIEW_REQUIRED", label: "Check this price and its source line", blocking: true },
+        ] }),
+        reviewItem("missing", { blocked: true, warnings: [
+          { code: "PRICE_MISSING", label: "Price missing", blocking: true },
+        ] }),
+      ] },
+    ]);
+    api.update.mockResolvedValue({});
+    mount();
+    const check = screen.getByTestId("button-confirm-item-price-check");
+    expect(check.textContent).toContain("Check price & confirm");
+    expect(check).not.toBeDisabled();
+    expect(screen.getByTestId("button-confirm-item-missing")).toBeDisabled();
+    fireEvent.click(check);
+    await waitFor(() => expect(api.update).toHaveBeenCalled());
+    expect(api.update.mock.calls[0][0].data).toEqual({ reviewStatus: "CONFIRMED" });
+  });
+
   it("filters by status, section and search, and counts each filter", () => {
     const detail = job({ status: "READY_FOR_REVIEW", displayState: "READY_FOR_REVIEW" });
     mockReview(detail, [

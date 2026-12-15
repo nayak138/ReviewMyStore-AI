@@ -257,13 +257,11 @@ export async function updateStagedItem(
       w === "PRICE_ROWS_MISALIGNED" || w === "PRICE_REVIEW_REQUIRED" || w === "PRICE_REVIEWED"
     )),
   );
-  if (variantsEdited && hadPriceReview) keptExtras.push("PRICE_REVIEWED");
-  else if (
-    patch.reviewStatus === "CONFIRMED" &&
-    hadPriceReview &&
-    !variantsEdited
-  ) {
-    keptExtras.splice(keptExtras.indexOf("PRICE_REVIEW_REQUIRED"), 1, "PRICE_REVIEWED");
+  if (variantsEdited && hadPriceReview) {
+    keptExtras.push("PRICE_REVIEWED");
+  } else if (patch.reviewStatus === "CONFIRMED" && hadPriceReview && !variantsEdited) {
+    const idx = keptExtras.indexOf("PRICE_REVIEW_REQUIRED");
+    if (idx >= 0) keptExtras.splice(idx, 1, "PRICE_REVIEWED");
   }
   const warnings = computeItemWarnings(
     { name, description, diet, allergens, servingSize, variants },

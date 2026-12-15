@@ -32,8 +32,6 @@ export const BLOCKING_WARNINGS = new Set([
   "FIELD_TOO_LONG",
   "PAGE_LOW_QUALITY",
   "PRICE_ROWS_MISALIGNED",
-  "PRICE_REVIEW_REQUIRED",
-  "PRICE_REVIEWED",
 ]);
 
 /** Page-level warnings that survive staging and every later recomputation of an item's warnings. */
@@ -42,6 +40,8 @@ export const PRESERVED_PAGE_WARNINGS = [
   "PAGE_PARTIAL",
   "PAGE_HANDWRITTEN",
   "PRICE_NOT_IN_SOURCE",
+  "PRICE_REVIEW_REQUIRED",
+  "PRICE_REVIEWED",
   "PAGE_LOW_QUALITY",
   "PRICE_ROWS_MISALIGNED",
 ] as const;

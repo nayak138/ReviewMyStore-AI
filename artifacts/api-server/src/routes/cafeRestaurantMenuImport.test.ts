@@ -354,14 +354,23 @@ test("blocking warnings stop the import until fixed or excluded", async () => {
 
 test("suspicious prices need a one-dish check and cannot be cleared in bulk", async () => {
   await resetProfile();
+  aiBehavior = (r) => {
+    const reply = JSON.parse(fakeMenuReply(r));
+    const items = reply.pages[0].categories[0].items;
+    // A real number elsewhere on the page, copied into the wrong dish. Both
+    // its price and its model-written quote agree, so page-wide token matching
+    // alone must not make it safe for bulk confirmation.
+    items[0].variants[0].priceText = items[1].variants[0].priceText;
+    items[0].sourceText = `${items[0].name} ${items[1].variants[0].priceText}`;
+    return JSON.stringify(reply);
+  };
   const { jobId } = await newReviewableJob();
   const review = await readJson(await request(importPath(`/jobs/${jobId}/review`), { user: managerClerkId }));
   const items = review.categories.flatMap((category: Json) => category.items) as Json[];
   const suspicious = items[0];
-  await pool.query(
-    `UPDATE cafe_restaurant_menu_import_items SET warnings = ARRAY['PRICE_REVIEW_REQUIRED']::text[] WHERE id = $1`,
-    [suspicious.id],
-  );
+  assert.ok(suspicious.warnings.some((w: Json) => w.code === "PRICE_REVIEW_REQUIRED"),
+    "the price association warning survives worker staging");
+  assert.equal((await readJson(await post(importPath(`/jobs/${jobId}/confirm-clear`)))).updated, items.length - 1);
 
   const bulk = await readJson(await post(importPath(`/jobs/${jobId}/items/bulk`), {
     itemIds: items.map((item) => item.id), reviewStatus: "CONFIRMED",
@@ -384,6 +393,8 @@ test("suspicious prices need a one-dish check and cannot be cleared in bulk", as
   assert.equal(checked.reviewStatus, "CONFIRMED");
   assert.equal(checked.blocked, false);
   assert.ok(checked.warnings.some((warning: Json) => warning.code === "PRICE_REVIEWED"));
+  const reloaded = await readJson(await request(importPath(`/jobs/${jobId}/review`), { user: managerClerkId }));
+  assert.equal(reloaded.categories.flatMap((c: Json) => c.items).find((i: Json) => i.id === suspicious.id).blocked, false);
 });
 
 test("unreliable-page warnings survive staging and block the import until prices are checked", async () => {
@@ -870,4 +881,57 @@ test("a manual menu edit made while an import is being applied is never lost", a
   assert.equal(new Set(after).size, after.length, "no dish was duplicated");
   menu = await readJson(await request(menuPath(), { user: managerClerkId }));
   assert.equal(menu.publication, null, "nothing was published by any of this");
+});
+
+test("a successful manual price update alone causes a stale import to be rejected", async () => {
+  await resetProfile();
+  await clearMenu();
+  const category = await readJson(await post(`${menuPath()}/categories`, { name: "Starters" }));
+  const manualBody = (name: string, pricePaise: number) => ({
+    categoryId: category.id,
+    name,
+    description: null,
+    diet: "VEG",
+    allergens: [],
+    portionLabel: null,
+    badge: null,
+    available: true,
+    variants: [{ label: "Regular", pricePaise }],
+  });
+  const seeded = await post(`${menuPath()}/items`, manualBody("Paneer Tikka", 25000));
+  assert.equal(seeded.status, 201);
+  const seededItem = await readJson(seeded);
+
+  const { jobId } = await newReviewableJob();
+  await post(importPath(`/jobs/${jobId}/confirm-clear`));
+  const preview = await readJson(await post(importPath(`/jobs/${jobId}/preview`), { mode: "MERGE" }));
+  assert.equal(preview.canImport, true);
+
+  // Manual price update ONLY (no inserts or deletes); must succeed with 200.
+  const edited = await request(`${menuPath()}/items/${seededItem.id}`, {
+    user: managerClerkId,
+    method: "PATCH",
+    body: manualBody("Paneer Tikka", 31000),
+  });
+  assert.equal(edited.status, 200, "manual price update succeeds");
+  const updatedItem = await readJson(edited);
+  assert.equal(updatedItem.variants[0].pricePaise, 31000);
+
+  // Applying the stale preview must now be rejected with 409 MENU_CHANGED.
+  const stale = await post(importPath(`/jobs/${jobId}/import`), {
+    mode: "MERGE",
+    fingerprint: preview.fingerprint,
+    idempotencyKey: `update-only-race-${runId}`,
+    confirmReplace: false,
+  });
+  assert.equal(stale.status, 409, "stale import is rejected after a manual price update");
+  assert.equal((await readJson(stale)).code, "MENU_CHANGED");
+
+  // Manual price survives untouched and no imported dishes were written.
+  const after = await menuItems();
+  assert.equal(after.length, 1);
+  assert.equal(after[0].name, "Paneer Tikka");
+  assert.equal(after[0].variants[0].pricePaise, 31000);
+  const job = await readJson(await request(importPath(`/jobs/${jobId}`), { user: managerClerkId }));
+  assert.equal(job.status, "READY_FOR_REVIEW");
 });

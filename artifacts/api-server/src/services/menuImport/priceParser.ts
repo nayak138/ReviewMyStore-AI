@@ -45,7 +45,7 @@ const FOREIGN_CURRENCY =
 // INR words used in common Indian-language menus. Bangladeshi taka is
 // deliberately rejected above rather than interpreted as rupees.
 const INR_MARK =
-  /(?:₹|\bINR\b|\bRs\.?(?=\s|\d|$)|\bRupees?\b|\/-|रु\.?|रुपये?|रुपए|रूपये|रूपए|रुपया|रूपया|रुपियों|रुपियाँ|રૂ\.?|રૂપિયા?|રૂપીયા|રૂપી|ਰੁ\.?|ਰੁਪਏ|ਰੁਪਿਆ|ଟଙ୍କା|ଟ\.?|ରୁପିଆ|ରୁପୟା|ரூ\.?|ரூபாய்|ரூபா|రూ\.?|రూపాయి|రూపాయలు|ರೂ\.?|ರೂಪಾಯಿ|രൂപ\.?|രൂപ|রুপি|রুপী|টকা)/giu;
+  /(?:₹|\bINR\b|\bRs\.?(?=\s|\d|$)|\bRupees?\b|\/-|रुपियों|रुपियाँ|रुपये?|रुपए|रूपये|रूपए|रुपया|रूपया|रु\.?|રૂપિયા?|રૂપીયા|રૂપી|રૂ\.?|ਰੁਪਏ|ਰੁਪਿਆ|ਰੁ\.?|ଟଙ୍କା|ରୁପିଆ|ରୁପୟା|ଟ\.?|ரூபாய்|ரூபா|ரூ\.?|రూపాయలు|రూపాయి|రూ\.?|ರೂಪಾಯಿ|ರೂ\.?|രൂപ\.?|রুপি|রুপী|টকা)/giu;
 
 function validateGrouping(token: string): boolean {
   const integer = token.split(".")[0];
@@ -56,6 +56,7 @@ function validateGrouping(token: string): boolean {
   const western = groups.every((g) => g.length === 3);
   const indian =
     groups.length > 0 &&
+    (groups.length === 1 || head.length <= 2) &&
     groups.at(-1)?.length === 3 &&
     groups.slice(0, -1).every((g) => g.length === 2);
   return western || indian;
@@ -81,8 +82,9 @@ export function parseInrPrice(raw: string | null | undefined): ParsedPrice {
   const stripped = text.replace(INR_MARK, " ").replace(/\s+/g, " ").trim();
   const compact = stripped.replace(/\s*\/\s*-\s*$/, "").trim();
   // This rupees-paise notation is common on Indian restaurant cards. Accept
-  // only a two-digit paise suffix; other hyphens remain ambiguous ranges.
-  const rupeePaise = compact.match(/^([\d,]+)\s*-\s*(\d{2})$/);
+  // only the unambiguous -00 convention. Non-zero hyphen suffixes can also
+  // denote ranges (e.g. 10-20); require a decimal point for non-zero paise.
+  const rupeePaise = compact.match(/^([\d,]+)\s*-\s*(00)$/);
   if (rupeePaise) return makePaise(rupeePaise[1], rupeePaise[2]);
 
   if (/\d\s*(?:-|–|—|to|\/)\s*\d/i.test(compact)) {

@@ -14,10 +14,9 @@ test("Indian price formats normalize to paise without changing their source text
     ["INR 105", 10500],
     ["105/-", 10500],
     ["105-00", 10500],
-    ["105-75", 10575],
     ["120.50", 12050],
     ["Rs. 1,23,456.78", 12345678],
-    ["₹1,234,567.89", 123456789],
+    ["₹123,456.78", 12345678],
     ["1.5", 150],
     ["१८०", 18000],
     ["९०/- रु.", 9000],
@@ -38,12 +37,13 @@ test("Indian price formats normalize to paise without changing their source text
   for (const [raw, pricePaise] of cases) {
     assert.deepEqual(price(raw), { ok: true, pricePaise }, raw);
   }
-  const source = "९०/- रु.";
-  assert.equal(source, "९०/- रु.", "the original source representation remains unchanged");
+  const source = " ९०/- रु. ";
+  const [staged] = normalizePage(page([dish("Dosa", source)]), null, null);
+  assert.equal(staged.rawPriceText, source, "keep the original source representation");
 });
 
 test("price parser refuses ranges, unsupported currencies, and malformed grouping", () => {
-  for (const raw of [null, "", "market price", "₹ १२ unreadable", ".50", "105-5", "1,2,34", "1,234,56"]) {
+  for (const raw of [null, "", "market price", "₹ १२ unreadable", ".50", "105-5", "10-20", "105-75", "1,2,34", "1,234,56", "123,45,678", "1.234", "-105"]) {
     assert.equal(price(raw).ok, false, String(raw));
   }
   assert.deepEqual(price("120 - 180"), { ok: false, reason: "AMBIGUOUS" });
@@ -70,9 +70,24 @@ test("a photographed page with a missing price flags every dish on it", () => {
   assert.ok(drafts.every((d) => isBlocking(d.warnings)));
 });
 
-test("a clean photographed page is not flagged", () => {
+test("photo prices need individual verification even when the model repeats its own price", () => {
   const drafts = normalizePage(page([dish("A", "90"), dish("B", "100"), dish("C", "120")]), null, null, false);
+  assert.ok(drafts.every((d) => d.warnings.includes("PRICE_REVIEW_REQUIRED")));
+});
+
+test("independently grounded text prices may be bulk confirmed", () => {
+  const drafts = normalizePage(page([dish("A", "90"), dish("B", "100"), dish("C", "120")]),
+    { text: "A 90\nB 100\nC 120", lines: [] }, null);
   assert.ok(drafts.every((d) => d.warnings.length === 0));
+});
+
+test("a model quote cannot override the dish association in the actual text", () => {
+  const item = dish("Tomato Soup", "120");
+  const [draft] = normalizePage(page([item]), {
+    text: "Tomato Soup 90\nCorn Soup 120", lines: [],
+  }, null);
+  assert.ok(draft.warnings.includes("PRICE_REVIEW_REQUIRED"));
+  assert.equal(draft.variants[0].pricePaise, 12000);
 });
 
 test("a blurry photo blocks every dish until its price is checked", () => {
@@ -112,11 +127,11 @@ test("variant source evidence must tie each price to its own label", () => {
       }],
     }],
   };
-  const [draft] = normalizePage(raw, null, null, false);
+  const [draft] = normalizePage(raw, { text: raw.categories[0].items[0].sourceText, lines: [] }, null, false);
   assert.ok(draft.warnings.includes("PRICE_REVIEW_REQUIRED"), "swapped Half/Full amounts require a person");
 
   raw.categories[0].items[0].sourceText = "Paneer Curry Half 90 Full 150";
-  const [correct] = normalizePage(raw, null, null, false);
+  const [correct] = normalizePage(raw, { text: raw.categories[0].items[0].sourceText, lines: [] }, null, false);
   assert.ok(!correct.warnings.includes("PRICE_REVIEW_REQUIRED"));
 });
 

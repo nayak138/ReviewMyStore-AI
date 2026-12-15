@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { pool } from "@workspace/db";
 import { getMenuImportAiClient } from "../../services/menuImport/aiClient";
 import { getMenuImportLimits } from "../../services/menuImport/config";
-import { assertRequestedPagesPresent, normalizePage, parseExtractionResponse } from "../../services/menuImport/extraction";
+import { assertRequestedPagesPresent, normalizePage, parseExtractionResponse, type RawPage } from "../../services/menuImport/extraction";
 import {
   extractPdfPageText,
   inspectPdf,
@@ -104,6 +104,7 @@ async function main() {
     const truth = parseTruth(`${HERE}/real/${sample.truth}`);
     const pages = await prepare(`${FILES}/${sample.file}`);
     const drafts: Draft[] = [];
+    const rawPages: RawPage[] = [];
     const errors: string[] = [];
     let latency = 0, tin = 0, tout = 0, cost = 0, calls = 0, carried: string | null = null;
     // Same batching as the worker: up to batchMax pages per call; a reply cut
@@ -152,6 +153,7 @@ async function main() {
         assertRequestedPagesPresent(parsed, batch.map((p) => p.pageNumber));
         for (const p of batch) {
           const raw = parsed.find((x) => x.pageNumber === p.pageNumber)!;
+          rawPages.push(raw);
           drafts.push(...normalizePage(raw, p.text ? { text: p.text.text, lines: [] } : null, carried, p.lowQuality === true));
           const last = [...raw.categories].reverse().find((c) => c.name.trim());
           if (last) carried = last.name.trim();
@@ -231,7 +233,16 @@ async function main() {
       unknownTruth, unknownLeftBlank, unknownGuessFlagged, unknownGuessUnflagged,
       anyWarning: drafts.filter((d) => d.warnings.length > 0).length,
       latencyMs: latency, inputTokens: tin, outputTokens: tout, costMicroUsd: cost, mismatches,
-      drafts: drafts.map((d) => ({ c: d.categoryName, n: d.name, v: d.variants.map((v) => `${v.label}=${v.pricePaise}`).join(","), raw: d.rawPriceText, w: d.warnings.join("|") })),
+      rawPages,
+      drafts: drafts.map((d) => ({
+        c: d.categoryName,
+        n: d.name,
+        v: d.variants.map((v) => `${v.label}=${v.pricePaise}`).join(","),
+        raw: d.rawPriceText,
+        priceTexts: d.variants.map((v) => v.priceText ?? null),
+        sourceText: d.evidence?.text ?? null,
+        w: d.warnings.join("|"),
+      })),
     };
     rows.push(row);
     const { drafts: _omit, ...printable } = row;
