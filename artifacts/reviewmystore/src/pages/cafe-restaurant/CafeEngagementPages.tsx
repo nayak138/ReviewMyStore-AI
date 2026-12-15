@@ -61,8 +61,7 @@ function PublicQueryError({ retry }: { retry: () => void }) {
 
 export function CafeWifiPage() {
   const { slug = "" } = useParams<{ slug: string }>();
-  const [opened, setOpened] = useState(false);
-  const wifi = useGetPublicCafeWifiCredential(slug, { query: { queryKey: getGetPublicCafeWifiCredentialQueryKey(slug), enabled: !!slug && opened, staleTime: 0, gcTime: 0 }, request: { cache: "no-store" } });
+  const wifi = useGetPublicCafeWifiCredential(slug, { query: { queryKey: getGetPublicCafeWifiCredentialQueryKey(slug), enabled: !!slug, staleTime: 0, gcTime: 0 }, request: { cache: "no-store" } });
   const [visible, setVisible] = useState(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "password" | "network" | "manual">("idle");
   const copyPassword = async () => {
@@ -96,8 +95,7 @@ export function CafeWifiPage() {
     <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e5ece2] text-[#527a70]"><Wifi className="h-5 w-5" /></div>
     <h2 className="cafe-display text-2xl text-[#36564e]">Stay a while. Stay connected.</h2>
     <p className="mt-2 text-sm leading-6 text-[#71827b]">Connect to the guest network while you enjoy your visit.</p>
-    {!opened ? <Button type="button" onClick={() => setOpened(true)} className="mt-6 w-full bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-open-wifi-details"><Eye className="mr-2 h-4 w-4" />Show connection details</Button> :
-      wifi.isLoading ? <div className="mt-6 space-y-3" role="status" aria-label="Loading Wi-Fi details"><div className="h-12 animate-pulse rounded-xl bg-[#e5ece2]" /><div className="h-12 animate-pulse rounded-xl bg-[#e5ece2]" /></div> :
+    {wifi.isLoading ? <div className="mt-6 space-y-3" role="status" aria-label="Loading Wi-Fi details"><div className="h-12 animate-pulse rounded-xl bg-[#e5ece2]" /><div className="h-12 animate-pulse rounded-xl bg-[#e5ece2]" /></div> :
       wifi.isError || !wifi.data ? <div className="mt-6"><PublicQueryError retry={() => wifi.refetch()} /></div> :
       <div className="mt-6 space-y-3" data-testid="panel-wifi-details">
         <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f5f6ef] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#87968d]">Network name</span><input id="wifi-network-name-manual" type="text" readOnly value={wifi.data.ssid} onClick={copyPassword} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full cursor-pointer bg-transparent text-left font-semibold text-[#36564e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-copy-password-from-ssid" aria-label={wifi.data.networkType === "OPEN" ? "Network name, tap to copy" : "Network name, tap to copy Wi-Fi password"} /></div><button type="button" aria-label={wifi.data.networkType === "OPEN" ? "Copy network name" : "Copy Wi-Fi password"} onClick={copyPassword} className="rounded-lg p-2 text-[#527a70] hover:bg-[#e5ece2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-copy-wifi-password-from-ssid"><Copy className="h-4 w-4" /></button></div>

@@ -72,21 +72,18 @@ describe("Cafe guest engagement", () => {
 
   afterEach(() => cleanup());
 
-  it("loads Wi-Fi credentials only after guest entry and SSID tap copies the password", async () => {
+  it("shows the SSID on entry and copies the password when the SSID is tapped", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<CafeWifiPage />);
-    expect(mocked.useGetPublicCafeEngagement).not.toHaveBeenCalled();
     expect(mocked.useGetPublicCafeWifiCredential).toHaveBeenCalledWith("willow-room", expect.objectContaining({
-      query: expect.objectContaining({ enabled: false, staleTime: 0, gcTime: 0 }),
-      request: { cache: "no-store" },
-    }));
-    await userEvent.click(screen.getByTestId("button-open-wifi-details"));
-    expect(mocked.useGetPublicCafeWifiCredential).toHaveBeenLastCalledWith("willow-room", expect.objectContaining({
       query: expect.objectContaining({ enabled: true, staleTime: 0, gcTime: 0 }),
       request: { cache: "no-store" },
     }));
+    expect(screen.queryByTestId("button-open-wifi-details")).not.toBeInTheDocument();
     await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
+    expect(screen.getByTestId("button-copy-password-from-ssid")).toHaveValue("Willow Guest");
+    expect(screen.getByTestId("input-wifi-password-manual")).toHaveAttribute("type", "password");
     expect(writeText).toHaveBeenCalledWith("tea-table-42");
     expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent("Password copied");
   });
@@ -94,10 +91,11 @@ describe("Cafe guest engagement", () => {
   it("uses an explicit manual-copy fallback when clipboard access fails", async () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
     render(<CafeWifiPage />);
-    await userEvent.click(screen.getByTestId("button-open-wifi-details"));
-    await userEvent.click(await screen.findByTestId("button-copy-wifi-password-from-ssid"));
+    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
     expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent(/password is revealed and selected above so you can copy it manually/i);
     expect(screen.getByTestId("button-toggle-wifi-password")).toBeEnabled();
+    expect(screen.getByTestId("input-wifi-password-manual")).toHaveAttribute("type", "text");
+    expect(screen.getByTestId("status-wifi-copy")).not.toHaveTextContent("Password copied");
   });
 
   it("copies only the SSID for an open network without claiming a password was copied", async () => {
@@ -105,7 +103,6 @@ describe("Cafe guest engagement", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<CafeWifiPage />);
-    await userEvent.click(screen.getByTestId("button-open-wifi-details"));
     await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
     expect(writeText).toHaveBeenCalledWith("Willow Open");
     expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent("Network name copied");
@@ -183,6 +180,30 @@ describe("Cafe guest engagement", () => {
     await userEvent.click(screen.getByTestId("button-generate-cafe-review"));
     expect(mutate).toHaveBeenCalledTimes(6);
     expect(mutate.mock.calls[5][0].data.rating).toBe(5);
+  });
+
+  it("opens Google even when copying an edited review draft fails", async () => {
+    const draftSuccess: { callback?: (result: { reviewText: string; maxGenerations: number; remainingGenerations: number }) => void } = {};
+    const mutate = vi.fn((payload) => {
+      draftSuccess.callback?.({ reviewText: "A draft based on my visit.", maxGenerations: 3, remainingGenerations: 2 });
+      return payload;
+    });
+    mocked.useGeneratePublicCafeReviewDraft.mockImplementation((options) => {
+      draftSuccess.callback = options.mutation.onSuccess;
+      return { mutate, isPending: false, isError: false };
+    });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    const reservedTab = { opener: {}, location: { href: "" } } as unknown as Window;
+    const open = vi.spyOn(window, "open").mockReturnValue(reservedTab);
+    render(<CafeReviewsPage />);
+    await userEvent.click(screen.getByTestId("button-review-rating-3"));
+    await userEvent.click(screen.getByTestId("button-generate-cafe-review"));
+    await screen.findByTestId("textarea-review-draft");
+    fireEvent.change(screen.getByTestId("textarea-review-draft"), { target: { value: "My edited review." } });
+    await userEvent.click(screen.getByTestId("button-copy-and-open-google"));
+    await waitFor(() => expect(reservedTab.location.href).toBe(reviewSettings.googleReviewUrl));
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    expect(await screen.findByTestId("status-review-draft-copy")).toHaveTextContent(/copy could not be completed/i);
   });
 
   it("offers only the two local games and keeps Memory Match on a 4 by 4 board", async () => {
@@ -266,10 +287,12 @@ describe("Cafe guest engagement", () => {
     const added = screen.getByTestId("input-cafe-keyword-new-2");
     await userEvent.clear(added);
     await userEvent.type(added, "Silky crema");
-    await userEvent.click(screen.getByTestId("button-keyword-up-new-2"));
+    fireEvent.dragStart(screen.getByTestId("row-cafe-keyword-product_service-new-2"));
+    fireEvent.drop(screen.getByTestId("row-cafe-keyword-product_service-kw-1"));
+    await userEvent.click(screen.getByTestId("button-delete-cafe-keyword-kw-1"));
     await userEvent.click(screen.getByTestId("button-save-cafe-engagement"));
     const submitted = update.mock.calls[0][0].data;
-    expect(submitted.reviewKeywords.filter((item) => item.category === "PRODUCT_SERVICE").map((item) => item.label)).toEqual(["Silky crema", "Espresso"]);
+    expect(submitted.reviewKeywords.filter((item) => item.category === "PRODUCT_SERVICE").map((item) => item.label)).toEqual(["Silky crema"]);
     expect(submitted.reviewKeywords.some((item) => item.id === "other-cafe-keyword")).toBe(false);
   });
 
