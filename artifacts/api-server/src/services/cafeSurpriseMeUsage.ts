@@ -37,8 +37,30 @@ function tenantKey(profileId: string, periodDay: string): string {
   return `TENANT:${profileId}:${periodDay}`;
 }
 
+let platformScopeNamespaceForTests: string | undefined;
+
+/**
+ * Test-only isolation: routes platform-wide spending to a dedicated row so
+ * automated tests never reserve against the genuine shared daily allowance.
+ * Production code never calls this; `undefined` restores the real key.
+ */
+export function setSurpriseMePlatformScopeNamespaceForTests(
+  namespace: string | undefined,
+): void {
+  if (namespace !== undefined && !/^[A-Za-z0-9-]{8,64}$/.test(namespace)) {
+    throw new Error("Invalid Surprise Me test platform namespace.");
+  }
+  platformScopeNamespaceForTests = namespace;
+}
+
+export function surpriseMePlatformScopeKey(periodDay: string): string {
+  return platformScopeNamespaceForTests
+    ? `PLATFORM-TEST:${platformScopeNamespaceForTests}:${periodDay}`
+    : `PLATFORM:${periodDay}`;
+}
+
 function platformKey(periodDay: string): string {
-  return `PLATFORM:${periodDay}`;
+  return surpriseMePlatformScopeKey(periodDay);
 }
 
 async function ensureScopeRow(

@@ -60,6 +60,8 @@ Every raw price error is on the two deliberately degraded photo samples:
 
 ## Real menus (final verification, 2026-12-15)
 
+The reconciled, corrected-parser figures and the release-gate interpretation are in [`cafe-menu-import-benchmark-reconciliation.md`](cafe-menu-import-benchmark-reconciliation.md). The "raw price accuracy" column below measures the parser that existed at run time, not independent AI transcription accuracy.
+
 Seven real, publicly available menus, 22 pages, 503 dishes. Sources and licences are in `artifacts/api-server/src/scripts/menuImportBenchmark/real/manifest.json`; the files themselves stay in the git-ignored `generated-artifacts/menu-import-benchmark/real`. Run with `runReal.ts`, which uses the import worker's prompt, schema, parser, batching, output budget and cut-short handling.
 
 Limits of this evidence: the expected dishes and prices were labelled by the agent from the images, not by the restaurants. Wikimedia photos were used at 1920 px. Godavary (low-resolution Marathi banner) and the cocktail card (blurred) have moderate-confidence labels. The legible/degraded grouping was fixed before any run. "Flagged" means a blocking warning: the dish cannot be confirmed until a person fixes or checks it. Every dish needs a person's confirmation regardless.

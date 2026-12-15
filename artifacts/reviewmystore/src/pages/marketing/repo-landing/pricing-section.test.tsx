@@ -66,6 +66,9 @@ describe("active marketing pricing section", () => {
 
     fireEvent.click(screen.getByTestId("button-pricing-request-0"));
     expect(onRequestTrial).toHaveBeenCalledWith("pricing");
-    expect(screen.getByTestId("link-pricing-contact-sales")).toHaveAttribute("href", "/contactus");
+    // The Agency card now routes sales enquiries through the same call-request dialog.
+    fireEvent.click(screen.getByTestId("button-pricing-contact-sales"));
+    expect(onRequestTrial).toHaveBeenCalledTimes(2);
+    expect(onRequestTrial).toHaveBeenLastCalledWith("pricing");
   });
 });

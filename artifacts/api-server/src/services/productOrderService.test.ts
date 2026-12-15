@@ -630,9 +630,13 @@ test("platform admins can resend to a confirmed alternate address and signed bou
   assert.equal(retriedKeywords.length, savedKeywords.length, "provision retries must not duplicate approved keywords");
 
   const deliveries: Array<{ payload: ProductOrderEmailPayload; key: string }> = [];
+  // Provider message and event IDs must be unique to this test: other tests in
+  // this file also store fixture message IDs, and bounce lookup is by message ID.
+  const bounceFixture = `bounce_${run.slice(0, 8)}`;
+  const messageId = (n: number) => `email_fixture_${bounceFixture}_${n}`;
   const sender = async (payload: ProductOrderEmailPayload, key: string) => {
     deliveries.push({ payload, key });
-    return { id: `email_fixture_${deliveries.length}` };
+    return { id: messageId(deliveries.length) };
   };
   const [before] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
   const originalCheckoutEmail = before.buyerEmail;
@@ -667,7 +671,7 @@ test("platform admins can resend to a confirmed alternate address and signed bou
     return response;
   };
 
-  assert.equal((await postBounce("evt_fixture_bounce_1", "email_fixture_1")).status, 200);
+  assert.equal((await postBounce(`evt_fixture_bounce_1_${bounceFixture}`, messageId(1))).status, 200);
   let [bounced] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
   assert.equal(bounced.emailStatus, "BOUNCED");
   assert.equal(bounced.emailErrorCode, "RESEND_EMAIL_BOUNCED");
@@ -681,18 +685,18 @@ test("platform admins can resend to a confirmed alternate address and signed bou
   assert.notEqual(deliveries[0].key, deliveries[1].key);
 
   // A delayed bounce for the previous message cannot mark the newer send as bounced.
-  assert.equal((await postBounce("evt_fixture_late_bounce", "email_fixture_1")).status, 200);
+  assert.equal((await postBounce(`evt_fixture_late_bounce_${bounceFixture}`, messageId(1))).status, 200);
   [bounced] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, checkout.order.id));
   assert.equal(bounced.emailStatus, "SENT");
-  assert.equal(bounced.emailMessageId, "email_fixture_2");
+  assert.equal(bounced.emailMessageId, messageId(2));
 
   const duplicatePayload = JSON.stringify({
     type: "email.bounced",
     created_at: new Date().toISOString(),
-    data: { email_id: "email_fixture_2" },
+    data: { email_id: messageId(2) },
   });
   const duplicateTimestamp = new Date();
-  const duplicateEventId = "evt_fixture_bounce_duplicate";
+  const duplicateEventId = `evt_fixture_bounce_duplicate_${bounceFixture}`;
   emailEventIds.push(duplicateEventId);
   const duplicateHeaders = {
     "Content-Type": "application/json",
@@ -857,12 +861,22 @@ test("provider failure preserves the same retryable pending order", async () => 
   const again = await createProductOrder(data);
   assert.equal(again.order.id, checkout.order.id);
 });
+// Abandoned-checkout cleanup scans every eligible order in the shared
+// Development database, oldest first. Run each cleanup test in its own
+// historical window (fixture created at the window start, cleanup "now" 31
+// days later) so genuine Development orders and other tests' fixtures always
+// fall after the cutoff and are never examined. Later slots are older, so a
+// fixture preserved by an earlier test is also outside every later window.
+const DAY_MS_FIXTURE = 86400_000;
+function isolatedCleanupWindow(slot: number) {
+  const fixtureCreatedAt = new Date(Date.UTC(2001, 0, 1) - slot * 400 * DAY_MS_FIXTURE);
+  return { fixtureCreatedAt, now: new Date(fixtureCreatedAt.getTime() + 31 * DAY_MS_FIXTURE) };
+}
 test("active authorizations retain details until an uncaptured refund confirms expiry", async () => {
   const data = input();
   const checkout = await create(data);
   const payment = makePayment(checkout, "authorized");
-  const now = new Date();
-  const old = new Date(now.getTime() - 31 * 86400_000);
+  const { now, fixtureCreatedAt: old } = isolatedCleanupWindow(1);
   await db.update(productOrdersTable).set({ createdAt: old, updatedAt: old })
     .where(eq(productOrdersTable.id, checkout.order.id));
 
@@ -912,8 +926,7 @@ test("a capture racing with expiry cleanup keeps checkout and financial records"
   payments.set(payment.id, {
     ...payment, status: "refunded", captured: false, amount_refunded: payment.amount,
   });
-  const now = new Date();
-  const old = new Date(now.getTime() - 31 * 86400_000);
+  const { now, fixtureCreatedAt: old } = isolatedCleanupWindow(2);
   await db.update(productOrdersTable).set({ createdAt: old, updatedAt: old })
     .where(eq(productOrdersTable.id, checkout.order.id));
   captureOnSecondPaymentRead = { id: payment.id, reads: 0 };
@@ -947,12 +960,12 @@ test("abandoned checkout cleanup is bounded, reconciles ambiguous creation, and 
   assert.ok(ambiguous);
   const secondData = input();
   const second = await create(secondData);
-  const now = new Date();
-  const oldest = new Date(now.getTime() - 32 * 86400_000);
+  const { now, fixtureCreatedAt } = isolatedCleanupWindow(3);
+  const oldest = new Date(fixtureCreatedAt.getTime() - DAY_MS_FIXTURE);
   await db.update(productOrdersTable).set({ createdAt: oldest, updatedAt: oldest }).where(eq(productOrdersTable.id, ambiguous.id));
   await db.update(productOrdersTable).set({
-    createdAt: new Date(now.getTime() - 31 * 86400_000),
-    updatedAt: new Date(now.getTime() - 31 * 86400_000),
+    createdAt: fixtureCreatedAt,
+    updatedAt: fixtureCreatedAt,
   }).where(eq(productOrdersTable.id, second.order.id));
 
   providerUnavailable = true;
@@ -1203,8 +1216,16 @@ test("active product-order queue hides stale unpaid orders but keeps them search
   await db.update(productOrdersTable).set({ paymentStatus: "PAID" })
     .where(eq(productOrdersTable.id, stalePaid.order.id));
 
-  const active = await listProductOrders(adminId);
-  const activeIds = active.orders.map(order => order.id);
+  // The shared Development queue can hold more than one page of newer active
+  // orders, so read pages until they pass this test's stale fixtures.
+  const activeIds: string[] = [];
+  for (let page = 1; page <= 50; page++) {
+    const active = await listProductOrders(adminId, page);
+    activeIds.push(...active.orders.map(order => order.id));
+    const lastCreatedAt = active.orders.at(-1)?.createdAt;
+    if (active.orders.length < 20 || !lastCreatedAt ||
+        new Date(lastCreatedAt).getTime() < staleCreatedAt.getTime()) break;
+  }
   assert.ok(activeIds.includes(recentPending.order.id));
   assert.ok(!activeIds.includes(stalePending.order.id));
   assert.ok(!activeIds.includes(staleFailed.order.id));

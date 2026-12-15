@@ -155,7 +155,7 @@ function replayFile(filePath: string) {
     }
 
     let found = 0, priced = 0, priceOk = 0, wrongFlagged = 0, wrongUnflagged = 0, missingPrice = 0;
-    let variantTruth = 0, variantOk = 0;
+    let variantTruth = 0, variantOk = 0, variantWrongFlagged = 0, variantWrongUnflagged = 0;
     let unknownTruth = 0, unknownLeftBlank = 0, unknownGuessFlagged = 0, unknownGuessUnflagged = 0;
     const mismatches: string[] = [];
 
@@ -193,14 +193,19 @@ function replayFile(filePath: string) {
         const gl = d ? d.variants.map((x) => `${labelKey(x.label)}=${x.pricePaise}`).sort().join(",") : "";
         const wl = t.variants.map((x) => `${labelKey(x.label)}=${x.paise}`).sort().join(",");
         if (gl === wl) variantOk++;
+        else if (d && flagged) variantWrongFlagged++;
+        else if (d) variantWrongUnflagged++;
       }
     });
+    const falseAdds = replayed.filter((_, i) => !used.has(i));
 
     rows.push({
       sample: sample.id,
       group: sample.group,
       truth: truth.length,
       found,
+      falseAdds: falseAdds.length,
+      falseAddsUnflagged: falseAdds.filter((d) => !isBlocking(d.warnings)).length,
       priced,
       legacyParserPriceOk: savedRow.priceOk,
       normPriceOk: priceOk,
@@ -211,6 +216,8 @@ function replayFile(filePath: string) {
       variantTruth,
       legacyParserVariantOk: savedRow.variantOk,
       normVariantOk: variantOk,
+      variantWrongFlagged,
+      variantWrongUnflagged,
       unknownTruth,
       unknownLeftBlank,
       unknownGuessFlagged,
@@ -230,6 +237,8 @@ function replayFile(filePath: string) {
       truth: sum("truth"),
       found: sum("found"),
       recallPct: pct(sum("found"), sum("truth")),
+      falseAdds: sum("falseAdds"),
+      falseAddsUnflagged: sum("falseAddsUnflagged"),
       priced: sum("priced"),
       legacyParserPriceOk: sum("legacyParserPriceOk"),
       legacyParserPricePct: pct(sum("legacyParserPriceOk"), sum("priced")),
@@ -246,6 +255,8 @@ function replayFile(filePath: string) {
       legacyParserVariantPct: pct(sum("legacyParserVariantOk"), sum("variantTruth")),
       normVariantOk: sum("normVariantOk"),
       normVariantPct: pct(sum("normVariantOk"), sum("variantTruth")),
+      variantWrongFlagged: sum("variantWrongFlagged"),
+      variantWrongUnflagged: sum("variantWrongUnflagged"),
       unknownGuessUnflagged: sum("unknownGuessUnflagged"),
     };
   };

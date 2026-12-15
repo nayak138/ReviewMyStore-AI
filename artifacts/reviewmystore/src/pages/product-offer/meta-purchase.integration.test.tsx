@@ -9,6 +9,9 @@ const api = vi.hoisted(() => ({
   reconcile: vi.fn(),
   create: vi.fn(),
   verify: vi.fn(),
+  resumeRecovery: vi.fn(),
+  requestRecovery: vi.fn(),
+  verifyRecovery: vi.fn(),
   trackEvent: vi.fn(),
 }));
 
@@ -24,6 +27,9 @@ vi.mock("@workspace/api-client-react", () => ({
   useCreateProductOrder: () => ({ mutateAsync: api.create, isPending: false }),
   useReadProductOrder: () => ({ mutateAsync: api.read, isPending: false }),
   useReconcileProductPayment: () => ({ mutateAsync: api.reconcile, isPending: false }),
+  useResumeRecoveredProductOrder: () => ({ mutateAsync: api.resumeRecovery, isPending: false }),
+  useRequestProductOrderRecovery: () => ({ mutateAsync: api.requestRecovery, isPending: false }),
+  useVerifyProductOrderRecovery: () => ({ mutateAsync: api.verifyRecovery, isPending: false }),
   useVerifyProductPayment: () => ({ mutateAsync: api.verify, isPending: false }),
 }));
 
@@ -70,7 +76,9 @@ const props = {
   view: "status" as const,
   productId: "NFC_STANDEE" as const,
   checkoutOpen: false,
+  recoveryOpen: false,
   onCheckoutOpenChange: vi.fn(),
+  onRecoveryOpenChange: vi.fn(),
   onCatalog: vi.fn(),
   onViewChange: vi.fn(),
 };

@@ -17,6 +17,7 @@ import {
   reviewLocationsTable,
   usersTable,
 } from "@workspace/db";
+import { allowlistSuperAdminEmailsForTest } from "../testSupport/superAdminAllowlist";
 
 /**
  * Endpoint-level tests for the review-management routes:
@@ -46,6 +47,8 @@ let server: Server;
 let base: string;
 
 const runId = randomUUID().slice(0, 8);
+// SUPER_ADMIN fixtures must be allowlisted, exactly like real Super Admins.
+const restoreSuperAdminAllowlist = allowlistSuperAdminEmailsForTest(`rm-route-noorg-${runId}@example.com`);
 const clerkOwnerA = `user_rm_route_a_${runId}`;
 const clerkOwnerB = `user_rm_route_b_${runId}`;
 const clerkNoOrg = `user_rm_route_noorg_${runId}`;
@@ -198,6 +201,7 @@ before(async () => {
 });
 
 after(async () => {
+  restoreSuperAdminAllowlist();
   globalThis.fetch = realFetch;
   server?.close();
   for (const orgId of createdOrgIds) {

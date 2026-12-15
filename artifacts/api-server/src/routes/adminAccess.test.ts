@@ -11,8 +11,11 @@ import {
   pool,
   usersTable,
 } from "@workspace/db";
+import { allowlistSuperAdminEmailsForTest } from "../testSupport/superAdminAllowlist";
 
 const runId = randomUUID().slice(0, 8);
+// SUPER_ADMIN fixtures must be allowlisted, exactly like real Super Admins.
+const restoreSuperAdminAllowlist = allowlistSuperAdminEmailsForTest(`admin-guard-admin-${runId}@example.com`);
 const ownerClerkId = `user_admin_guard_owner_${runId}`;
 const adminClerkId = `user_admin_guard_admin_${runId}`;
 let ownerId: string;
@@ -95,6 +98,7 @@ before(async () => {
 });
 
 after(async () => {
+  restoreSuperAdminAllowlist();
   server?.close();
   const [owner] = await db
     .select({ organizationId: usersTable.organizationId })

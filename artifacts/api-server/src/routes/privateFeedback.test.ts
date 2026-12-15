@@ -14,6 +14,7 @@ import {
   usersTable,
 } from "@workspace/db";
 import { assessFeedbackQuality } from "../services/privateFeedbackService";
+import { allowlistSuperAdminEmailsForTest } from "../testSupport/superAdminAllowlist";
 
 /**
  * Coverage for the private-feedback flow:
@@ -37,6 +38,8 @@ let server: Server;
 let base: string;
 
 const runId = randomUUID().slice(0, 8);
+// SUPER_ADMIN fixtures must be allowlisted, exactly like real Super Admins.
+const restoreSuperAdminAllowlist = allowlistSuperAdminEmailsForTest(`pf-route-noorg-${runId}@example.com`);
 const clerkOwnerA = `user_pf_route_a_${runId}`;
 const clerkOwnerB = `user_pf_route_b_${runId}`;
 const clerkNoOrg = `user_pf_route_noorg_${runId}`;
@@ -255,6 +258,7 @@ async function stopServer() {
 }
 
 after(async () => {
+  restoreSuperAdminAllowlist();
   await stopServer();
   for (const orgId of createdOrgIds) {
     await db.delete(organizationsTable).where(eq(organizationsTable.id, orgId));

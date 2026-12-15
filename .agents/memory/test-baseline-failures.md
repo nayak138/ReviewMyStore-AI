@@ -1,19 +1,16 @@
 ---
-name: Known pre-existing test failures
-description: Which API/web test failures predate the Cafe/Restaurant work and why, so future runs are not misclassified as regressions.
+name: Test baseline and isolation rules
+description: How to run the API/web suites with no paid calls, the matched baseline, and the shared-Development-database isolation rules that caused earlier "baseline" failures.
 ---
 
-As of 2026-12-14, 11 deterministic API tests and 12 deterministic web tests fail identically on the pre-Cafe/Restaurant baseline and on the current code, plus intermittent rate-limit and parallel-run failures caused by shared workspace test state. None of these are Cafe/Restaurant regressions.
+As of 2026-12-16 (Marathon 6C) the matched isolated run is fully green: API 406/406, web 485/485. The 11 API and 12 web failures recorded on 2026-12-14/15 were all test-fixture or isolation defects, not product behavior.
 
-- API Super Admin fixtures (`adminAccess`, `privateFeedback`, `reviewManagement` no-org tests): tests seed SUPER_ADMIN users with synthetic emails, but the auth sign-in logic revokes and suspends any SUPER_ADMIN whose email is not in `SUPER_ADMIN_EMAILS`. The workspace secret is set, so these users show up as 403 / `USER_SUSPENDED`.
-- API `platformBusinesses` analytics test: it expects an exact list of business IDs, but the shared development database already contains other rows.
-- API `productOrderService` (5 tests): the cleanup, bounce, and queue expectations do not match the current service behavior. They were failing when the tests were added.
-- API shared Upstash Redis rate-limit tests (`publicRedirect`, `publicReview`, `demoRequests`): when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set in the workspace, fixed 60-second rate-limit windows use hardcoded test IPs against live shared Redis. Parallel or back-to-back runs can hit a mid-loop window rollover (expecting 429, receiving 404/204/400) or leftover hits from an earlier run (expecting 400, receiving 429). Verified identically on the Marathon 1 baseline.
-- API `reviewManagementService` under full-suite parallel execution: can hit transient shared-DB timing contention during parallel `tsx --test` runs; passes cleanly in isolation and in clean parallel reruns on both Marathon 1 and Marathon 2.
-- API `cafeSurpriseMeUsage` "concurrent monetary spending cap" (expects exactly 100 of 115 accepted): the `PLATFORM:{UTC day}` usage row ($10/day cap) is shared and is not cleaned by the test's `after()`, so repeated runs on the same UTC day accumulate reserved spend (verified 2026-12-15: $9.98 reserved). This produced 98 and then 0 accepted. It resets at the UTC day boundary. The code and test are unchanged since before 6B, so this is test-isolation debt, not a regression.
-- Web `offer-island`, `meta-purchase.integration`, `pricing-section`: the mocks are missing `useResumeRecoveredProductOrder`, the checkout fixture fails validation, and a contact-sales link test ID is missing.
+Isolation rules learned from those failures:
+- SUPER_ADMIN fixtures must allowlist their own disposable emails in `SUPER_ADMIN_EMAILS` for the test process, or sign-in demotes and suspends them (403 / `USER_SUSPENDED`).
+- The shared Development database holds genuine businesses and orders. Never assert an exact list of workspace businesses, never assume an admin queue fits on page one, and never let time-window jobs (abandoned-order cleanup, oldest-first with batch 1) see genuine rows: run them in an isolated historical window.
+- Fixture provider IDs (email message IDs, webhook event IDs) must be unique per test; lookups by message ID use LIMIT 1.
+- Surprise Me tests must route platform spending to a test-only platform row; the genuine `PLATFORM:{UTC day}` row is a real shared allowance.
+- Web page tests that mock `@workspace/api-client-react` must include every generated hook the component calls.
 
-**Why:** the user requires every failure to be classified against a baseline before approval, and the user has not approved fixing these unrelated failures.
-**How to apply:** compare new failures against this list (including shared-Redis rate-limit window flakiness and parallel DB contention), and do not fix these failures without explicit approval. `pnpm --filter @workspace/api-server run test` refuses to run in the workspace because `REPLIT_ENVIRONMENT=production`. Run `tsx --test` directly instead. For a guaranteed no-spend run, use `--test-concurrency=1`, unset Upstash, and override the OpenRouter key/base URL with a placeholder and an unreachable local port (`http://127.0.0.1:9/api/v1`); several AI-related tests do not import the fake-fetch module. With no key at all, the suite fails at import (invalid baseline). Run this way on 2026-12-15, the suite reproduced exactly the 11 API failures listed above (395 tests).
-
-Web baseline recheck, 2026-12-15: the Marathon 2 checkpoint and the Marathon 3 code both give 12 web failures in the same three files. A full-suite run can also show 2 extra failures in `marketing-prerender.test.tsx`; that file predates Cafe, passes alone and on a rerun, and fails only when the machine is loaded (timing). Count it as a flake, keep the baseline at 12, and rerun before reporting a higher number.
+**Why:** the user requires matched isolated comparisons and forbids tests from consuming genuine allowances or making paid provider calls.
+**How to apply:** run the API suite as `env -u UPSTASH_REDIS_REST_URL -u UPSTASH_REDIS_REST_TOKEN pnpm exec tsx --import ./src/testSupport/blockPaidProviders.ts --test --test-concurrency=1 'src/**/*.test.ts'` from `artifacts/api-server` (the package `test` script refuses here because `REPLIT_ENVIRONMENT=production`). The preload blocks paid AI hosts. Web: `vitest run --maxWorkers=1 --no-file-parallelism`. Known flakes: shared-Redis rate-limit windows when Upstash is set, `marketing-prerender` under machine load, `publicReview` rate tests; rerun before calling them regressions.

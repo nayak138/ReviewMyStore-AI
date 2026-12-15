@@ -31,7 +31,11 @@ vi.mock("./checkout-dialog", () => ({
     <div>
       <button onClick={() => setDraft((draft) => ({
         ...draft, buyerEmail: "buyer@example.com", buyerPhone: "+91911112222",
-        business: { ...draft.business, name: "Fixture shop", category: "Cafe", phone: "+919876543210", googlePlaceId: "place-fixture" },
+        business: {
+          ...draft.business, name: "Fixture shop", category: "Cafe", phone: "+919876543210", googlePlaceId: "place-fixture",
+          // Checkout requires a Google listing address and a valid review profile.
+          address: "1 Fixture Road, Jaipur", businessCategory: "Other", businessSubcategory: "",
+        },
       }))}>Fill fixture details</button>
       <button disabled={submitting} onClick={() => onSubmit(true)}>Submit fixture checkout</button>
       {submitError && <p role="alert">{submitError}</p>}

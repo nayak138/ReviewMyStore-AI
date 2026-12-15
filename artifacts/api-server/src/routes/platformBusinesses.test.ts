@@ -240,10 +240,13 @@ test("Super Admin sees product analytics and private feedback separately by busi
     summary: Record<string, number | string>;
     recentFeedback: { message: string; status: string; contact?: string }[];
   };
-  assert.deepEqual(
-    firstAnalytics.businesses.map(item => item.id).sort(),
-    [businessId, secondBusinessId].sort(),
-  );
+  // The shared platform workspace may already hold genuine Development
+  // businesses, so assert this run's businesses are listed and the agency
+  // business is not, rather than requiring an otherwise-empty workspace.
+  const listedBusinessIds = new Set(firstAnalytics.businesses.map(item => item.id));
+  assert.equal(listedBusinessIds.has(businessId), true);
+  assert.equal(listedBusinessIds.has(secondBusinessId), true);
+  assert.equal(listedBusinessIds.has(agencyBusinessId), false);
   assert.equal(firstAnalytics.selectedBusinessId, businessId);
   assert.equal(firstAnalytics.summary.estimatedQrScans, 2);
   assert.equal(firstAnalytics.summary.googleClickThroughs, 1);

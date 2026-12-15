@@ -54,8 +54,8 @@
 - [Orval nullable dates](orval-nullable-dates.md) — date coercion accepts null as the Unix epoch; put the null branch first and test clearing through the API.
 - [Marketing shell SSR constraints](marketing-layout-ssr.md) — shared marketing layouts render without a React Query provider during prerender; avoid query hooks in the shell.
 - [Order recovery origin boundary](order-recovery-origin-boundary.md) — recovery spans tabs and domains only when they use the same server-side order database.
-- [Known pre-existing test failures](test-baseline-failures.md) — 11 API + 12 web failures predate Cafe/Restaurant; classify new failures against this list before calling them regressions.
+- [Test baseline and isolation rules](test-baseline-failures.md) — no-spend suite command; shared Development DB holds genuine rows, so fixtures must isolate allowlists, IDs, time windows and spend rows.
 - [AI menu import constraints](menu-import-constraints.md) — text and facts only, never dish photos; autoscale stalls background work, so import jobs must be resumable from the database.
 - [Razorpay extra account offers](razorpay-extra-account-offers.md) — orders may carry dashboard offers we didn't request; validate our offers as a subset, keep amount checks strict.
-- [Menu import model selection](menu-import-model-benchmarks.md) — retain Haiku 5.5/Sonnet 5.5 and all price safeguards; evaluate remaining accuracy debt in Marathon 6 before production.
+- [Menu import model selection](menu-import-model-benchmarks.md) — retain Haiku 5.5/Sonnet 5.5 and all price safeguards; 99% price target OPEN, no held-out set exists.
 - [Menu import test isolation](menu-import-test-isolation.md) — fake AI/storage seams, Development-only DB guard, dev worker can race test jobs; publicReview rate tests are flaky.

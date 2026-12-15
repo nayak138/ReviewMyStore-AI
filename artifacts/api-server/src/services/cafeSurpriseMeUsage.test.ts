@@ -11,12 +11,17 @@ import {
 import {
   CafeSurpriseMeQuotaError,
   reserveSurpriseMeRequest,
+  setSurpriseMePlatformScopeNamespaceForTests,
+  surpriseMePlatformScopeKey,
 } from "./cafeSurpriseMeUsage";
 
 const profileId = randomUUID();
 const spendProfileId = randomUUID();
 const periodDay = new Date().toISOString().slice(0, 10);
 let verifiedDevelopment = false;
+// Never reserve against the genuine shared PLATFORM:{day} spending row.
+setSurpriseMePlatformScopeNamespaceForTests(`usage-${randomUUID()}`);
+const testPlatformScopeKey = surpriseMePlatformScopeKey(periodDay);
 
 async function assertVerifiedDevelopment() {
   if (
@@ -51,7 +56,11 @@ async function assertVerifiedDevelopment() {
 }
 
 after(async () => {
+  setSurpriseMePlatformScopeNamespaceForTests(undefined);
   if (!verifiedDevelopment) return;
+  await db
+    .delete(cafeRestaurantSurpriseMeUsagePeriodsTable)
+    .where(eq(cafeRestaurantSurpriseMeUsagePeriodsTable.scopeKey, testPlatformScopeKey));
   for (const id of [profileId, spendProfileId]) {
     await db
       .delete(cafeRestaurantSurpriseMeReservationsTable)
@@ -70,6 +79,11 @@ after(async () => {
         ),
       );
   }
+});
+
+test("tests reserve platform spending only in an isolated test row", () => {
+  assert.match(testPlatformScopeKey, /^PLATFORM-TEST:usage-/);
+  assert.notEqual(testPlatformScopeKey, `PLATFORM:${periodDay}`);
 });
 
 test(

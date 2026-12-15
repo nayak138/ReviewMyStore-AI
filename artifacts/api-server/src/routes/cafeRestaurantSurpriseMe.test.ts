@@ -25,8 +25,15 @@ import {
   type SurpriseMeAiRequest,
 } from "../services/cafeSurpriseMeAi";
 import { setSurpriseMeCacheAdapterForTests } from "../services/cafeSurpriseMeCache";
+import {
+  setSurpriseMePlatformScopeNamespaceForTests,
+  surpriseMePlatformScopeKey,
+} from "../services/cafeSurpriseMeUsage";
 
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
+// Isolate platform-wide spending from the genuine shared PLATFORM:{day} row.
+const platformNamespace = `route-${runId}`;
+const testPlatformScopeKeys = new Set<string>();
 const ownerClerkId = `cafe-sm-owner-${runId}`;
 const managerClerkId = `cafe-sm-manager-${runId}`;
 const viewerClerkId = `cafe-sm-viewer-${runId}`;
@@ -117,6 +124,7 @@ before(async () => {
   setCafeRestaurantSchemaReadinessProbeForTests(async () => true);
   setCafeMenuSchemaReadinessProbeForTests(async () => true);
   setCafeSurpriseMeSchemaReadinessProbeForTests(async () => true);
+  setSurpriseMePlatformScopeNamespaceForTests(platformNamespace);
   setSurpriseMeCacheAdapterForTests({
     async get(key) {
       return memoryCache.get(key) ?? null;
@@ -127,6 +135,7 @@ before(async () => {
   });
   setSurpriseMeAiClientForTests({
     async complete(req) {
+      testPlatformScopeKeys.add(surpriseMePlatformScopeKey(new Date().toISOString().slice(0, 10)));
       aiCalls.push(req);
       return aiHandler(req);
     },
@@ -356,6 +365,13 @@ after(async () => {
   setCafeSurpriseMeSchemaReadinessProbeForTests(undefined);
   if (server) {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+  testPlatformScopeKeys.add(surpriseMePlatformScopeKey(new Date().toISOString().slice(0, 10)));
+  setSurpriseMePlatformScopeNamespaceForTests(undefined);
+  for (const scopeKey of testPlatformScopeKeys) {
+    await db
+      .delete(cafeRestaurantSurpriseMeUsagePeriodsTable)
+      .where(eq(cafeRestaurantSurpriseMeUsagePeriodsTable.scopeKey, scopeKey));
   }
   if (profileId) {
     await db
