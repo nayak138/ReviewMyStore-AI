@@ -20,6 +20,7 @@ import {
   getSurpriseMeAiClient,
   SurpriseMeAiCallError,
   SURPRISE_ME_AI_LIMITS,
+  SURPRISE_ME_MODELS,
   estimateWorstCaseNanoUsd,
   costFromTokensNanoUsd,
   type SurpriseMeAiResponse,
@@ -745,7 +746,7 @@ export async function createCafeSurpriseMeRecommendation(
       aiElapsedMs += response.latencyMs;
       inputTokens += response.inputTokens;
       outputTokens += response.outputTokens;
-      modelsUsed.push("anthropic/claude-haiku-5.5");
+      modelsUsed.push(SURPRISE_ME_MODELS.primary.id);
       const cost = costFromResponse("primary", response);
       actualCostNanoUsd += cost.nanoUsd;
       ambiguousCharge ||= cost.uncertain;
@@ -754,6 +755,7 @@ export async function createCafeSurpriseMeRecommendation(
         finalIntent = parseAiCustomRequest(
           sanitizeAiIntent(firstAttempt.intent),
           baseIntent,
+          request.customRequest,
         );
         const finalFiltered = filterEligibleCandidates({
           candidates: allCandidates,
@@ -867,7 +869,7 @@ export async function createCafeSurpriseMeRecommendation(
           aiElapsedMs += response.latencyMs;
           inputTokens += response.inputTokens;
           outputTokens += response.outputTokens;
-          modelsUsed.push("anthropic/claude-sonnet-5.5");
+          modelsUsed.push(SURPRISE_ME_MODELS.fallback.id);
           const cost = costFromResponse("fallback", response);
           actualCostNanoUsd += cost.nanoUsd;
           ambiguousCharge ||= cost.uncertain;
@@ -876,6 +878,7 @@ export async function createCafeSurpriseMeRecommendation(
             finalIntent = parseAiCustomRequest(
               sanitizeAiIntent(attempt.intent),
               baseIntent,
+              request.customRequest,
             );
             const finalFiltered = filterEligibleCandidates({
               candidates: allCandidates,

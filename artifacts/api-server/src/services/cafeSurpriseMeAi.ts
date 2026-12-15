@@ -2,14 +2,14 @@ import { openrouter } from "@workspace/integrations-openrouter-ai";
 
 export const SURPRISE_ME_MODELS = {
   primary: {
+    id: "google/gemini-3-flash-preview",
+    inputNanoUsdPerToken: 500,
+    outputNanoUsdPerToken: 3_000,
+  },
+  fallback: {
     id: "anthropic/claude-haiku-5.5",
     inputNanoUsdPerToken: 100,
     outputNanoUsdPerToken: 500,
-  },
-  fallback: {
-    id: "anthropic/claude-sonnet-5.5",
-    inputNanoUsdPerToken: 2_000,
-    outputNanoUsdPerToken: 10_000,
   },
 } as const;
 
@@ -55,6 +55,8 @@ const AI_RESPONSE_SCHEMA = {
   properties: {
     intent: {
       type: "object",
+      description:
+        "Constraints extracted ONLY from customRequest. Leave all arrays empty when customRequest is empty. Never put diet, mealStyle, or allergenExclusions here.",
       additionalProperties: false,
       required: [
         "requiredTerms",
@@ -67,26 +69,36 @@ const AI_RESPONSE_SCHEMA = {
       properties: {
         requiredTerms: {
           type: "array",
+          description:
+            "Dish, category, course, or cuisine words explicitly required by customRequest.",
           maxItems: 8,
           items: { type: "string", maxLength: 60 },
         },
         excludedTerms: {
           type: "array",
+          description:
+            "Ingredients or dishes explicitly excluded by customRequest (e.g. rice, mushrooms).",
           maxItems: 8,
           items: { type: "string", maxLength: 60 },
         },
         softPreferences: {
           type: "array",
+          description:
+            "Flexible taste/style preferences from customRequest (e.g. light, less spicy, North Indian).",
           maxItems: 8,
           items: { type: "string", maxLength: 60 },
         },
         unsupportedExplicit: {
           type: "array",
+          description:
+            "Explicit customRequest requirements that cannot be verified from the supplied candidates.",
           maxItems: 8,
           items: { type: "string", maxLength: 60 },
         },
         requestedCounts: {
           type: "array",
+          description:
+            "Explicit item counts requested in customRequest (e.g. two mocktails).",
           maxItems: 8,
           items: {
             type: "object",
@@ -100,6 +112,8 @@ const AI_RESPONSE_SCHEMA = {
         },
         onlyTerms: {
           type: "array",
+          description:
+            "Exclusive category/course restrictions from customRequest (e.g. only starters).",
           maxItems: 8,
           items: { type: "string", maxLength: 60 },
         },
@@ -107,6 +121,8 @@ const AI_RESPONSE_SCHEMA = {
     },
     items: {
       type: "array",
+      description:
+        "Selected publishedMenuCandidates indexes (i) and quantities forming a coherent meal within tableBudgetPaise. For FULL_MEAL include a MAIN plus another course; for BOTH include VEG and NON_VEG; for NON_VEG include at least one NON_VEG.",
       maxItems: 4,
       items: {
         type: "object",
@@ -181,9 +197,7 @@ class OpenRouterSurpriseMeAiClient implements SurpriseMeAiClient {
           model: SURPRISE_ME_MODELS[request.model].id,
           temperature: 0,
           max_tokens: request.maxOutputTokens,
-          ...(request.model === "primary"
-            ? { reasoning: { effort: "none" } }
-            : {}),
+          reasoning: { effort: "none" },
           messages: [
             { role: "system", content: request.system },
             { role: "user", content: request.user },
@@ -261,7 +275,7 @@ export const SURPRISE_ME_AI_LIMITS = {
   requestDeadlineMs: 10_000,
   promptCharLimit: 1_400,
   maxOutputTokensPerCall: 400,
-  maxFallbackOutputTokensPerCall: 1_400,
+  maxFallbackOutputTokensPerCall: 400,
 } as const;
 
 export function estimateWorstCaseNanoUsd(

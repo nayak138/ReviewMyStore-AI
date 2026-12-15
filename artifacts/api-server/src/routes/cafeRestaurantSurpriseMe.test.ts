@@ -1,0 +1,710 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import express from "express";
+import type { Server } from "node:http";
+import { eq } from "drizzle-orm";
+import {
+  businessesTable,
+  cafeRestaurantMembershipsTable,
+  cafeRestaurantSurpriseMeReservationsTable,
+  cafeRestaurantSurpriseMeUsagePeriodsTable,
+  db,
+  organizationsTable,
+  pool,
+  usersTable,
+  type User,
+} from "@workspace/db";
+import { setCafeRestaurantSchemaReadinessProbeForTests } from "../services/cafeRestaurantSchemaReadiness";
+import { setCafeMenuSchemaReadinessProbeForTests } from "../services/cafeMenuSchemaReadiness";
+import { setCafeSurpriseMeSchemaReadinessProbeForTests } from "../services/cafeSurpriseMeSchemaReadiness";
+import {
+  setSurpriseMeAiClientForTests,
+  SurpriseMeAiCallError,
+  type SurpriseMeAiClient,
+  type SurpriseMeAiRequest,
+} from "../services/cafeSurpriseMeAi";
+import { setSurpriseMeCacheAdapterForTests } from "../services/cafeSurpriseMeCache";
+
+const runId = randomUUID().replaceAll("-", "").slice(0, 12);
+const ownerClerkId = `cafe-sm-owner-${runId}`;
+const managerClerkId = `cafe-sm-manager-${runId}`;
+const viewerClerkId = `cafe-sm-viewer-${runId}`;
+const otherOwnerClerkId = `cafe-sm-other-${runId}`;
+
+let organizationId = "";
+let otherOrganizationId = "";
+let profileId = "";
+let profileSlug = "";
+let startersCategoryId = "";
+let mainsCategoryId = "";
+let drinksCategoryId = "";
+let paneerItemId = "";
+let paneerVariantId = "";
+let chickenItemId = "";
+let chickenVariantId = "";
+let dalItemId = "";
+let dalVariantId = "";
+let mocktailItemId = "";
+let mocktailVariantId = "";
+let server: Server;
+let base = "";
+let owner: User;
+let manager: User;
+let viewer: User;
+
+const memoryCache = new Map<string, string>();
+let aiCalls: SurpriseMeAiRequest[] = [];
+let aiHandler: SurpriseMeAiClient["complete"] = async () => ({
+  content: JSON.stringify({
+    intent: {
+      requiredTerms: [],
+      excludedTerms: [],
+      softPreferences: [],
+      unsupportedExplicit: [],
+      requestedCounts: [],
+      onlyTerms: [],
+    },
+    items: [
+      { candidateIndex: 0, quantity: 1 },
+      { candidateIndex: 1, quantity: 1 },
+    ],
+  }),
+  inputTokens: 400,
+  outputTokens: 60,
+  costNanoUsd: 380_000,
+  latencyMs: 120,
+  truncated: false,
+});
+
+async function readJson<T>(response: Response): Promise<T> {
+  return (await response.json()) as T;
+}
+
+function authHeaders(clerkUserId: string, extra: Record<string, string> = {}) {
+  return {
+    "x-test-clerk-user": clerkUserId,
+    "content-type": "application/json",
+    ...extra,
+  };
+}
+
+before(async () => {
+  const identity = await pool.query<{
+    name: string;
+    oid: string;
+    system_identifier: string;
+  }>(`
+    SELECT current_database() AS name,
+           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid,
+           (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier
+  `);
+  const row = identity.rows[0];
+  const host = new URL(
+    process.env.DATABASE_URL ?? "postgres://invalid/invalid",
+  ).hostname.toLowerCase();
+  if (
+    row?.name !== "heliumdb" ||
+    row.oid !== "16384" ||
+    row.system_identifier !== "7669936998506754068" ||
+    host !== "helium"
+  ) {
+    throw new Error(
+      "Refusing Surprise Me route tests outside verified Development database heliumdb.",
+    );
+  }
+
+  setCafeRestaurantSchemaReadinessProbeForTests(async () => true);
+  setCafeMenuSchemaReadinessProbeForTests(async () => true);
+  setCafeSurpriseMeSchemaReadinessProbeForTests(async () => true);
+  setSurpriseMeCacheAdapterForTests({
+    async get(key) {
+      return memoryCache.get(key) ?? null;
+    },
+    async set(key, value) {
+      memoryCache.set(key, value);
+    },
+  });
+  setSurpriseMeAiClientForTests({
+    async complete(req) {
+      aiCalls.push(req);
+      return aiHandler(req);
+    },
+  });
+
+  const [organization] = await db
+    .insert(organizationsTable)
+    .values({
+      name: `Surprise Me Org ${runId}`,
+      slug: `surprise-me-org-${runId}`,
+      status: "ACTIVE",
+    })
+    .returning();
+  organizationId = organization.id;
+
+  const [otherOrg] = await db
+    .insert(organizationsTable)
+    .values({
+      name: `Other Org ${runId}`,
+      slug: `other-org-${runId}`,
+      status: "ACTIVE",
+    })
+    .returning();
+  otherOrganizationId = otherOrg.id;
+
+  [owner] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: ownerClerkId,
+      name: "Owner",
+      email: `sm-owner-${runId}@example.com`,
+      role: "OWNER",
+      status: "ACTIVE",
+    })
+    .returning();
+  [manager] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: managerClerkId,
+      name: "Manager",
+      email: `sm-manager-${runId}@example.com`,
+      role: "CAFE_TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+  [viewer] = await db
+    .insert(usersTable)
+    .values({
+      organizationId,
+      clerkUserId: viewerClerkId,
+      name: "Viewer",
+      email: `sm-viewer-${runId}@example.com`,
+      role: "CAFE_TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+  await db.insert(usersTable).values({
+    organizationId: otherOrganizationId,
+    clerkUserId: otherOwnerClerkId,
+    name: "Other Owner",
+    email: `sm-other-${runId}@example.com`,
+    role: "OWNER",
+    status: "ACTIVE",
+  });
+
+  const [business] = await db
+    .insert(businessesTable)
+    .values({
+      organizationId,
+      name: `Spice Garden ${runId}`,
+      category: "Restaurant",
+      slug: `spice-garden-${runId}`,
+      status: "ACTIVE",
+    })
+    .returning();
+
+  const { default: cafeRouter } = await import("./cafeRestaurant");
+  const { default: cafeMenuRouter } = await import("./cafeRestaurantMenu");
+  const { default: surpriseRouter } = await import("./cafeRestaurantSurpriseMe");
+
+  const app = express();
+  app.set("trust proxy", 1);
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    const clerkUserId = req.header("x-test-clerk-user") ?? null;
+    const authFn = () => ({ userId: clerkUserId, tokenType: "session_token" });
+    Object.assign(authFn, { [Symbol.for("@clerk/express.auth")]: true });
+    (req as unknown as { auth: typeof authFn }).auth = authFn;
+    (req as unknown as { log: { error: () => void; warn: () => void } }).log = {
+      error: () => {},
+      warn: () => {},
+    };
+    next();
+  });
+  app.use("/api/v1", cafeRouter);
+  app.use("/api/v1", cafeMenuRouter);
+  app.use("/api/v1", surpriseRouter);
+
+  server = app.listen(0);
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("No port.");
+  base = `http://127.0.0.1:${address.port}/api/v1`;
+
+  // Create and publish Cafe profile with menu & surpriseMe enabled
+  const created = await fetch(`${base}/cafe-restaurant/profiles`, {
+    method: "POST",
+    headers: authHeaders(ownerClerkId),
+    body: JSON.stringify({
+      businessId: business.id,
+      displayName: "Spice Garden",
+      slug: `spice-garden-${runId}`,
+      features: {
+        menu: true,
+        surpriseMe: true,
+        wifi: false,
+        games: false,
+        googleReviews: false,
+        offers: false,
+      },
+    }),
+  });
+  assert.equal(created.status, 201);
+  const createdBody = await readJson<{ id: string; slug: string }>(created);
+  profileId = createdBody.id;
+  profileSlug = createdBody.slug;
+
+  await db.insert(cafeRestaurantMembershipsTable).values([
+    { organizationId, profileId, userId: manager.id, permission: "MANAGE" },
+    { organizationId, profileId, userId: viewer.id, permission: "VIEW" },
+  ]);
+
+  const pubProfile = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/publish`,
+    { method: "POST", headers: authHeaders(ownerClerkId) },
+  );
+  assert.equal(pubProfile.status, 200);
+
+  // Create categories and dishes
+  const makeCat = async (name: string) => {
+    const res = await fetch(
+      `${base}/cafe-restaurant/profiles/${profileId}/menu/categories`,
+      {
+        method: "POST",
+        headers: authHeaders(ownerClerkId),
+        body: JSON.stringify({ name }),
+      },
+    );
+    assert.equal(res.status, 201);
+    return (await readJson<{ id: string }>(res)).id;
+  };
+  startersCategoryId = await makeCat("Starters");
+  mainsCategoryId = await makeCat("Main Course");
+  drinksCategoryId = await makeCat("Beverages");
+
+  const makeItem = async (
+    categoryId: string,
+    name: string,
+    diet: "VEG" | "NON_VEG",
+    pricePaise: number,
+  ) => {
+    const res = await fetch(
+      `${base}/cafe-restaurant/profiles/${profileId}/menu/items`,
+      {
+        method: "POST",
+        headers: authHeaders(ownerClerkId),
+        body: JSON.stringify({
+          categoryId,
+          name,
+          description: null,
+          diet,
+          allergens: [],
+          portionLabel: null,
+          badge: null,
+          available: true,
+          variants: [{ label: "Regular", pricePaise }],
+        }),
+      },
+    );
+    assert.equal(res.status, 201);
+    const body = await readJson<{
+      id: string;
+      variants: Array<{ id: string }>;
+    }>(res);
+    return { itemId: body.id, variantId: body.variants[0]!.id };
+  };
+
+  ({ itemId: paneerItemId, variantId: paneerVariantId } = await makeItem(
+    startersCategoryId,
+    "Tandoori Paneer Tikka",
+    "VEG",
+    24_000,
+  ));
+  ({ itemId: chickenItemId, variantId: chickenVariantId } = await makeItem(
+    mainsCategoryId,
+    "Butter Chicken",
+    "NON_VEG",
+    34_000,
+  ));
+  ({ itemId: dalItemId, variantId: dalVariantId } = await makeItem(
+    mainsCategoryId,
+    "Dal Tadka",
+    "VEG",
+    22_000,
+  ));
+  ({ itemId: mocktailItemId, variantId: mocktailVariantId } = await makeItem(
+    drinksCategoryId,
+    "Mango Mocktail",
+    "VEG",
+    10_000,
+  ));
+
+  const pubMenu = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/menu/publish`,
+    { method: "POST", headers: authHeaders(ownerClerkId) },
+  );
+  assert.equal(pubMenu.status, 200);
+});
+
+after(async () => {
+  setSurpriseMeAiClientForTests(undefined);
+  setSurpriseMeCacheAdapterForTests(undefined);
+  setCafeRestaurantSchemaReadinessProbeForTests(undefined);
+  setCafeMenuSchemaReadinessProbeForTests(undefined);
+  setCafeSurpriseMeSchemaReadinessProbeForTests(undefined);
+  if (server) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+  if (profileId) {
+    await db
+      .delete(cafeRestaurantSurpriseMeReservationsTable)
+      .where(eq(cafeRestaurantSurpriseMeReservationsTable.profileId, profileId));
+    await db
+      .delete(cafeRestaurantSurpriseMeUsagePeriodsTable)
+      .where(eq(cafeRestaurantSurpriseMeUsagePeriodsTable.profileId, profileId));
+  }
+  if (organizationId) {
+    await db
+      .delete(organizationsTable)
+      .where(eq(organizationsTable.id, organizationId));
+  }
+  if (otherOrganizationId) {
+    await db
+      .delete(organizationsTable)
+      .where(eq(organizationsTable.id, otherOrganizationId));
+  }
+});
+
+test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified metadata; VIEW is read-only and redacted; other org is forbidden", async () => {
+  const beforePublic = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/settings`,
+  );
+  assert.equal(beforePublic.status, 404);
+
+  const otherRead = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/surprise-me`,
+    { headers: authHeaders(otherOwnerClerkId) },
+  );
+  assert.ok([403, 404].includes(otherRead.status));
+
+  // Reject contradictory allergen absence
+  const badSave = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/surprise-me`,
+    {
+      method: "PUT",
+      headers: authHeaders(managerClerkId),
+      body: JSON.stringify({
+        enabled: true,
+        customPreferencesEnabled: true,
+        minPartySize: 1,
+        maxPartySize: 10,
+        minBudgetPaise: 10_000,
+        maxBudgetPaise: 500_000,
+        allowedDiets: ["VEG", "NON_VEG", "BOTH"],
+        mealStyles: ["FULL_MEAL", "SNACKS", "BEVERAGES", "ANYTHING"],
+        excludedCategoryIds: [],
+        excludedItemIds: [],
+        prioritizeChefSpecials: true,
+        preferCategoryDiversity: true,
+        taxInclusiveConfirmed: false,
+        categoryMetadata: [],
+        itemMetadata: [
+          {
+            itemId: paneerItemId,
+            variantId: paneerVariantId,
+            servesPeople: 2,
+            servingNote: "Shared starter",
+            ingredientListComplete: true,
+            verifiedIngredients: ["paneer", "butter", "spices"],
+            verifiedAllergenAbsence: ["milk"],
+          },
+        ],
+      }),
+    },
+  );
+  assert.equal(badSave.status, 400);
+
+  // Valid MANAGE save with verified ingredients and cuisine/course metadata
+  const save = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/surprise-me`,
+    {
+      method: "PUT",
+      headers: authHeaders(managerClerkId),
+      body: JSON.stringify({
+        enabled: true,
+        customPreferencesEnabled: true,
+        minPartySize: 1,
+        maxPartySize: 10,
+        minBudgetPaise: 10_000,
+        maxBudgetPaise: 500_000,
+        allowedDiets: ["VEG", "NON_VEG", "BOTH"],
+        mealStyles: ["FULL_MEAL", "SNACKS", "BEVERAGES", "ANYTHING"],
+        excludedCategoryIds: [],
+        excludedItemIds: [],
+        prioritizeChefSpecials: true,
+        preferCategoryDiversity: true,
+        taxInclusiveConfirmed: true,
+        categoryMetadata: [
+          {
+            categoryId: startersCategoryId,
+            cuisineTags: ["North Indian", "Tandoori"],
+            course: "STARTER",
+          },
+          {
+            categoryId: mainsCategoryId,
+            cuisineTags: ["North Indian"],
+            course: "MAIN",
+          },
+          {
+            categoryId: drinksCategoryId,
+            cuisineTags: [],
+            course: "BEVERAGE",
+          },
+        ],
+        itemMetadata: [
+          {
+            itemId: paneerItemId,
+            variantId: paneerVariantId,
+            servesPeople: 2,
+            servingNote: "Six pieces",
+            ingredientListComplete: true,
+            verifiedIngredients: ["paneer", "yogurt", "spices"],
+            verifiedAllergenAbsence: ["peanut"],
+          },
+          {
+            itemId: dalItemId,
+            variantId: dalVariantId,
+            servesPeople: 2,
+            servingNote: null,
+            ingredientListComplete: true,
+            verifiedIngredients: ["lentils", "tomato", "spices"],
+            verifiedAllergenAbsence: ["peanut", "milk"],
+          },
+          {
+            itemId: mocktailItemId,
+            variantId: mocktailVariantId,
+            servesPeople: 1,
+            servingNote: null,
+            ingredientListComplete: true,
+            verifiedIngredients: ["mango", "lime", "water"],
+            verifiedAllergenAbsence: ["peanut", "milk"],
+          },
+        ],
+      }),
+    },
+  );
+  assert.equal(save.status, 200);
+  const saved = await readJson<{
+    canManage: boolean;
+    settings: { enabled: boolean };
+    items: Array<{ itemId: string; verifiedIngredients: string[] }>;
+  }>(save);
+  assert.equal(saved.canManage, true);
+  assert.equal(saved.settings.enabled, true);
+  assert.ok(
+    saved.items.find((i) => i.itemId === paneerItemId)?.verifiedIngredients
+      .length === 3,
+  );
+
+  // VIEW can read settings but verifiedIngredients are redacted and PUT is 403
+  const viewRead = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/surprise-me`,
+    { headers: authHeaders(viewerClerkId) },
+  );
+  assert.equal(viewRead.status, 200);
+  const viewBody = await readJson<{
+    canManage: boolean;
+    usage: unknown;
+    items: Array<{ verifiedIngredients: string[] }>;
+  }>(viewRead);
+  assert.equal(viewBody.canManage, false);
+  assert.equal(viewBody.usage, null);
+  assert.ok(viewBody.items.every((i) => i.verifiedIngredients.length === 0));
+
+  const viewWrite = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/surprise-me`,
+    {
+      method: "PUT",
+      headers: authHeaders(viewerClerkId),
+      body: JSON.stringify({
+        enabled: false,
+        customPreferencesEnabled: true,
+        minPartySize: 1,
+        maxPartySize: 10,
+        minBudgetPaise: 10_000,
+        maxBudgetPaise: 500_000,
+        allowedDiets: ["VEG"],
+        mealStyles: ["ANYTHING"],
+        excludedCategoryIds: [],
+        excludedItemIds: [],
+        prioritizeChefSpecials: true,
+        preferCategoryDiversity: true,
+        taxInclusiveConfirmed: false,
+        categoryMetadata: [],
+        itemMetadata: [],
+      }),
+    },
+  );
+  assert.equal(viewWrite.status, 403);
+
+  // Public settings are now available
+  const afterPublic = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/settings`,
+  );
+  assert.equal(afterPublic.status, 200);
+});
+
+test("public recommendation enforces cache isolation, deterministic fallback, try-another diversity, and staff revalidation staleness", async () => {
+  memoryCache.clear();
+  aiCalls = [];
+  aiHandler = async () => {
+    throw new SurpriseMeAiCallError(
+      "RECOVERABLE",
+      "AI_TIMEOUT",
+      false,
+      "Simulated timeout",
+    );
+  };
+
+  const sessionCookie = `surprise_me_session=${randomUUID()}`;
+  const reqBody = {
+    partySize: 2,
+    diet: "VEG",
+    budgetMode: "TOTAL",
+    budgetPaise: 100_000,
+    mealStyle: "FULL_MEAL",
+    allergenExclusions: ["peanut"],
+    customRequest: "No mushrooms; include two mocktails",
+    previousRecommendationToken: null,
+  };
+
+  const first = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionCookie },
+      body: JSON.stringify(reqBody),
+    },
+  );
+  assert.equal(first.status, 200);
+  const firstBody = await readJson<{
+    status: string;
+    isFallback: boolean;
+    recommendationToken: string | null;
+    items: Array<{ itemId: string; quantity: number; lineTotalPaise: number }>;
+    subtotalPaise: number;
+  }>(first);
+  assert.equal(firstBody.status, "RECOMMENDED");
+  assert.equal(firstBody.isFallback, true);
+  assert.ok(firstBody.recommendationToken);
+  assert.ok(
+    firstBody.items.some(
+      (i) => i.itemId === mocktailItemId && i.quantity === 2,
+    ),
+    "deterministic fallback must honor explicit requested beverage count",
+  );
+  assert.ok(firstBody.subtotalPaise <= 100_000);
+  const callsAfterFirst = aiCalls.length;
+  assert.ok(callsAfterFirst <= 2, "at most 2 AI calls per recommendation");
+
+  // Repeat identical request hits cache with 0 additional AI calls
+  const cached = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionCookie },
+      body: JSON.stringify(reqBody),
+    },
+  );
+  assert.equal(cached.status, 200);
+  assert.equal(aiCalls.length, callsAfterFirst, "identical request must hit cache");
+
+  // Different custom request does NOT hit the prior cache entry
+  const differentCustom = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionCookie },
+      body: JSON.stringify({
+        ...reqBody,
+        customRequest: "No rice; include one mocktail",
+      }),
+    },
+  );
+  assert.equal(differentCustom.status, 200);
+  assert.ok(
+    aiCalls.length > callsAfterFirst,
+    "different custom request must be isolated in cache",
+  );
+
+  // Staff revalidation succeeds while menu & settings are unchanged
+  const revalOk = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/revalidate`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionCookie },
+      body: JSON.stringify({
+        recommendationToken: firstBody.recommendationToken,
+        request: reqBody,
+      }),
+    },
+  );
+  assert.equal(revalOk.status, 200);
+  const revalOkBody = await readJson<{ status: string }>(revalOk);
+  assert.equal(revalOkBody.status, "RECOMMENDED");
+
+  // Republishing the menu makes the earlier token STALE on revalidation
+  const republish = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/menu/publish`,
+    { method: "POST", headers: authHeaders(ownerClerkId) },
+  );
+  assert.equal(republish.status, 200);
+
+  const revalStale = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/revalidate`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionCookie },
+      body: JSON.stringify({
+        recommendationToken: firstBody.recommendationToken,
+        request: reqBody,
+      }),
+    },
+  );
+  assert.equal(revalStale.status, 200);
+  const revalStaleBody = await readJson<{ status: string; items: unknown[] }>(
+    revalStale,
+  );
+  assert.equal(revalStaleBody.status, "STALE");
+  assert.equal(revalStaleBody.items.length, 0);
+});
+
+test("anonymous session rate limit blocks the 6th request within 10 minutes", async () => {
+  const freshCookie = `surprise_me_session=${randomUUID()}`;
+  const reqBody = {
+    partySize: 2,
+    diet: "VEG",
+    budgetMode: "TOTAL",
+    budgetPaise: 100_000,
+    mealStyle: "ANYTHING",
+    allergenExclusions: [],
+    customRequest: "",
+    previousRecommendationToken: null,
+  };
+  const statuses: number[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const res = await fetch(
+      `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: freshCookie },
+        body: JSON.stringify(reqBody),
+      },
+    );
+    statuses.push(res.status);
+  }
+  assert.deepEqual(statuses.slice(0, 5), [200, 200, 200, 200, 200]);
+  assert.equal(statuses[5], 429);
+});

@@ -434,3 +434,45 @@ mtime_ms = 1797282851903
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/84b175fb-5a7e-483c-96af-cdeaab21427a/2389cb14-3f63-4ee0-a212-85c8094ddd1e"
 storage_version_token = "1797282861716137"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Cq3_6YhhEvKQVlEYssVjB"
+uri = "file://generated-artifacts/marathon4-surprise-me-desktop.jpg"
+type = "image"
+title = "Marathon 4 — Surprise Me (Desktop)"
+description = "Public customer Surprise Me interface at 1280x900 showing party size, diet, budget, meal style, custom special requests with 300-character counter and quick-add chips, and collapsible allergen exclusions."
+logical_id = "2c1b1557-c9a6-4cad-b0d5-c287b2788e16"
+content_hash = "sha256:f3d34da0d0322e82e779440a964e3dfa4759defea93c35d04bf04d27d51077fa"
+size = 52811
+mtime_ms = 1797315440541
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/2c1b1557-c9a6-4cad-b0d5-c287b2788e16/5f89eb59-5369-48e5-a5e4-10d462e38baa"
+storage_version_token = "1797315506547780"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "GpcxFWlSXrhHXEn6QZw_l"
+uri = "file://generated-artifacts/marathon4-surprise-me-mobile.jpg"
+type = "image"
+title = "Marathon 4 — Surprise Me (Mobile)"
+description = "Minimal mobile Surprise Me guest interface at 390x844."
+logical_id = "81ec4b8f-291d-4adf-b83e-054e30c40d29"
+content_hash = "sha256:7b6e2727be6837a058815a1aac841a368bb0c931188334219c50f5b9ad8c5eb8"
+size = 40435
+mtime_ms = 1797315442233
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/81ec4b8f-291d-4adf-b83e-054e30c40d29/3f314ad1-c908-42c9-8be1-8699131d9ccd"
+storage_version_token = "1797315508106754"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "MA_2pMusRkHnsAFh3Q5Zp"
+uri = "file://generated-artifacts/marathon4-public-cafe-desktop.jpg"
+type = "image"
+title = "Marathon 4 — Public Cafe Page with Surprise Me"
+description = "Published Cafe page showing the active Surprise Me link alongside the published Menu link."
+logical_id = "d3a5e1a9-1a50-49ae-95f6-450239753d33"
+content_hash = "sha256:8b06d12c920031ff25fdd77166c739c2ca5c8ce0ff3fa619e01d6e3c73abf0c6"
+size = 47721
+mtime_ms = 1797315477028
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/d3a5e1a9-1a50-49ae-95f6-450239753d33/fbcc16c6-cceb-4c43-80b4-5abe4db54da0"
+storage_version_token = "1797315509475763"
+content_type = "image/jpeg"

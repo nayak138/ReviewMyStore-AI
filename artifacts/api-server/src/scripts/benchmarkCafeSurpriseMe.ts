@@ -349,7 +349,7 @@ async function main() {
       }
       const aiIntent = deriveIntentFromAi(value);
       const intent = aiIntent
-        ? parseAiCustomRequest(aiIntent, baseIntent)
+        ? parseAiCustomRequest(aiIntent, baseIntent, scenario.custom)
         : baseIntent;
       const selections = normalizeAiSelections(value, promptCandidates);
       if (selections && hardValid(selections, request, intent)) stats.rawValid += 1;
@@ -382,6 +382,11 @@ async function main() {
       }
     }
   }
+  const p95 = (values: number[]) => {
+    if (!values.length) return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)]!;
+  };
   const modelReport = Object.fromEntries(
     Object.entries(summaries).map(([model, value]) => [
       model,
@@ -393,6 +398,7 @@ async function main() {
         normalizedValid: value.afterNormalizationValid,
         normalizedAccuracyPercent: Number((100 * value.afterNormalizationValid / value.scenarios).toFixed(1)),
         deterministicFallbackValid: value.fallbackValid,
+        overallValidWithFallback: value.afterNormalizationValid + value.fallbackValid,
         aiCalls: value.aiCalls,
         inputTokens: value.inputTokens,
         outputTokens: value.outputTokens,
@@ -403,6 +409,7 @@ async function main() {
         medianLatencyMs: value.latencyMs.length
           ? [...value.latencyMs].sort((a, b) => a - b)[Math.floor(value.latencyMs.length / 2)]
           : null,
+        p95LatencyMs: p95(value.latencyMs),
         failedCalls: value.failed,
         exactServerPriceAndVariantMapping: value.priceMappingsExact === value.variantMappingsExact,
       },

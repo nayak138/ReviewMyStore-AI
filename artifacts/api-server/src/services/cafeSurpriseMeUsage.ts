@@ -5,7 +5,7 @@ import {
   cafeRestaurantSurpriseMeUsagePeriodsTable,
   db,
 } from "@workspace/db";
-import { SURPRISE_ME_AI_LIMITS } from "./cafeSurpriseMeAi";
+import { SURPRISE_ME_AI_LIMITS, SURPRISE_ME_MODELS } from "./cafeSurpriseMeAi";
 
 const DAY_REQUEST_LIMIT = 200;
 const TENANT_DAILY_NANO_USD = 1_000_000_000;
@@ -354,7 +354,7 @@ export async function getCafeSurpriseMeUsageSummary(
         eq(cafeRestaurantSurpriseMeReservationsTable.profileId, profileId),
         eq(cafeRestaurantSurpriseMeReservationsTable.periodDay, periodDay),
         gt(
-          sql<number>`array_position(${cafeRestaurantSurpriseMeReservationsTable.modelsUsed}, 'anthropic/claude-sonnet-5.5')`,
+          sql<number>`array_position(${cafeRestaurantSurpriseMeReservationsTable.modelsUsed}, ${SURPRISE_ME_MODELS.fallback.id})`,
           0,
         ),
       ),

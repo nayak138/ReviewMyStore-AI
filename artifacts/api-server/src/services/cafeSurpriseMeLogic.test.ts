@@ -333,7 +333,7 @@ test("custom request interpretation merges model output without discarding expli
     requestedCounts: [],
     onlyTerms: [],
     unresolved: [],
-  }, deterministic);
+  }, deterministic, "No rice; include two mocktails");
   assert.ok(merged.excludedTerms.includes("rice"));
   assert.ok(merged.requestedCounts.some((count) => count.quantity === 2));
   assert.ok(merged.softPreferences.includes("light"));

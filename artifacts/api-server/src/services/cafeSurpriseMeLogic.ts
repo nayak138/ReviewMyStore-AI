@@ -427,12 +427,40 @@ export function parseFallbackCustomRequest(
   return result;
 }
 
+const STRUCTURED_ENUM_TERMS = new Set([
+  "veg",
+  "vegetarian",
+  "non veg",
+  "non vegetarian",
+  "both",
+  "full meal",
+  "snacks",
+  "beverages",
+  "anything",
+]);
+
 export function parseAiCustomRequest(
   ai: ParsedCustomRequest,
   deterministic: ParsedCustomRequest,
+  rawCustomRequest = "",
 ): ParsedCustomRequest {
-  const requiredTerms = new Set(ai.requiredTerms.map(canonical));
-  const excludedTerms = new Set(ai.excludedTerms.map(canonical));
+  if (!rawCustomRequest.trim()) {
+    return {
+      requiredTerms: [],
+      excludedTerms: [],
+      softPreferences: [],
+      unsupportedExplicit: [],
+      requestedCounts: [],
+      onlyTerms: [],
+      unresolved: [],
+    };
+  }
+  const keepTerm = (term: string) => {
+    const norm = canonical(term);
+    return norm.length > 0 && !STRUCTURED_ENUM_TERMS.has(norm);
+  };
+  const requiredTerms = new Set(ai.requiredTerms.map(canonical).filter(keepTerm));
+  const excludedTerms = new Set(ai.excludedTerms.map(canonical).filter(keepTerm));
   for (const term of deterministic.requiredTerms) requiredTerms.add(canonical(term));
   for (const term of deterministic.excludedTerms) excludedTerms.add(canonical(term));
   const aiCounts = new Map(ai.requestedCounts.map((entry) => [canonical(entry.term), entry.quantity]));
@@ -440,8 +468,8 @@ export function parseAiCustomRequest(
     aiCounts.set(canonical(count.term), Math.max(count.quantity, aiCounts.get(canonical(count.term)) ?? 0));
   }
   const aiInterpreted =
-    ai.requiredTerms.length > 0 ||
-    ai.excludedTerms.length > 0 ||
+    requiredTerms.size > 0 ||
+    excludedTerms.size > 0 ||
     ai.softPreferences.length > 0 ||
     ai.requestedCounts.length > 0 ||
     ai.onlyTerms.length > 0 ||
@@ -449,10 +477,10 @@ export function parseAiCustomRequest(
   return {
     requiredTerms: [...requiredTerms],
     excludedTerms: [...excludedTerms],
-    softPreferences: [...new Set([...ai.softPreferences, ...deterministic.softPreferences].map(canonical))],
+    softPreferences: [...new Set([...ai.softPreferences, ...deterministic.softPreferences].map(canonical).filter(keepTerm))],
     unsupportedExplicit: [...new Set([...ai.unsupportedExplicit, ...deterministic.unsupportedExplicit])],
     requestedCounts: [...aiCounts].map(([term, quantity]) => ({ term, quantity })),
-    onlyTerms: [...new Set([...ai.onlyTerms, ...deterministic.onlyTerms].map(canonical))],
+    onlyTerms: [...new Set([...ai.onlyTerms, ...deterministic.onlyTerms].map(canonical).filter(keepTerm))],
     unresolved: [
       ...new Set([
         ...ai.unresolved,

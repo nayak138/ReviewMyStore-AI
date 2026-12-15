@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useParams } from "wouter";
+import { Link, useParams } from "wouter";
 import { Check, ChevronDown, CircleHelp, LoaderCircle, RotateCw, Sparkles } from "lucide-react";
 import {
   getGetCafeSurpriseMeSettingsQueryKey,
@@ -214,7 +214,7 @@ export default function CafeSurpriseMe() {
   const update = (patch: Partial<GuestForm>) => setForm((value) => value ? { ...value, ...patch } : value);
   return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 pb-10 pt-4 sm:px-6 sm:pt-8">
     <div className="mx-auto max-w-xl">
-      <a href={`/cafe/${slug}`} className="inline-flex items-center gap-2 text-xs font-semibold text-[#60756d] hover:text-[#36564e]" data-testid="link-surprise-back-cafe">← {settings.cafeName}</a>
+      <Link href={`/cafe/${slug}`} className="inline-flex items-center gap-2 text-xs font-semibold text-[#60756d] hover:text-[#36564e]" data-testid="link-surprise-back-cafe">← {settings.cafeName}</Link>
       <header className="cafe-enter mb-5 mt-5">
         <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]"><Sparkles className="h-4 w-4" /> A considered spread</div>
         <h1 className="cafe-display mt-2 text-4xl font-medium text-[#263b3a] sm:text-5xl">Let’s find your meal.</h1>
@@ -230,17 +230,17 @@ export default function CafeSurpriseMe() {
           <label className="text-xs font-semibold text-[#64766d]">Amount (₹)<input className={field} type="number" min={settings.minBudgetPaise / 100} max={settings.maxBudgetPaise / 100} step="0.01" value={(form.budgetPaise / 100).toFixed(2)} onChange={(event) => update({ budgetPaise: Math.round(Number(event.target.value) * 100) })} data-testid="input-surprise-budget" /><span className="mt-1 block text-[10px] font-normal text-[#86948c]">₹{(settings.minBudgetPaise / 100).toFixed(0)}–₹{(settings.maxBudgetPaise / 100).toFixed(0)}</span></label>
         </div>
         <label className="block text-xs font-semibold text-[#64766d]">What sounds right?<select className={field} value={form.mealStyle} onChange={(event) => update({ mealStyle: event.target.value as CafeSurpriseMeMealStyle })} data-testid="select-surprise-meal-style">{settings.mealStyles.map((style) => <option key={style} value={style}>{styles.find((option) => option.value === style)?.label ?? style}</option>)}</select></label>
-        {settings.customPreferencesEnabled && settings.allergenOptions.length > 0 && <details className="rounded-lg border border-[#e5eae2] px-3">
-          <summary className="cursor-pointer py-3 text-xs font-semibold text-[#64766d]">Ingredients to avoid</summary>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 pb-3">{settings.allergenOptions.map((allergen) => <label key={allergen} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={(event) => update({ allergenExclusions: event.target.checked ? [...form.allergenExclusions, allergen] : form.allergenExclusions.filter((entry) => entry !== allergen) })} className="accent-[#527a70]" />{allergen}</label>)}</div>
-          <p className="pb-3 text-[11px] leading-5 text-[#8a7a68]">We will pass these preferences along, but this is not an allergen safety guarantee. Please confirm with staff.</p>
-        </details>}
         {settings.customPreferencesEnabled && <div>
           <label htmlFor="surprise-custom-request" className="flex items-center gap-1.5 text-xs font-semibold text-[#64766d]">Any special requests?<CircleHelp className="h-3.5 w-3.5 text-[#8b9a90]" /></label>
           <textarea id="surprise-custom-request" maxLength={300} value={form.customRequest} onChange={(event) => update({ customRequest: event.target.value.slice(0, 300) })} placeholder="I want Tandoori starters and Chinese main course." className="mt-1 min-h-20 w-full resize-y rounded-lg border border-[#d5ded5] bg-[#fffefa] px-3 py-2.5 text-sm text-[#263b3a] outline-none placeholder:text-[#a0aaa2] focus:ring-2 focus:ring-[#527a70]/30" data-testid="textarea-surprise-custom-request" />
           <div className="mt-1 flex justify-between text-[10px] text-[#8a9890]"><span>Optional · up to 300 characters</span><span data-testid="text-surprise-character-count">{form.customRequest.length}/300</span></div>
           <div className="mt-2 flex flex-wrap gap-1.5">{quickRequests.map((chip) => <button type="button" key={chip} className="rounded-full border border-[#dce4d9] bg-[#f4f6ef] px-2.5 py-1.5 text-[10px] font-medium text-[#60756d] hover:bg-[#e9efe5]" onClick={() => update({ customRequest: joinRequest(form.customRequest, chip) })} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{chip}</button>)}</div>
         </div>}
+        {settings.allergenOptions.length > 0 && <details className="rounded-lg border border-[#e5eae2] px-3">
+          <summary className="cursor-pointer py-3 text-xs font-semibold text-[#64766d]">Ingredients to avoid</summary>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 pb-3">{settings.allergenOptions.map((allergen) => <label key={allergen} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={(event) => update({ allergenExclusions: event.target.checked ? [...form.allergenExclusions, allergen] : form.allergenExclusions.filter((entry) => entry !== allergen) })} className="accent-[#527a70]" />{allergen}</label>)}</div>
+          <p className="pb-3 text-[11px] leading-5 text-[#8a7a68]">We will pass these preferences along, but this is not an allergen safety guarantee. Please confirm with staff.</p>
+        </details>}
         <div className="rounded-lg bg-[#f4f6ef] px-3 py-2.5 text-[11px] leading-5 text-[#75857b]">Suggested quantities are guidance only unless verified serving information is shown. Please ask staff about portion sizes and allergens.</div>
         <button type="submit" className={`${button} w-full`} disabled={!formValid || create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Find a spread</button>
         {message && <p className={`text-sm leading-5 ${message.toLowerCase().includes("could not") || message.toLowerCase().includes("changed") ? "text-[#9b5b47]" : "text-[#527a70]"}`} role="status" data-testid="status-surprise-message">{message}</p>}
@@ -256,7 +256,7 @@ export default function CafeSurpriseMe() {
         </div>
         {result.status === "RECOMMENDED" && result.items.length > 0 && <div className="divide-y divide-[#edf0e9] px-4 sm:px-5">
           {result.items.map((item, index) => <article key={`${item.itemId}-${item.variantId}-${index}`} className="flex gap-3 py-4" data-testid={`row-surprise-item-${item.itemId}-${index}`}>
-            {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" /> : <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-[#e8eee5] text-[#809187]"><Sparkles className="h-5 w-5" /></div>}
+            {item.imageUrl && <img src={item.imageUrl} alt={item.name} onError={(event) => { event.currentTarget.style.display = "none"; }} className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#304842]">{item.name}</h3>{item.isChefSpecial && <span className="rounded-full bg-[#f3ead8] px-2 py-0.5 text-[9px] font-bold uppercase text-[#856b42]">Chef’s Special</span>}</div><p className="mt-0.5 text-xs text-[#7b8981]">{[item.categoryName, item.course?.toLowerCase(), item.cuisineTags.join(", "), item.variantLabel].filter(Boolean).join(" · ")}</p><p className="mt-1 text-xs text-[#66786f]">Qty {item.quantity}{item.servesPeople ? ` · verified serves ${item.servesPeople}` : ""}{item.portionLabel ? ` · ${item.portionLabel}` : ""}{item.servingNote ? ` · ${item.servingNote}` : ""}</p><p className="mt-1 text-xs text-[#829087]">{currency(item.unitPricePaise)} each</p></div>
             <div className="shrink-0 text-right text-sm font-semibold text-[#36564e]">{currency(item.lineTotalPaise)}</div>
           </article>)}
