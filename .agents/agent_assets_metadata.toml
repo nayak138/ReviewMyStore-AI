@@ -616,3 +616,17 @@ mtime_ms = 1797317502158
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/e929ac65-2edc-469c-9a86-a3bc8420935d/bef024cc-7ef7-4d2a-acfb-348e021215b5"
 storage_version_token = "1797317611617018"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "wqo_6EBohasekQyVXm0YB"
+uri = "file://generated-artifacts/marathon4-final-refinement-report.zip"
+type = "unspecified"
+title = "Marathon 4 Final Report and Screenshots"
+description = "Downloadable ZIP containing the full final refinement and verification report, screenshot index, and all 10 desktop/mobile screenshots. It distinguishes live-app captures from component-based captures."
+logical_id = "ee6f50ab-d18e-4d6e-828d-cfb07a0e0154"
+content_hash = "sha256:87b3a65ca98cc21cc09a08dd5165c5d54aa1f34442e750be1d227294b986b05f"
+size = 448065
+mtime_ms = 1797318130208
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/ee6f50ab-d18e-4d6e-828d-cfb07a0e0154/226a0c2a-6b76-4df4-964d-019d1c98d1dd"
+storage_version_token = "1797318139558813"
+content_type = "application/octet-stream"
