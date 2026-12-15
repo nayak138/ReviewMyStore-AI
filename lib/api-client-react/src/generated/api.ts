@@ -94,6 +94,11 @@ import type {
   CafeProfileCreateInput,
   CafeProfileList,
   CafeProfileUpdateInput,
+  CafeSurpriseMeManagement,
+  CafeSurpriseMeManagementInput,
+  CafeSurpriseMeRequest,
+  CafeSurpriseMeResult,
+  CafeSurpriseMeRevalidateInput,
   CafeTeamList,
   Campaign,
   CampaignCreateInput,
@@ -181,6 +186,7 @@ import type {
   PublicCafe,
   PublicCafeInvitation,
   PublicCafeMenu,
+  PublicCafeSurpriseMeSettings,
   PublicDemoGenerateReviewInput,
   PublicGenerateReviewInput,
   PublicGenerateReviewResult,
@@ -5633,6 +5639,376 @@ export const usePublishCafeRestaurantMenu = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getPublishCafeRestaurantMenuMutationOptions(options));
+    }
+
+export const getGetCafeSurpriseMeSettingsUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/surprise-me`
+}
+
+/**
+ * @summary Read Cafe-specific Surprise Me settings and menu metadata
+ */
+export const getCafeSurpriseMeSettings = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeSurpriseMeManagement> => {
+
+  return customFetch<CafeSurpriseMeManagement>(getGetCafeSurpriseMeSettingsUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeSurpriseMeSettingsQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/surprise-me`
+    ] as const;
+    }
+
+
+export const getGetCafeSurpriseMeSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getCafeSurpriseMeSettings>>, TError = ErrorType<void>>(profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeSurpriseMeSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeSurpriseMeSettingsQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeSurpriseMeSettings>>> = ({ signal }) => getCafeSurpriseMeSettings(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeSurpriseMeSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeSurpriseMeSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeSurpriseMeSettings>>>
+export type GetCafeSurpriseMeSettingsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read Cafe-specific Surprise Me settings and menu metadata
+ */
+
+export function useGetCafeSurpriseMeSettings<TData = Awaited<ReturnType<typeof getCafeSurpriseMeSettings>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeSurpriseMeSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeSurpriseMeSettingsQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCafeSurpriseMeSettingsUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/surprise-me`
+}
+
+/**
+ * @summary Update Cafe-specific Surprise Me configuration and verified menu metadata
+ */
+export const updateCafeSurpriseMeSettings = async (profileId: string,
+    cafeSurpriseMeManagementInput: CafeSurpriseMeManagementInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeSurpriseMeManagement> => {
+
+  return customFetch<CafeSurpriseMeManagement>(getUpdateCafeSurpriseMeSettingsUrl(profileId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeSurpriseMeManagementInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeSurpriseMeSettingsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeSurpriseMeSettings>>, TError,{profileId: string;data: BodyType<CafeSurpriseMeManagementInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeSurpriseMeSettings>>, TError,{profileId: string;data: BodyType<CafeSurpriseMeManagementInput>}, TContext> => {
+
+const mutationKey = ['updateCafeSurpriseMeSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeSurpriseMeSettings>>, {profileId: string;data: BodyType<CafeSurpriseMeManagementInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  updateCafeSurpriseMeSettings(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeSurpriseMeSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeSurpriseMeSettings>>>
+    export type UpdateCafeSurpriseMeSettingsMutationBody = BodyType<CafeSurpriseMeManagementInput>
+    export type UpdateCafeSurpriseMeSettingsMutationError = ErrorType<void>
+
+    /**
+ * @summary Update Cafe-specific Surprise Me configuration and verified menu metadata
+ */
+export const useUpdateCafeSurpriseMeSettings = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeSurpriseMeSettings>>, TError,{profileId: string;data: BodyType<CafeSurpriseMeManagementInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeSurpriseMeSettings>>,
+        TError,
+        {profileId: string;data: BodyType<CafeSurpriseMeManagementInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeSurpriseMeSettingsMutationOptions(options));
+    }
+
+export const getGetPublicCafeSurpriseMeSettingsUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/surprise-me/settings`
+}
+
+/**
+ * @summary Get the safe public settings for an enabled Surprise Me assistant
+ */
+export const getPublicCafeSurpriseMeSettings = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCafeSurpriseMeSettings> => {
+
+  return customFetch<PublicCafeSurpriseMeSettings>(getGetPublicCafeSurpriseMeSettingsUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCafeSurpriseMeSettingsQueryKey = (slug: string,) => {
+    return [
+    `/api/v1/public/cafes/${slug}/surprise-me/settings`
+    ] as const;
+    }
+
+
+export const getGetPublicCafeSurpriseMeSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCafeSurpriseMeSettings>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeSurpriseMeSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCafeSurpriseMeSettingsQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCafeSurpriseMeSettings>>> = ({ signal }) => getPublicCafeSurpriseMeSettings(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeSurpriseMeSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCafeSurpriseMeSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCafeSurpriseMeSettings>>>
+export type GetPublicCafeSurpriseMeSettingsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the safe public settings for an enabled Surprise Me assistant
+ */
+
+export function useGetPublicCafeSurpriseMeSettings<TData = Awaited<ReturnType<typeof getPublicCafeSurpriseMeSettings>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeSurpriseMeSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCafeSurpriseMeSettingsQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePublicCafeSurpriseMeRecommendationUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/surprise-me/recommendations`
+}
+
+/**
+ * @summary Generate a server-validated menu recommendation
+ */
+export const createPublicCafeSurpriseMeRecommendation = async (slug: string,
+    cafeSurpriseMeRequest: CafeSurpriseMeRequest, options?: Parameters<typeof customFetch>[1]): Promise<CafeSurpriseMeResult> => {
+
+  return customFetch<CafeSurpriseMeResult>(getCreatePublicCafeSurpriseMeRecommendationUrl(slug),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeSurpriseMeRequest)
+  }
+);}
+
+
+
+
+
+export const getCreatePublicCafeSurpriseMeRecommendationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPublicCafeSurpriseMeRecommendation>>, TError,{slug: string;data: BodyType<CafeSurpriseMeRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPublicCafeSurpriseMeRecommendation>>, TError,{slug: string;data: BodyType<CafeSurpriseMeRequest>}, TContext> => {
+
+const mutationKey = ['createPublicCafeSurpriseMeRecommendation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPublicCafeSurpriseMeRecommendation>>, {slug: string;data: BodyType<CafeSurpriseMeRequest>}> = (props) => {
+          const {slug,data} = props ?? {};
+
+          return  createPublicCafeSurpriseMeRecommendation(slug,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePublicCafeSurpriseMeRecommendationMutationResult = NonNullable<Awaited<ReturnType<typeof createPublicCafeSurpriseMeRecommendation>>>
+    export type CreatePublicCafeSurpriseMeRecommendationMutationBody = BodyType<CafeSurpriseMeRequest>
+    export type CreatePublicCafeSurpriseMeRecommendationMutationError = ErrorType<void>
+
+    /**
+ * @summary Generate a server-validated menu recommendation
+ */
+export const useCreatePublicCafeSurpriseMeRecommendation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPublicCafeSurpriseMeRecommendation>>, TError,{slug: string;data: BodyType<CafeSurpriseMeRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPublicCafeSurpriseMeRecommendation>>,
+        TError,
+        {slug: string;data: BodyType<CafeSurpriseMeRequest>},
+        TContext
+      > => {
+      return useMutation(getCreatePublicCafeSurpriseMeRecommendationMutationOptions(options));
+    }
+
+export const getRevalidatePublicCafeSurpriseMeRecommendationUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/surprise-me/revalidate`
+}
+
+/**
+ * @summary Revalidate a recent recommendation before showing it to staff
+ */
+export const revalidatePublicCafeSurpriseMeRecommendation = async (slug: string,
+    cafeSurpriseMeRevalidateInput: CafeSurpriseMeRevalidateInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeSurpriseMeResult> => {
+
+  return customFetch<CafeSurpriseMeResult>(getRevalidatePublicCafeSurpriseMeRecommendationUrl(slug),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeSurpriseMeRevalidateInput)
+  }
+);}
+
+
+
+
+
+export const getRevalidatePublicCafeSurpriseMeRecommendationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revalidatePublicCafeSurpriseMeRecommendation>>, TError,{slug: string;data: BodyType<CafeSurpriseMeRevalidateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revalidatePublicCafeSurpriseMeRecommendation>>, TError,{slug: string;data: BodyType<CafeSurpriseMeRevalidateInput>}, TContext> => {
+
+const mutationKey = ['revalidatePublicCafeSurpriseMeRecommendation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revalidatePublicCafeSurpriseMeRecommendation>>, {slug: string;data: BodyType<CafeSurpriseMeRevalidateInput>}> = (props) => {
+          const {slug,data} = props ?? {};
+
+          return  revalidatePublicCafeSurpriseMeRecommendation(slug,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevalidatePublicCafeSurpriseMeRecommendationMutationResult = NonNullable<Awaited<ReturnType<typeof revalidatePublicCafeSurpriseMeRecommendation>>>
+    export type RevalidatePublicCafeSurpriseMeRecommendationMutationBody = BodyType<CafeSurpriseMeRevalidateInput>
+    export type RevalidatePublicCafeSurpriseMeRecommendationMutationError = ErrorType<void>
+
+    /**
+ * @summary Revalidate a recent recommendation before showing it to staff
+ */
+export const useRevalidatePublicCafeSurpriseMeRecommendation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revalidatePublicCafeSurpriseMeRecommendation>>, TError,{slug: string;data: BodyType<CafeSurpriseMeRevalidateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revalidatePublicCafeSurpriseMeRecommendation>>,
+        TError,
+        {slug: string;data: BodyType<CafeSurpriseMeRevalidateInput>},
+        TContext
+      > => {
+      return useMutation(getRevalidatePublicCafeSurpriseMeRecommendationMutationOptions(options));
     }
 
 export const getGetPublicCafeMenuUrl = (slug: string,) => {

@@ -1016,6 +1016,81 @@ paths:
         "200": { description: Published menu revision, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuDraft" } } } }
         "403": { description: Manage permission required }
         "404": { description: Profile not found }
+  /v1/cafe-restaurant/profiles/{profileId}/surprise-me:
+    get:
+      operationId: getCafeSurpriseMeSettings
+      tags: [cafe-restaurant]
+      summary: Read Cafe-specific Surprise Me settings and menu metadata
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Cafe settings; VIEW teammates receive read-only configuration, content: { application/json: { schema: { $ref: "#/components/schemas/CafeSurpriseMeManagement" } } } }
+        "403": { description: Cafe access required }
+        "404": { description: Cafe profile not found }
+        "503": { description: Surprise Me schema is not ready }
+    put:
+      operationId: updateCafeSurpriseMeSettings
+      tags: [cafe-restaurant]
+      summary: Update Cafe-specific Surprise Me configuration and verified menu metadata
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeSurpriseMeManagementInput" }
+      responses:
+        "200": { description: Saved settings and metadata, content: { application/json: { schema: { $ref: "#/components/schemas/CafeSurpriseMeManagement" } } } }
+        "400": { description: Invalid setting or metadata for this Cafe menu }
+        "403": { description: Cafe manage permission required }
+        "404": { description: Cafe profile not found }
+  /v1/public/cafes/{slug}/surprise-me/settings:
+    get:
+      operationId: getPublicCafeSurpriseMeSettings
+      tags: [cafe-restaurant]
+      summary: Get the safe public settings for an enabled Surprise Me assistant
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200": { description: Safe guest controls for an enabled Cafe, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeSurpriseMeSettings" } } } }
+        "404": { description: Cafe or Surprise Me assistant is not available }
+        "503": { description: Surprise Me schema or rate-limit store is not ready }
+  /v1/public/cafes/{slug}/surprise-me/recommendations:
+    post:
+      operationId: createPublicCafeSurpriseMeRecommendation
+      tags: [cafe-restaurant]
+      summary: Generate a server-validated menu recommendation
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeSurpriseMeRequest" }
+      responses:
+        "200": { description: Valid spread or explicit preference adjustment, content: { application/json: { schema: { $ref: "#/components/schemas/CafeSurpriseMeResult" } } } }
+        "400": { description: Invalid request or unsupported custom constraint }
+        "404": { description: Cafe or Surprise Me assistant is not available }
+        "429": { description: "Anonymous session, shared-IP or Cafe limit reached" }
+        "503": { description: "Rate-limit, schema or AI spend reservation service unavailable" }
+  /v1/public/cafes/{slug}/surprise-me/revalidate:
+    post:
+      operationId: revalidatePublicCafeSurpriseMeRecommendation
+      tags: [cafe-restaurant]
+      summary: Revalidate a recent recommendation before showing it to staff
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeSurpriseMeRevalidateInput" }
+      responses:
+        "200": { description: Current validated recommendation or stale result state, content: { application/json: { schema: { $ref: "#/components/schemas/CafeSurpriseMeResult" } } } }
+        "400": { description: Invalid or expired recommendation token }
+        "404": { description: Cafe or Surprise Me assistant is not available }
+        "429": { description: Shared-IP limit reached }
+        "503": { description: Cache or schema service unavailable }
   /v1/public/cafes/{slug}/menu:
     get:
       operationId: getPublicCafeMenu
@@ -8479,6 +8554,228 @@ components:
         revision: { type: integer }
         publishedAt: { type: string, format: date-time }
       required: [revision, publishedAt]
+
+    CafeSurpriseMeDiet:
+      type: string
+      enum: [VEG, NON_VEG, BOTH]
+
+    CafeSurpriseMeMealStyle:
+      type: string
+      enum: [FULL_MEAL, SNACKS, BEVERAGES, ANYTHING]
+
+    CafeSurpriseMeCourse:
+      type: ["string", "null"]
+      enum: [STARTER, MAIN, SIDE, BEVERAGE, DESSERT, null]
+
+    CafeSurpriseMeCategoryMetadataInput:
+      type: object
+      properties:
+        categoryId: { type: string, format: uuid }
+        cuisineTags:
+          type: array
+          maxItems: 10
+          items: { type: string, minLength: 1, maxLength: 48 }
+        course: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
+      required: [categoryId, cuisineTags, course]
+
+    CafeSurpriseMeItemMetadataInput:
+      type: object
+      properties:
+        itemId: { type: string, format: uuid }
+        variantId: { type: ["string", "null"], format: uuid }
+        servesPeople: { type: ["integer", "null"], minimum: 1, maximum: 50 }
+        servingNote: { type: ["string", "null"], maxLength: 240 }
+        ingredientListComplete: { type: boolean }
+        verifiedIngredients:
+          type: array
+          maxItems: 40
+          items: { type: string, minLength: 1, maxLength: 48 }
+        verifiedAllergenAbsence:
+          type: array
+          maxItems: 24
+          items: { type: string, minLength: 1, maxLength: 48 }
+      required: [itemId, variantId, servesPeople, servingNote, ingredientListComplete, verifiedIngredients, verifiedAllergenAbsence]
+
+    CafeSurpriseMeManagementInput:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        customPreferencesEnabled: { type: boolean }
+        minPartySize: { type: integer, minimum: 1, maximum: 12 }
+        maxPartySize: { type: integer, minimum: 1, maximum: 12 }
+        minBudgetPaise: { type: integer, minimum: 1, maximum: 100000000 }
+        maxBudgetPaise: { type: integer, minimum: 1, maximum: 100000000 }
+        allowedDiets:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/CafeSurpriseMeDiet" }
+        mealStyles:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/CafeSurpriseMeMealStyle" }
+        excludedCategoryIds:
+          type: array
+          maxItems: 200
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        excludedItemIds:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        prioritizeChefSpecials: { type: boolean }
+        preferCategoryDiversity: { type: boolean }
+        taxInclusiveConfirmed: { type: boolean }
+        categoryMetadata:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/CafeSurpriseMeCategoryMetadataInput" }
+        itemMetadata:
+          type: array
+          maxItems: 6000
+          items: { $ref: "#/components/schemas/CafeSurpriseMeItemMetadataInput" }
+      required: [enabled, customPreferencesEnabled, minPartySize, maxPartySize, minBudgetPaise, maxBudgetPaise, allowedDiets, mealStyles, excludedCategoryIds, excludedItemIds, prioritizeChefSpecials, preferCategoryDiversity, taxInclusiveConfirmed, categoryMetadata, itemMetadata]
+
+    CafeSurpriseMeCategoryMetadata:
+      type: object
+      properties:
+        categoryId: { type: string, format: uuid }
+        categoryName: { type: string }
+        cuisineTags: { type: array, items: { type: string } }
+        course: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
+        metadataValid: { type: boolean }
+      required: [categoryId, categoryName, cuisineTags, course, metadataValid]
+
+    CafeSurpriseMeItemMetadata:
+      type: object
+      properties:
+        itemId: { type: string, format: uuid }
+        itemName: { type: string }
+        categoryId: { type: string, format: uuid }
+        variantId: { type: ["string", "null"], format: uuid }
+        variantLabel: { type: ["string", "null"] }
+        servesPeople: { type: ["integer", "null"] }
+        servingNote: { type: ["string", "null"] }
+        ingredientListComplete: { type: boolean }
+        verifiedIngredients: { type: array, items: { type: string } }
+        verifiedAllergenAbsence: { type: array, items: { type: string } }
+        metadataValid: { type: boolean }
+      required: [itemId, itemName, categoryId, variantId, variantLabel, servesPeople, servingNote, ingredientListComplete, verifiedIngredients, verifiedAllergenAbsence, metadataValid]
+
+    CafeSurpriseMeUsageSummary:
+      type: object
+      properties:
+        requestsToday: { type: integer, minimum: 0 }
+        fallbackCountToday: { type: integer, minimum: 0 }
+        remainingRequestsToday: { type: integer, minimum: 0 }
+      required: [requestsToday, fallbackCountToday, remainingRequestsToday]
+
+    CafeSurpriseMeManagement:
+      type: object
+      properties:
+        profileId: { type: string, format: uuid }
+        canManage: { type: boolean }
+        settings: { $ref: "#/components/schemas/CafeSurpriseMeManagementInput" }
+        settingsVersion: { type: integer, minimum: 1 }
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/CafeSurpriseMeCategoryMetadata" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CafeSurpriseMeItemMetadata" }
+        usage: { oneOf: [{ $ref: "#/components/schemas/CafeSurpriseMeUsageSummary" }, { type: "null" }] }
+      required: [profileId, canManage, settings, settingsVersion, categories, items, usage]
+
+    PublicCafeSurpriseMeSettings:
+      type: object
+      properties:
+        cafeName: { type: string }
+        minPartySize: { type: integer }
+        maxPartySize: { type: integer }
+        minBudgetPaise: { type: integer }
+        maxBudgetPaise: { type: integer }
+        allowedDiets:
+          type: array
+          items: { $ref: "#/components/schemas/CafeSurpriseMeDiet" }
+        mealStyles:
+          type: array
+          items: { $ref: "#/components/schemas/CafeSurpriseMeMealStyle" }
+        customPreferencesEnabled: { type: boolean }
+        taxInclusiveConfirmed: { type: boolean }
+        allergenOptions:
+          type: array
+          items: { type: string }
+        menuRevision: { type: integer }
+      required: [cafeName, minPartySize, maxPartySize, minBudgetPaise, maxBudgetPaise, allowedDiets, mealStyles, customPreferencesEnabled, taxInclusiveConfirmed, allergenOptions, menuRevision]
+
+    CafeSurpriseMeRequest:
+      type: object
+      properties:
+        partySize: { type: integer, minimum: 1, maximum: 12 }
+        diet: { $ref: "#/components/schemas/CafeSurpriseMeDiet" }
+        budgetMode: { type: string, enum: [TOTAL, PER_PERSON] }
+        budgetPaise: { type: integer, minimum: 1, maximum: 100000000 }
+        mealStyle: { $ref: "#/components/schemas/CafeSurpriseMeMealStyle" }
+        allergenExclusions:
+          type: array
+          maxItems: 24
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 48 }
+        customRequest: { type: string, maxLength: 300 }
+        previousRecommendationToken: { type: ["string", "null"], maxLength: 100 }
+      required: [partySize, diet, budgetMode, budgetPaise, mealStyle, allergenExclusions, customRequest, previousRecommendationToken]
+
+    CafeSurpriseMeRevalidateInput:
+      type: object
+      properties:
+        recommendationToken: { type: string, minLength: 20, maxLength: 100 }
+        request: { $ref: "#/components/schemas/CafeSurpriseMeRequest" }
+      required: [recommendationToken, request]
+
+    CafeSurpriseMeRecommendationItem:
+      type: object
+      properties:
+        itemId: { type: string, format: uuid }
+        variantId: { type: string, format: uuid }
+        name: { type: string }
+        categoryName: { type: string }
+        course: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
+        cuisineTags: { type: array, items: { type: string } }
+        variantLabel: { type: string }
+        quantity: { type: integer, minimum: 1, maximum: 12 }
+        unitPricePaise: { type: integer, minimum: 1 }
+        lineTotalPaise: { type: integer, minimum: 1 }
+        isChefSpecial: { type: boolean }
+        portionLabel: { type: ["string", "null"] }
+        servingNote: { type: ["string", "null"] }
+        servesPeople: { type: ["integer", "null"] }
+        imageUrl: { type: ["string", "null"], format: uri-reference }
+      required: [itemId, variantId, name, categoryName, course, cuisineTags, variantLabel, quantity, unitPricePaise, lineTotalPaise, isChefSpecial, portionLabel, servingNote, servesPeople, imageUrl]
+
+    CafeSurpriseMeResult:
+      type: object
+      properties:
+        status: { type: string, enum: [RECOMMENDED, ADJUSTMENT_REQUIRED, NO_DIFFERENT_SPREAD, STALE] }
+        message: { type: string }
+        recommendationToken: { type: ["string", "null"] }
+        isFallback: { type: boolean }
+        menuRevision: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CafeSurpriseMeRecommendationItem" }
+        tableBudgetPaise: { type: integer }
+        subtotalPaise: { type: integer }
+        remainingPaise: { type: integer }
+        perPersonPaise: { type: integer }
+        unresolvedRequirements:
+          type: array
+          items: { type: string }
+        taxInclusiveConfirmed: { type: boolean }
+      required: [status, message, recommendationToken, isFallback, menuRevision, items, tableBudgetPaise, subtotalPaise, remainingPaise, perPersonPaise, unresolvedRequirements, taxInclusiveConfirmed]
 
     CafeMenuDraft:
       type: object

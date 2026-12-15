@@ -22,6 +22,7 @@ import {
 } from "@/pages/cafe-restaurant/cafeMenuImageCompression";
 import { isoToLocalDateTime, localDateTimeToIso } from "@/pages/cafe-restaurant/cafeMenuTimeZone";
 import { MenuImportWizard } from "@/pages/cafe-restaurant/menu-import/MenuImportWizard";
+import { CafeSurpriseMeManager } from "@/pages/cafe-restaurant/CafeSurpriseMe";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
 const panel = "rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] shadow-[0_12px_34px_-28px_rgba(38,59,58,.4)]";
@@ -351,6 +352,10 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
         </div>
       </header>
       {!canManage && <div className="mt-4 rounded-xl border border-[#e6e8da] bg-[#f5f5eb] p-3 text-sm text-[#66786f]">View access · You can preview and read this menu. Ask an owner or manager to make changes.</div>}
+
+      <div className="mt-5">
+        <CafeSurpriseMeManager profileId={profileId} slug={slug} canManage={canManage} />
+      </div>
 
       {draftPreview && <section className="mt-5 rounded-xl border border-[#d4ded2] bg-[#f4f6ef] p-4 sm:p-6" aria-label="Private draft preview" data-testid="panel-private-menu-draft-preview">
         <p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#819187]">Private draft preview</p>

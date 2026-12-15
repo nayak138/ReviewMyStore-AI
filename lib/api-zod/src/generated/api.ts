@@ -3196,6 +3196,477 @@ export const PublishCafeRestaurantMenuResponse = zod.object({
 
 
 /**
+ * @summary Read Cafe-specific Surprise Me settings and menu metadata
+ */
+export const GetCafeSurpriseMeSettingsParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const getCafeSurpriseMeSettingsResponseSettingsMinPartySizeMax = 12;
+
+export const getCafeSurpriseMeSettingsResponseSettingsMaxPartySizeMax = 12;
+
+export const getCafeSurpriseMeSettingsResponseSettingsMinBudgetPaiseMax = 100000000;
+
+export const getCafeSurpriseMeSettingsResponseSettingsMaxBudgetPaiseMax = 100000000;
+
+export const getCafeSurpriseMeSettingsResponseSettingsAllowedDietsMax = 3;
+
+export const getCafeSurpriseMeSettingsResponseSettingsMealStylesMax = 4;
+
+export const getCafeSurpriseMeSettingsResponseSettingsExcludedCategoryIdsMax = 200;
+
+export const getCafeSurpriseMeSettingsResponseSettingsExcludedItemIdsMax = 500;
+
+export const getCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsItemMax = 48;
+
+export const getCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsMax = 10;
+
+export const getCafeSurpriseMeSettingsResponseSettingsCategoryMetadataMax = 200;
+
+export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServesPeopleMax = 50;
+
+export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServingNoteMax = 240;
+
+export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsItemMax = 48;
+
+export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsMax = 40;
+
+export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceItemMax = 48;
+
+export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceMax = 24;
+
+export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataMax = 6000;
+
+
+export const getCafeSurpriseMeSettingsResponseUsageOneRequestsTodayMin = 0;
+
+export const getCafeSurpriseMeSettingsResponseUsageOneFallbackCountTodayMin = 0;
+
+export const getCafeSurpriseMeSettingsResponseUsageOneRemainingRequestsTodayMin = 0;
+
+
+
+export const GetCafeSurpriseMeSettingsResponse = zod.object({
+  "profileId": zod.uuid(),
+  "canManage": zod.boolean(),
+  "settings": zod.object({
+  "enabled": zod.boolean(),
+  "customPreferencesEnabled": zod.boolean(),
+  "minPartySize": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsMinPartySizeMax),
+  "maxPartySize": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsMaxPartySizeMax),
+  "minBudgetPaise": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsMinBudgetPaiseMax),
+  "maxBudgetPaise": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsMaxBudgetPaiseMax),
+  "allowedDiets": zod.array(zod.enum(['VEG', 'NON_VEG', 'BOTH'])).min(1).max(getCafeSurpriseMeSettingsResponseSettingsAllowedDietsMax),
+  "mealStyles": zod.array(zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING'])).min(1).max(getCafeSurpriseMeSettingsResponseSettingsMealStylesMax),
+  "excludedCategoryIds": zod.array(zod.uuid()).max(getCafeSurpriseMeSettingsResponseSettingsExcludedCategoryIdsMax),
+  "excludedItemIds": zod.array(zod.uuid()).max(getCafeSurpriseMeSettingsResponseSettingsExcludedItemIdsMax),
+  "prioritizeChefSpecials": zod.boolean(),
+  "preferCategoryDiversity": zod.boolean(),
+  "taxInclusiveConfirmed": zod.boolean(),
+  "categoryMetadata": zod.array(zod.object({
+  "categoryId": zod.uuid(),
+  "cuisineTags": zod.array(zod.string().min(1).max(getCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsItemMax)).max(getCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsMax),
+  "course": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable()
+})).max(getCafeSurpriseMeSettingsResponseSettingsCategoryMetadataMax),
+  "itemMetadata": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "variantId": zod.uuid().nullable(),
+  "servesPeople": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServesPeopleMax).nullable(),
+  "servingNote": zod.string().max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServingNoteMax).nullable(),
+  "ingredientListComplete": zod.boolean(),
+  "verifiedIngredients": zod.array(zod.string().min(1).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsItemMax)).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsMax),
+  "verifiedAllergenAbsence": zod.array(zod.string().min(1).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceItemMax)).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceMax)
+})).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataMax)
+}),
+  "settingsVersion": zod.int().min(1),
+  "categories": zod.array(zod.object({
+  "categoryId": zod.uuid(),
+  "categoryName": zod.string(),
+  "cuisineTags": zod.array(zod.string()),
+  "course": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "metadataValid": zod.boolean()
+})),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "itemName": zod.string(),
+  "categoryId": zod.uuid(),
+  "variantId": zod.uuid().nullable(),
+  "variantLabel": zod.string().nullable(),
+  "servesPeople": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
+  "ingredientListComplete": zod.boolean(),
+  "verifiedIngredients": zod.array(zod.string()),
+  "verifiedAllergenAbsence": zod.array(zod.string()),
+  "metadataValid": zod.boolean()
+})),
+  "usage": zod.union([zod.object({
+  "requestsToday": zod.int().min(getCafeSurpriseMeSettingsResponseUsageOneRequestsTodayMin),
+  "fallbackCountToday": zod.int().min(getCafeSurpriseMeSettingsResponseUsageOneFallbackCountTodayMin),
+  "remainingRequestsToday": zod.int().min(getCafeSurpriseMeSettingsResponseUsageOneRemainingRequestsTodayMin)
+}),zod.null()])
+})
+
+
+/**
+ * @summary Update Cafe-specific Surprise Me configuration and verified menu metadata
+ */
+export const UpdateCafeSurpriseMeSettingsParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const updateCafeSurpriseMeSettingsBodyMinPartySizeMax = 12;
+
+export const updateCafeSurpriseMeSettingsBodyMaxPartySizeMax = 12;
+
+export const updateCafeSurpriseMeSettingsBodyMinBudgetPaiseMax = 100000000;
+
+export const updateCafeSurpriseMeSettingsBodyMaxBudgetPaiseMax = 100000000;
+
+export const updateCafeSurpriseMeSettingsBodyAllowedDietsMax = 3;
+
+export const updateCafeSurpriseMeSettingsBodyMealStylesMax = 4;
+
+export const updateCafeSurpriseMeSettingsBodyExcludedCategoryIdsMax = 200;
+
+export const updateCafeSurpriseMeSettingsBodyExcludedItemIdsMax = 500;
+
+export const updateCafeSurpriseMeSettingsBodyCategoryMetadataItemCuisineTagsItemMax = 48;
+
+export const updateCafeSurpriseMeSettingsBodyCategoryMetadataItemCuisineTagsMax = 10;
+
+export const updateCafeSurpriseMeSettingsBodyCategoryMetadataMax = 200;
+
+export const updateCafeSurpriseMeSettingsBodyItemMetadataItemServesPeopleMax = 50;
+
+export const updateCafeSurpriseMeSettingsBodyItemMetadataItemServingNoteMax = 240;
+
+export const updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedIngredientsItemMax = 48;
+
+export const updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedIngredientsMax = 40;
+
+export const updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedAllergenAbsenceItemMax = 48;
+
+export const updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedAllergenAbsenceMax = 24;
+
+export const updateCafeSurpriseMeSettingsBodyItemMetadataMax = 6000;
+
+
+
+export const UpdateCafeSurpriseMeSettingsBody = zod.object({
+  "enabled": zod.boolean(),
+  "customPreferencesEnabled": zod.boolean(),
+  "minPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMinPartySizeMax),
+  "maxPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMaxPartySizeMax),
+  "minBudgetPaise": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMinBudgetPaiseMax),
+  "maxBudgetPaise": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMaxBudgetPaiseMax),
+  "allowedDiets": zod.array(zod.enum(['VEG', 'NON_VEG', 'BOTH'])).min(1).max(updateCafeSurpriseMeSettingsBodyAllowedDietsMax),
+  "mealStyles": zod.array(zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING'])).min(1).max(updateCafeSurpriseMeSettingsBodyMealStylesMax),
+  "excludedCategoryIds": zod.array(zod.uuid()).max(updateCafeSurpriseMeSettingsBodyExcludedCategoryIdsMax),
+  "excludedItemIds": zod.array(zod.uuid()).max(updateCafeSurpriseMeSettingsBodyExcludedItemIdsMax),
+  "prioritizeChefSpecials": zod.boolean(),
+  "preferCategoryDiversity": zod.boolean(),
+  "taxInclusiveConfirmed": zod.boolean(),
+  "categoryMetadata": zod.array(zod.object({
+  "categoryId": zod.uuid(),
+  "cuisineTags": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyCategoryMetadataItemCuisineTagsItemMax)).max(updateCafeSurpriseMeSettingsBodyCategoryMetadataItemCuisineTagsMax),
+  "course": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable()
+})).max(updateCafeSurpriseMeSettingsBodyCategoryMetadataMax),
+  "itemMetadata": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "variantId": zod.uuid().nullable(),
+  "servesPeople": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemServesPeopleMax).nullable(),
+  "servingNote": zod.string().max(updateCafeSurpriseMeSettingsBodyItemMetadataItemServingNoteMax).nullable(),
+  "ingredientListComplete": zod.boolean(),
+  "verifiedIngredients": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedIngredientsItemMax)).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedIngredientsMax),
+  "verifiedAllergenAbsence": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedAllergenAbsenceItemMax)).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedAllergenAbsenceMax)
+})).max(updateCafeSurpriseMeSettingsBodyItemMetadataMax)
+})
+
+export const updateCafeSurpriseMeSettingsResponseSettingsMinPartySizeMax = 12;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsMaxPartySizeMax = 12;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsMinBudgetPaiseMax = 100000000;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsMaxBudgetPaiseMax = 100000000;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsAllowedDietsMax = 3;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsMealStylesMax = 4;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsExcludedCategoryIdsMax = 200;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsExcludedItemIdsMax = 500;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsItemMax = 48;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsMax = 10;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataMax = 200;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServesPeopleMax = 50;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServingNoteMax = 240;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsItemMax = 48;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsMax = 40;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceItemMax = 48;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceMax = 24;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataMax = 6000;
+
+
+export const updateCafeSurpriseMeSettingsResponseUsageOneRequestsTodayMin = 0;
+
+export const updateCafeSurpriseMeSettingsResponseUsageOneFallbackCountTodayMin = 0;
+
+export const updateCafeSurpriseMeSettingsResponseUsageOneRemainingRequestsTodayMin = 0;
+
+
+
+export const UpdateCafeSurpriseMeSettingsResponse = zod.object({
+  "profileId": zod.uuid(),
+  "canManage": zod.boolean(),
+  "settings": zod.object({
+  "enabled": zod.boolean(),
+  "customPreferencesEnabled": zod.boolean(),
+  "minPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsMinPartySizeMax),
+  "maxPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsMaxPartySizeMax),
+  "minBudgetPaise": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsMinBudgetPaiseMax),
+  "maxBudgetPaise": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsMaxBudgetPaiseMax),
+  "allowedDiets": zod.array(zod.enum(['VEG', 'NON_VEG', 'BOTH'])).min(1).max(updateCafeSurpriseMeSettingsResponseSettingsAllowedDietsMax),
+  "mealStyles": zod.array(zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING'])).min(1).max(updateCafeSurpriseMeSettingsResponseSettingsMealStylesMax),
+  "excludedCategoryIds": zod.array(zod.uuid()).max(updateCafeSurpriseMeSettingsResponseSettingsExcludedCategoryIdsMax),
+  "excludedItemIds": zod.array(zod.uuid()).max(updateCafeSurpriseMeSettingsResponseSettingsExcludedItemIdsMax),
+  "prioritizeChefSpecials": zod.boolean(),
+  "preferCategoryDiversity": zod.boolean(),
+  "taxInclusiveConfirmed": zod.boolean(),
+  "categoryMetadata": zod.array(zod.object({
+  "categoryId": zod.uuid(),
+  "cuisineTags": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsItemMax)).max(updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsMax),
+  "course": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable()
+})).max(updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataMax),
+  "itemMetadata": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "variantId": zod.uuid().nullable(),
+  "servesPeople": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServesPeopleMax).nullable(),
+  "servingNote": zod.string().max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServingNoteMax).nullable(),
+  "ingredientListComplete": zod.boolean(),
+  "verifiedIngredients": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsItemMax)).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsMax),
+  "verifiedAllergenAbsence": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceItemMax)).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceMax)
+})).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataMax)
+}),
+  "settingsVersion": zod.int().min(1),
+  "categories": zod.array(zod.object({
+  "categoryId": zod.uuid(),
+  "categoryName": zod.string(),
+  "cuisineTags": zod.array(zod.string()),
+  "course": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "metadataValid": zod.boolean()
+})),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "itemName": zod.string(),
+  "categoryId": zod.uuid(),
+  "variantId": zod.uuid().nullable(),
+  "variantLabel": zod.string().nullable(),
+  "servesPeople": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
+  "ingredientListComplete": zod.boolean(),
+  "verifiedIngredients": zod.array(zod.string()),
+  "verifiedAllergenAbsence": zod.array(zod.string()),
+  "metadataValid": zod.boolean()
+})),
+  "usage": zod.union([zod.object({
+  "requestsToday": zod.int().min(updateCafeSurpriseMeSettingsResponseUsageOneRequestsTodayMin),
+  "fallbackCountToday": zod.int().min(updateCafeSurpriseMeSettingsResponseUsageOneFallbackCountTodayMin),
+  "remainingRequestsToday": zod.int().min(updateCafeSurpriseMeSettingsResponseUsageOneRemainingRequestsTodayMin)
+}),zod.null()])
+})
+
+
+/**
+ * @summary Get the safe public settings for an enabled Surprise Me assistant
+ */
+
+
+
+export const GetPublicCafeSurpriseMeSettingsParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const GetPublicCafeSurpriseMeSettingsResponse = zod.object({
+  "cafeName": zod.string(),
+  "minPartySize": zod.int(),
+  "maxPartySize": zod.int(),
+  "minBudgetPaise": zod.int(),
+  "maxBudgetPaise": zod.int(),
+  "allowedDiets": zod.array(zod.enum(['VEG', 'NON_VEG', 'BOTH'])),
+  "mealStyles": zod.array(zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING'])),
+  "customPreferencesEnabled": zod.boolean(),
+  "taxInclusiveConfirmed": zod.boolean(),
+  "allergenOptions": zod.array(zod.string()),
+  "menuRevision": zod.int()
+})
+
+
+/**
+ * @summary Generate a server-validated menu recommendation
+ */
+
+
+
+export const CreatePublicCafeSurpriseMeRecommendationParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const createPublicCafeSurpriseMeRecommendationBodyPartySizeMax = 12;
+
+export const createPublicCafeSurpriseMeRecommendationBodyBudgetPaiseMax = 100000000;
+
+export const createPublicCafeSurpriseMeRecommendationBodyAllergenExclusionsItemMax = 48;
+
+export const createPublicCafeSurpriseMeRecommendationBodyAllergenExclusionsMax = 24;
+
+export const createPublicCafeSurpriseMeRecommendationBodyCustomRequestMax = 300;
+
+export const createPublicCafeSurpriseMeRecommendationBodyPreviousRecommendationTokenMax = 100;
+
+
+
+export const CreatePublicCafeSurpriseMeRecommendationBody = zod.object({
+  "partySize": zod.int().min(1).max(createPublicCafeSurpriseMeRecommendationBodyPartySizeMax),
+  "diet": zod.enum(['VEG', 'NON_VEG', 'BOTH']),
+  "budgetMode": zod.enum(['TOTAL', 'PER_PERSON']),
+  "budgetPaise": zod.int().min(1).max(createPublicCafeSurpriseMeRecommendationBodyBudgetPaiseMax),
+  "mealStyle": zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING']),
+  "allergenExclusions": zod.array(zod.string().min(1).max(createPublicCafeSurpriseMeRecommendationBodyAllergenExclusionsItemMax)).max(createPublicCafeSurpriseMeRecommendationBodyAllergenExclusionsMax),
+  "customRequest": zod.string().max(createPublicCafeSurpriseMeRecommendationBodyCustomRequestMax),
+  "previousRecommendationToken": zod.string().max(createPublicCafeSurpriseMeRecommendationBodyPreviousRecommendationTokenMax).nullable()
+})
+
+export const createPublicCafeSurpriseMeRecommendationResponseItemsItemQuantityMax = 12;
+
+
+
+
+
+export const CreatePublicCafeSurpriseMeRecommendationResponse = zod.object({
+  "status": zod.enum(['RECOMMENDED', 'ADJUSTMENT_REQUIRED', 'NO_DIFFERENT_SPREAD', 'STALE']),
+  "message": zod.string(),
+  "recommendationToken": zod.string().nullable(),
+  "isFallback": zod.boolean(),
+  "menuRevision": zod.int(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "variantId": zod.uuid(),
+  "name": zod.string(),
+  "categoryName": zod.string(),
+  "course": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "cuisineTags": zod.array(zod.string()),
+  "variantLabel": zod.string(),
+  "quantity": zod.int().min(1).max(createPublicCafeSurpriseMeRecommendationResponseItemsItemQuantityMax),
+  "unitPricePaise": zod.int().min(1),
+  "lineTotalPaise": zod.int().min(1),
+  "isChefSpecial": zod.boolean(),
+  "portionLabel": zod.string().nullable(),
+  "servingNote": zod.string().nullable(),
+  "servesPeople": zod.int().nullable(),
+  "imageUrl": zod.string().nullable()
+})),
+  "tableBudgetPaise": zod.int(),
+  "subtotalPaise": zod.int(),
+  "remainingPaise": zod.int(),
+  "perPersonPaise": zod.int(),
+  "unresolvedRequirements": zod.array(zod.string()),
+  "taxInclusiveConfirmed": zod.boolean()
+})
+
+
+/**
+ * @summary Revalidate a recent recommendation before showing it to staff
+ */
+
+
+
+export const RevalidatePublicCafeSurpriseMeRecommendationParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRecommendationTokenMin = 20;
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRecommendationTokenMax = 100;
+
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestPartySizeMax = 12;
+
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestBudgetPaiseMax = 100000000;
+
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestAllergenExclusionsItemMax = 48;
+
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestAllergenExclusionsMax = 24;
+
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestCustomRequestMax = 300;
+
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestPreviousRecommendationTokenMax = 100;
+
+
+
+export const RevalidatePublicCafeSurpriseMeRecommendationBody = zod.object({
+  "recommendationToken": zod.string().min(revalidatePublicCafeSurpriseMeRecommendationBodyRecommendationTokenMin).max(revalidatePublicCafeSurpriseMeRecommendationBodyRecommendationTokenMax),
+  "request": zod.object({
+  "partySize": zod.int().min(1).max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestPartySizeMax),
+  "diet": zod.enum(['VEG', 'NON_VEG', 'BOTH']),
+  "budgetMode": zod.enum(['TOTAL', 'PER_PERSON']),
+  "budgetPaise": zod.int().min(1).max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestBudgetPaiseMax),
+  "mealStyle": zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING']),
+  "allergenExclusions": zod.array(zod.string().min(1).max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestAllergenExclusionsItemMax)).max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestAllergenExclusionsMax),
+  "customRequest": zod.string().max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestCustomRequestMax),
+  "previousRecommendationToken": zod.string().max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestPreviousRecommendationTokenMax).nullable()
+})
+})
+
+export const revalidatePublicCafeSurpriseMeRecommendationResponseItemsItemQuantityMax = 12;
+
+
+
+
+
+export const RevalidatePublicCafeSurpriseMeRecommendationResponse = zod.object({
+  "status": zod.enum(['RECOMMENDED', 'ADJUSTMENT_REQUIRED', 'NO_DIFFERENT_SPREAD', 'STALE']),
+  "message": zod.string(),
+  "recommendationToken": zod.string().nullable(),
+  "isFallback": zod.boolean(),
+  "menuRevision": zod.int(),
+  "items": zod.array(zod.object({
+  "itemId": zod.uuid(),
+  "variantId": zod.uuid(),
+  "name": zod.string(),
+  "categoryName": zod.string(),
+  "course": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "cuisineTags": zod.array(zod.string()),
+  "variantLabel": zod.string(),
+  "quantity": zod.int().min(1).max(revalidatePublicCafeSurpriseMeRecommendationResponseItemsItemQuantityMax),
+  "unitPricePaise": zod.int().min(1),
+  "lineTotalPaise": zod.int().min(1),
+  "isChefSpecial": zod.boolean(),
+  "portionLabel": zod.string().nullable(),
+  "servingNote": zod.string().nullable(),
+  "servesPeople": zod.int().nullable(),
+  "imageUrl": zod.string().nullable()
+})),
+  "tableBudgetPaise": zod.int(),
+  "subtotalPaise": zod.int(),
+  "remainingPaise": zod.int(),
+  "perPersonPaise": zod.int(),
+  "unresolvedRequirements": zod.array(zod.string()),
+  "taxInclusiveConfirmed": zod.boolean()
+})
+
+
+/**
  * @summary Get only the currently published public Cafe menu
  */
 

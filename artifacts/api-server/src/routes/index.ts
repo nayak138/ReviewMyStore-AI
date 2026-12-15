@@ -20,6 +20,7 @@ import teamsRouter from "./teams";
 import cafeRestaurantRouter from "./cafeRestaurant";
 import cafeRestaurantMenuRouter from "./cafeRestaurantMenu";
 import cafeRestaurantMenuImportRouter from "./cafeRestaurantMenuImport";
+import cafeRestaurantSurpriseMeRouter from "./cafeRestaurantSurpriseMe";
 
 const router: IRouter = Router();
 
@@ -44,5 +45,6 @@ router.use("/v1", teamsRouter);
 router.use("/v1", cafeRestaurantRouter);
 router.use("/v1", cafeRestaurantMenuRouter);
 router.use("/v1", cafeRestaurantMenuImportRouter);
+router.use("/v1", cafeRestaurantSurpriseMeRouter);
 
 export default router;

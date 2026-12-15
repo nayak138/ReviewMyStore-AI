@@ -3716,6 +3716,286 @@ export interface CafeMenuPublication {
   publishedAt: string;
 }
 
+export type CafeSurpriseMeDiet = typeof CafeSurpriseMeDiet[keyof typeof CafeSurpriseMeDiet];
+
+
+export const CafeSurpriseMeDiet = {
+  VEG: 'VEG',
+  NON_VEG: 'NON_VEG',
+  BOTH: 'BOTH',
+} as const;
+
+export type CafeSurpriseMeMealStyle = typeof CafeSurpriseMeMealStyle[keyof typeof CafeSurpriseMeMealStyle];
+
+
+export const CafeSurpriseMeMealStyle = {
+  FULL_MEAL: 'FULL_MEAL',
+  SNACKS: 'SNACKS',
+  BEVERAGES: 'BEVERAGES',
+  ANYTHING: 'ANYTHING',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CafeSurpriseMeCourse = typeof CafeSurpriseMeCourse[keyof typeof CafeSurpriseMeCourse] | null;
+
+
+export const CafeSurpriseMeCourse = {
+  STARTER: 'STARTER',
+  MAIN: 'MAIN',
+  SIDE: 'SIDE',
+  BEVERAGE: 'BEVERAGE',
+  DESSERT: 'DESSERT',
+} as const;
+
+export interface CafeSurpriseMeCategoryMetadataInput {
+  categoryId: string;
+  /**
+     * @maxItems 10
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  cuisineTags: string[];
+  course: CafeSurpriseMeCourse | null;
+}
+
+export interface CafeSurpriseMeItemMetadataInput {
+  itemId: string;
+  /** @nullable */
+  variantId: string | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeople: number | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  servingNote: string | null;
+  ingredientListComplete: boolean;
+  /**
+     * @maxItems 40
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  verifiedIngredients: string[];
+  /**
+     * @maxItems 24
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  verifiedAllergenAbsence: string[];
+}
+
+export interface CafeSurpriseMeManagementInput {
+  enabled: boolean;
+  customPreferencesEnabled: boolean;
+  /**
+     * @minimum 1
+     * @maximum 12
+     */
+  minPartySize: number;
+  /**
+     * @minimum 1
+     * @maximum 12
+     */
+  maxPartySize: number;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     */
+  minBudgetPaise: number;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     */
+  maxBudgetPaise: number;
+  /**
+     * @minItems 1
+     * @maxItems 3
+     */
+  allowedDiets: CafeSurpriseMeDiet[];
+  /**
+     * @minItems 1
+     * @maxItems 4
+     */
+  mealStyles: CafeSurpriseMeMealStyle[];
+  /** @maxItems 200 */
+  excludedCategoryIds: string[];
+  /** @maxItems 500 */
+  excludedItemIds: string[];
+  prioritizeChefSpecials: boolean;
+  preferCategoryDiversity: boolean;
+  taxInclusiveConfirmed: boolean;
+  /** @maxItems 200 */
+  categoryMetadata: CafeSurpriseMeCategoryMetadataInput[];
+  /** @maxItems 6000 */
+  itemMetadata: CafeSurpriseMeItemMetadataInput[];
+}
+
+export interface CafeSurpriseMeCategoryMetadata {
+  categoryId: string;
+  categoryName: string;
+  cuisineTags: string[];
+  course: CafeSurpriseMeCourse | null;
+  metadataValid: boolean;
+}
+
+export interface CafeSurpriseMeItemMetadata {
+  itemId: string;
+  itemName: string;
+  categoryId: string;
+  /** @nullable */
+  variantId: string | null;
+  /** @nullable */
+  variantLabel: string | null;
+  /** @nullable */
+  servesPeople: number | null;
+  /** @nullable */
+  servingNote: string | null;
+  ingredientListComplete: boolean;
+  verifiedIngredients: string[];
+  verifiedAllergenAbsence: string[];
+  metadataValid: boolean;
+}
+
+export interface CafeSurpriseMeUsageSummary {
+  /** @minimum 0 */
+  requestsToday: number;
+  /** @minimum 0 */
+  fallbackCountToday: number;
+  /** @minimum 0 */
+  remainingRequestsToday: number;
+}
+
+export interface CafeSurpriseMeManagement {
+  profileId: string;
+  canManage: boolean;
+  settings: CafeSurpriseMeManagementInput;
+  /** @minimum 1 */
+  settingsVersion: number;
+  categories: CafeSurpriseMeCategoryMetadata[];
+  items: CafeSurpriseMeItemMetadata[];
+  usage: CafeSurpriseMeUsageSummary | null;
+}
+
+export interface PublicCafeSurpriseMeSettings {
+  cafeName: string;
+  minPartySize: number;
+  maxPartySize: number;
+  minBudgetPaise: number;
+  maxBudgetPaise: number;
+  allowedDiets: CafeSurpriseMeDiet[];
+  mealStyles: CafeSurpriseMeMealStyle[];
+  customPreferencesEnabled: boolean;
+  taxInclusiveConfirmed: boolean;
+  allergenOptions: string[];
+  menuRevision: number;
+}
+
+export type CafeSurpriseMeRequestBudgetMode = typeof CafeSurpriseMeRequestBudgetMode[keyof typeof CafeSurpriseMeRequestBudgetMode];
+
+
+export const CafeSurpriseMeRequestBudgetMode = {
+  TOTAL: 'TOTAL',
+  PER_PERSON: 'PER_PERSON',
+} as const;
+
+export interface CafeSurpriseMeRequest {
+  /**
+     * @minimum 1
+     * @maximum 12
+     */
+  partySize: number;
+  diet: CafeSurpriseMeDiet;
+  budgetMode: CafeSurpriseMeRequestBudgetMode;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     */
+  budgetPaise: number;
+  mealStyle: CafeSurpriseMeMealStyle;
+  /**
+     * @maxItems 24
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  allergenExclusions: string[];
+  /** @maxLength 300 */
+  customRequest: string;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  previousRecommendationToken: string | null;
+}
+
+export interface CafeSurpriseMeRevalidateInput {
+  /**
+     * @minLength 20
+     * @maxLength 100
+     */
+  recommendationToken: string;
+  request: CafeSurpriseMeRequest;
+}
+
+export interface CafeSurpriseMeRecommendationItem {
+  itemId: string;
+  variantId: string;
+  name: string;
+  categoryName: string;
+  course: CafeSurpriseMeCourse | null;
+  cuisineTags: string[];
+  variantLabel: string;
+  /**
+     * @minimum 1
+     * @maximum 12
+     */
+  quantity: number;
+  /** @minimum 1 */
+  unitPricePaise: number;
+  /** @minimum 1 */
+  lineTotalPaise: number;
+  isChefSpecial: boolean;
+  /** @nullable */
+  portionLabel: string | null;
+  /** @nullable */
+  servingNote: string | null;
+  /** @nullable */
+  servesPeople: number | null;
+  /** @nullable */
+  imageUrl: string | null;
+}
+
+export type CafeSurpriseMeResultStatus = typeof CafeSurpriseMeResultStatus[keyof typeof CafeSurpriseMeResultStatus];
+
+
+export const CafeSurpriseMeResultStatus = {
+  RECOMMENDED: 'RECOMMENDED',
+  ADJUSTMENT_REQUIRED: 'ADJUSTMENT_REQUIRED',
+  NO_DIFFERENT_SPREAD: 'NO_DIFFERENT_SPREAD',
+  STALE: 'STALE',
+} as const;
+
+export interface CafeSurpriseMeResult {
+  status: CafeSurpriseMeResultStatus;
+  message: string;
+  /** @nullable */
+  recommendationToken: string | null;
+  isFallback: boolean;
+  menuRevision: number;
+  items: CafeSurpriseMeRecommendationItem[];
+  tableBudgetPaise: number;
+  subtotalPaise: number;
+  remainingPaise: number;
+  perPersonPaise: number;
+  unresolvedRequirements: string[];
+  taxInclusiveConfirmed: boolean;
+}
+
 export interface CafeMenuDraft {
   profileId: string;
   timeZone: string;
