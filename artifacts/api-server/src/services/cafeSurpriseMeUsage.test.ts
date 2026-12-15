@@ -14,6 +14,7 @@ import {
 } from "./cafeSurpriseMeUsage";
 
 const profileId = randomUUID();
+const spendProfileId = randomUUID();
 const periodDay = new Date().toISOString().slice(0, 10);
 let verifiedDevelopment = false;
 
@@ -51,22 +52,24 @@ async function assertVerifiedDevelopment() {
 
 after(async () => {
   if (!verifiedDevelopment) return;
-  await db
-    .delete(cafeRestaurantSurpriseMeReservationsTable)
-    .where(
-      and(
-        eq(cafeRestaurantSurpriseMeReservationsTable.profileId, profileId),
-        eq(cafeRestaurantSurpriseMeReservationsTable.periodDay, periodDay),
-      ),
-    );
-  await db
-    .delete(cafeRestaurantSurpriseMeUsagePeriodsTable)
-    .where(
-      and(
-        eq(cafeRestaurantSurpriseMeUsagePeriodsTable.profileId, profileId),
-        eq(cafeRestaurantSurpriseMeUsagePeriodsTable.periodDay, periodDay),
-      ),
-    );
+  for (const id of [profileId, spendProfileId]) {
+    await db
+      .delete(cafeRestaurantSurpriseMeReservationsTable)
+      .where(
+        and(
+          eq(cafeRestaurantSurpriseMeReservationsTable.profileId, id),
+          eq(cafeRestaurantSurpriseMeReservationsTable.periodDay, periodDay),
+        ),
+      );
+    await db
+      .delete(cafeRestaurantSurpriseMeUsagePeriodsTable)
+      .where(
+        and(
+          eq(cafeRestaurantSurpriseMeUsagePeriodsTable.profileId, id),
+          eq(cafeRestaurantSurpriseMeUsagePeriodsTable.periodDay, periodDay),
+        ),
+      );
+  }
 });
 
 test(
@@ -91,5 +94,34 @@ test(
     );
     assert.equal(attempts.filter((attempt) => attempt.ok).length, 200);
     assert.equal(attempts.filter((attempt) => !attempt.ok).length, 5);
+  },
+);
+
+test(
+  "concurrent monetary spending cap ($1.00/Cafe/day) rejects excess spend independently of the 200-request quota",
+  { timeout: 60_000 },
+  async () => {
+    await assertVerifiedDevelopment();
+    const tenCentsEach = 10_000_000; // $0.01 per request; 100 requests = $1.00 cap
+    const attempts = await Promise.all(
+      Array.from({ length: 115 }, async () => {
+        try {
+          return {
+            ok: true as const,
+            reservation: await reserveSurpriseMeRequest(
+              spendProfileId,
+              tenCentsEach,
+            ),
+          };
+        } catch (error) {
+          if (error instanceof CafeSurpriseMeQuotaError) {
+            return { ok: false as const };
+          }
+          throw error;
+        }
+      }),
+    );
+    assert.equal(attempts.filter((attempt) => attempt.ok).length, 100);
+    assert.equal(attempts.filter((attempt) => !attempt.ok).length, 15);
   },
 );

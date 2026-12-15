@@ -30,6 +30,7 @@ import {
 } from "./cafeRestaurantMenuService";
 import { assertCafeSurpriseMeSchemaReady } from "./cafeSurpriseMeSchemaReadiness";
 import {
+  buildPublishedCandidates,
   categorySourceFingerprint,
   itemSourceFingerprint,
   canonicalAllergen,
@@ -472,6 +473,35 @@ async function loadPublicProfileId(slug: string): Promise<{
   return { profileId: row.id, snapshot: row.publishedSnapshot };
 }
 
+function hasEligiblePublishedCandidates(
+  menu: PublishedCafeMenu,
+  settings: SurpriseSettings,
+  categoryMetadata: typeof cafeRestaurantSurpriseMeCategoryMetadataTable.$inferSelect[],
+  itemMetadata: typeof cafeRestaurantSurpriseMeItemMetadataTable.$inferSelect[],
+): boolean {
+  const candidates = buildPublishedCandidates({
+    categories: menu.categories,
+    chefSpecials: menu.chefSpecials,
+    categoryMetadata,
+    itemMetadata,
+  });
+  return candidates.some((candidate) => {
+    if (settings.excludedCategoryIds.includes(candidate.category.id)) return false;
+    if (settings.excludedItemIds.includes(candidate.item.id)) return false;
+    const type = candidate.item.diet;
+    if (settings.allowedDiets.includes("VEG") && (type === "VEG" || type === "VEGAN")) {
+      return true;
+    }
+    if (
+      (settings.allowedDiets.includes("NON_VEG") || settings.allowedDiets.includes("BOTH")) &&
+      (type === "NON_VEG" || type === "VEG" || type === "VEGAN")
+    ) {
+      return true;
+    }
+    return false;
+  });
+}
+
 export async function getPublicCafeSurpriseMeSettings(
   slug: string,
 ): Promise<PublicCafeSurpriseMeSettings> {
@@ -483,20 +513,36 @@ export async function getPublicCafeSurpriseMeSettings(
   if (!publicProfile.features.menu || !publicProfile.features.surpriseMe) {
     throw new CafeNotFoundError("Surprise Me is not available for this Cafe.");
   }
-  const [row] = await db
-    .select()
-    .from(cafeRestaurantSurpriseMeSettingsTable)
-    .where(
-      eq(cafeRestaurantSurpriseMeSettingsTable.profileId, profile.profileId),
-    )
-    .limit(1);
+  const [row, categoryMetadata, itemMetadata] = await Promise.all([
+    db
+      .select()
+      .from(cafeRestaurantSurpriseMeSettingsTable)
+      .where(
+        eq(cafeRestaurantSurpriseMeSettingsTable.profileId, profile.profileId),
+      )
+      .limit(1)
+      .then(([result]) => result),
+    db
+      .select()
+      .from(cafeRestaurantSurpriseMeCategoryMetadataTable)
+      .where(eq(cafeRestaurantSurpriseMeCategoryMetadataTable.profileId, profile.profileId)),
+    db
+      .select()
+      .from(cafeRestaurantSurpriseMeItemMetadataTable)
+      .where(eq(cafeRestaurantSurpriseMeItemMetadataTable.profileId, profile.profileId)),
+  ]);
   const settings = settingsFromRow(profile.profileId, row);
   if (!settings.enabled) {
     throw new CafeNotFoundError("Surprise Me is not available for this Cafe.");
   }
-  const menu = await getPublicCafeMenu(slug);
-  if (!menu.publication) {
-    throw new CafeNotFoundError("This Cafe has no published menu.");
+  const menu = (await getPublicCafeMenu(slug)) as PublishedCafeMenu;
+  if (
+    !menu.publication ||
+    !hasEligiblePublishedCandidates(menu, settings, categoryMetadata, itemMetadata)
+  ) {
+    throw new CafeNotFoundError(
+      "This Cafe has no eligible published menu items for Surprise Me.",
+    );
   }
   return {
     cafeName: publicProfile.displayName,
@@ -551,8 +597,13 @@ export async function loadPublicCafeSurpriseMeState(slug: string): Promise<{
     throw new CafeNotFoundError("Surprise Me is not available for this Cafe.");
   }
   const menu = (await getPublicCafeMenu(slug)) as PublishedCafeMenu;
-  if (!menu.publication) {
-    throw new CafeNotFoundError("This Cafe has no published menu.");
+  if (
+    !menu.publication ||
+    !hasEligiblePublishedCandidates(menu, settings, categories, items)
+  ) {
+    throw new CafeNotFoundError(
+      "This Cafe has no eligible published menu items for Surprise Me.",
+    );
   }
   return {
     profileId: profile.profileId,

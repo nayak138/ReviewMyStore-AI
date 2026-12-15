@@ -273,7 +273,7 @@ export const SURPRISE_ME_AI_LIMITS = {
   maxCallsPerRecommendation: 2,
   maxCumulativeTimeMs: 8_000,
   requestDeadlineMs: 10_000,
-  promptCharLimit: 1_400,
+  promptCharLimit: 2_400,
   maxOutputTokensPerCall: 400,
   maxFallbackOutputTokensPerCall: 400,
 } as const;

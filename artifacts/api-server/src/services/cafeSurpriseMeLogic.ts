@@ -296,6 +296,26 @@ function searchable(candidate: SurpriseCandidate): string {
   );
 }
 
+function dishTextMatchesExclusion(
+  candidate: SurpriseCandidate,
+  term: string,
+): boolean {
+  const normalizedTerm = canonical(term);
+  if (!normalizedTerm) return false;
+  const dishText = canonical(
+    [
+      candidate.item.name,
+      candidate.item.description ?? "",
+      candidate.variant.label,
+    ].join(" "),
+  );
+  const alternatives = [normalizedTerm];
+  if (normalizedTerm.length > 4 && normalizedTerm.endsWith("s")) {
+    alternatives.push(normalizedTerm.slice(0, -1));
+  }
+  return alternatives.some((value) => dishText.includes(value));
+}
+
 function termMatches(candidate: SurpriseCandidate, term: string): boolean {
   const normalizedTerm = canonical(term);
   if (!normalizedTerm) return false;
@@ -304,7 +324,31 @@ function termMatches(candidate: SurpriseCandidate, term: string): boolean {
   if (normalizedTerm.length > 4 && normalizedTerm.endsWith("s")) {
     alternatives.push(normalizedTerm.slice(0, -1));
   }
+  if (normalizedTerm === "bread" || normalizedTerm === "breads") {
+    alternatives.push("naan", "roti", "paratha", "kulcha", "chapati");
+  }
   return alternatives.some((value) => text.includes(value));
+}
+
+function looksLikeGravyOrCurryMain(candidate: SurpriseCandidate): boolean {
+  if (candidate.course !== "MAIN") return false;
+  const text = searchable(candidate);
+  if (/\b(biryani|pulao|fried rice|noodles|hakka|chowmein|thali|combo|platter|pizza|burger|pasta|sandwich)\b/.test(text)) {
+    return false;
+  }
+  return /\b(curry|masala|makhani|tadka|dal|butter chicken|paneer|korma|rogan|gravy|kadai|kadhai|palak|bhuna|vindaloo|chana|rajma|kofta|saag|lababdar|do pyaza)\b/.test(
+    text,
+  );
+}
+
+function looksLikeAccompanimentSide(candidate: SurpriseCandidate): boolean {
+  const text = searchable(candidate);
+  return (
+    candidate.course === "SIDE" ||
+    /\b(naan|roti|paratha|kulcha|chapati|bread|jeera rice|steamed rice|plain rice|pulao)\b/.test(
+      text,
+    )
+  );
 }
 
 function compatibleDiet(
@@ -333,6 +377,7 @@ function courseMatchesStyle(
 export function parseFallbackCustomRequest(
   raw: string,
   candidates: SurpriseCandidate[],
+  partySize = 1,
 ): ParsedCustomRequest {
   const text = raw.normalize("NFKC").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 300).trim();
   if (!text) {
@@ -370,7 +415,7 @@ export function parseFallbackCustomRequest(
     const term = match[1].split(/\b(?:and|but|with|for|please|include|add|need|want)\b|[;,.]/)[0]?.trim();
     if (term) result.excludedTerms.push(term);
   }
-  for (const match of lower.matchAll(/\b(?:include|add|need|want)\s+(one|two|three|[1-9]\d?)\s+([\p{L}\p{N}][\p{L}\p{N} -]{0,30})/gu)) {
+  for (const match of lower.matchAll(/(?:^|[;,]\s*|\b(?:include|add|need|want)\s+)(one|two|three|[1-9]\d?)\s+([\p{L}\p{N}][\p{L}\p{N} -]{0,30})/gu)) {
     const count = match[1] === "one" ? 1 : match[1] === "two" ? 2 : match[1] === "three" ? 3 : Number(match[1]);
     const term = match[2].split(/\b(?:and|but|with|for|please|only|more|prefer)\b|[;,.]/)[0]?.trim();
     if (term && Number.isSafeInteger(count) && count <= 12) {
@@ -378,9 +423,24 @@ export function parseFallbackCustomRequest(
       result.requiredTerms.push(term);
     }
   }
+  if (/\bdesserts?\s+for\s+(?:everyone|all|each|the\s+table)\b/.test(lower)) {
+    const qty = Math.max(1, Math.min(12, partySize));
+    result.requestedCounts.push({ term: "dessert", quantity: qty });
+    result.requiredTerms.push("dessert");
+  }
   for (const match of lower.matchAll(/\bonly\s+([\p{L}\p{N}][\p{L}\p{N} -]{0,30})/gu)) {
     const term = match[1].split(/\b(?:and|but|with|please|include|add|need|want)\b|[;,.]/)[0]?.trim();
-    if (term) result.onlyTerms.push(term);
+    if (term) {
+      const norm = canonical(term);
+      const isAccompanimentSwap =
+        (norm === "bread" || norm === "breads" || norm === "rice") &&
+        result.excludedTerms.length > 0;
+      if (isAccompanimentSwap) {
+        result.requiredTerms.push(norm);
+      } else {
+        result.onlyTerms.push(term);
+      }
+    }
   }
   for (const match of lower.matchAll(/\b(?:more|prefer|preferably)\s+([\p{L}\p{N}][\p{L}\p{N} -]{0,30})/gu)) {
     const term = match[1].split(/\b(?:and|but|with|please|include|add|need|want|only)\b|[;,.]/)[0]?.trim();
@@ -563,7 +623,7 @@ export function filterEligibleCandidates({
         candidate.verifiedServing?.verifiedIngredients.some((value) =>
           canonical(value).includes(canonical(term)),
         ) ?? false;
-      if (presentInVerifiedIngredients || termMatches(candidate, term)) return false;
+      if (presentInVerifiedIngredients || dishTextMatchesExclusion(candidate, term)) return false;
     }
     if (intent.onlyTerms.length > 0 && !intent.onlyTerms.some((term) => termMatches(candidate, term))) {
       return false;
@@ -667,7 +727,7 @@ function customConstraintsSatisfied(
         const ingredients = candidate.verifiedServing?.verifiedIngredients ?? [];
         return !candidate.ingredientsKnownComplete ||
           ingredients.some((ingredient) => canonical(ingredient).includes(canonical(term))) ||
-          termMatches(candidate, term);
+          dishTextMatchesExclusion(candidate, term);
       }),
     )
   ) return false;
@@ -902,6 +962,22 @@ export function deterministicFallbackSelections({
     if (chosen.length === 0) {
       const starter = ordered.find((candidate) => candidate.course === "STARTER");
       if (starter) tryAdd(starter);
+    }
+    const hasGravyMain = chosen.some((entry) => {
+      const item = unique.find((candidate) => candidate.item.id === entry.itemId);
+      return item ? looksLikeGravyOrCurryMain(item) : false;
+    });
+    const hasAccompaniment = chosen.some((entry) => {
+      const item = unique.find((candidate) => candidate.item.id === entry.itemId);
+      return item ? looksLikeAccompanimentSide(item) : false;
+    });
+    if (hasGravyMain && !hasAccompaniment && chosen.length < 4) {
+      const accompaniment = ordered.find(
+        (candidate) =>
+          looksLikeAccompanimentSide(candidate) &&
+          !chosen.some((entry) => entry.itemId === candidate.item.id),
+      );
+      if (accompaniment) tryAdd(accompaniment);
     }
     const secondCourse = ordered.find((candidate) =>
       candidate.course !== null &&

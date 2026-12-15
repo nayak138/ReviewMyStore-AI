@@ -708,3 +708,40 @@ test("anonymous session rate limit blocks the 6th request within 10 minutes", as
   assert.deepEqual(statuses.slice(0, 5), [200, 200, 200, 200, 200]);
   assert.equal(statuses[5], 429);
 });
+
+test("public Surprise Me returns 404 when all published menu items are excluded", async () => {
+  const excludeAll = await fetch(
+    `${base}/cafe-restaurant/profiles/${profileId}/surprise-me`,
+    {
+      method: "PUT",
+      headers: authHeaders(ownerClerkId),
+      body: JSON.stringify({
+        enabled: true,
+        customPreferencesEnabled: true,
+        minPartySize: 1,
+        maxPartySize: 10,
+        minBudgetPaise: 10_000,
+        maxBudgetPaise: 500_000,
+        allowedDiets: ["VEG"],
+        mealStyles: ["ANYTHING"],
+        excludedCategoryIds: [
+          startersCategoryId,
+          mainsCategoryId,
+          drinksCategoryId,
+        ],
+        excludedItemIds: [],
+        prioritizeChefSpecials: true,
+        preferCategoryDiversity: true,
+        taxInclusiveConfirmed: false,
+        categoryMetadata: [],
+        itemMetadata: [],
+      }),
+    },
+  );
+  assert.equal(excludeAll.status, 200);
+
+  const pubSettings = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/settings`,
+  );
+  assert.equal(pubSettings.status, 404);
+});

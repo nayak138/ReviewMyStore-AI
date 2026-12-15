@@ -476,3 +476,143 @@ mtime_ms = 1797315477028
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/d3a5e1a9-1a50-49ae-95f6-450239753d33/fbcc16c6-cceb-4c43-80b4-5abe4db54da0"
 storage_version_token = "1797315509475763"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "-DFT6Lg675gTPoYQXw05n"
+uri = "file://generated-artifacts/m4-final-prefs-desktop.jpg"
+type = "image"
+title = "Live App — Revised Preference Screen (Desktop)"
+description = "Live /cafe/m4-verify-cafe/surprise-me at 1280x900 with Surprise Me heading, guest stepper (default 2), Veg/Non-veg/Both icon cards, Total table/Per person toggle, ₹1,000 default + shortcut chips, meal pills, and special requests."
+logical_id = "18355928-f0fa-4602-863e-67e88dc12a8a"
+content_hash = "sha256:265fa45ef33fae746f91be56c44a2ec9c2a50a9bac9d353d4fbffcd2586ab765"
+size = 48409
+mtime_ms = 1797316410636
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/18355928-f0fa-4602-863e-67e88dc12a8a/d35875f0-f0bf-467e-91e7-33fce1a2e5e1"
+storage_version_token = "1797317599763850"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "jMoN20QbmvSXpnrSApuyh"
+uri = "file://generated-artifacts/m4-final-prefs-mobile.jpg"
+type = "image"
+title = "Live App — Revised Preference Screen (Mobile)"
+description = "Live /cafe/m4-verify-cafe/surprise-me at 390x844."
+logical_id = "1f487cfa-e38e-4925-b7d1-a47de2566c51"
+content_hash = "sha256:bf5f988dc8466372e71debbeefab38c21ee28951d658c949ff083fe062144e65"
+size = 41076
+mtime_ms = 1797316418944
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/1f487cfa-e38e-4925-b7d1-a47de2566c51/ebbadc54-c8dd-40f6-b671-d9a52a3b7946"
+storage_version_token = "1797317601078343"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "_pcMdpGGfZKQpCpcy8sDM"
+uri = "file://generated-artifacts/m4-final-result-staff-desktop.jpg"
+type = "image"
+title = "Component Capture — Recommendation Result & Staff Summary (Desktop)"
+description = "Component-based capture at 1280x900 showing live AI curry+bread spread and verified Show this to staff summary."
+logical_id = "ca514cca-f235-44a1-957c-a9909695e91d"
+content_hash = "sha256:a369dce5d150942680e2023eac87c6e921f621dcfab7dcb437018ce5e9780e4b"
+size = 62904
+mtime_ms = 1797317484012
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/ca514cca-f235-44a1-957c-a9909695e91d/f480d8bd-1b6e-49ca-86ee-5b7df0358f6d"
+storage_version_token = "1797317602408396"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "V3gDxI9BvG2LLV7M_Nh0C"
+uri = "file://generated-artifacts/m4-final-result-staff-mobile.jpg"
+type = "image"
+title = "Component Capture — Recommendation Result & Staff Summary (Mobile)"
+description = "Component-based capture at 390x844 showing live AI spread and verified Show this to staff summary."
+logical_id = "7b7cd648-3440-40a2-9709-a18f2ceb78b5"
+content_hash = "sha256:963a6ab7d22f4bc9d95d69fa11f417acc1fdc05fa13cc6961735d6c1071c5a72"
+size = 51777
+mtime_ms = 1797317498784
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/7b7cd648-3440-40a2-9709-a18f2ceb78b5/95f00d83-b568-4de7-bd19-47bb3b8a0621"
+storage_version_token = "1797317603720642"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "QW1UFCcZOfT_csQ-KOG1A"
+uri = "file://generated-artifacts/m4-final-retry-fallback-desktop.jpg"
+type = "image"
+title = "Component Capture — Try Another Spread & Deterministic Fallback (Desktop)"
+description = "Component-based capture at 1280x900 showing distinct regenerated spread and deterministic fallback spread."
+logical_id = "8f196f02-1af3-4f1a-9da5-fbda643cff9d"
+content_hash = "sha256:db3fd23904db6c90f0605b7b95df53ce7080c8e3b4f495509bce910cb6cdc279"
+size = 62899
+mtime_ms = 1797317485166
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/8f196f02-1af3-4f1a-9da5-fbda643cff9d/1e7f0055-dc92-4ef1-aa9e-87ab0ad69793"
+storage_version_token = "1797317605032761"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Iqz7XncD2LPtKXZMag0vE"
+uri = "file://generated-artifacts/m4-final-retry-fallback-mobile.jpg"
+type = "image"
+title = "Component Capture — Try Another Spread & Deterministic Fallback (Mobile)"
+description = "Component-based capture at 390x844 showing distinct regenerated spread and deterministic fallback spread."
+logical_id = "bc3de25d-bbf7-464f-946b-c9fa5a7bd723"
+content_hash = "sha256:c8101c2940740a158c43649f81ea2825cd99b90da1fd407536bdfbe360c8bede"
+size = 53141
+mtime_ms = 1797317499908
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/bc3de25d-bbf7-464f-946b-c9fa5a7bd723/597c3412-0599-4ae3-af8c-08476cd5522d"
+storage_version_token = "1797317606369895"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "PIy8y9Nk7HsEqFxo7kzr4"
+uri = "file://generated-artifacts/m4-final-errors-desktop.jpg"
+type = "image"
+title = "Component Capture — Insufficient Budget & Dietary Conflict (Desktop)"
+description = "Component-based capture at 1280x900 showing insufficient budget (₹100) and dietary conflict (Veg + Butter Chicken) adjustment states."
+logical_id = "06c45332-008e-478c-8342-0827670d3c79"
+content_hash = "sha256:bf0cb4f07e2f1e4b6cf7b2ec3393d64e0eb3301269587d10b20e34087f2c76dc"
+size = 47153
+mtime_ms = 1797317486439
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/06c45332-008e-478c-8342-0827670d3c79/6309f286-bcde-480d-ba35-fe76ba8c33c8"
+storage_version_token = "1797317607681547"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "oYjYiRd4hKmfJeweBYVrj"
+uri = "file://generated-artifacts/m4-final-errors-mobile.jpg"
+type = "image"
+title = "Component Capture — Insufficient Budget & Dietary Conflict (Mobile)"
+description = "Component-based capture at 390x844 showing insufficient budget and dietary conflict adjustment states."
+logical_id = "5fda7827-e876-4fec-9556-f42e7a9ba8b1"
+content_hash = "sha256:d4c37427edb758a1fe2dd509eb6315e45bba8f8f4a0e37650af5cc4f57a1028e"
+size = 37899
+mtime_ms = 1797317500998
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/5fda7827-e876-4fec-9556-f42e7a9ba8b1/24d33b9f-3be3-4dd1-9695-c1f5fcc90d7c"
+storage_version_token = "1797317608981397"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Ijdxk9IXKs8kTCv6tRWRH"
+uri = "file://generated-artifacts/m4-final-management-desktop.jpg"
+type = "image"
+title = "Component Capture — Restaurant Management Settings (Desktop)"
+description = "Component-based capture at 1280x900 showing Guest controls, exclusions, category cuisine/course metadata, and item/variant staff verification controls."
+logical_id = "789e3663-daa9-4b30-84c1-31f932ac1951"
+content_hash = "sha256:8436536e112be63bd1bad5054b1f19e232873ef46d653ee05ed868376210fea2"
+size = 83907
+mtime_ms = 1797317487637
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/789e3663-daa9-4b30-84c1-31f932ac1951/5babc991-ba8d-4964-84f6-db8b023606b6"
+storage_version_token = "1797317610300875"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "EiYfjOethlPruSBZfQqtr"
+uri = "file://generated-artifacts/m4-final-management-mobile.jpg"
+type = "image"
+title = "Component Capture — Restaurant Management Settings (Mobile)"
+description = "Component-based capture at 390x844 showing Guest controls, exclusions, category cuisine/course metadata, and item/variant verification controls."
+logical_id = "e929ac65-2edc-469c-9a86-a3bc8420935d"
+content_hash = "sha256:ef89e8421bcf7526454994e5c27bb72eb9e2a4850267b1e700f5722a71e16e33"
+size = 69090
+mtime_ms = 1797317502158
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/e929ac65-2edc-469c-9a86-a3bc8420935d/bef024cc-7ef7-4d2a-acfb-348e021215b5"
+storage_version_token = "1797317611617018"
+content_type = "image/jpeg"

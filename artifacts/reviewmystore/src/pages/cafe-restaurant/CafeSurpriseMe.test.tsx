@@ -200,8 +200,40 @@ describe("CafeSurpriseMe UI", () => {
     updateMutate.mockClear();
   });
 
-  it("renders required custom request label, placeholder, 300-char counter, quick chips, preserves text on retry, and hides stale items on staff revalidation", () => {
+  it("renders Surprise Me heading, compact guest stepper defaulting to 2, sensible default budget, diet cards, segmented budget mode, meal buttons, custom request preservation, and stale staff hiding", () => {
     render(wrap(<CafeSurpriseMe />));
+
+    expect(screen.getByRole("heading", { name: "Surprise Me" })).toBeTruthy();
+
+    const partyInput = screen.getByTestId(
+      "input-surprise-party-size",
+    ) as HTMLInputElement;
+    expect(partyInput.value).toBe("2");
+    fireEvent.click(screen.getByTestId("button-party-increment"));
+    expect(partyInput.value).toBe("3");
+    fireEvent.click(screen.getByTestId("button-party-decrement"));
+    expect(partyInput.value).toBe("2");
+
+    // Sensible ₹1,000 default (not ₹5,000 max)
+    const budgetInput = screen.getByTestId(
+      "input-surprise-budget",
+    ) as HTMLInputElement;
+    expect(budgetInput.value).toBe("1000");
+    fireEvent.click(screen.getByTestId("button-budget-chip-1500"));
+    expect(budgetInput.value).toBe("1500");
+    fireEvent.click(screen.getByTestId("button-budget-mode-per_person"));
+    expect(budgetInput.value).toBe("500");
+    fireEvent.click(screen.getByTestId("button-budget-mode-total"));
+
+    // Diet icon cards & meal style buttons
+    fireEvent.click(screen.getByTestId("button-diet-both"));
+    expect(
+      screen.getByTestId("button-diet-both").getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.click(screen.getByTestId("button-meal-style-snacks"));
+    expect(
+      screen.getByTestId("button-meal-style-snacks").getAttribute("aria-pressed"),
+    ).toBe("true");
 
     const textarea = screen.getByTestId(
       "textarea-surprise-custom-request",

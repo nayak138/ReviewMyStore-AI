@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
-import { Check, ChevronDown, CircleHelp, LoaderCircle, RotateCw, Sparkles } from "lucide-react";
+import { Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed } from "lucide-react";
 import {
   getGetCafeSurpriseMeSettingsQueryKey,
   getGetPublicCafeSurpriseMeSettingsQueryKey,
@@ -27,13 +27,21 @@ const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-l
 const quietButton = "inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] px-3 text-xs font-semibold text-[#36564e] hover:bg-[#f1f4ec]";
 const currency = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(paise / 100);
 
-const diets: { value: CafeSurpriseMeDiet; label: string }[] = [
-  { value: "VEG", label: "Vegetarian" }, { value: "NON_VEG", label: "Non-vegetarian" }, { value: "BOTH", label: "Either" },
+const diets: { value: CafeSurpriseMeDiet; label: string; shortLabel: string }[] = [
+  { value: "VEG", label: "Vegetarian", shortLabel: "Veg" },
+  { value: "NON_VEG", label: "Non-vegetarian", shortLabel: "Non-veg" },
+  { value: "BOTH", label: "Either", shortLabel: "Both" },
 ];
 const styles: { value: CafeSurpriseMeMealStyle; label: string }[] = [
   { value: "FULL_MEAL", label: "Full meal" }, { value: "SNACKS", label: "Snacks" }, { value: "BEVERAGES", label: "Beverages" }, { value: "ANYTHING", label: "Anything" },
 ];
 const quickRequests = ["No rice", "Two mocktails", "Light / less spicy", "Dessert for everyone", "More starters, fewer mains", "No mushrooms", "Prefer North Indian"];
+const totalBudgetShortcuts = [50_000, 100_000, 150_000, 250_000];
+const perPersonBudgetShortcuts = [30_000, 50_000, 80_000, 120_000];
+const defaultBudgetForSettings = (minPaise: number, maxPaise: number) =>
+  Math.min(maxPaise, Math.max(minPaise, 100_000));
+const defaultPartySizeForSettings = (minSize: number, maxSize: number) =>
+  Math.min(maxSize, Math.max(minSize, 2));
 
 function ToggleRow({ title, note, checked, onChange, disabled, testId }: { title: string; note?: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean; testId: string }) {
   return <label className="flex cursor-pointer items-start gap-3 py-2 text-sm">
@@ -181,7 +189,15 @@ export default function CafeSurpriseMe() {
 
   useEffect(() => {
     if (!settings) return;
-    setForm((previous) => previous ?? { partySize: settings.minPartySize, diet: settings.allowedDiets[0] ?? "VEG", budgetMode: "TOTAL", budgetPaise: settings.maxBudgetPaise, mealStyle: settings.mealStyles[0] ?? "ANYTHING", allergenExclusions: [], customRequest: "" });
+    setForm((previous) => previous ?? {
+      partySize: defaultPartySizeForSettings(settings.minPartySize, settings.maxPartySize),
+      diet: settings.allowedDiets[0] ?? "VEG",
+      budgetMode: "TOTAL",
+      budgetPaise: defaultBudgetForSettings(settings.minBudgetPaise, settings.maxBudgetPaise),
+      mealStyle: settings.mealStyles[0] ?? "ANYTHING",
+      allergenExclusions: [],
+      customRequest: "",
+    });
   }, [settings?.menuRevision]);
 
   const create = useCreatePublicCafeSurpriseMeRecommendation({ mutation: { onSuccess: (value) => { setResult(value); setStaffCurrent(false); setMessage(""); }, onError: (error) => setMessage(error.message || "We could not make a spread just now. Please try again.") } });
@@ -212,36 +228,101 @@ export default function CafeSurpriseMe() {
     revalidate.mutate({ slug, data: { recommendationToken: result.recommendationToken, request: requestFromForm(result.recommendationToken) } });
   };
   const update = (patch: Partial<GuestForm>) => setForm((value) => value ? { ...value, ...patch } : value);
-  return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 pb-10 pt-4 sm:px-6 sm:pt-8">
+  const budgetShortcuts = (form.budgetMode === "TOTAL" ? totalBudgetShortcuts : perPersonBudgetShortcuts).filter(
+    (amount) => amount >= settings.minBudgetPaise && amount <= settings.maxBudgetPaise,
+  );
+  const setBudgetMode = (mode: GuestForm["budgetMode"]) => {
+    const target = mode === "PER_PERSON" ? 50_000 : 100_000;
+    const nextBudget = Math.min(settings.maxBudgetPaise, Math.max(settings.minBudgetPaise, target));
+    update({ budgetMode: mode, budgetPaise: nextBudget });
+  };
+  const stepParty = (delta: number) => {
+    const next = Math.min(settings.maxPartySize, Math.max(settings.minPartySize, (Number.isFinite(form.partySize) ? form.partySize : settings.minPartySize) + delta));
+    update({ partySize: next });
+  };
+  const dietIcon = (value: CafeSurpriseMeDiet) => {
+    if (value === "VEG") return <Leaf className="h-4 w-4 text-[#2f7d4d]" />;
+    if (value === "NON_VEG") return <Drumstick className="h-4 w-4 text-[#a34d39]" />;
+    return <UtensilsCrossed className="h-4 w-4 text-[#36564e]" />;
+  };
+  return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 pb-10 pt-4 sm:px-6 sm:pt-7">
     <div className="mx-auto max-w-xl">
       <Link href={`/cafe/${slug}`} className="inline-flex items-center gap-2 text-xs font-semibold text-[#60756d] hover:text-[#36564e]" data-testid="link-surprise-back-cafe">← {settings.cafeName}</Link>
-      <header className="cafe-enter mb-5 mt-5">
-        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]"><Sparkles className="h-4 w-4" /> A considered spread</div>
-        <h1 className="cafe-display mt-2 text-4xl font-medium text-[#263b3a] sm:text-5xl">Let’s find your meal.</h1>
-        <p className="mt-2 max-w-lg text-sm leading-6 text-[#71827b]">A few details help us build a menu from {settings.cafeName}’s published dishes and prices.</p>
+      <header className="cafe-enter mb-4 mt-4">
+        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]"><Sparkles className="h-3.5 w-3.5" /> {settings.cafeName}</div>
+        <h1 className="cafe-display mt-1 text-3xl font-medium text-[#263b3a] sm:text-4xl">Surprise Me</h1>
       </header>
-      <form onSubmit={submit} className={`${panel} space-y-5 p-4 sm:p-6`} data-testid="form-surprise-me">
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs font-semibold text-[#64766d]">People<input className={field} type="number" min={settings.minPartySize} max={settings.maxPartySize} value={form.partySize} onChange={(event) => update({ partySize: Number(event.target.value) })} data-testid="input-surprise-party-size" /></label>
-          <label className="text-xs font-semibold text-[#64766d]">Diet<select className={field} value={form.diet} onChange={(event) => update({ diet: event.target.value as CafeSurpriseMeDiet })} data-testid="select-surprise-diet">{settings.allowedDiets.map((diet) => <option key={diet} value={diet}>{diets.find((option) => option.value === diet)?.label ?? diet}</option>)}</select></label>
+      <form onSubmit={submit} className={`${panel} space-y-4 p-4 sm:p-5`} data-testid="form-surprise-me">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e3e8e0] bg-[#f7f8f2] px-3.5 py-2.5">
+          <div>
+            <label htmlFor="surprise-party-size" className="text-xs font-semibold text-[#304842]">Guests</label>
+            <p className="text-[10px] text-[#7b8981]">{settings.minPartySize}–{settings.maxPartySize} people</p>
+          </div>
+          <div className="inline-flex items-center gap-1.5">
+            <button type="button" aria-label="Decrease guests" disabled={form.partySize <= settings.minPartySize} onClick={() => stepParty(-1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] text-[#36564e] transition hover:bg-[#edf1e9] disabled:opacity-40" data-testid="button-party-decrement"><Minus className="h-4 w-4" /></button>
+            <input id="surprise-party-size" aria-label="Number of guests" type="number" min={settings.minPartySize} max={settings.maxPartySize} value={form.partySize} onChange={(event) => update({ partySize: Number(event.target.value) })} className="h-9 w-14 rounded-lg border border-[#d5ded5] bg-[#fffefa] text-center text-sm font-semibold text-[#263b3a] outline-none focus:ring-2 focus:ring-[#527a70]/30" data-testid="input-surprise-party-size" />
+            <button type="button" aria-label="Increase guests" disabled={form.partySize >= settings.maxPartySize} onClick={() => stepParty(1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] text-[#36564e] transition hover:bg-[#edf1e9] disabled:opacity-40" data-testid="button-party-increment"><Plus className="h-4 w-4" /></button>
+          </div>
         </div>
-        <div className="grid grid-cols-[1fr_1.3fr] gap-3">
-          <label className="text-xs font-semibold text-[#64766d]">Budget<select className={field} value={form.budgetMode} onChange={(event) => update({ budgetMode: event.target.value as GuestForm["budgetMode"] })} data-testid="select-surprise-budget-mode"><option value="TOTAL">For everyone</option><option value="PER_PERSON">Per person</option></select></label>
-          <label className="text-xs font-semibold text-[#64766d]">Amount (₹)<input className={field} type="number" min={settings.minBudgetPaise / 100} max={settings.maxBudgetPaise / 100} step="0.01" value={(form.budgetPaise / 100).toFixed(2)} onChange={(event) => update({ budgetPaise: Math.round(Number(event.target.value) * 100) })} data-testid="input-surprise-budget" /><span className="mt-1 block text-[10px] font-normal text-[#86948c]">₹{(settings.minBudgetPaise / 100).toFixed(0)}–₹{(settings.maxBudgetPaise / 100).toFixed(0)}</span></label>
+
+        <fieldset>
+          <legend className="text-xs font-semibold text-[#64766d]">Diet</legend>
+          <div className="mt-1.5 grid grid-cols-3 gap-2">
+            {settings.allowedDiets.map((diet) => {
+              const active = form.diet === diet;
+              const option = diets.find((entry) => entry.value === diet);
+              return <button type="button" key={diet} aria-pressed={active} onClick={() => update({ diet })} className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold transition ${active ? "border-[#36564e] bg-[#edf3ee] text-[#263b3a] ring-1 ring-[#36564e]" : "border-[#d8e0d6] bg-[#fffefa] text-[#5e726a] hover:bg-[#f4f6ef]"}`} data-testid={`button-diet-${diet.toLowerCase()}`}>
+                {dietIcon(diet)}
+                <span>{option?.shortLabel ?? diet}</span>
+              </button>;
+            })}
+          </div>
+        </fieldset>
+
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="surprise-budget-input" className="text-xs font-semibold text-[#64766d]">Budget (₹)</label>
+            <div className="inline-flex rounded-lg border border-[#d5ded5] bg-[#f2f4ec] p-0.5" role="group" aria-label="Budget mode">
+              {([["TOTAL", "Total table"], ["PER_PERSON", "Per person"]] as const).map(([mode, label]) => {
+                const active = form.budgetMode === mode;
+                return <button type="button" key={mode} aria-pressed={active} onClick={() => setBudgetMode(mode)} className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${active ? "bg-[#36564e] text-[#fbfaf5]" : "text-[#5e726a] hover:text-[#263b3a]"}`} data-testid={`button-budget-mode-${mode.toLowerCase()}`}>{label}</button>;
+              })}
+            </div>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2">
+            <input id="surprise-budget-input" className={`${field} mt-0`} type="number" min={settings.minBudgetPaise / 100} max={settings.maxBudgetPaise / 100} step="1" value={Math.round(form.budgetPaise / 100)} onChange={(event) => update({ budgetPaise: Math.round(Number(event.target.value) * 100) })} data-testid="input-surprise-budget" />
+            <span className="shrink-0 text-[10px] text-[#86948c]">₹{(settings.minBudgetPaise / 100).toFixed(0)}–₹{(settings.maxBudgetPaise / 100).toFixed(0)}</span>
+          </div>
+          {budgetShortcuts.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">
+            {budgetShortcuts.map((amount) => {
+              const active = form.budgetPaise === amount;
+              return <button type="button" key={amount} onClick={() => update({ budgetPaise: amount })} className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${active ? "border-[#36564e] bg-[#36564e] text-[#fbfaf5]" : "border-[#dce4d9] bg-[#f4f6ef] text-[#5c7068] hover:bg-[#e9efe5]"}`} data-testid={`button-budget-chip-${amount / 100}`}>₹{(amount / 100).toLocaleString("en-IN")}</button>;
+            })}
+          </div>}
         </div>
-        <label className="block text-xs font-semibold text-[#64766d]">What sounds right?<select className={field} value={form.mealStyle} onChange={(event) => update({ mealStyle: event.target.value as CafeSurpriseMeMealStyle })} data-testid="select-surprise-meal-style">{settings.mealStyles.map((style) => <option key={style} value={style}>{styles.find((option) => option.value === style)?.label ?? style}</option>)}</select></label>
+
+        <fieldset>
+          <legend className="text-xs font-semibold text-[#64766d]">Meal preference</legend>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {settings.mealStyles.map((style) => {
+              const active = form.mealStyle === style;
+              return <button type="button" key={style} aria-pressed={active} onClick={() => update({ mealStyle: style })} className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${active ? "border-[#36564e] bg-[#edf3ee] text-[#263b3a] ring-1 ring-[#36564e]" : "border-[#d8e0d6] bg-[#fffefa] text-[#5e726a] hover:bg-[#f4f6ef]"}`} data-testid={`button-meal-style-${style.toLowerCase()}`}>{styles.find((option) => option.value === style)?.label ?? style}</button>;
+            })}
+          </div>
+        </fieldset>
+
         {settings.customPreferencesEnabled && <div>
           <label htmlFor="surprise-custom-request" className="flex items-center gap-1.5 text-xs font-semibold text-[#64766d]">Any special requests?<CircleHelp className="h-3.5 w-3.5 text-[#8b9a90]" /></label>
-          <textarea id="surprise-custom-request" maxLength={300} value={form.customRequest} onChange={(event) => update({ customRequest: event.target.value.slice(0, 300) })} placeholder="I want Tandoori starters and Chinese main course." className="mt-1 min-h-20 w-full resize-y rounded-lg border border-[#d5ded5] bg-[#fffefa] px-3 py-2.5 text-sm text-[#263b3a] outline-none placeholder:text-[#a0aaa2] focus:ring-2 focus:ring-[#527a70]/30" data-testid="textarea-surprise-custom-request" />
-          <div className="mt-1 flex justify-between text-[10px] text-[#8a9890]"><span>Optional · up to 300 characters</span><span data-testid="text-surprise-character-count">{form.customRequest.length}/300</span></div>
-          <div className="mt-2 flex flex-wrap gap-1.5">{quickRequests.map((chip) => <button type="button" key={chip} className="rounded-full border border-[#dce4d9] bg-[#f4f6ef] px-2.5 py-1.5 text-[10px] font-medium text-[#60756d] hover:bg-[#e9efe5]" onClick={() => update({ customRequest: joinRequest(form.customRequest, chip) })} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{chip}</button>)}</div>
+          <textarea id="surprise-custom-request" maxLength={300} value={form.customRequest} onChange={(event) => update({ customRequest: event.target.value.slice(0, 300) })} placeholder="I want Tandoori starters and Chinese main course." className="mt-1 min-h-16 w-full resize-y rounded-lg border border-[#d5ded5] bg-[#fffefa] px-3 py-2 text-sm text-[#263b3a] outline-none placeholder:text-[#a0aaa2] focus:ring-2 focus:ring-[#527a70]/30" data-testid="textarea-surprise-custom-request" />
+          <div className="mt-1 flex justify-between text-[10px] text-[#8a9890]"><span>Optional</span><span data-testid="text-surprise-character-count">{form.customRequest.length}/300</span></div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">{quickRequests.map((chip) => <button type="button" key={chip} className="rounded-full border border-[#dce4d9] bg-[#f4f6ef] px-2.5 py-1 text-[10px] font-medium text-[#60756d] hover:bg-[#e9efe5]" onClick={() => update({ customRequest: joinRequest(form.customRequest, chip) })} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{chip}</button>)}</div>
         </div>}
         {settings.allergenOptions.length > 0 && <details className="rounded-lg border border-[#e5eae2] px-3">
-          <summary className="cursor-pointer py-3 text-xs font-semibold text-[#64766d]">Ingredients to avoid</summary>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 pb-3">{settings.allergenOptions.map((allergen) => <label key={allergen} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={(event) => update({ allergenExclusions: event.target.checked ? [...form.allergenExclusions, allergen] : form.allergenExclusions.filter((entry) => entry !== allergen) })} className="accent-[#527a70]" />{allergen}</label>)}</div>
-          <p className="pb-3 text-[11px] leading-5 text-[#8a7a68]">We will pass these preferences along, but this is not an allergen safety guarantee. Please confirm with staff.</p>
+          <summary className="cursor-pointer py-2.5 text-xs font-semibold text-[#64766d]">Ingredients to avoid</summary>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 pb-2.5">{settings.allergenOptions.map((allergen) => <label key={allergen} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={(event) => update({ allergenExclusions: event.target.checked ? [...form.allergenExclusions, allergen] : form.allergenExclusions.filter((entry) => entry !== allergen) })} className="accent-[#527a70]" />{allergen}</label>)}</div>
+          <p className="pb-2.5 text-[11px] leading-5 text-[#8a7a68]">Not an allergen safety guarantee. Please confirm with staff.</p>
         </details>}
-        <div className="rounded-lg bg-[#f4f6ef] px-3 py-2.5 text-[11px] leading-5 text-[#75857b]">Suggested quantities are guidance only unless verified serving information is shown. Please ask staff about portion sizes and allergens.</div>
+        <div className="rounded-lg bg-[#f4f6ef] px-3 py-2 text-[11px] leading-4 text-[#75857b]">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</div>
         <button type="submit" className={`${button} w-full`} disabled={!formValid || create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Find a spread</button>
         {message && <p className={`text-sm leading-5 ${message.toLowerCase().includes("could not") || message.toLowerCase().includes("changed") ? "text-[#9b5b47]" : "text-[#527a70]"}`} role="status" data-testid="status-surprise-message">{message}</p>}
       </form>
