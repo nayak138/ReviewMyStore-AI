@@ -2360,7 +2360,7 @@ export const RecordPublicCafeAnalyticsEventParams = zod.object({
 })
 
 export const RecordPublicCafeAnalyticsEventBody = zod.object({
-  "eventType": zod.enum(['cafe_open', 'feature_open', 'menu_item_view', 'surprise_result', 'wifi_copy', 'game_start', 'game_complete', 'review_draft_generated', 'review_draft_copy', 'google_review_click', 'offer_detail_view']),
+  "eventType": zod.enum(['cafe_open', 'feature_open', 'menu_item_view', 'wifi_copy', 'game_start', 'game_complete', 'review_draft_copy', 'google_review_click', 'offer_detail_view']),
   "dimension": zod.union([zod.enum(['menu', 'surprise_me', 'wifi', 'games', 'google_reviews', 'offers', 'tic_tac_toe', 'memory_match']),zod.null()]).optional()
 })
 

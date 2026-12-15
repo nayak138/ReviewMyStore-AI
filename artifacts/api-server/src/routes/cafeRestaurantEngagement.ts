@@ -51,7 +51,7 @@ import {
   updateCafeEngagementManagement,
   validatePublicCafeReviewSelection,
 } from "../services/cafeRestaurantEngagementService";
-import { recordCafeAnalyticsEventSafely } from "../services/cafeRestaurantAnalyticsService";
+import { runCafeOperationWithAuthoritativeAnalytics } from "../services/cafeRestaurantAnalyticsService";
 
 const router: IRouter = Router();
 
@@ -267,21 +267,25 @@ router.post(
         body.data.productServiceKeywordIds,
         body.data.experienceKeywordIds,
       );
-      const result = await generatePublicReview(
-        business.slug,
-        campaign.slug,
-        body.data.sessionId,
-        keywords,
-        {
-          rating: body.data.rating,
-          tone: "WARM",
-          language: business.defaultLanguage,
-          mentionDetail: body.data.note ?? null,
-          promptProfile: "CAFE_FACTUAL",
-        },
-        requestMeta(req),
+      const result = await runCafeOperationWithAuthoritativeAnalytics(
+        slugParam(req),
+        "review_draft_generated",
+        () =>
+          generatePublicReview(
+            business.slug,
+            campaign.slug,
+            body.data.sessionId,
+            keywords,
+            {
+              rating: body.data.rating,
+              tone: "WARM",
+              language: business.defaultLanguage,
+              mentionDetail: body.data.note ?? null,
+              promptProfile: "CAFE_FACTUAL",
+            },
+            requestMeta(req),
+          ),
       );
-      void recordCafeAnalyticsEventSafely(slugParam(req), "review_draft_generated");
       res.json(GeneratePublicCafeReviewDraftResponse.parse(result));
     } catch (error) {
       sendError(res, error);

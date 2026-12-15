@@ -34,6 +34,7 @@ import {
   pruneExpiredCafeAnalytics,
   recordPublicCafeAnalyticsEvent,
   resolveDateRange,
+  runCafeOperationWithAuthoritativeAnalytics,
   shiftLocalDate,
   trimExpiredIntervals,
   updateCafeAnalyticsSettings,
@@ -57,6 +58,35 @@ let viewer: User;
 let otherOwner: User;
 let server: Server;
 let baseUrl = "";
+
+async function countAnalyticsEvent(eventType: "surprise_result" | "review_draft_generated") {
+  const rows = await db
+    .select()
+    .from(cafeRestaurantAnalyticsDailyTable)
+    .where(eq(cafeRestaurantAnalyticsDailyTable.profileId, profileId));
+  return rows
+    .filter((row) => row.eventType === eventType)
+    .reduce((sum, row) => sum + row.eventCount, 0);
+}
+
+async function countAllAnalyticsEvents() {
+  const rows = await db
+    .select({ eventCount: cafeRestaurantAnalyticsDailyTable.eventCount })
+    .from(cafeRestaurantAnalyticsDailyTable)
+    .where(eq(cafeRestaurantAnalyticsDailyTable.profileId, profileId));
+  return rows.reduce((sum, row) => sum + row.eventCount, 0);
+}
+
+async function waitForAnalyticsEventCount(
+  eventType: "surprise_result" | "review_draft_generated",
+  expected: number,
+) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if ((await countAnalyticsEvent(eventType)) === expected) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.equal(await countAnalyticsEvent(eventType), expected);
+}
 
 before(async () => {
   const [organization] = await db
@@ -283,18 +313,75 @@ test("analytics is disabled by default, enforces Owner/MANAGE/VIEW and cross-Caf
   assert.equal(updated.enabled, true);
   assert.equal(updated.retentionDays, 365);
 
+  // Server-owned counters are emitted only after their operation resolves.
+  const recommendation = await runCafeOperationWithAuthoritativeAnalytics(
+    profileSlug,
+    "surprise_result",
+    async () => ({ status: "RECOMMENDED" }),
+    (result) => result.status === "RECOMMENDED",
+    now,
+  );
+  assert.equal(recommendation.status, "RECOMMENDED");
+  const emptyRecommendation = await runCafeOperationWithAuthoritativeAnalytics(
+    profileSlug,
+    "surprise_result",
+    async () => ({ status: "EMPTY" }),
+    (result) => result.status === "RECOMMENDED",
+    now,
+  );
+  assert.equal(emptyRecommendation.status, "EMPTY");
+  const settledDraft = await runCafeOperationWithAuthoritativeAnalytics(
+    profileSlug,
+    "review_draft_generated",
+    async () => ({ settled: true }),
+    () => true,
+    now,
+  );
+  assert.equal(settledDraft.settled, true);
+  await Promise.all([
+    waitForAnalyticsEventCount("surprise_result", 1),
+    waitForAnalyticsEventCount("review_draft_generated", 1),
+  ]);
+
+  await assert.rejects(
+    () =>
+      runCafeOperationWithAuthoritativeAnalytics(
+        profileSlug,
+        "surprise_result",
+        async () => {
+          throw new Error("simulated recommendation failure");
+        },
+        undefined,
+        now,
+      ),
+    /simulated recommendation failure/,
+  );
+  await assert.rejects(
+    () =>
+      runCafeOperationWithAuthoritativeAnalytics(
+        profileSlug,
+        "review_draft_generated",
+        async () => {
+          throw new Error("simulated AI review failure before settlement");
+        },
+        undefined,
+        now,
+      ),
+    /simulated AI review failure before settlement/,
+  );
+  assert.equal(await countAnalyticsEvent("surprise_result"), 1);
+  assert.equal(await countAnalyticsEvent("review_draft_generated"), 1);
+
   // Record valid events and disabled-feature event
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "cafe_open" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "cafe_open" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "feature_open", dimension: "menu" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "menu_item_view" }, now)).accepted, true);
-  assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "surprise_result" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "wifi_copy" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "game_start", dimension: "tic_tac_toe" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "game_complete", dimension: "tic_tac_toe" }, now)).accepted, true);
   // memory_match is disabled on this Cafe -> must be ignored!
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "game_start", dimension: "memory_match" }, now)).accepted, false);
-  assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "review_draft_generated" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "review_draft_copy" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "google_review_click" }, now)).accepted, true);
   assert.equal((await recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "offer_detail_view" }, now)).accepted, true);
@@ -317,22 +404,52 @@ test("analytics is disabled by default, enforces Owner/MANAGE/VIEW and cross-Caf
   assert.equal(dashboard.operationalDetails.offerDetailViews, 1);
   assert.equal(dashboard.coverage.status, "PARTIAL");
 
-  // Public HTTP endpoint rejects invalid eventType with 400 and accepts valid event with 202
-  const badRes = await fetch(`${baseUrl}/api/v1/public/cafes/${profileSlug}/analytics/events`, {
+  // The public endpoint accepts the nine client events and rejects server-only
+  // events before they can touch the aggregate counters.
+  const allowedClientEvents = [
+    { eventType: "cafe_open" },
+    { eventType: "feature_open", dimension: "menu" },
+    { eventType: "menu_item_view" },
+    { eventType: "wifi_copy" },
+    { eventType: "game_start", dimension: "tic_tac_toe" },
+    { eventType: "game_complete", dimension: "tic_tac_toe" },
+    { eventType: "review_draft_copy" },
+    { eventType: "google_review_click" },
+    { eventType: "offer_detail_view" },
+  ];
+  for (const event of allowedClientEvents) {
+    const response = await fetch(`${baseUrl}/api/v1/public/cafes/${profileSlug}/analytics/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(event),
+    });
+    assert.equal(response.status, 202, event.eventType);
+    assert.deepEqual(await response.json(), { accepted: true }, event.eventType);
+  }
+
+  const totalBeforeServerOnlySubmissions = await countAllAnalyticsEvents();
+  for (const eventType of ["surprise_result", "review_draft_generated"] as const) {
+    const before = await countAnalyticsEvent(eventType);
+    const response = await fetch(`${baseUrl}/api/v1/public/cafes/${profileSlug}/analytics/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventType }),
+    });
+    assert.equal(response.status, 400, eventType);
+    assert.equal(await countAnalyticsEvent(eventType), before, `${eventType} must not increment`);
+    assert.equal(
+      await countAllAnalyticsEvents(),
+      totalBeforeServerOnlySubmissions,
+      `${eventType} must not increment any aggregate counter`,
+    );
+  }
+
+  const invalid = await fetch(`${baseUrl}/api/v1/public/cafes/${profileSlug}/analytics/events`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ eventType: "invalid_event" }),
   });
-  assert.equal(badRes.status, 400);
-
-  const okRes = await fetch(`${baseUrl}/api/v1/public/cafes/${profileSlug}/analytics/events`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ eventType: "offer_detail_view" }),
-  });
-  assert.equal(okRes.status, 202);
-  const okBody = (await okRes.json()) as { accepted: boolean };
-  assert.equal(okBody.accepted, true);
+  assert.equal(invalid.status, 400);
 });
 
 test("pruneExpiredCafeAnalytics removes rows older than 365 days and preserves recent rows", async () => {

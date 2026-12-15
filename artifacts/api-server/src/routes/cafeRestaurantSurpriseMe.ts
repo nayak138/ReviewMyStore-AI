@@ -42,7 +42,7 @@ import {
   getPublicCafeSurpriseMeSettings,
   updateCafeSurpriseMeSettings,
 } from "../services/cafeSurpriseMeData";
-import { recordCafeAnalyticsEventSafely } from "../services/cafeRestaurantAnalyticsService";
+import { runCafeOperationWithAuthoritativeAnalytics } from "../services/cafeRestaurantAnalyticsService";
 
 const router: IRouter = Router();
 const WINDOW_MS = 10 * 60_000;
@@ -300,10 +300,12 @@ router.post(
     );
     if (!params || !body) return;
     try {
-      const result = await createCafeSurpriseMeRecommendation(params.slug, body);
-      if (result.status === "RECOMMENDED") {
-        void recordCafeAnalyticsEventSafely(params.slug, "surprise_result");
-      }
+      const result = await runCafeOperationWithAuthoritativeAnalytics(
+        params.slug,
+        "surprise_result",
+        () => createCafeSurpriseMeRecommendation(params.slug, body),
+        (recommendation) => recommendation.status === "RECOMMENDED",
+      );
       res.json(
         CreatePublicCafeSurpriseMeRecommendationResponse.parse(result),
       );

@@ -46,6 +46,10 @@ const GAME_DIMENSIONS = new Set<CafeAnalyticsDimensionKey>([
   "memory_match",
 ]);
 
+type ServerAuthoritativeAnalyticsEvent =
+  | "surprise_result"
+  | "review_draft_generated";
+
 const FEATURE_META: Array<{
   feature: "menu" | "surprise_me" | "wifi" | "games" | "google_reviews" | "offers";
   profileKey: "menu" | "surpriseMe" | "wifi" | "games" | "googleReviews" | "offers";
@@ -511,15 +515,39 @@ export async function recordCafeAnalyticsEventSafely(
   slug: string,
   eventType: CafeAnalyticsEventType,
   dimension?: CafeAnalyticsDimensionKey | null,
+  now = new Date(),
 ): Promise<void> {
   try {
-    await recordPublicCafeAnalyticsEvent(slug, { eventType, dimension: dimension ?? null });
+    await recordPublicCafeAnalyticsEvent(
+      slug,
+      { eventType, dimension: dimension ?? null },
+      now,
+    );
   } catch (err) {
     logger.warn(
       { err, slug, eventType, operation: "cafe_analytics_record" },
       "Skipped Cafe analytics counter update",
     );
   }
+}
+
+/**
+ * Run a server-owned operation and record its aggregate event only after the
+ * operation succeeds. These event types are intentionally not in the public
+ * client request contract.
+ */
+export async function runCafeOperationWithAuthoritativeAnalytics<T>(
+  slug: string,
+  eventType: ServerAuthoritativeAnalyticsEvent,
+  operation: () => Promise<T>,
+  shouldRecord: (result: T) => boolean = () => true,
+  now = new Date(),
+): Promise<T> {
+  const result = await operation();
+  if (shouldRecord(result)) {
+    void recordCafeAnalyticsEventSafely(slug, eventType, null, now);
+  }
+  return result;
 }
 
 export function resolveDateRange(
