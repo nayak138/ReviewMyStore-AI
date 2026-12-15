@@ -1,0 +1,4 @@
+# <category exactly as shown>
+<canonical dish name> ~ <source spelling or alias> = <price in INR>
+<variant dish name> = <variant label>:<price INR>,<variant label>:<price INR>
+<dish with unreadable source price> = ?

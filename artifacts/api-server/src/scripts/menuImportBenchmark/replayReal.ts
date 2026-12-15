@@ -84,6 +84,19 @@ function parseTruth(path: string): Truth[] {
 const key = (s: string) => s.normalize("NFC").replace(/[\s.]/g, "").toLowerCase();
 const LABELS: Record<string, string> = { "फुल": "full", "हाफ": "half" };
 const labelKey = (s: string) => LABELS[s.trim()] ?? key(s);
+function exactAssociationOverlap(expected: string[], actual: string[]): number {
+  const remaining = new Map<string, number>();
+  for (const pair of actual) remaining.set(pair, (remaining.get(pair) ?? 0) + 1);
+  let matched = 0;
+  for (const pair of expected) {
+    const count = remaining.get(pair) ?? 0;
+    if (count > 0) {
+      matched += 1;
+      remaining.set(pair, count - 1);
+    }
+  }
+  return matched;
+}
 
 function reconstructVariants(draft: SavedDraft): Array<{ label: string; priceText: string | null }> {
   const labels = draft.v
@@ -102,8 +115,9 @@ function reconstructVariants(draft: SavedDraft): Array<{ label: string; priceTex
   return labels.map((label, i) => ({ label, priceText: rawParts[i] ?? null }));
 }
 
-function replayFile(filePath: string) {
-  const manifest: Sample[] = JSON.parse(readFileSync(`${HERE}/real/manifest.json`, "utf8"));
+function replayFile(filePath: string, manifestPath: string) {
+  const manifestDirectory = dirname(manifestPath);
+  const manifest: Sample[] = JSON.parse(readFileSync(manifestPath, "utf8"));
   const byId = new Map(manifest.map((s) => [s.id, s]));
   const saved: SavedFile = JSON.parse(readFileSync(filePath, "utf8"));
   const hasSourceText = saved.rows.some((r) => r.drafts.some((d) => typeof d.sourceText === "string"));
@@ -112,7 +126,7 @@ function replayFile(filePath: string) {
   for (const savedRow of saved.rows) {
     const sample = byId.get(savedRow.sample);
     if (!sample) continue;
-    const truth = parseTruth(`${HERE}/real/${sample.truth}`);
+    const truth = parseTruth(resolve(manifestDirectory, sample.truth));
 
     const replayed = savedRow.drafts.map((d) => {
       const resolved = resolveVariants(reconstructVariants(d));
@@ -156,6 +170,7 @@ function replayFile(filePath: string) {
 
     let found = 0, priced = 0, priceOk = 0, wrongFlagged = 0, wrongUnflagged = 0, missingPrice = 0;
     let variantTruth = 0, variantOk = 0, variantWrongFlagged = 0, variantWrongUnflagged = 0;
+    let variantAssociationsTruth = 0, variantAssociationsOk = 0;
     let unknownTruth = 0, unknownLeftBlank = 0, unknownGuessFlagged = 0, unknownGuessUnflagged = 0;
     const mismatches: string[] = [];
 
@@ -190,8 +205,12 @@ function replayFile(filePath: string) {
       }
       if (t.variants.length > 1) {
         variantTruth++;
-        const gl = d ? d.variants.map((x) => `${labelKey(x.label)}=${x.pricePaise}`).sort().join(",") : "";
-        const wl = t.variants.map((x) => `${labelKey(x.label)}=${x.paise}`).sort().join(",");
+        const actualAssociations = d ? d.variants.map((x) => `${labelKey(x.label)}=${x.pricePaise}`) : [];
+        const expectedAssociations = t.variants.map((x) => `${labelKey(x.label)}=${x.paise}`);
+        variantAssociationsTruth += expectedAssociations.length;
+        variantAssociationsOk += exactAssociationOverlap(expectedAssociations, actualAssociations);
+        const gl = actualAssociations.sort().join(",");
+        const wl = [...expectedAssociations].sort().join(",");
         if (gl === wl) variantOk++;
         else if (d && flagged) variantWrongFlagged++;
         else if (d) variantWrongUnflagged++;
@@ -216,6 +235,8 @@ function replayFile(filePath: string) {
       variantTruth,
       legacyParserVariantOk: savedRow.variantOk,
       normVariantOk: variantOk,
+      variantAssociationsTruth,
+      variantAssociationsOk,
       variantWrongFlagged,
       variantWrongUnflagged,
       unknownTruth,
@@ -255,6 +276,9 @@ function replayFile(filePath: string) {
       legacyParserVariantPct: pct(sum("legacyParserVariantOk"), sum("variantTruth")),
       normVariantOk: sum("normVariantOk"),
       normVariantPct: pct(sum("normVariantOk"), sum("variantTruth")),
+      variantAssociationsTruth: sum("variantAssociationsTruth"),
+      variantAssociationsOk: sum("variantAssociationsOk"),
+      variantAssociationPct: pct(sum("variantAssociationsOk"), sum("variantAssociationsTruth")),
       variantWrongFlagged: sum("variantWrongFlagged"),
       variantWrongUnflagged: sum("variantWrongUnflagged"),
       unknownGuessUnflagged: sum("unknownGuessUnflagged"),
@@ -272,9 +296,24 @@ function replayFile(filePath: string) {
   }, null, 2));
 }
 
-const files = process.argv.slice(2);
+const args = process.argv.slice(2);
+const files: string[] = [];
+let manifestArgument: string | undefined;
+for (let index = 0; index < args.length; index += 1) {
+  if (args[index] === "--manifest") {
+    manifestArgument = args[index + 1];
+    if (!manifestArgument) {
+      console.error("Missing path after --manifest.");
+      process.exit(1);
+    }
+    index += 1;
+  } else {
+    files.push(args[index]);
+  }
+}
 if (!files.length) {
-  console.error("Usage: tsx replayReal.ts <result-json-path> [...]");
+  console.error("Usage: tsx replayReal.ts [--manifest <manifest.json>] <result-json-path> [...]");
   process.exit(1);
 }
-for (const f of files) replayFile(resolve(f));
+const manifestPath = resolve(manifestArgument ?? `${HERE}/real/manifest.json`);
+for (const f of files) replayFile(resolve(f), manifestPath);

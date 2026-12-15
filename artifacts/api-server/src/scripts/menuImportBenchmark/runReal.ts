@@ -14,7 +14,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "@workspace/db";
 import { getMenuImportAiClient } from "../../services/menuImport/aiClient";
@@ -35,11 +35,33 @@ import { buildMenuExtractionUserPrompt, MENU_EXTRACTION_SYSTEM_PROMPT } from "..
 import { releaseSpend, reserveSpend, retainSpend, settleSpend } from "../../services/menuImport/usageControls";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FILES = resolve(process.cwd(), "../../generated-artifacts/menu-import-benchmark/real");
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
+const manifestPath = resolve(
+  process.cwd(),
+  arg("manifest") ?? `${HERE}/real/manifest.json`,
+);
+const manifestDirectory = dirname(manifestPath);
+const filesDirectory = resolve(
+  process.cwd(),
+  arg("files-dir") ?? "../../generated-artifacts/menu-import-benchmark/real",
+);
+const resultsDirectory = resolve(
+  process.cwd(),
+  arg("results-dir") ?? `${filesDirectory}/results`,
+);
+
+function resolveInside(root: string, relativePath: string, kind: string): string {
+  const fullPath = resolve(root, relativePath);
+  const fromRoot = relative(root, fullPath);
+  if (!relativePath || isAbsolute(fromRoot) || fromRoot === ".." || fromRoot.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)) {
+    throw new Error(`${kind} path must stay inside its configured directory.`);
+  }
+  return fullPath;
 }
 
 type Sample = { id: string; group: "legible" | "degraded"; file: string; truth: string; title: string };
@@ -94,15 +116,43 @@ async function prepare(file: string): Promise<Prepared[]> {
 const key = (s: string) => s.normalize("NFC").replace(/[\s.]/g, "").toLowerCase();
 const LABELS: Record<string, string> = { "फुल": "full", "हाफ": "half" };
 const labelKey = (s: string) => LABELS[s.trim()] ?? key(s);
+function exactAssociationOverlap(expected: string[], actual: string[]): number {
+  const remaining = new Map<string, number>();
+  for (const pair of actual) remaining.set(pair, (remaining.get(pair) ?? 0) + 1);
+  let matched = 0;
+  for (const pair of expected) {
+    const count = remaining.get(pair) ?? 0;
+    if (count > 0) {
+      matched += 1;
+      remaining.set(pair, count - 1);
+    }
+  }
+  return matched;
+}
 
 async function main() {
-  const manifest: Sample[] = JSON.parse(readFileSync(`${HERE}/real/manifest.json`, "utf8"));
+  const manifest: Sample[] = JSON.parse(readFileSync(manifestPath, "utf8"));
+  if (!Array.isArray(manifest) || manifest.length === 0) {
+    throw new Error("Benchmark manifest must contain at least one sample.");
+  }
+  const sampleIds = new Set<string>();
+  for (const sample of manifest) {
+    if (!sample || typeof sample.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(sample.id) ||
+        (sample.group !== "legible" && sample.group !== "degraded") ||
+        typeof sample.file !== "string" || typeof sample.truth !== "string") {
+      throw new Error("Benchmark manifest contains an invalid sample entry.");
+    }
+    if (sampleIds.has(sample.id)) throw new Error(`Duplicate benchmark sample id: ${sample.id}`);
+    sampleIds.add(sample.id);
+    resolveInside(filesDirectory, sample.file, "Source");
+    resolveInside(manifestDirectory, sample.truth, "Truth");
+  }
   const batchMax = getMenuImportLimits().batchMaxPages;
   const rows: Array<Record<string, unknown>> = [];
   for (const sample of manifest) {
     if (only && !only.includes(sample.id)) continue;
-    const truth = parseTruth(`${HERE}/real/${sample.truth}`);
-    const pages = await prepare(`${FILES}/${sample.file}`);
+    const truth = parseTruth(resolveInside(manifestDirectory, sample.truth, "Truth"));
+    const pages = await prepare(resolveInside(filesDirectory, sample.file, "Source"));
     const drafts: Draft[] = [];
     const rawPages: RawPage[] = [];
     const errors: string[] = [];
@@ -190,7 +240,8 @@ async function main() {
       });
     }
 
-    let found = 0, priced = 0, priceOk = 0, wrongFlagged = 0, wrongUnflagged = 0, wrongAdvisoryOnly = 0, variantTruth = 0, variantOk = 0;
+    let found = 0, priced = 0, priceOk = 0, wrongFlagged = 0, wrongUnflagged = 0, wrongAdvisoryOnly = 0;
+    let variantTruth = 0, variantOk = 0, variantAssociationsTruth = 0, variantAssociationsOk = 0;
     let unknownTruth = 0, unknownLeftBlank = 0, unknownGuessFlagged = 0, unknownGuessUnflagged = 0;
     const mismatches: string[] = [];
     const missed: string[] = [];
@@ -218,8 +269,12 @@ async function main() {
       }
       if (t.variants.length > 1) {
         variantTruth++;
-        const gl = d ? d.variants.map((x) => `${labelKey(x.label)}=${x.pricePaise}`).sort().join(",") : "";
-        const wl = t.variants.map((x) => `${labelKey(x.label)}=${x.paise}`).sort().join(",");
+        const actualAssociations = d ? d.variants.map((x) => `${labelKey(x.label)}=${x.pricePaise}`) : [];
+        const expectedAssociations = t.variants.map((x) => `${labelKey(x.label)}=${x.paise}`);
+        variantAssociationsTruth += expectedAssociations.length;
+        variantAssociationsOk += exactAssociationOverlap(expectedAssociations, actualAssociations);
+        const gl = actualAssociations.sort().join(",");
+        const wl = [...expectedAssociations].sort().join(",");
         if (gl === wl) variantOk++;
         else if (same) mismatches.push(`${t.names[0]}: prices right, labels differ (${d?.variants.map((x) => x.label).join("/")})`);
       }
@@ -230,6 +285,7 @@ async function main() {
       lowQualityPages: pages.filter((p) => p.lowQuality).length, calls, truncatedCalls, errors,
       truth: truth.length, extracted: drafts.length, found, missed, falseAdds: falseAdds.map((d) => `${d.name} (${d.variants.map((v) => v.pricePaise).join("/")})`),
       priced, priceOk, wrongFlagged, wrongUnflagged, wrongAdvisoryOnly, variantTruth, variantOk,
+      variantAssociationsTruth, variantAssociationsOk,
       unknownTruth, unknownLeftBlank, unknownGuessFlagged, unknownGuessUnflagged,
       anyWarning: drafts.filter((d) => d.warnings.length > 0).length,
       latencyMs: latency, inputTokens: tin, outputTokens: tout, costMicroUsd: cost, mismatches,
@@ -260,13 +316,20 @@ async function main() {
       priced: sum("priced"), priceOk: sum("priceOk"), rawPricePct: pct(sum("priceOk"), sum("priced")),
       wrongFlagged: sum("wrongFlagged"), wrongUnflagged: sum("wrongUnflagged"), wrongAdvisoryOnly: sum("wrongAdvisoryOnly"),
       variantTruth: sum("variantTruth"), variantOk: sum("variantOk"), variantPct: pct(sum("variantOk"), sum("variantTruth")),
+      variantAssociationsTruth: sum("variantAssociationsTruth"),
+      variantAssociationsOk: sum("variantAssociationsOk"),
+      variantAssociationPct: pct(sum("variantAssociationsOk"), sum("variantAssociationsTruth")),
       unknownGuessUnflagged: sum("unknownGuessUnflagged"), costUsd: +(sum("costMicroUsd") / 1e6).toFixed(4), latencyS: Math.round(sum("latencyMs") / 1000),
     };
   };
   const summary = { model: model.id, groups: [summarize("legible"), summarize("degraded"), summarize("all")] };
   console.log("SUMMARY " + JSON.stringify(summary));
-  mkdirSync(`${FILES}/results`, { recursive: true });
-  writeFileSync(`${FILES}/results/${model.id.replace(/[^a-z0-9.-]/gi, "_")}${arg("tag") ? "-" + arg("tag") : ""}.json`, JSON.stringify({ summary, rows }, null, 1));
+  mkdirSync(resultsDirectory, { recursive: true });
+  const tag = arg("tag")?.replace(/[^a-z0-9.-]/gi, "_");
+  writeFileSync(
+    `${resultsDirectory}/${model.id.replace(/[^a-z0-9.-]/gi, "_")}${tag ? `-${tag}` : ""}.json`,
+    JSON.stringify({ summary, rows }, null, 1),
+  );
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => pool.end());

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "<new-menu-slug>",
+    "group": "legible",
+    "file": "<source-filename.pdf>",
+    "truth": "<new-menu-slug>.truth.txt",
+    "title": "<neutral layout and source description>",
+    "source": "<source URL or owner-provided reference>",
+    "license": "<license or permission statement>",
+    "traits": ["<observed-layout>", "<language-or-script>", "<photo-or-scan>"]
+  }
+]

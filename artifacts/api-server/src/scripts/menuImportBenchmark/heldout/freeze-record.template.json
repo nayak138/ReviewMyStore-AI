@@ -1,0 +1,11 @@
+{
+  "dataset_id": "<new-heldout-set-id>",
+  "status": "DRAFT",
+  "frozen_at_utc": null,
+  "manifest_sha256": null,
+  "truth_files": [],
+  "source_files": [],
+  "label_review_sha256": null,
+  "labelers": [],
+  "model_evaluation_started_at_utc": null
+}
