@@ -37,6 +37,7 @@ yarn-error.log
 testem.log
 /typings
 /generated-artifacts/
+/screenshots/
 
 # System Files
 .DS_Store

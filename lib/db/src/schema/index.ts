@@ -33,6 +33,7 @@ export * from "./platformBusinessManagement";
 export * from "./productOrders";
 export * from "./productOfferSettings";
 export * from "./cafeRestaurantProfiles";
+export * from "./cafeRestaurantEngagement";
 export * from "./cafeRestaurantMemberships";
 export * from "./cafeRestaurantInvitations";
 export * from "./cafeRestaurantMenus";

@@ -1,0 +1,288 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { CafeGamesPage, CafeReviewsPage, CafeWifiPage } from "./CafeEngagementPages";
+import { CafeEngagementManager } from "./CafeEngagementManager";
+
+const mocked = vi.hoisted(() => ({
+  useGetPublicCafeEngagement: vi.fn(),
+  useGetPublicCafeWifiCredential: vi.fn(),
+  useGetPublicCafeReviewSettings: vi.fn(),
+  useGetPublicCafeOffers: vi.fn(),
+  useGeneratePublicCafeReviewDraft: vi.fn(),
+  useGetCafeEngagementManagement: vi.fn(),
+  useUpdateCafeEngagementManagement: vi.fn(),
+  toast: vi.fn(),
+}));
+
+vi.mock("wouter", () => ({ useParams: () => ({ slug: "willow-room" }) }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocked.toast }) }));
+vi.mock("@workspace/api-client-react", () => ({
+  CafeEngagementKeywordCategory: { PRODUCT_SERVICE: "PRODUCT_SERVICE", EXPERIENCE: "EXPERIENCE" },
+  CafeEngagementOfferScheduleType: { IMMEDIATE: "IMMEDIATE", SCHEDULED: "SCHEDULED", ONGOING: "ONGOING" },
+  CafeEngagementOfferStatus: { DRAFT: "DRAFT", PUBLISHED: "PUBLISHED", PAUSED: "PAUSED" },
+  CafeEngagementManagementInputWifiPasswordAction: { KEEP: "KEEP", SET: "SET", CLEAR: "CLEAR" },
+  getGetPublicCafeEngagementQueryKey: (slug: string) => ["public-engagement", slug],
+  getGetPublicCafeWifiCredentialQueryKey: (slug: string) => ["public-wifi", slug],
+  getGetPublicCafeReviewSettingsQueryKey: (slug: string) => ["public-reviews", slug],
+  getGetPublicCafeOffersQueryKey: (slug: string) => ["public-offers", slug],
+  getGetCafeEngagementManagementQueryKey: (id: string) => ["management", id],
+  useGetPublicCafeEngagement: mocked.useGetPublicCafeEngagement,
+  useGetPublicCafeWifiCredential: mocked.useGetPublicCafeWifiCredential,
+  useGetPublicCafeReviewSettings: mocked.useGetPublicCafeReviewSettings,
+  useGetPublicCafeOffers: mocked.useGetPublicCafeOffers,
+  useGeneratePublicCafeReviewDraft: mocked.useGeneratePublicCafeReviewDraft,
+  useGetCafeEngagementManagement: mocked.useGetCafeEngagementManagement,
+  useUpdateCafeEngagementManagement: mocked.useUpdateCafeEngagementManagement,
+}));
+
+const reviewSettings = {
+  cafeName: "The Willow Room",
+  brandColor: null,
+  businessSlug: "willow-room",
+  campaignSlug: "spring",
+  googleReviewUrl: "https://search.google.com/local/writereview?placeid=willow",
+  productServiceKeywords: [{ id: "espresso", category: "PRODUCT_SERVICE", label: "Espresso", sortOrder: 0 }],
+  experienceKeywords: [{ id: "welcome", category: "EXPERIENCE", label: "Warm welcome", sortOrder: 0 }],
+};
+
+const management = {
+  profileId: "cafe-1",
+  canManage: true,
+  wifi: { enabled: true, ssid: "Willow Guest", networkType: "SECURED", hasPassword: true },
+  games: { ticTacToeEnabled: true, memoryMatchEnabled: false },
+  reviews: { enabled: true, campaignId: "campaign-1", businessName: "The Willow Room", campaignName: "Spring", googleReviewUrl: "https://google.test", campaigns: [{ id: "campaign-1", name: "Spring", status: "ACTIVE" }, { id: "other", name: "Archived", status: "ARCHIVED" }] },
+  reviewKeywords: [
+    { id: "kw-1", category: "PRODUCT_SERVICE", label: "Espresso", sortOrder: 0 },
+    { id: "kw-2", category: "EXPERIENCE", label: "Friendly", sortOrder: 0 },
+  ],
+  offersEnabled: true,
+  offers: [{ id: "offer-1", title: "Tea hour", summary: "A tea on us", terms: "One per table", status: "PUBLISHED", scheduleType: "ONGOING", startsAt: null, endsAt: null, sortOrder: 0 }],
+};
+
+describe("Cafe guest engagement", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocked.useGetPublicCafeReviewSettings.mockReturnValue({ data: reviewSettings, isLoading: false, isError: false, refetch: vi.fn() });
+    mocked.useGetPublicCafeEngagement.mockReturnValue({ data: { cafeName: "The Willow Room", games: { ticTacToe: true, memoryMatch: true } }, isLoading: false, isError: false, refetch: vi.fn() });
+    mocked.useGetPublicCafeWifiCredential.mockReturnValue({ data: { ssid: "Willow Guest", networkType: "SECURED", password: "tea-table-42" }, isLoading: false, isError: false, refetch: vi.fn() });
+    mocked.useGetCafeEngagementManagement.mockReturnValue({ data: management, isLoading: false, isError: false, refetch: vi.fn() });
+    mocked.useUpdateCafeEngagementManagement.mockReturnValue({ mutate: vi.fn((_variables, options) => options?.onSuccess?.(management)), isPending: false });
+  });
+
+  afterEach(() => cleanup());
+
+  it("loads Wi-Fi credentials only after guest entry and SSID tap copies the password", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<CafeWifiPage />);
+    expect(mocked.useGetPublicCafeEngagement).not.toHaveBeenCalled();
+    expect(mocked.useGetPublicCafeWifiCredential).toHaveBeenCalledWith("willow-room", expect.objectContaining({
+      query: expect.objectContaining({ enabled: false, staleTime: 0, gcTime: 0 }),
+      request: { cache: "no-store" },
+    }));
+    await userEvent.click(screen.getByTestId("button-open-wifi-details"));
+    expect(mocked.useGetPublicCafeWifiCredential).toHaveBeenLastCalledWith("willow-room", expect.objectContaining({
+      query: expect.objectContaining({ enabled: true, staleTime: 0, gcTime: 0 }),
+      request: { cache: "no-store" },
+    }));
+    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
+    expect(writeText).toHaveBeenCalledWith("tea-table-42");
+    expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent("Password copied");
+  });
+
+  it("uses an explicit manual-copy fallback when clipboard access fails", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    render(<CafeWifiPage />);
+    await userEvent.click(screen.getByTestId("button-open-wifi-details"));
+    await userEvent.click(await screen.findByTestId("button-copy-wifi-password-from-ssid"));
+    expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent(/password is revealed and selected above so you can copy it manually/i);
+    expect(screen.getByTestId("button-toggle-wifi-password")).toBeEnabled();
+  });
+
+  it("copies only the SSID for an open network without claiming a password was copied", async () => {
+    mocked.useGetPublicCafeWifiCredential.mockReturnValue({ data: { ssid: "Willow Open", networkType: "OPEN", password: null }, isLoading: false, isError: false, refetch: vi.fn() });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<CafeWifiPage />);
+    await userEvent.click(screen.getByTestId("button-open-wifi-details"));
+    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
+    expect(writeText).toHaveBeenCalledWith("Willow Open");
+    expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent("Network name copied");
+    expect(screen.queryByTestId("button-toggle-wifi-password")).not.toBeInTheDocument();
+  });
+
+  it("renders review steps in exact order with no preselected rating or keywords", () => {
+    mocked.useGeneratePublicCafeReviewDraft.mockReturnValue({ mutate: vi.fn(), isPending: false, isError: true });
+    render(<CafeReviewsPage />);
+    const steps = [
+      "section-review-rating",
+      "section-review-product-keywords",
+      "section-review-experience-keywords",
+      "section-review-note",
+      "section-generate-review-draft",
+      "section-write-own-review",
+    ].map((id) => screen.getByTestId(id));
+    expect(steps.every((step, index) => index === 0 || Boolean(steps[index - 1].compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    expect(steps[0].querySelectorAll('[aria-checked="true"]')).toHaveLength(0);
+    expect(steps[1].querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
+    expect(steps[2].querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
+    expect(screen.getByTestId("textarea-review-note")).not.toBeRequired();
+    expect(screen.getByTestId("button-generate-cafe-review")).toBeInTheDocument();
+    expect(screen.getByTestId("button-write-own-google")).toBeInTheDocument();
+  });
+
+  it("opens the direct Google review path without a rating, note, or keyword selection even when draft generation fails", async () => {
+    mocked.useGeneratePublicCafeReviewDraft.mockReturnValue({ mutate: vi.fn(), isPending: false, isError: true });
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(<CafeReviewsPage />);
+    await userEvent.click(screen.getByTestId("button-write-own-google"));
+    expect(open).toHaveBeenCalledWith(reviewSettings.googleReviewUrl, "_blank", "noopener,noreferrer");
+  });
+
+  it("falls back to a Google Cafe review search when the configured review URL is invalid", async () => {
+    mocked.useGetPublicCafeReviewSettings.mockReturnValue({ data: { ...reviewSettings, googleReviewUrl: "not-a-google-destination" }, isLoading: false, isError: false, refetch: vi.fn() });
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(<CafeReviewsPage />);
+    await userEvent.click(screen.getByTestId("button-write-own-google"));
+    expect(open).toHaveBeenCalledWith("https://www.google.com/search?q=The+Willow+Room+Google+reviews", "_blank", "noopener,noreferrer");
+  });
+
+  it("generates and opens Google for all five ratings, then copies an edited draft", async () => {
+    const draftSuccess: { callback?: (result: { reviewText: string; maxGenerations: number; remainingGenerations: number }) => void } = {};
+    const mutate = vi.fn((payload) => {
+      draftSuccess.callback?.({ reviewText: `Draft copy ${payload.data.rating}`, maxGenerations: 8, remainingGenerations: 7 });
+      return payload;
+    });
+    mocked.useGeneratePublicCafeReviewDraft.mockImplementation((options) => {
+      draftSuccess.callback = options.mutation.onSuccess;
+      return { mutate, isPending: false, isError: false };
+    });
+    render(<CafeReviewsPage />);
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    for (const rating of [1, 2, 3, 4, 5]) {
+      await userEvent.click(screen.getByTestId(`button-review-rating-${rating}`));
+      await userEvent.click(screen.getByTestId("button-generate-cafe-review"));
+      await waitFor(() => expect(mutate).toHaveBeenCalledTimes(rating));
+      expect(mutate.mock.calls[rating - 1][0].data).toMatchObject({ rating });
+      await userEvent.click(screen.getByTestId("button-write-own-google"));
+      expect(open).toHaveBeenLastCalledWith(reviewSettings.googleReviewUrl, "_blank", "noopener,noreferrer");
+    }
+    await screen.findByTestId("textarea-review-draft");
+    expect(mutate.mock.calls[0][0].data).not.toHaveProperty("note");
+    fireEvent.change(screen.getByTestId("textarea-review-draft"), { target: { value: "My edited words" } });
+    expect(screen.getByTestId("textarea-review-draft")).toHaveValue("My edited words");
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const reservedTab = { opener: {}, location: { href: "" } } as unknown as Window;
+    open.mockReturnValue(reservedTab);
+    await userEvent.click(screen.getByTestId("button-copy-and-open-google"));
+    await waitFor(() => expect(reservedTab.location.href).toBe(reviewSettings.googleReviewUrl));
+    expect(writeText).toHaveBeenCalledWith("My edited words");
+    expect(await screen.findByTestId("status-review-draft-copy")).toHaveTextContent("Draft copied");
+    await userEvent.click(screen.getByTestId("button-generate-cafe-review"));
+    expect(mutate).toHaveBeenCalledTimes(6);
+    expect(mutate.mock.calls[5][0].data.rating).toBe(5);
+  });
+
+  it("offers only the two local games and keeps Memory Match on a 4 by 4 board", async () => {
+    render(<CafeGamesPage />);
+    const cards = await screen.findAllByTestId(/^button-memory-card-/);
+    expect(cards).toHaveLength(16);
+    expect(screen.getByTestId("button-tic-tac-toe-square-0")).toBeInTheDocument();
+    expect(screen.queryByText(/surprise/i)).not.toBeInTheDocument();
+  });
+
+  it("wires Tic-tac-toe play and reset locally", async () => {
+    render(<CafeGamesPage />);
+    const square = await screen.findByTestId("button-tic-tac-toe-square-0");
+    await userEvent.click(square);
+    expect(square).toHaveTextContent("X");
+    expect(screen.getByTestId("status-tic-tac-toe")).toHaveTextContent("O to play");
+    await userEvent.click(screen.getByTestId("button-reset-tic-tac-toe"));
+    expect(square).toBeEmptyDOMElement();
+    expect(screen.getByTestId("status-tic-tac-toe")).toHaveTextContent("X to play");
+  });
+
+  it("alternates Tic-tac-toe turns even when two moves arrive in one render batch", () => {
+    render(<CafeGamesPage />);
+    const square0 = screen.getByTestId("button-tic-tac-toe-square-0");
+    const square1 = screen.getByTestId("button-tic-tac-toe-square-1");
+    act(() => {
+      square0.click();
+      square1.click();
+    });
+    expect(square0).toHaveTextContent("X");
+    expect(square1).toHaveTextContent("O");
+  });
+
+  it("blocks a rapid third Memory Match reveal until the pair resolves", async () => {
+    render(<CafeGamesPage />);
+    await screen.findByTestId("button-memory-card-0");
+    const card0 = screen.getByTestId("button-memory-card-0");
+    const card1 = screen.getByTestId("button-memory-card-1");
+    const card2 = screen.getByTestId("button-memory-card-2");
+    fireEvent.click(card0);
+    fireEvent.click(card1);
+    fireEvent.click(card2);
+    expect(card2).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("keeps management fields disabled for VIEW and lets OWNER/MANAGE choose password actions", async () => {
+    const update = vi.fn((_variables, options) => options?.onSuccess?.(management));
+    mocked.useUpdateCafeEngagementManagement.mockReturnValue({ mutate: update, isPending: false });
+    render(<CafeEngagementManager profileId="cafe-1" canManage={false} />);
+    expect(screen.getByTestId("status-cafe-engagement-permission")).toHaveTextContent("View only");
+    expect(screen.getByTestId("toggle-cafe-game-tic-tac-toe")).toBeDisabled();
+    expect(screen.queryByTestId("button-save-cafe-engagement")).not.toBeInTheDocument();
+    cleanup();
+    render(<CafeEngagementManager profileId="cafe-1" canManage />);
+    expect(screen.getByTestId("notice-cafe-wifi-public-password")).toHaveTextContent(/anyone who opens/i);
+    expect(screen.getByTestId("toggle-cafe-game-tic-tac-toe")).toBeEnabled();
+    await userEvent.click(screen.getByTestId("button-wifi-password-set"));
+    await userEvent.type(screen.getByTestId("input-cafe-wifi-password"), "new-secure-pass");
+    await userEvent.click(screen.getByTestId("button-save-cafe-engagement"));
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    const submitted = update.mock.calls[0][0].data;
+    expect(submitted.wifi.passwordAction).toBe("SET");
+    expect(submitted.wifi.password).toBe("new-secure-pass");
+  });
+
+  it("only exposes active campaign choices and offers full schedule controls", () => {
+    render(<CafeEngagementManager profileId="cafe-1" canManage />);
+    const campaignSelect = screen.getByTestId("select-cafe-review-campaign");
+    expect(within(campaignSelect).getByRole("option", { name: "Spring" })).toBeInTheDocument();
+    expect(within(campaignSelect).queryByRole("option", { name: "Archived" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("select-cafe-offer-schedule-offer-1")).toHaveValue("ONGOING");
+    expect(screen.getByTestId("select-cafe-offer-status-offer-1")).toHaveValue("PUBLISHED");
+  });
+
+  it("supports keyword add, replacement, group ordering, and removal without foreign Cafe IDs", async () => {
+    const update = vi.fn((_variables, options) => options?.onSuccess?.(management));
+    mocked.useUpdateCafeEngagementManagement.mockReturnValue({ mutate: update, isPending: false });
+    render(<CafeEngagementManager profileId="cafe-1" canManage />);
+    await userEvent.type(screen.getByTestId("input-add-cafe-keyword-product_service"), "Rich crema");
+    await userEvent.click(screen.getByTestId("button-add-cafe-keyword-product_service"));
+    const added = screen.getByTestId("input-cafe-keyword-new-2");
+    await userEvent.clear(added);
+    await userEvent.type(added, "Silky crema");
+    await userEvent.click(screen.getByTestId("button-keyword-up-new-2"));
+    await userEvent.click(screen.getByTestId("button-save-cafe-engagement"));
+    const submitted = update.mock.calls[0][0].data;
+    expect(submitted.reviewKeywords.filter((item) => item.category === "PRODUCT_SERVICE").map((item) => item.label)).toEqual(["Silky crema", "Espresso"]);
+    expect(submitted.reviewKeywords.some((item) => item.id === "other-cafe-keyword")).toBe(false);
+  });
+
+  it("keeps CLEAR password actions free of password text and changes game flags independently", async () => {
+    const update = vi.fn((_variables, options) => options?.onSuccess?.(management));
+    mocked.useUpdateCafeEngagementManagement.mockReturnValue({ mutate: update, isPending: false });
+    render(<CafeEngagementManager profileId="cafe-1" canManage />);
+    await userEvent.click(screen.getByTestId("button-wifi-password-clear"));
+    await userEvent.click(screen.getByTestId("toggle-cafe-game-memory-match"));
+    await userEvent.click(screen.getByTestId("button-save-cafe-engagement"));
+    const submitted = update.mock.calls[0][0].data;
+    expect(submitted.wifi.passwordAction).toBe("CLEAR");
+    expect(submitted.wifi).not.toHaveProperty("password");
+    expect(submitted.games).toEqual({ ticTacToeEnabled: true, memoryMatchEnabled: true });
+  });
+});

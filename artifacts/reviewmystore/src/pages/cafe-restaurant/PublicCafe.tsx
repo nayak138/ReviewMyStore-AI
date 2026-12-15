@@ -1,6 +1,6 @@
 import { Link, useParams } from "wouter";
 import { ArrowUpRight, Coffee, MapPin, Sparkles } from "lucide-react";
-import { getGetPublicCafeRestaurantQueryKey, getGetPublicCafeSurpriseMeSettingsQueryKey, useGetPublicCafeRestaurant, useGetPublicCafeSurpriseMeSettings } from "@workspace/api-client-react";
+import { getGetPublicCafeRestaurantQueryKey, getGetPublicCafeSurpriseMeSettingsQueryKey, getGetPublicCafeEngagementQueryKey, useGetPublicCafeRestaurant, useGetPublicCafeSurpriseMeSettings, useGetPublicCafeEngagement } from "@workspace/api-client-react";
 import { CafePublicActions } from "@/components/cafe-restaurant/CafePublicActions";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
@@ -21,6 +21,9 @@ export default function PublicCafe() {
   });
   const surpriseSettingsQuery = useGetPublicCafeSurpriseMeSettings(slug, {
     query: { enabled: !!slug, queryKey: getGetPublicCafeSurpriseMeSettingsQueryKey(slug) },
+  });
+  const engagementQuery = useGetPublicCafeEngagement(slug, {
+    query: { enabled: !!slug, queryKey: getGetPublicCafeEngagementQueryKey(slug) },
   });
   const cafe = query.data;
   const accent = cafe?.brandColor && /^#[0-9a-f]{6}$/i.test(cafe.brandColor) ? cafe.brandColor : "#527a70";
@@ -53,7 +56,15 @@ export default function PublicCafe() {
   }
 
   const visibleFeatures = features.filter(({ key }) =>
-    cafe.features[key] && (key !== "surpriseMe" || (surpriseSettingsQuery.isSuccess && !!surpriseSettingsQuery.data)),
+    cafe.features[key] &&
+    (key !== "surpriseMe" || (surpriseSettingsQuery.isSuccess && !!surpriseSettingsQuery.data)) &&
+    ((key !== "wifi" && key !== "games" && key !== "googleReviews" && key !== "offers") ||
+      (engagementQuery.isSuccess && (
+        key === "wifi" ? engagementQuery.data.wifiEnabled :
+        key === "games" ? engagementQuery.data.games.ticTacToe || engagementQuery.data.games.memoryMatch :
+        key === "googleReviews" ? engagementQuery.data.reviewsEnabled :
+        engagementQuery.data.offersEnabled
+      ))),
   );
 
   return (
@@ -106,10 +117,12 @@ export default function PublicCafe() {
                       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent }} />
                       <span>{label}</span><span className="font-normal text-[#71827b]">Find a meal</span>
                     </Link>
-                  ) : <div key={key} className="flex items-center gap-2 rounded-full border border-[#dce4d9] bg-[#f4f6ef] px-4 py-2.5 text-xs font-semibold text-[#526a60]" data-testid={`tile-public-cafe-feature-${key}`}>
+                  ) : (
+                    <Link key={key} href={`/cafe/${slug}/${key === "googleReviews" ? "reviews" : key === "offers" ? "offers" : key}`} className="flex items-center gap-2 rounded-full border border-[#cbd9cd] bg-[#edf3e9] px-4 py-2.5 text-xs font-semibold text-[#36564e] transition hover:-translate-y-0.5 hover:bg-[#e4ede1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid={`tile-public-cafe-feature-${key}`}>
                       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent }} />
-                      <span>{label}</span><span className="font-normal text-[#94a197]">Coming soon</span>
-                    </div>)}
+                      <span>{label}</span><span className="font-normal text-[#71827b]">Open</span>
+                    </Link>
+                  ))}
                 </div>
               </section>
             )}

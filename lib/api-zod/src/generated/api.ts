@@ -1873,6 +1873,342 @@ export const AcceptTeamInvitationResponse = zod.object({
 
 
 /**
+ * @summary Read Cafe engagement settings without returning the Wi-Fi password
+ */
+export const GetCafeEngagementManagementParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const getCafeEngagementManagementResponseReviewKeywordsItemLabelMax = 80;
+
+export const getCafeEngagementManagementResponseReviewKeywordsItemSortOrderMin = 0;
+
+export const getCafeEngagementManagementResponseOffersItemTitleMax = 100;
+
+export const getCafeEngagementManagementResponseOffersItemSummaryMax = 500;
+
+export const getCafeEngagementManagementResponseOffersItemTermsMax = 1000;
+
+export const getCafeEngagementManagementResponseOffersItemSortOrderMin = 0;
+
+
+
+export const GetCafeEngagementManagementResponse = zod.object({
+  "profileId": zod.uuid(),
+  "canManage": zod.boolean(),
+  "timeZone": zod.string(),
+  "wifi": zod.object({
+  "enabled": zod.boolean(),
+  "ssid": zod.string(),
+  "networkType": zod.enum(['OPEN', 'SECURED']),
+  "hasPassword": zod.boolean()
+}),
+  "games": zod.object({
+  "ticTacToeEnabled": zod.boolean(),
+  "memoryMatchEnabled": zod.boolean()
+}),
+  "reviews": zod.object({
+  "enabled": zod.boolean(),
+  "campaignId": zod.uuid().nullable(),
+  "businessName": zod.string(),
+  "campaignName": zod.string().nullable(),
+  "googleReviewUrl": zod.url().nullable(),
+  "campaigns": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "status": zod.string()
+}))
+}),
+  "reviewKeywords": zod.array(zod.object({
+  "id": zod.uuid(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "label": zod.string().min(1).max(getCafeEngagementManagementResponseReviewKeywordsItemLabelMax),
+  "sortOrder": zod.int().min(getCafeEngagementManagementResponseReviewKeywordsItemSortOrderMin)
+})),
+  "offersEnabled": zod.boolean(),
+  "offers": zod.array(zod.object({
+  "id": zod.uuid(),
+  "title": zod.string().min(1).max(getCafeEngagementManagementResponseOffersItemTitleMax),
+  "summary": zod.string().min(1).max(getCafeEngagementManagementResponseOffersItemSummaryMax),
+  "terms": zod.string().max(getCafeEngagementManagementResponseOffersItemTermsMax),
+  "status": zod.enum(['DRAFT', 'PUBLISHED', 'PAUSED']),
+  "scheduleType": zod.enum(['IMMEDIATE', 'SCHEDULED', 'ONGOING']),
+  "startsAt": zod.coerce.date().nullable(),
+  "endsAt": zod.coerce.date().nullable(),
+  "sortOrder": zod.int().min(getCafeEngagementManagementResponseOffersItemSortOrderMin)
+}))
+})
+
+
+/**
+ * @summary Replace Cafe engagement settings and their Cafe-scoped collections
+ */
+export const UpdateCafeEngagementManagementParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const updateCafeEngagementManagementBodyWifiSsidMax = 64;
+
+export const updateCafeEngagementManagementBodyWifiPasswordMax = 128;
+
+export const updateCafeEngagementManagementBodyReviewKeywordsItemLabelMax = 80;
+
+export const updateCafeEngagementManagementBodyReviewKeywordsItemSortOrderMin = 0;
+
+export const updateCafeEngagementManagementBodyReviewKeywordsMax = 24;
+
+export const updateCafeEngagementManagementBodyOffersItemTitleMax = 100;
+
+export const updateCafeEngagementManagementBodyOffersItemSummaryMax = 500;
+
+export const updateCafeEngagementManagementBodyOffersItemTermsMax = 1000;
+
+export const updateCafeEngagementManagementBodyOffersItemSortOrderMin = 0;
+
+export const updateCafeEngagementManagementBodyOffersMax = 30;
+
+
+
+export const UpdateCafeEngagementManagementBody = zod.object({
+  "wifi": zod.object({
+  "enabled": zod.boolean(),
+  "ssid": zod.string().max(updateCafeEngagementManagementBodyWifiSsidMax),
+  "networkType": zod.enum(['OPEN', 'SECURED']),
+  "passwordAction": zod.enum(['KEEP', 'SET', 'CLEAR']),
+  "password": zod.string().max(updateCafeEngagementManagementBodyWifiPasswordMax).optional()
+}),
+  "games": zod.object({
+  "ticTacToeEnabled": zod.boolean(),
+  "memoryMatchEnabled": zod.boolean()
+}),
+  "reviews": zod.object({
+  "enabled": zod.boolean(),
+  "campaignId": zod.uuid().nullable()
+}),
+  "reviewKeywords": zod.array(zod.object({
+  "id": zod.uuid().nullish(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "label": zod.string().min(1).max(updateCafeEngagementManagementBodyReviewKeywordsItemLabelMax),
+  "sortOrder": zod.int().min(updateCafeEngagementManagementBodyReviewKeywordsItemSortOrderMin)
+})).max(updateCafeEngagementManagementBodyReviewKeywordsMax),
+  "offersEnabled": zod.boolean(),
+  "offers": zod.array(zod.object({
+  "id": zod.uuid().nullish(),
+  "title": zod.string().min(1).max(updateCafeEngagementManagementBodyOffersItemTitleMax),
+  "summary": zod.string().min(1).max(updateCafeEngagementManagementBodyOffersItemSummaryMax),
+  "terms": zod.string().max(updateCafeEngagementManagementBodyOffersItemTermsMax),
+  "status": zod.enum(['DRAFT', 'PUBLISHED', 'PAUSED']),
+  "scheduleType": zod.enum(['IMMEDIATE', 'SCHEDULED', 'ONGOING']),
+  "startsAt": zod.coerce.date().nullable(),
+  "endsAt": zod.coerce.date().nullable(),
+  "sortOrder": zod.int().min(updateCafeEngagementManagementBodyOffersItemSortOrderMin)
+})).max(updateCafeEngagementManagementBodyOffersMax)
+})
+
+export const updateCafeEngagementManagementResponseReviewKeywordsItemLabelMax = 80;
+
+export const updateCafeEngagementManagementResponseReviewKeywordsItemSortOrderMin = 0;
+
+export const updateCafeEngagementManagementResponseOffersItemTitleMax = 100;
+
+export const updateCafeEngagementManagementResponseOffersItemSummaryMax = 500;
+
+export const updateCafeEngagementManagementResponseOffersItemTermsMax = 1000;
+
+export const updateCafeEngagementManagementResponseOffersItemSortOrderMin = 0;
+
+
+
+export const UpdateCafeEngagementManagementResponse = zod.object({
+  "profileId": zod.uuid(),
+  "canManage": zod.boolean(),
+  "timeZone": zod.string(),
+  "wifi": zod.object({
+  "enabled": zod.boolean(),
+  "ssid": zod.string(),
+  "networkType": zod.enum(['OPEN', 'SECURED']),
+  "hasPassword": zod.boolean()
+}),
+  "games": zod.object({
+  "ticTacToeEnabled": zod.boolean(),
+  "memoryMatchEnabled": zod.boolean()
+}),
+  "reviews": zod.object({
+  "enabled": zod.boolean(),
+  "campaignId": zod.uuid().nullable(),
+  "businessName": zod.string(),
+  "campaignName": zod.string().nullable(),
+  "googleReviewUrl": zod.url().nullable(),
+  "campaigns": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "status": zod.string()
+}))
+}),
+  "reviewKeywords": zod.array(zod.object({
+  "id": zod.uuid(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "label": zod.string().min(1).max(updateCafeEngagementManagementResponseReviewKeywordsItemLabelMax),
+  "sortOrder": zod.int().min(updateCafeEngagementManagementResponseReviewKeywordsItemSortOrderMin)
+})),
+  "offersEnabled": zod.boolean(),
+  "offers": zod.array(zod.object({
+  "id": zod.uuid(),
+  "title": zod.string().min(1).max(updateCafeEngagementManagementResponseOffersItemTitleMax),
+  "summary": zod.string().min(1).max(updateCafeEngagementManagementResponseOffersItemSummaryMax),
+  "terms": zod.string().max(updateCafeEngagementManagementResponseOffersItemTermsMax),
+  "status": zod.enum(['DRAFT', 'PUBLISHED', 'PAUSED']),
+  "scheduleType": zod.enum(['IMMEDIATE', 'SCHEDULED', 'ONGOING']),
+  "startsAt": zod.coerce.date().nullable(),
+  "endsAt": zod.coerce.date().nullable(),
+  "sortOrder": zod.int().min(updateCafeEngagementManagementResponseOffersItemSortOrderMin)
+}))
+})
+
+
+/**
+ * @summary List independently enabled guest utilities for a published Cafe
+ */
+
+
+
+export const GetPublicCafeEngagementParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const GetPublicCafeEngagementResponse = zod.object({
+  "cafeName": zod.string(),
+  "brandColor": zod.string().nullable(),
+  "wifiEnabled": zod.boolean(),
+  "games": zod.object({
+  "ticTacToe": zod.boolean(),
+  "memoryMatch": zod.boolean()
+}),
+  "reviewsEnabled": zod.boolean(),
+  "offersEnabled": zod.boolean()
+})
+
+
+/**
+ * @summary Read the public guest Wi-Fi credential after opening the utility
+ */
+
+
+
+export const GetPublicCafeWifiCredentialParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const GetPublicCafeWifiCredentialResponse = zod.object({
+  "ssid": zod.string(),
+  "networkType": zod.enum(['OPEN', 'SECURED']),
+  "password": zod.string().nullable()
+})
+
+
+/**
+ * @summary Get the enabled Cafe-specific Google review experience
+ */
+
+
+
+export const GetPublicCafeReviewSettingsParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const getPublicCafeReviewSettingsResponseProductServiceKeywordsItemLabelMax = 80;
+
+export const getPublicCafeReviewSettingsResponseProductServiceKeywordsItemSortOrderMin = 0;
+
+export const getPublicCafeReviewSettingsResponseExperienceKeywordsItemLabelMax = 80;
+
+export const getPublicCafeReviewSettingsResponseExperienceKeywordsItemSortOrderMin = 0;
+
+
+
+export const GetPublicCafeReviewSettingsResponse = zod.object({
+  "cafeName": zod.string(),
+  "brandColor": zod.string().nullable(),
+  "businessSlug": zod.string(),
+  "campaignSlug": zod.string(),
+  "googleReviewUrl": zod.url(),
+  "productServiceKeywords": zod.array(zod.object({
+  "id": zod.uuid(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "label": zod.string().min(1).max(getPublicCafeReviewSettingsResponseProductServiceKeywordsItemLabelMax),
+  "sortOrder": zod.int().min(getPublicCafeReviewSettingsResponseProductServiceKeywordsItemSortOrderMin)
+})),
+  "experienceKeywords": zod.array(zod.object({
+  "id": zod.uuid(),
+  "category": zod.enum(['PRODUCT_SERVICE', 'EXPERIENCE']),
+  "label": zod.string().min(1).max(getPublicCafeReviewSettingsResponseExperienceKeywordsItemLabelMax),
+  "sortOrder": zod.int().min(getPublicCafeReviewSettingsResponseExperienceKeywordsItemSortOrderMin)
+}))
+})
+
+
+/**
+ * @summary Generate a Cafe review draft through existing campaign usage controls
+ */
+
+
+
+export const GeneratePublicCafeReviewDraftParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const generatePublicCafeReviewDraftBodyRatingMax = 5;
+
+export const generatePublicCafeReviewDraftBodyProductServiceKeywordIdsMax = 12;
+
+export const generatePublicCafeReviewDraftBodyExperienceKeywordIdsMax = 12;
+
+export const generatePublicCafeReviewDraftBodyNoteMax = 500;
+
+
+
+export const GeneratePublicCafeReviewDraftBody = zod.object({
+  "sessionId": zod.uuid(),
+  "rating": zod.int().min(1).max(generatePublicCafeReviewDraftBodyRatingMax),
+  "productServiceKeywordIds": zod.array(zod.uuid()).max(generatePublicCafeReviewDraftBodyProductServiceKeywordIdsMax),
+  "experienceKeywordIds": zod.array(zod.uuid()).max(generatePublicCafeReviewDraftBodyExperienceKeywordIdsMax),
+  "note": zod.string().max(generatePublicCafeReviewDraftBodyNoteMax).optional()
+})
+
+export const GeneratePublicCafeReviewDraftResponse = zod.object({
+  "reviewText": zod.string(),
+  "remainingGenerations": zod.int(),
+  "maxGenerations": zod.int(),
+  "language": zod.enum(['en', 'hi', 'bn', 'te', 'mr', 'ta', 'ur', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'mai', 'sat', 'ks', 'ne', 'sd', 'kok', 'doi', 'mni', 'sa', 'brx'])
+})
+
+
+/**
+ * @summary Get published offers that are currently within their one-time window
+ */
+
+
+
+export const GetPublicCafeOffersParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const GetPublicCafeOffersResponse = zod.object({
+  "cafeName": zod.string(),
+  "brandColor": zod.string().nullable(),
+  "timeZone": zod.string(),
+  "offers": zod.array(zod.object({
+  "id": zod.uuid(),
+  "title": zod.string(),
+  "summary": zod.string(),
+  "terms": zod.string(),
+  "startsAt": zod.coerce.date().nullable(),
+  "endsAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
  * @summary List Cafe profiles available to the signed-in owner or teammate
  */
 export const ListCafeRestaurantProfilesResponse = zod.object({

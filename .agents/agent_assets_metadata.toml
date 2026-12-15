@@ -630,3 +630,17 @@ mtime_ms = 1797320775323
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/ee6f50ab-d18e-4d6e-828d-cfb07a0e0154/3f4f817e-afbc-45ad-be97-767894427f25"
 storage_version_token = "1797320791517975"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "yp9feQoSogBXskpOl35SW"
+uri = "file://generated-artifacts/marathon5/visual-evidence.zip"
+type = "unspecified"
+title = "Marathon 5 visual evidence"
+description = "Development screenshots for all four guest utilities, interactive review and Wi-Fi states, and labeled component-based management captures."
+logical_id = "b01dc35e-9dc9-40c1-b512-51a252538918"
+content_hash = "sha256:4a0db73f19db17270eebfc363e2fbd63a4ce8226565dd0373d0ce25b6ed9cbfb"
+size = 543640
+mtime_ms = 1797329981317
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/b01dc35e-9dc9-40c1-b512-51a252538918/0f60b8a7-4757-4270-838e-e27cc7b61169"
+storage_version_token = "1797330045639385"
+content_type = "application/octet-stream"

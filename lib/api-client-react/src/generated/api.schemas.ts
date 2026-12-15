@@ -5,6 +5,280 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type CafeEngagementKeywordCategory = typeof CafeEngagementKeywordCategory[keyof typeof CafeEngagementKeywordCategory];
+
+
+export const CafeEngagementKeywordCategory = {
+  PRODUCT_SERVICE: 'PRODUCT_SERVICE',
+  EXPERIENCE: 'EXPERIENCE',
+} as const;
+
+export interface CafeEngagementKeyword {
+  id: string;
+  category: CafeEngagementKeywordCategory;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  /** @minimum 0 */
+  sortOrder: number;
+}
+
+export type CafeEngagementOfferStatus = typeof CafeEngagementOfferStatus[keyof typeof CafeEngagementOfferStatus];
+
+
+export const CafeEngagementOfferStatus = {
+  DRAFT: 'DRAFT',
+  PUBLISHED: 'PUBLISHED',
+  PAUSED: 'PAUSED',
+} as const;
+
+export type CafeEngagementOfferScheduleType = typeof CafeEngagementOfferScheduleType[keyof typeof CafeEngagementOfferScheduleType];
+
+
+export const CafeEngagementOfferScheduleType = {
+  IMMEDIATE: 'IMMEDIATE',
+  SCHEDULED: 'SCHEDULED',
+  ONGOING: 'ONGOING',
+} as const;
+
+export interface CafeEngagementOffer {
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  summary: string;
+  /** @maxLength 1000 */
+  terms: string;
+  status: CafeEngagementOfferStatus;
+  scheduleType: CafeEngagementOfferScheduleType;
+  /** @nullable */
+  startsAt: string | null;
+  /** @nullable */
+  endsAt: string | null;
+  /** @minimum 0 */
+  sortOrder: number;
+}
+
+export interface CafeEngagementCampaign {
+  id: string;
+  name: string;
+  status: string;
+}
+
+export type CafeEngagementManagementWifiNetworkType = typeof CafeEngagementManagementWifiNetworkType[keyof typeof CafeEngagementManagementWifiNetworkType];
+
+
+export const CafeEngagementManagementWifiNetworkType = {
+  OPEN: 'OPEN',
+  SECURED: 'SECURED',
+} as const;
+
+export type CafeEngagementManagementWifi = {
+  enabled: boolean;
+  ssid: string;
+  networkType: CafeEngagementManagementWifiNetworkType;
+  hasPassword: boolean;
+};
+
+export type CafeEngagementManagementGames = {
+  ticTacToeEnabled: boolean;
+  memoryMatchEnabled: boolean;
+};
+
+export type CafeEngagementManagementReviews = {
+  enabled: boolean;
+  /** @nullable */
+  campaignId: string | null;
+  businessName: string;
+  /** @nullable */
+  campaignName: string | null;
+  /** @nullable */
+  googleReviewUrl: string | null;
+  campaigns: CafeEngagementCampaign[];
+};
+
+export interface CafeEngagementManagement {
+  profileId: string;
+  canManage: boolean;
+  timeZone: string;
+  wifi: CafeEngagementManagementWifi;
+  games: CafeEngagementManagementGames;
+  reviews: CafeEngagementManagementReviews;
+  reviewKeywords: CafeEngagementKeyword[];
+  offersEnabled: boolean;
+  offers: CafeEngagementOffer[];
+}
+
+export type CafeEngagementManagementInputWifiNetworkType = typeof CafeEngagementManagementInputWifiNetworkType[keyof typeof CafeEngagementManagementInputWifiNetworkType];
+
+
+export const CafeEngagementManagementInputWifiNetworkType = {
+  OPEN: 'OPEN',
+  SECURED: 'SECURED',
+} as const;
+
+export type CafeEngagementManagementInputWifiPasswordAction = typeof CafeEngagementManagementInputWifiPasswordAction[keyof typeof CafeEngagementManagementInputWifiPasswordAction];
+
+
+export const CafeEngagementManagementInputWifiPasswordAction = {
+  KEEP: 'KEEP',
+  SET: 'SET',
+  CLEAR: 'CLEAR',
+} as const;
+
+export type CafeEngagementManagementInputWifi = {
+  enabled: boolean;
+  /** @maxLength 64 */
+  ssid: string;
+  networkType: CafeEngagementManagementInputWifiNetworkType;
+  passwordAction: CafeEngagementManagementInputWifiPasswordAction;
+  /** @maxLength 128 */
+  password?: string;
+};
+
+export type CafeEngagementManagementInputGames = {
+  ticTacToeEnabled: boolean;
+  memoryMatchEnabled: boolean;
+};
+
+export type CafeEngagementManagementInputReviews = {
+  enabled: boolean;
+  /** @nullable */
+  campaignId: string | null;
+};
+
+export type CafeEngagementManagementInputReviewKeywordsItem = {
+  /** @nullable */
+  id?: string | null;
+  category: CafeEngagementKeywordCategory;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  /** @minimum 0 */
+  sortOrder: number;
+};
+
+export type CafeEngagementManagementInputOffersItem = {
+  /** @nullable */
+  id?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  summary: string;
+  /** @maxLength 1000 */
+  terms: string;
+  status: CafeEngagementOfferStatus;
+  scheduleType: CafeEngagementOfferScheduleType;
+  /** @nullable */
+  startsAt: string | null;
+  /** @nullable */
+  endsAt: string | null;
+  /** @minimum 0 */
+  sortOrder: number;
+};
+
+export interface CafeEngagementManagementInput {
+  wifi: CafeEngagementManagementInputWifi;
+  games: CafeEngagementManagementInputGames;
+  reviews: CafeEngagementManagementInputReviews;
+  /** @maxItems 24 */
+  reviewKeywords: CafeEngagementManagementInputReviewKeywordsItem[];
+  offersEnabled: boolean;
+  /** @maxItems 30 */
+  offers: CafeEngagementManagementInputOffersItem[];
+}
+
+export type PublicCafeEngagementGames = {
+  ticTacToe: boolean;
+  memoryMatch: boolean;
+};
+
+export interface PublicCafeEngagement {
+  cafeName: string;
+  /** @nullable */
+  brandColor: string | null;
+  wifiEnabled: boolean;
+  games: PublicCafeEngagementGames;
+  reviewsEnabled: boolean;
+  offersEnabled: boolean;
+}
+
+export type PublicCafeWifiCredentialNetworkType = typeof PublicCafeWifiCredentialNetworkType[keyof typeof PublicCafeWifiCredentialNetworkType];
+
+
+export const PublicCafeWifiCredentialNetworkType = {
+  OPEN: 'OPEN',
+  SECURED: 'SECURED',
+} as const;
+
+export interface PublicCafeWifiCredential {
+  ssid: string;
+  networkType: PublicCafeWifiCredentialNetworkType;
+  /** @nullable */
+  password: string | null;
+}
+
+export interface PublicCafeReviewSettings {
+  cafeName: string;
+  /** @nullable */
+  brandColor: string | null;
+  businessSlug: string;
+  campaignSlug: string;
+  googleReviewUrl: string;
+  productServiceKeywords: CafeEngagementKeyword[];
+  experienceKeywords: CafeEngagementKeyword[];
+}
+
+export interface PublicCafeReviewDraftInput {
+  sessionId: string;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  /** @maxItems 12 */
+  productServiceKeywordIds: string[];
+  /** @maxItems 12 */
+  experienceKeywordIds: string[];
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export interface PublicCafeOffer {
+  id: string;
+  title: string;
+  summary: string;
+  terms: string;
+  /** @nullable */
+  startsAt: string | null;
+  /** @nullable */
+  endsAt: string | null;
+}
+
+export interface PublicCafeOffers {
+  cafeName: string;
+  /** @nullable */
+  brandColor: string | null;
+  timeZone: string;
+  offers: PublicCafeOffer[];
+}
+
 export interface CafeMenuImportLimits {
   maxPages: number;
   maxBytes: number;

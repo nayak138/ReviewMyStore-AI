@@ -57,6 +57,8 @@ import type {
   CafeAssetUploadResult,
   CafeChefSpecial,
   CafeChefSpecialInput,
+  CafeEngagementManagement,
+  CafeEngagementManagementInput,
   CafeInvitation,
   CafeInvitationAcceptInput,
   CafeInvitationCreateInput,
@@ -184,9 +186,14 @@ import type {
   ProductWebhookEnvelope,
   PublicAgencyInvitation,
   PublicCafe,
+  PublicCafeEngagement,
   PublicCafeInvitation,
   PublicCafeMenu,
+  PublicCafeOffers,
+  PublicCafeReviewDraftInput,
+  PublicCafeReviewSettings,
   PublicCafeSurpriseMeSettings,
+  PublicCafeWifiCredential,
   PublicDemoGenerateReviewInput,
   PublicGenerateReviewInput,
   PublicGenerateReviewResult,
@@ -2996,6 +3003,535 @@ export const useAcceptTeamInvitation = <TError = ErrorType<void>,
       > => {
       return useMutation(getAcceptTeamInvitationMutationOptions(options));
     }
+
+export const getGetCafeEngagementManagementUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/engagement`
+}
+
+/**
+ * @summary Read Cafe engagement settings without returning the Wi-Fi password
+ */
+export const getCafeEngagementManagement = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeEngagementManagement> => {
+
+  return customFetch<CafeEngagementManagement>(getGetCafeEngagementManagementUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeEngagementManagementQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/engagement`
+    ] as const;
+    }
+
+
+export const getGetCafeEngagementManagementQueryOptions = <TData = Awaited<ReturnType<typeof getCafeEngagementManagement>>, TError = ErrorType<void>>(profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeEngagementManagement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeEngagementManagementQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeEngagementManagement>>> = ({ signal }) => getCafeEngagementManagement(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeEngagementManagement>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeEngagementManagementQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeEngagementManagement>>>
+export type GetCafeEngagementManagementQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read Cafe engagement settings without returning the Wi-Fi password
+ */
+
+export function useGetCafeEngagementManagement<TData = Awaited<ReturnType<typeof getCafeEngagementManagement>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeEngagementManagement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeEngagementManagementQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCafeEngagementManagementUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/engagement`
+}
+
+/**
+ * @summary Replace Cafe engagement settings and their Cafe-scoped collections
+ */
+export const updateCafeEngagementManagement = async (profileId: string,
+    cafeEngagementManagementInput: CafeEngagementManagementInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeEngagementManagement> => {
+
+  return customFetch<CafeEngagementManagement>(getUpdateCafeEngagementManagementUrl(profileId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeEngagementManagementInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeEngagementManagementMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeEngagementManagement>>, TError,{profileId: string;data: BodyType<CafeEngagementManagementInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeEngagementManagement>>, TError,{profileId: string;data: BodyType<CafeEngagementManagementInput>}, TContext> => {
+
+const mutationKey = ['updateCafeEngagementManagement'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeEngagementManagement>>, {profileId: string;data: BodyType<CafeEngagementManagementInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  updateCafeEngagementManagement(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeEngagementManagementMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeEngagementManagement>>>
+    export type UpdateCafeEngagementManagementMutationBody = BodyType<CafeEngagementManagementInput>
+    export type UpdateCafeEngagementManagementMutationError = ErrorType<void>
+
+    /**
+ * @summary Replace Cafe engagement settings and their Cafe-scoped collections
+ */
+export const useUpdateCafeEngagementManagement = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeEngagementManagement>>, TError,{profileId: string;data: BodyType<CafeEngagementManagementInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeEngagementManagement>>,
+        TError,
+        {profileId: string;data: BodyType<CafeEngagementManagementInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeEngagementManagementMutationOptions(options));
+    }
+
+export const getGetPublicCafeEngagementUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/engagement`
+}
+
+/**
+ * @summary List independently enabled guest utilities for a published Cafe
+ */
+export const getPublicCafeEngagement = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCafeEngagement> => {
+
+  return customFetch<PublicCafeEngagement>(getGetPublicCafeEngagementUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCafeEngagementQueryKey = (slug: string,) => {
+    return [
+    `/api/v1/public/cafes/${slug}/engagement`
+    ] as const;
+    }
+
+
+export const getGetPublicCafeEngagementQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCafeEngagement>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeEngagement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCafeEngagementQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCafeEngagement>>> = ({ signal }) => getPublicCafeEngagement(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeEngagement>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCafeEngagementQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCafeEngagement>>>
+export type GetPublicCafeEngagementQueryError = ErrorType<void>
+
+
+/**
+ * @summary List independently enabled guest utilities for a published Cafe
+ */
+
+export function useGetPublicCafeEngagement<TData = Awaited<ReturnType<typeof getPublicCafeEngagement>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeEngagement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCafeEngagementQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicCafeWifiCredentialUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/wifi/credential`
+}
+
+/**
+ * @summary Read the public guest Wi-Fi credential after opening the utility
+ */
+export const getPublicCafeWifiCredential = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCafeWifiCredential> => {
+
+  return customFetch<PublicCafeWifiCredential>(getGetPublicCafeWifiCredentialUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCafeWifiCredentialQueryKey = (slug: string,) => {
+    return [
+    `/api/v1/public/cafes/${slug}/wifi/credential`
+    ] as const;
+    }
+
+
+export const getGetPublicCafeWifiCredentialQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCafeWifiCredential>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeWifiCredential>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCafeWifiCredentialQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCafeWifiCredential>>> = ({ signal }) => getPublicCafeWifiCredential(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeWifiCredential>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCafeWifiCredentialQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCafeWifiCredential>>>
+export type GetPublicCafeWifiCredentialQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read the public guest Wi-Fi credential after opening the utility
+ */
+
+export function useGetPublicCafeWifiCredential<TData = Awaited<ReturnType<typeof getPublicCafeWifiCredential>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeWifiCredential>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCafeWifiCredentialQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicCafeReviewSettingsUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/reviews`
+}
+
+/**
+ * @summary Get the enabled Cafe-specific Google review experience
+ */
+export const getPublicCafeReviewSettings = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCafeReviewSettings> => {
+
+  return customFetch<PublicCafeReviewSettings>(getGetPublicCafeReviewSettingsUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCafeReviewSettingsQueryKey = (slug: string,) => {
+    return [
+    `/api/v1/public/cafes/${slug}/reviews`
+    ] as const;
+    }
+
+
+export const getGetPublicCafeReviewSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCafeReviewSettings>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeReviewSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCafeReviewSettingsQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCafeReviewSettings>>> = ({ signal }) => getPublicCafeReviewSettings(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeReviewSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCafeReviewSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCafeReviewSettings>>>
+export type GetPublicCafeReviewSettingsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the enabled Cafe-specific Google review experience
+ */
+
+export function useGetPublicCafeReviewSettings<TData = Awaited<ReturnType<typeof getPublicCafeReviewSettings>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeReviewSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCafeReviewSettingsQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGeneratePublicCafeReviewDraftUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/reviews`
+}
+
+/**
+ * @summary Generate a Cafe review draft through existing campaign usage controls
+ */
+export const generatePublicCafeReviewDraft = async (slug: string,
+    publicCafeReviewDraftInput: PublicCafeReviewDraftInput, options?: Parameters<typeof customFetch>[1]): Promise<PublicGenerateReviewResult> => {
+
+  return customFetch<PublicGenerateReviewResult>(getGeneratePublicCafeReviewDraftUrl(slug),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(publicCafeReviewDraftInput)
+  }
+);}
+
+
+
+
+
+export const getGeneratePublicCafeReviewDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generatePublicCafeReviewDraft>>, TError,{slug: string;data: BodyType<PublicCafeReviewDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generatePublicCafeReviewDraft>>, TError,{slug: string;data: BodyType<PublicCafeReviewDraftInput>}, TContext> => {
+
+const mutationKey = ['generatePublicCafeReviewDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generatePublicCafeReviewDraft>>, {slug: string;data: BodyType<PublicCafeReviewDraftInput>}> = (props) => {
+          const {slug,data} = props ?? {};
+
+          return  generatePublicCafeReviewDraft(slug,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GeneratePublicCafeReviewDraftMutationResult = NonNullable<Awaited<ReturnType<typeof generatePublicCafeReviewDraft>>>
+    export type GeneratePublicCafeReviewDraftMutationBody = BodyType<PublicCafeReviewDraftInput>
+    export type GeneratePublicCafeReviewDraftMutationError = ErrorType<void>
+
+    /**
+ * @summary Generate a Cafe review draft through existing campaign usage controls
+ */
+export const useGeneratePublicCafeReviewDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generatePublicCafeReviewDraft>>, TError,{slug: string;data: BodyType<PublicCafeReviewDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generatePublicCafeReviewDraft>>,
+        TError,
+        {slug: string;data: BodyType<PublicCafeReviewDraftInput>},
+        TContext
+      > => {
+      return useMutation(getGeneratePublicCafeReviewDraftMutationOptions(options));
+    }
+
+export const getGetPublicCafeOffersUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/offers`
+}
+
+/**
+ * @summary Get published offers that are currently within their one-time window
+ */
+export const getPublicCafeOffers = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicCafeOffers> => {
+
+  return customFetch<PublicCafeOffers>(getGetPublicCafeOffersUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCafeOffersQueryKey = (slug: string,) => {
+    return [
+    `/api/v1/public/cafes/${slug}/offers`
+    ] as const;
+    }
+
+
+export const getGetPublicCafeOffersQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCafeOffers>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeOffers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCafeOffersQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCafeOffers>>> = ({ signal }) => getPublicCafeOffers(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeOffers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCafeOffersQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCafeOffers>>>
+export type GetPublicCafeOffersQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get published offers that are currently within their one-time window
+ */
+
+export function useGetPublicCafeOffers<TData = Awaited<ReturnType<typeof getPublicCafeOffers>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCafeOffers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCafeOffersQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListCafeRestaurantProfilesUrl = () => {
 

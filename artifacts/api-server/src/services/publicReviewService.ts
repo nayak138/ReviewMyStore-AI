@@ -332,6 +332,7 @@ export interface GeneratePublicReviewOptions {
   mentionDetail?: string | null;
   customerName?: string | null;
   occasion?: string | null;
+  promptProfile?: "SHARED" | "CAFE_FACTUAL";
 }
 
 export async function generatePublicReview(
@@ -467,6 +468,7 @@ export async function generatePublicReview(
       mentionDetail: options.mentionDetail,
       customerName: options.customerName,
       occasion: options.occasion,
+      promptProfile: options.promptProfile ?? "SHARED",
       organizationId: business.organizationId,
       businessId: business.id,
       campaignId: campaign.id,

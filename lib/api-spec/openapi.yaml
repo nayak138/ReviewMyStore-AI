@@ -520,6 +520,92 @@ paths:
         "200": { description: Membership created, content: { application/json: { schema: { $ref: "#/components/schemas/TeamMemberActionResult" } } } }
         "403": { description: Email mismatch or unavailable account }
         "404": { description: Invitation not found or expired }
+  /v1/cafe-restaurant/profiles/{profileId}/engagement:
+    get:
+      operationId: getCafeEngagementManagement
+      tags: [cafe-restaurant]
+      summary: Read Cafe engagement settings without returning the Wi-Fi password
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Cafe engagement settings, content: { application/json: { schema: { $ref: "#/components/schemas/CafeEngagementManagement" } } } }
+        "403": { description: Cafe access required }
+        "404": { description: Cafe profile not found }
+        "503": { description: Engagement schema is not ready }
+    put:
+      operationId: updateCafeEngagementManagement
+      tags: [cafe-restaurant]
+      summary: Replace Cafe engagement settings and their Cafe-scoped collections
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeEngagementManagementInput" }
+      responses:
+        "200": { description: Saved Cafe engagement settings, content: { application/json: { schema: { $ref: "#/components/schemas/CafeEngagementManagement" } } } }
+        "400": { description: Invalid settings or cross-Cafe identifier }
+        "403": { description: Cafe manage permission required }
+        "404": { description: Cafe profile not found }
+  /v1/public/cafes/{slug}/engagement:
+    get:
+      operationId: getPublicCafeEngagement
+      tags: [cafe-restaurant]
+      summary: List independently enabled guest utilities for a published Cafe
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200": { description: Public availability flags only, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeEngagement" } } } }
+        "404": { description: Cafe is unavailable }
+  /v1/public/cafes/{slug}/wifi/credential:
+    get:
+      operationId: getPublicCafeWifiCredential
+      tags: [cafe-restaurant]
+      summary: Read the public guest Wi-Fi credential after opening the utility
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200": { description: Guest Wi-Fi information; response is no-store, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeWifiCredential" } } } }
+        "404": { description: Wi-Fi is unavailable }
+        "429": { description: Guest credential read limit reached }
+  /v1/public/cafes/{slug}/reviews:
+    get:
+      operationId: getPublicCafeReviewSettings
+      tags: [cafe-restaurant]
+      summary: Get the enabled Cafe-specific Google review experience
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200": { description: Cafe review destination and Cafe-only keyword groups, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeReviewSettings" } } } }
+        "404": { description: Cafe review utility is unavailable }
+    post:
+      operationId: generatePublicCafeReviewDraft
+      tags: [cafe-restaurant]
+      summary: Generate a Cafe review draft through existing campaign usage controls
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublicCafeReviewDraftInput" }
+      responses:
+        "200": { description: Editable review draft and existing campaign allowance, content: { application/json: { schema: { $ref: "#/components/schemas/PublicGenerateReviewResult" } } } }
+        "400": { description: "Invalid rating, note, or Cafe keyword selection" }
+        "404": { description: Cafe review utility is unavailable }
+        "429": { description: Review allowance or request limit reached }
+        "503": { description: Review generation is temporarily unavailable }
+  /v1/public/cafes/{slug}/offers:
+    get:
+      operationId: getPublicCafeOffers
+      tags: [cafe-restaurant]
+      summary: Get published offers that are currently within their one-time window
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200": { description: Active text-only offers in Cafe-local time, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeOffers" } } } }
+        "404": { description: Offers are unavailable }
   /v1/cafe-restaurant/profiles:
     get:
       operationId: listCafeRestaurantProfiles
@@ -4370,6 +4456,211 @@ paths:
 
 components:
   schemas:
+    CafeEngagementKeywordCategory:
+      type: string
+      enum: [PRODUCT_SERVICE, EXPERIENCE]
+    CafeEngagementKeyword:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        category: { $ref: "#/components/schemas/CafeEngagementKeywordCategory" }
+        label: { type: string, minLength: 1, maxLength: 80 }
+        sortOrder: { type: integer, minimum: 0 }
+      required: [id, category, label, sortOrder]
+    CafeEngagementOfferStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED, PAUSED]
+    CafeEngagementOfferScheduleType:
+      type: string
+      enum: [IMMEDIATE, SCHEDULED, ONGOING]
+    CafeEngagementOffer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        summary: { type: string, minLength: 1, maxLength: 500 }
+        terms: { type: string, maxLength: 1000 }
+        status: { $ref: "#/components/schemas/CafeEngagementOfferStatus" }
+        scheduleType: { $ref: "#/components/schemas/CafeEngagementOfferScheduleType" }
+        startsAt: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+        sortOrder: { type: integer, minimum: 0 }
+      required: [id, title, summary, terms, status, scheduleType, startsAt, endsAt, sortOrder]
+    CafeEngagementCampaign:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string }
+      required: [id, name, status]
+    CafeEngagementManagement:
+      type: object
+      properties:
+        profileId: { type: string, format: uuid }
+        canManage: { type: boolean }
+        timeZone: { type: string }
+        wifi:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            ssid: { type: string }
+            networkType: { type: string, enum: [OPEN, SECURED] }
+            hasPassword: { type: boolean }
+          required: [enabled, ssid, networkType, hasPassword]
+        games:
+          type: object
+          properties:
+            ticTacToeEnabled: { type: boolean }
+            memoryMatchEnabled: { type: boolean }
+          required: [ticTacToeEnabled, memoryMatchEnabled]
+        reviews:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            campaignId: { type: ["string", "null"], format: uuid }
+            businessName: { type: string }
+            campaignName: { type: ["string", "null"] }
+            googleReviewUrl: { type: ["string", "null"], format: uri }
+            campaigns:
+              type: array
+              items: { $ref: "#/components/schemas/CafeEngagementCampaign" }
+          required: [enabled, campaignId, businessName, campaignName, googleReviewUrl, campaigns]
+        reviewKeywords:
+          type: array
+          items: { $ref: "#/components/schemas/CafeEngagementKeyword" }
+        offersEnabled: { type: boolean }
+        offers:
+          type: array
+          items: { $ref: "#/components/schemas/CafeEngagementOffer" }
+      required: [profileId, canManage, timeZone, wifi, games, reviews, reviewKeywords, offersEnabled, offers]
+    CafeEngagementManagementInput:
+      type: object
+      properties:
+        wifi:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            ssid: { type: string, maxLength: 64 }
+            networkType: { type: string, enum: [OPEN, SECURED] }
+            passwordAction: { type: string, enum: [KEEP, SET, CLEAR] }
+            password: { type: string, maxLength: 128 }
+          required: [enabled, ssid, networkType, passwordAction]
+        games:
+          type: object
+          properties:
+            ticTacToeEnabled: { type: boolean }
+            memoryMatchEnabled: { type: boolean }
+          required: [ticTacToeEnabled, memoryMatchEnabled]
+        reviews:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            campaignId: { type: ["string", "null"], format: uuid }
+          required: [enabled, campaignId]
+        reviewKeywords:
+          type: array
+          maxItems: 24
+          items:
+            type: object
+            properties:
+              id: { type: ["string", "null"], format: uuid }
+              category: { $ref: "#/components/schemas/CafeEngagementKeywordCategory" }
+              label: { type: string, minLength: 1, maxLength: 80 }
+              sortOrder: { type: integer, minimum: 0 }
+            required: [category, label, sortOrder]
+        offersEnabled: { type: boolean }
+        offers:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            properties:
+              id: { type: ["string", "null"], format: uuid }
+              title: { type: string, minLength: 1, maxLength: 100 }
+              summary: { type: string, minLength: 1, maxLength: 500 }
+              terms: { type: string, maxLength: 1000 }
+              status: { $ref: "#/components/schemas/CafeEngagementOfferStatus" }
+              scheduleType: { $ref: "#/components/schemas/CafeEngagementOfferScheduleType" }
+              startsAt: { type: ["string", "null"], format: date-time }
+              endsAt: { type: ["string", "null"], format: date-time }
+              sortOrder: { type: integer, minimum: 0 }
+            required: [title, summary, terms, status, scheduleType, startsAt, endsAt, sortOrder]
+      required: [wifi, games, reviews, reviewKeywords, offersEnabled, offers]
+    PublicCafeEngagement:
+      type: object
+      properties:
+        cafeName: { type: string }
+        brandColor: { type: ["string", "null"] }
+        wifiEnabled: { type: boolean }
+        games:
+          type: object
+          properties:
+            ticTacToe: { type: boolean }
+            memoryMatch: { type: boolean }
+          required: [ticTacToe, memoryMatch]
+        reviewsEnabled: { type: boolean }
+        offersEnabled: { type: boolean }
+      required: [cafeName, brandColor, wifiEnabled, games, reviewsEnabled, offersEnabled]
+    PublicCafeWifiCredential:
+      type: object
+      properties:
+        ssid: { type: string }
+        networkType: { type: string, enum: [OPEN, SECURED] }
+        password: { type: ["string", "null"] }
+      required: [ssid, networkType, password]
+    PublicCafeReviewSettings:
+      type: object
+      properties:
+        cafeName: { type: string }
+        brandColor: { type: ["string", "null"] }
+        businessSlug: { type: string }
+        campaignSlug: { type: string }
+        googleReviewUrl: { type: string, format: uri }
+        productServiceKeywords:
+          type: array
+          items: { $ref: "#/components/schemas/CafeEngagementKeyword" }
+        experienceKeywords:
+          type: array
+          items: { $ref: "#/components/schemas/CafeEngagementKeyword" }
+      required: [cafeName, brandColor, businessSlug, campaignSlug, googleReviewUrl, productServiceKeywords, experienceKeywords]
+    PublicCafeReviewDraftInput:
+      type: object
+      properties:
+        sessionId: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        productServiceKeywordIds:
+          type: array
+          maxItems: 12
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        experienceKeywordIds:
+          type: array
+          maxItems: 12
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        note: { type: string, maxLength: 500 }
+      required: [sessionId, rating, productServiceKeywordIds, experienceKeywordIds]
+    PublicCafeOffer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        summary: { type: string }
+        terms: { type: string }
+        startsAt: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+      required: [id, title, summary, terms, startsAt, endsAt]
+    PublicCafeOffers:
+      type: object
+      properties:
+        cafeName: { type: string }
+        brandColor: { type: ["string", "null"] }
+        timeZone: { type: string }
+        offers:
+          type: array
+          items: { $ref: "#/components/schemas/PublicCafeOffer" }
+      required: [cafeName, brandColor, timeZone, offers]
+
     CafeMenuImportLimits:
       type: object
       properties:

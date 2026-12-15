@@ -14,6 +14,7 @@
     "ensure-cafe-restaurant-schema": "tsx ensure-cafe-restaurant-schema.ts",
     "ensure-cafe-menu-schema": "tsx ensure-cafe-menu-schema.ts",
     "ensure-cafe-surprise-me-schema": "tsx ensure-cafe-surprise-me-schema.ts",
+    "ensure-cafe-engagement-schema": "tsx ensure-cafe-engagement-schema.ts",
     "ensure-cafe-menu-import-schema": "tsx ensure-cafe-menu-import-schema.ts",
     "rollback-cafe-menu-import-schema": "tsx rollback-cafe-menu-import-schema.ts",
     "verify-cafe-menu-import-schema": "tsx verify-cafe-menu-import-schema.ts",
@@ -21,7 +22,8 @@
     "verify-team-schema": "tsx verify-team-schema.ts",
     "verify-cafe-restaurant-schema": "tsx verify-cafe-restaurant-schema.ts",
     "verify-cafe-menu-schema": "tsx verify-cafe-menu-schema.ts",
-    "verify-cafe-surprise-me-schema": "tsx verify-cafe-surprise-me-schema.ts"
+    "verify-cafe-surprise-me-schema": "tsx verify-cafe-surprise-me-schema.ts",
+    "verify-cafe-engagement-schema": "tsx verify-cafe-engagement-schema.ts"
   },
   "dependencies": {
     "@workspace/db": "workspace:*"

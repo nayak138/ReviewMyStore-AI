@@ -133,6 +133,10 @@ const PublicCafe = lazyWithAppProviders(() => import("./pages/cafe-restaurant/Pu
 const PublicCafeMenuPage = lazyWithAppProviders(() => import("./pages/cafe-restaurant/PublicCafeMenuPage"));
 const PublicCafeMenuItemPage = lazyWithAppProviders(() => import("./pages/cafe-restaurant/PublicCafeMenuItemPage"));
 const CafeSurpriseMe = lazyWithAppProviders(() => import("./pages/cafe-restaurant/CafeSurpriseMe"));
+const CafeWifiPage = lazyWithAppProviders(async () => ({ default: (await import("./pages/cafe-restaurant/CafeEngagementPages")).CafeWifiPage }));
+const CafeGamesPage = lazyWithAppProviders(async () => ({ default: (await import("./pages/cafe-restaurant/CafeEngagementPages")).CafeGamesPage }));
+const CafeReviewsPage = lazyWithAppProviders(async () => ({ default: (await import("./pages/cafe-restaurant/CafeEngagementPages")).CafeReviewsPage }));
+const CafeOffersPage = lazyWithAppProviders(async () => ({ default: (await import("./pages/cafe-restaurant/CafeEngagementPages")).CafeOffersPage }));
 
 /** Suspense fallback for lazy-loaded routes. Renders nothing for the first
  * ~150ms so fast connections never see a flash; after that, shows a subtle
@@ -185,6 +189,10 @@ function PublicAppRouter() {
         <Route path="/cafe/:slug/menu/:itemId" component={PublicCafeMenuItemPage} />
         <Route path="/cafe/:slug/menu" component={PublicCafeMenuPage} />
         <Route path="/cafe/:slug/surprise-me" component={CafeSurpriseMe} />
+        <Route path="/cafe/:slug/wifi" component={CafeWifiPage} />
+        <Route path="/cafe/:slug/games" component={CafeGamesPage} />
+        <Route path="/cafe/:slug/reviews" component={CafeReviewsPage} />
+        <Route path="/cafe/:slug/offers" component={CafeOffersPage} />
         <Route path="/cafe/:slug" component={PublicCafe} />
       </Switch>
     </Suspense>
