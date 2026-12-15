@@ -47,6 +47,9 @@ let platformScopeNamespaceForTests: string | undefined;
 export function setSurpriseMePlatformScopeNamespaceForTests(
   namespace: string | undefined,
 ): void {
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error("Surprise Me platform scope overrides are only available in test processes.");
+  }
   if (namespace !== undefined && !/^[A-Za-z0-9-]{8,64}$/.test(namespace)) {
     throw new Error("Invalid Surprise Me test platform namespace.");
   }

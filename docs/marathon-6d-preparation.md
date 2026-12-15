@@ -1,0 +1,78 @@
+# Marathon 6D preparation (Development only)
+
+Recorded 2026-12-16. No paid AI calls, authentication bypasses, production access, or deployments were made during this preparation. Automated tests created and removed disposable synthetic rows in the verified Development database; no manual product-data edits were made.
+
+## Checkpoint and environment
+
+- Final 6C checkpoint: `10412a690ba3c1a9352f1d47d0d6daf3c546bc1b` (`Update API server tests and implement cafe surprise me functionality`).
+- Its parent is the accepted 6B checkpoint `b6102f70c6a5f21014347ed297be3960f65aea80`; Git confirms 6B is an ancestor of 6C.
+- Worktree was clean at the start of 6D. Current branch is `main`, 118 commits ahead of its tracking branch; nothing was reset or rewritten.
+- Read-only Development identity check: database `heliumdb`, OID `16384`, system identifier `7669936998506754068`, PostgreSQL `16.10`. These match the established Development database. SQL did not return an address; the connection host was previously verified as `helium`.
+- The Development database currently has no Cafe profiles, no active team memberships, and no `TEAM_MEMBER` users. The requested walkthrough fixtures and role accounts are therefore not available yet.
+
+## Surprise Me test-spending isolation
+
+The production platform key remains `PLATFORM:{UTC day}` when no test namespace is set. The namespace setter is called only from the two Surprise Me test files, and it now rejects calls unless `NODE_ENV=test`. The API test command sets that value only for the test process. The API test preload still blocks paid AI hosts and routes OpenRouter to an unreachable local port.
+
+Therefore normal development/production app processes cannot select a `PLATFORM-TEST:` key through the test setter; their reservation and settlement logic continues to use the genuine platform row and existing Cafe/platform limits. The test namespace affects only its isolated test process. After the tests, there were zero `PLATFORM-TEST:` usage rows, no current-day real platform row, and no Cafe fixtures left behind. The historical 2026-12-15 platform row remains unchanged.
+
+## Independent benchmark intake and freeze protocol
+
+The seven real menus already in the repository were used in Marathon 3 parser/outlier tuning and cannot be used as held-out data. The other saved menu benchmark files are synthetic and cannot substitute for real independent sources. No acceptable new source-menu corpus is currently available.
+
+Required source set:
+
+- 10–15 distinct, previously unseen, real restaurant menus in PDF, JPG, PNG, or WebP form; include page order and source URL or a note that the owner has permission for internal evaluation.
+- Across the legible sources, at least 400 price fields and at least 100 explicit variant-to-price associations (for example, Small/Large or Half/Full).
+- Include multi-column layouts, at least two scripts/languages, scanned or photographed pages, and variant-heavy menus. Keep degraded/illegible sources in a separate group rather than replacing the legible minimum.
+- Prefer an authoritative typed menu or price list for each photographed/scanned source. If no independent source confirms an entry, mark the ground truth unresolved rather than guessing.
+
+Before any model run, create a label pass from the source documents, have a second human or authoritative typed source verify every price and variant association, resolve disagreements, freeze the manifest and truth files, and record their SHA-256 hashes in a committed checkpoint. Do not inspect model outputs until that freeze. No result can be called held-out if a source or its labels have influenced parser, prompt, or rule choices.
+
+## Configured models, pricing, reservations, and proposed matrix
+
+The Development environment has no menu-model override variables, so the source defaults are active:
+
+| Workstream | Configured model(s) | Current OpenRouter input/output price |
+| --- | --- | --- |
+| Menu import | `anthropic/claude-haiku-5.5` primary; `anthropic/claude-sonnet-5.5` fallback | Haiku $0.10 / $0.50 per million tokens; Sonnet $2 / $10 |
+| Cafe Google-review drafts | `openai/gpt-4o-mini` | $0.15 / $0.60 per million tokens |
+| Surprise Me | `google/gemini-3-flash-preview` primary; `anthropic/claude-haiku-5.5` fallback | Gemini $0.50 / $3; Haiku $0.10 / $0.50 per million tokens |
+
+Price references checked 2026-12-16:
+
+- [Claude Haiku 5.5](https://openrouter.ai/anthropic/claude-haiku-5.5)
+- [Claude Sonnet 5.5](https://openrouter.ai/anthropic/claude-sonnet-5.5)
+- [GPT-4o mini](https://openrouter.ai/openai/gpt-4o-mini)
+- [Gemini 3 Flash Preview](https://openrouter.ai/google/gemini-3-flash-preview)
+
+Menu import's current default ceilings are 50 pages/job, 3 jobs/restaurant/day, 1 active job/restaurant, 3 concurrent platform jobs, 3 attempts/page, $1/job, $3/restaurant/day, $10/platform/day, and $5 lifetime Development benchmark spend. Existing benchmark ledger usage is $1.953550; the default lifetime cap leaves $3.046450. The menu benchmark runner reserves estimated worst-case cost before each provider call using the page text, images, output-token ceiling, configured per-token prices, and 10% headroom. For illustration, a single vision page at Haiku's 32,000-output ceiling reserves about $0.01812; a one-page Sonnet truncation retry at the 32,000-output ceiling reserves about $0.36234. Actual reservation amounts depend on source pages and batching. The runner's existing global $5 cap does not itself provide a separate $1 incremental run cap; a run-specific preflight/stop guard must be in place before any future paid run.
+
+Surprise Me's existing maximum reservation is $0.01 per recommendation, at most two provider calls, 400 output tokens per call, 200 requests/Cafe/day, $1/Cafe/day, and $10/platform/day. Cafe review sessions allow at most three generations per session; the shared review model allows up to 8,192 output tokens, with existing business/organization quota reservations. Neither usage control may be bypassed for verification.
+
+| Proposed live workstream | Exact planned calls | Hard ceiling | Stop conditions |
+| --- | --- | --- | --- |
+| Menu import held-out read | One Haiku 5.5 and one Sonnet 5.5 evaluation per labeled page, batching up to 5 pages per request; maximum 44 HTTP provider requests for a corpus of at most 22 pages, including truncation splits. | $1.00 incremental; each created import job ≤$1, restaurant/day ≤$3, platform/day ≤$10, and lifetime benchmark ledger ≤$5. No tuning-set reruns. | First preflight the corpus page count and per-request reservations; do not start unless all calls fit the $1 ceiling and existing ledger cap. The current runner enforces the $5 lifetime cap, not the proposed $1 incremental cap, so add/verify a run-specific pre-call budget guard before live execution. Stop before any reservation would exceed a ceiling. If 22 pages do not satisfy label minimums, do not call models; obtain more sources and rescope. |
+| Cafe review drafts | Five generations, one for each rating (1–5), one provider request each. Exercise “write your own” for each rating without AI or submitting a review. | $0.05 total. | Use only a dedicated disposable Development organization/Cafe with at least five available generation allowances. Current review code enforces usage quotas but does not reserve provider dollars; add/verify a test-only pre-call spend guard from the exact bounded prompts and 8,192-token output ceiling before live execution. Stop before a provider request if the next worst-case reservation exceeds the ceiling. |
+| Surprise Me | Eight synthetic recommendations; primary first, fallback only under the existing fallback conditions; maximum 16 provider requests. | $0.08 total ($0.01/request maximum). | Use only a dedicated synthetic Development Cafe. Stop before the next request if request, Cafe/day, platform/day, deadline, or test ceiling would be exceeded. |
+
+The prior ~96-call / ~$1.50 estimate mixed tuning-set repeats with only four new menus, so it is not a valid matrix for the requested 10–15-menu held-out cohort. The 44-request menu proposal is a strict ceiling, not a claim that the as-yet-unseen corpus will fit. Final call counts and worst-case reservations must be recalculated after source intake and label freeze; if the target corpus cannot fit, request a revised budget rather than borrowing unused Cafe-review or Surprise Me budget. **No spend is authorized by this proposal, and no paid calls have been made.**
+
+## Browser verification plan and blocker
+
+Actual application screenshots are required at 1280×900 and 390×844. Use only authorized Development sessions; do not forge sessions, bypass Clerk, or use component previews as substitutes. Use mocked provider responses for non-paid UI paths and label evidence accordingly. Do not submit a Google review.
+
+The planned role/data matrix is Owner, assigned MANAGE teammate, assigned VIEW teammate, unrelated tenant, and anonymous customer. Cover all six utilities (published Menu, Surprise Me, Wi-Fi, Games, Google Reviews, Offers), menu edits/publication and published-snapshot isolation, disabled features, settings and error recovery, tenant/permission denials, and analytics totals against known synthetic interactions. For Google Reviews, exercise both “Generate a review draft” and “Write your own review” for each rating, clipboard failure, exhausted allowances, and direct Google access without submission.
+
+This cannot begin yet: the Development database has no Cafe profile, memberships, or team-member users, and this environment does not expose an authenticated browser session. A user-signed-in account, browser profile, cookie, or password must not be requested or copied into chat. Continue only after the user provides an owner-assisted Development test session through an authorized workspace browser handoff and authorizes creation of disposable test fixtures through the app. Until then the authenticated screenshot and analytics-counter gates are **OPEN**, not passed.
+
+## Current release gates
+
+- 6C checkpoint lineage, clean worktree, Development database identity: **PASS**.
+- Test-only Surprise Me key isolation and paid-provider preload: **PASS**; setter is now blocked outside `NODE_ENV=test`.
+- Non-paid regression verification: **PASS** (API 407/407; workspace typecheck; API build; API health check 200).
+- Independent held-out dataset with frozen, independently verified truth: **OPEN** (no new source menus).
+- Live AI provider calls and spend: **OPEN / NOT AUTHORIZED**.
+- Authenticated desktop/mobile browser walkthroughs and real screenshots: **OPEN** (session, fixtures, and team roles unavailable).
+- Menu exact-price, variant-mapping, and independent held-out accuracy requirements: **OPEN**.
+- Production access/migrations, Publish/deploy, and Marathon 6E: **NOT STARTED**.

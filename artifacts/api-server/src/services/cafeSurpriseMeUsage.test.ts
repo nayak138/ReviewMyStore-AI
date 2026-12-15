@@ -20,7 +20,8 @@ const spendProfileId = randomUUID();
 const periodDay = new Date().toISOString().slice(0, 10);
 let verifiedDevelopment = false;
 // Never reserve against the genuine shared PLATFORM:{day} spending row.
-setSurpriseMePlatformScopeNamespaceForTests(`usage-${randomUUID()}`);
+const testPlatformNamespace = `usage-${randomUUID()}`;
+setSurpriseMePlatformScopeNamespaceForTests(testPlatformNamespace);
 const testPlatformScopeKey = surpriseMePlatformScopeKey(periodDay);
 
 async function assertVerifiedDevelopment() {
@@ -84,6 +85,23 @@ after(async () => {
 test("tests reserve platform spending only in an isolated test row", () => {
   assert.match(testPlatformScopeKey, /^PLATFORM-TEST:usage-/);
   assert.notEqual(testPlatformScopeKey, `PLATFORM:${periodDay}`);
+});
+
+test("normal runtime cannot enable the test-only platform scope", () => {
+  const original = process.env.NODE_ENV;
+  setSurpriseMePlatformScopeNamespaceForTests(undefined);
+  process.env.NODE_ENV = "production";
+  try {
+    assert.throws(
+      () => setSurpriseMePlatformScopeNamespaceForTests("normal-runtime"),
+      /only available in test processes/,
+    );
+    assert.equal(surpriseMePlatformScopeKey(periodDay), `PLATFORM:${periodDay}`);
+  } finally {
+    if (original === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = original;
+    setSurpriseMePlatformScopeNamespaceForTests(testPlatformNamespace);
+  }
 });
 
 test(
