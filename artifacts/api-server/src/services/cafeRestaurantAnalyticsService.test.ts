@@ -35,6 +35,7 @@ import {
   recordPublicCafeAnalyticsEvent,
   resolveDateRange,
   shiftLocalDate,
+  trimExpiredIntervals,
   updateCafeAnalyticsSettings,
   validateAnalyticsEventInput,
 } from "./cafeRestaurantAnalyticsService";
@@ -367,4 +368,92 @@ test("schema-not-ready never throws for public guest event recording and fails c
   } finally {
     setCafeAnalyticsReadinessProbeForTests(undefined);
   }
+});
+
+test("concurrent counter increments never lose updates", async () => {
+  const now = new Date("2026-12-14T06:00:00.000Z"); // 11:30 IST on 2026-12-14
+  const results = await Promise.all(
+    Array.from({ length: 50 }, () =>
+      recordPublicCafeAnalyticsEvent(profileSlug, { eventType: "cafe_open" }, now),
+    ),
+  );
+  assert.equal(results.every((result) => result.accepted), true);
+  const rows = await db
+    .select()
+    .from(cafeRestaurantAnalyticsDailyTable)
+    .where(eq(cafeRestaurantAnalyticsDailyTable.profileId, profileId));
+  const row = rows.find((r) => r.localDate === "2026-12-14" && r.eventType === "cafe_open");
+  assert.equal(row?.eventCount, 50);
+});
+
+test("coverage stays accurate across enable/disable/re-enable intervals at Cafe-local midnight boundaries", () => {
+  const now = new Date("2026-12-15T10:00:00.000Z");
+  const intervals = [
+    // Enabled exactly at 00:00 IST Dec 11, disabled exactly at 00:00 IST Dec 13.
+    { startedAt: "2026-12-10T18:30:00.000Z", endedAt: "2026-12-12T18:30:00.000Z" },
+    // Re-enabled at 17:30 IST Dec 13, still open.
+    { startedAt: "2026-12-13T12:00:00.000Z", endedAt: null },
+  ];
+  const ist = (date: string) => classifyDayCoverage(date, "Asia/Kolkata", intervals, false, now);
+  assert.equal(ist("2026-12-10"), "UNCOVERED");
+  assert.equal(ist("2026-12-11"), "FULL");
+  assert.equal(ist("2026-12-12"), "FULL");
+  assert.equal(ist("2026-12-13"), "PARTIAL");
+  assert.equal(ist("2026-12-14"), "FULL");
+  assert.equal(ist("2026-12-15"), "PARTIAL");
+
+  // Disabling one millisecond before local midnight leaves the day PARTIAL.
+  const earlyDisable = [{ startedAt: "2026-12-10T18:30:00.000Z", endedAt: "2026-12-12T18:29:59.999Z" }];
+  assert.equal(classifyDayCoverage("2026-12-12", "Asia/Kolkata", earlyDisable, false, now), "PARTIAL");
+  // A disabled day with recorded events is never reported as UNCOVERED.
+  assert.equal(classifyDayCoverage("2026-12-10", "Asia/Kolkata", intervals, true, now), "PARTIAL");
+
+  // The same instants evaluated in a non-IST Cafe time zone use that zone's midnights.
+  const ny = (date: string) => classifyDayCoverage(date, "America/New_York", intervals, false, now);
+  assert.equal(ny("2026-12-09"), "UNCOVERED");
+  assert.equal(ny("2026-12-10"), "PARTIAL");
+  assert.equal(ny("2026-12-11"), "FULL");
+  assert.equal(ny("2026-12-12"), "PARTIAL");
+  assert.equal(ny("2026-12-13"), "PARTIAL");
+  assert.equal(ny("2026-12-14"), "FULL");
+  assert.equal(ny("2026-12-15"), "PARTIAL");
+});
+
+test("interval history keeps boundary intervals that still cover retained dates", () => {
+  const now = new Date("2027-12-15T10:00:00.000Z"); // retention cutoff date is 2026-12-15
+  const boundary = { startedAt: "2026-12-01T00:00:00.000Z", endedAt: "2026-12-15T09:00:00.000Z" };
+  const expired = { startedAt: "2026-11-01T00:00:00.000Z", endedAt: "2026-12-10T00:00:00.000Z" };
+  const trimmed = trimExpiredIntervals([boundary, expired], now);
+  assert.deepEqual(trimmed, [boundary]);
+  // 2026-12-15 is retained; the interval ending 09:00 UTC partly covers it in IST.
+  assert.equal(classifyDayCoverage("2026-12-15", "Asia/Kolkata", trimmed, false, now), "PARTIAL");
+});
+
+test("dates before the retention cutoff are UNCOVERED and excluded from totals even under an open interval", async () => {
+  // Analytics has been continuously enabled since 2026-12-13 (open interval).
+  // A row dated before the cutoff that has not been pruned yet must not count.
+  await db.insert(cafeRestaurantAnalyticsDailyTable).values({
+    profileId,
+    localDate: "2026-12-12",
+    eventType: "cafe_open",
+    dimensionKey: "",
+    eventCount: 999,
+  });
+  const now = new Date("2027-12-14T10:00:00.000Z"); // cutoff date = 2026-12-14
+  const dashboard = await getCafeAnalyticsDashboard(
+    profileId,
+    { startDate: "2026-12-10", endDate: "2026-12-20" },
+    owner,
+    now,
+  );
+  const byDate = new Map(dashboard.dailySeries.map((day) => [day.date, day]));
+  for (const date of ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]) {
+    assert.equal(byDate.get(date)?.coverage, "UNCOVERED", date);
+    assert.equal(byDate.get(date)?.cafeOpens, null, date);
+  }
+  assert.equal(byDate.get("2026-12-14")?.coverage, "FULL");
+  assert.equal(byDate.get("2026-12-14")?.cafeOpens, 50);
+  const dailyTotal = dashboard.dailySeries.reduce((sum, day) => sum + (day.cafeOpens ?? 0), 0);
+  assert.equal(dashboard.summary.cafeOpens, dailyTotal);
+  assert.ok(dashboard.summary.cafeOpens < 999);
 });

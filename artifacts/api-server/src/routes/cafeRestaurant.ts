@@ -79,7 +79,6 @@ import {
   CafeRestaurantSchemaNotReadyError,
   CAFE_RESTAURANT_SCHEMA_NOT_READY_CODE,
 } from "../services/cafeRestaurantSchemaReadiness";
-import { recordCafeAnalyticsEventSafely } from "../services/cafeRestaurantAnalyticsService";
 
 const router: IRouter = Router();
 
@@ -621,7 +620,6 @@ router.get(
     if (!params) return;
     try {
       const cafe = await getPublicCafeRestaurant(params.slug);
-      void recordCafeAnalyticsEventSafely(params.slug, "cafe_open");
       res.json(
         GetPublicCafeRestaurantResponse.parse(cafe),
       );

@@ -1,0 +1,92 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import PublicCafe from "./PublicCafe";
+
+const mocked = vi.hoisted(() => ({
+  slug: "saffron-courtyard",
+  useGetPublicCafeRestaurant: vi.fn(),
+  track: vi.fn(),
+}));
+
+vi.mock("wouter", () => ({
+  useParams: () => ({ slug: mocked.slug }),
+  Link: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => (
+    <a href={href} {...rest}>{children}</a>
+  ),
+}));
+vi.mock("@/components/cafe-restaurant/CafePublicActions", () => ({ CafePublicActions: () => null }));
+vi.mock("./cafeAnalyticsTracker", () => ({ trackCafeAnalyticsEvent: mocked.track }));
+vi.mock("@workspace/api-client-react", () => ({
+  getGetPublicCafeRestaurantQueryKey: (slug: string) => ["public-cafe", slug],
+  getGetPublicCafeSurpriseMeSettingsQueryKey: (slug: string) => ["public-surprise", slug],
+  getGetPublicCafeEngagementQueryKey: (slug: string) => ["public-engagement", slug],
+  useGetPublicCafeRestaurant: mocked.useGetPublicCafeRestaurant,
+  useGetPublicCafeSurpriseMeSettings: () => ({ isSuccess: false, data: undefined }),
+  useGetPublicCafeEngagement: () => ({ isSuccess: false, data: undefined }),
+}));
+
+function cafeData(displayName = "Saffron Courtyard") {
+  return {
+    displayName,
+    brandColor: null,
+    coverUrl: null,
+    logoUrl: null,
+    welcomeMessage: null,
+    description: null,
+    xUrl: null,
+    youtubeUrl: null,
+    businessContact: { address: null, placeImageUrl: null },
+    features: { menu: true, surpriseMe: false, wifi: false, games: false, googleReviews: false, offers: false },
+  };
+}
+
+function loaded(data = cafeData()) {
+  return { data, isLoading: false, isError: false, refetch: vi.fn() };
+}
+
+const cafeOpenCalls = () => mocked.track.mock.calls.filter(([, eventType]) => eventType === "cafe_open");
+
+describe("PublicCafe cafe_open instrumentation", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocked.slug = "saffron-courtyard";
+  });
+  afterEach(() => cleanup());
+
+  it("does not count while loading or on error, and counts once after the page loads", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() });
+    const view = render(<PublicCafe />);
+    expect(cafeOpenCalls()).toHaveLength(0);
+
+    mocked.useGetPublicCafeRestaurant.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch: vi.fn() });
+    view.rerender(<PublicCafe />);
+    expect(cafeOpenCalls()).toHaveLength(0);
+
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());
+    view.rerender(<PublicCafe />);
+    expect(cafeOpenCalls()).toEqual([["saffron-courtyard", "cafe_open"]]);
+  });
+
+  it("does not count again on re-renders, refetches, or retries that return new data objects", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());
+    const view = render(<PublicCafe />);
+    for (let i = 0; i < 5; i += 1) {
+      // Each refetch/retry yields a fresh data reference.
+      mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded(cafeData()));
+      view.rerender(<PublicCafe />);
+    }
+    expect(cafeOpenCalls()).toHaveLength(1);
+  });
+
+  it("counts a new open when the guest navigates to a different Cafe", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());
+    const view = render(<PublicCafe />);
+    mocked.slug = "other-cafe";
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded(cafeData("Other Cafe")));
+    view.rerender(<PublicCafe />);
+    expect(cafeOpenCalls()).toEqual([
+      ["saffron-courtyard", "cafe_open"],
+      ["other-cafe", "cafe_open"],
+    ]);
+  });
+});

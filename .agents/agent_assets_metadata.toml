@@ -644,3 +644,31 @@ mtime_ms = 1797329981317
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/b01dc35e-9dc9-40c1-b512-51a252538918/0f60b8a7-4757-4270-838e-e27cc7b61169"
 storage_version_token = "1797330045639385"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Q_qbtxwuQrBt3wzVBe_6N"
+uri = "file://screenshots/cafe-analytics-desktop.jpg"
+type = "image"
+title = "COMPONENT PREVIEW — Cafe Analytics dashboard, desktop 1280×900"
+description = "Isolated component preview with fixture data from the design sandbox. This is not an authenticated application capture; the Owner/MANAGE/VIEW walkthrough is deferred to 6D."
+logical_id = "4337fa32-7453-42f2-affa-038903b9baf6"
+content_hash = "sha256:acc50ee8f386c7035bc6046fdd594d1c426b14667e6d5de28a70e17a635a79c1"
+size = 83313
+mtime_ms = 1797360428264
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/4337fa32-7453-42f2-affa-038903b9baf6/dc72c427-2ac5-4961-9f05-5d49f61d2428"
+storage_version_token = "1797360440124559"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "OKcFuQHRQUoqldSYRlztk"
+uri = "file://screenshots/cafe-analytics-mobile.jpg"
+type = "image"
+title = "COMPONENT PREVIEW — Cafe Analytics dashboard, mobile 375×812"
+description = "Isolated component preview with fixture data from the design sandbox. This is not an authenticated application capture; the Owner/MANAGE/VIEW walkthrough is deferred to 6D."
+logical_id = "e4904cf7-4d12-44ad-841c-513b9cf0943a"
+content_hash = "sha256:55c73788270bca92f344059a3f0c85e71e87feb17e78348438640ba796a7b777"
+size = 35703
+mtime_ms = 1797360429444
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/e4904cf7-4d12-44ad-841c-513b9cf0943a/61d95436-7f01-4d7d-992d-74c2cb3aa68b"
+storage_version_token = "1797360441482822"
+content_type = "image/jpeg"

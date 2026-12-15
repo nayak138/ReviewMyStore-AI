@@ -190,12 +190,29 @@ function parseIntervals(raw: unknown): CafeAnalyticsEnabledInterval[] {
   return valid;
 }
 
-function trimExpiredIntervals(
+/**
+ * Earliest local date whose aggregate rows are retained. Rows dated before it
+ * are deleted by pruneExpiredCafeAnalytics, so the dashboard must never report
+ * those dates as collected.
+ */
+export function analyticsRetentionCutoffDate(now: Date): string {
+  return shiftLocalDate(formatLocalDate(now, "UTC"), -CAFE_ANALYTICS_MAX_RETENTION_DAYS);
+}
+
+/**
+ * Interval history is kept slightly longer than the row retention window so a
+ * retained date at the boundary (in any Cafe time zone) keeps the interval
+ * that covered it.
+ */
+const INTERVAL_RETENTION_MARGIN_DAYS = 2;
+
+export function trimExpiredIntervals(
   intervals: CafeAnalyticsEnabledInterval[],
   now: Date,
   retentionDays = CAFE_ANALYTICS_MAX_RETENTION_DAYS,
 ): CafeAnalyticsEnabledInterval[] {
-  const cutoffMs = now.getTime() - retentionDays * 24 * 60 * 60 * 1000;
+  const cutoffMs =
+    now.getTime() - (retentionDays + INTERVAL_RETENTION_MARGIN_DAYS) * 24 * 60 * 60 * 1000;
   return intervals.filter((interval) => {
     if (interval.endedAt === null) return true;
     return Date.parse(interval.endedAt) >= cutoffMs;
@@ -630,7 +647,11 @@ export async function getCafeAnalyticsDashboard(
   >();
   let lastUpdatedMs = settings?.updatedAt ? settings.updatedAt.getTime() : 0;
 
+  const retentionCutoffDate = analyticsRetentionCutoffDate(now);
   for (const row of rows) {
+    // Rows awaiting pruning are outside the retention window; exclude them so
+    // summary totals agree with the UNCOVERED daily rows below.
+    if (row.localDate < retentionCutoffDate) continue;
     const count = row.eventCount;
     if (row.updatedAt.getTime() > lastUpdatedMs) {
       lastUpdatedMs = row.updatedAt.getTime();
@@ -702,7 +723,12 @@ export async function getCafeAnalyticsDashboard(
   const dailySeries = dates.map((date) => {
     const bucket = dailyMap.get(date);
     const hasRecordedEvents = Boolean(bucket && bucket.totalInteractions > 0);
-    const coverage = classifyDayCoverage(date, timeZone, intervals, hasRecordedEvents, now);
+    // Dates before the retention cutoff have been (or will be) pruned; never
+    // present them as collected zeros, even if an interval still spans them.
+    const coverage =
+      date < retentionCutoffDate
+        ? "UNCOVERED"
+        : classifyDayCoverage(date, timeZone, intervals, hasRecordedEvents, now);
     if (coverage === "FULL") {
       fullDays += 1;
       if (!firstCoveredDate) firstCoveredDate = date;
@@ -809,8 +835,7 @@ export async function pruneExpiredCafeAnalytics(now = new Date()): Promise<{ del
   if (!(await isCafeAnalyticsSchemaReady())) {
     return { deletedRows: 0 };
   }
-  const utcToday = formatLocalDate(now, "UTC");
-  const cutoffDate = shiftLocalDate(utcToday, -CAFE_ANALYTICS_MAX_RETENTION_DAYS);
+  const cutoffDate = analyticsRetentionCutoffDate(now);
 
   const deleted = await db
     .delete(cafeRestaurantAnalyticsDailyTable)

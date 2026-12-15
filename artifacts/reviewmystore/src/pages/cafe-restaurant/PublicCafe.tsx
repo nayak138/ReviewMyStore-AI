@@ -1,7 +1,9 @@
+import { useEffect, useRef } from "react";
 import { Link, useParams } from "wouter";
 import { ArrowUpRight, Coffee, MapPin, Sparkles } from "lucide-react";
 import { getGetPublicCafeRestaurantQueryKey, getGetPublicCafeSurpriseMeSettingsQueryKey, getGetPublicCafeEngagementQueryKey, useGetPublicCafeRestaurant, useGetPublicCafeSurpriseMeSettings, useGetPublicCafeEngagement } from "@workspace/api-client-react";
 import { CafePublicActions } from "@/components/cafe-restaurant/CafePublicActions";
+import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
 const features = [
@@ -26,6 +28,15 @@ export default function PublicCafe() {
     query: { enabled: !!slug, queryKey: getGetPublicCafeEngagementQueryKey(slug) },
   });
   const cafe = query.data;
+  // cafe_open is counted once per page mount and slug after the page loads.
+  // Refetches, retries, prefetches, and re-renders never count again.
+  const trackedOpenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (cafe && slug && trackedOpenRef.current !== slug) {
+      trackedOpenRef.current = slug;
+      trackCafeAnalyticsEvent(slug, "cafe_open");
+    }
+  }, [cafe, slug]);
   const accent = cafe?.brandColor && /^#[0-9a-f]{6}$/i.test(cafe.brandColor) ? cafe.brandColor : "#527a70";
   const heroImage = cafe?.coverUrl || cafe?.businessContact.placeImageUrl;
 
