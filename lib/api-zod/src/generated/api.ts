@@ -2209,6 +2209,167 @@ export const GetPublicCafeOffersResponse = zod.object({
 
 
 /**
+ * @summary Read Cafe-scoped daily aggregate analytics and coverage status
+ */
+export const getCafeRestaurantAnalyticsQueryDaysMax = 90;
+
+export const getCafeRestaurantAnalyticsQueryStartDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const getCafeRestaurantAnalyticsQueryEndDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const GetCafeRestaurantAnalyticsQueryParams = zod.object({
+  "profileId": zod.uuid(),
+  "days": zod.coerce.number().int().min(1).max(getCafeRestaurantAnalyticsQueryDaysMax).optional(),
+  "startDate": zod.coerce.string().regex(getCafeRestaurantAnalyticsQueryStartDateRegExp).optional(),
+  "endDate": zod.coerce.string().regex(getCafeRestaurantAnalyticsQueryEndDateRegExp).optional()
+})
+
+export const getCafeRestaurantAnalyticsResponseRetentionDaysMax = 365;
+
+export const getCafeRestaurantAnalyticsResponseRangeDaysMax = 90;
+
+export const getCafeRestaurantAnalyticsResponseCoverageFullDaysMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseCoveragePartialDaysMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseCoverageUncoveredDaysMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseSummaryCafeOpensMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseSummaryFeatureOpensMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseSummaryReviewDraftsGeneratedMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseSummaryGoogleReviewClicksMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseFeatureBreakdownItemOpensMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsMenuItemViewsMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsSurpriseResultsMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsWifiCopiesMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsGameStartsMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsGameCompletesMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsReviewDraftCopiesMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsOfferDetailViewsMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsGamesByTypeTicTacToeStartsMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsGamesByTypeTicTacToeCompletesMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsGamesByTypeMemoryMatchStartsMin = 0;
+
+export const getCafeRestaurantAnalyticsResponseOperationalDetailsGamesByTypeMemoryMatchCompletesMin = 0;
+
+
+
+export const GetCafeRestaurantAnalyticsResponse = zod.object({
+  "profileId": zod.uuid(),
+  "cafeName": zod.string(),
+  "timeZone": zod.string(),
+  "enabled": zod.boolean(),
+  "retentionDays": zod.int().min(1).max(getCafeRestaurantAnalyticsResponseRetentionDaysMax),
+  "canManage": zod.boolean(),
+  "range": zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "days": zod.int().min(1).max(getCafeRestaurantAnalyticsResponseRangeDaysMax)
+}),
+  "coverage": zod.object({
+  "status": zod.enum(['FULL', 'PARTIAL', 'UNCOVERED']),
+  "fullDays": zod.int().min(getCafeRestaurantAnalyticsResponseCoverageFullDaysMin),
+  "partialDays": zod.int().min(getCafeRestaurantAnalyticsResponseCoveragePartialDaysMin),
+  "uncoveredDays": zod.int().min(getCafeRestaurantAnalyticsResponseCoverageUncoveredDaysMin),
+  "firstCoveredDate": zod.string().nullable(),
+  "lastUpdatedAt": zod.string().nullable()
+}),
+  "summary": zod.object({
+  "cafeOpens": zod.int().min(getCafeRestaurantAnalyticsResponseSummaryCafeOpensMin),
+  "featureOpens": zod.int().min(getCafeRestaurantAnalyticsResponseSummaryFeatureOpensMin),
+  "reviewDraftsGenerated": zod.int().min(getCafeRestaurantAnalyticsResponseSummaryReviewDraftsGeneratedMin),
+  "googleReviewClicks": zod.int().min(getCafeRestaurantAnalyticsResponseSummaryGoogleReviewClicksMin)
+}),
+  "featureBreakdown": zod.array(zod.object({
+  "feature": zod.enum(['menu', 'surprise_me', 'wifi', 'games', 'google_reviews', 'offers']),
+  "label": zod.string(),
+  "enabled": zod.boolean(),
+  "opens": zod.int().min(getCafeRestaurantAnalyticsResponseFeatureBreakdownItemOpensMin)
+})),
+  "operationalDetails": zod.object({
+  "menuItemViews": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsMenuItemViewsMin),
+  "surpriseResults": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsSurpriseResultsMin),
+  "wifiCopies": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsWifiCopiesMin),
+  "gameStarts": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsGameStartsMin),
+  "gameCompletes": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsGameCompletesMin),
+  "reviewDraftCopies": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsReviewDraftCopiesMin),
+  "offerDetailViews": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsOfferDetailViewsMin),
+  "gamesByType": zod.object({
+  "ticTacToeStarts": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsGamesByTypeTicTacToeStartsMin),
+  "ticTacToeCompletes": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsGamesByTypeTicTacToeCompletesMin),
+  "memoryMatchStarts": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsGamesByTypeMemoryMatchStartsMin),
+  "memoryMatchCompletes": zod.int().min(getCafeRestaurantAnalyticsResponseOperationalDetailsGamesByTypeMemoryMatchCompletesMin)
+})
+}),
+  "dailySeries": zod.array(zod.object({
+  "date": zod.string(),
+  "coverage": zod.enum(['FULL', 'PARTIAL', 'UNCOVERED']),
+  "cafeOpens": zod.int().nullable(),
+  "featureOpens": zod.int().nullable(),
+  "googleReviewClicks": zod.int().nullable(),
+  "totalInteractions": zod.int().nullable()
+}))
+})
+
+
+/**
+ * @summary Enable or disable Cafe-scoped aggregate analytics collection
+ */
+export const UpdateCafeRestaurantAnalyticsSettingsParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const UpdateCafeRestaurantAnalyticsSettingsBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const updateCafeRestaurantAnalyticsSettingsResponseRetentionDaysMax = 365;
+
+
+
+export const UpdateCafeRestaurantAnalyticsSettingsResponse = zod.object({
+  "profileId": zod.uuid(),
+  "enabled": zod.boolean(),
+  "retentionDays": zod.int().min(1).max(updateCafeRestaurantAnalyticsSettingsResponseRetentionDaysMax),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Record a privacy-preserving aggregate interaction counter for a published Cafe
+ */
+
+
+
+export const RecordPublicCafeAnalyticsEventParams = zod.object({
+  "slug": zod.coerce.string().min(1)
+})
+
+export const RecordPublicCafeAnalyticsEventBody = zod.object({
+  "eventType": zod.enum(['cafe_open', 'feature_open', 'menu_item_view', 'surprise_result', 'wifi_copy', 'game_start', 'game_complete', 'review_draft_generated', 'review_draft_copy', 'google_review_click', 'offer_detail_view']),
+  "dimension": zod.union([zod.enum(['menu', 'surprise_me', 'wifi', 'games', 'google_reviews', 'offers', 'tic_tac_toe', 'memory_match']),zod.null()]).optional()
+})
+
+export const RecordPublicCafeAnalyticsEventResponse = zod.object({
+  "accepted": zod.boolean()
+})
+
+
+/**
  * @summary List Cafe profiles available to the signed-in owner or teammate
  */
 export const ListCafeRestaurantProfilesResponse = zod.object({

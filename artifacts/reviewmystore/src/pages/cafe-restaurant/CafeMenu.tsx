@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
+import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, Clock3, Copy, ImagePlus, LoaderCircle,
@@ -506,6 +507,25 @@ export function PublicCafeMenu({ detail = false }: { detail?: boolean }) {
   const menu = query.data;
   const items = menu?.categories.flatMap((entry) => entry.items) ?? [];
   const selected = items.find((item) => item.id === itemId);
+  const trackedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!slug || !menu) return;
+    if (detail) {
+      if (selected) {
+        const key = `item:${slug}:${selected.id}`;
+        if (trackedKeyRef.current !== key) {
+          trackedKeyRef.current = key;
+          trackCafeAnalyticsEvent(slug, "menu_item_view");
+        }
+      }
+      return;
+    }
+    const key = `menu:${slug}`;
+    if (trackedKeyRef.current !== key) {
+      trackedKeyRef.current = key;
+      trackCafeAnalyticsEvent(slug, "feature_open", "menu");
+    }
+  }, [slug, menu, detail, selected]);
   const special = menu?.chefSpecials.find((entry) => entry.enabled && now >= new Date(entry.startsAt).getTime() && now <= new Date(entry.endsAt).getTime());
   if (query.isLoading) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] p-5" role="status" aria-label="Loading published menu" data-testid="status-public-menu-loading"><div className="mx-auto max-w-3xl animate-pulse"><div className="h-36 rounded-2xl bg-[#e2e8df]" /><div className="mt-6 h-8 w-1/2 rounded bg-[#e2e8df]" /><div className="mt-4 h-52 rounded-2xl bg-[#e2e8df]" /></div></main>;
   if (query.isError || !menu) return <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] p-5"><section className={`${panel} max-w-md p-8 text-center`} role="alert" data-testid="status-public-menu-error"><h1 className="cafe-display text-3xl">Menu not available</h1><p className="mt-2 text-sm text-[#71827b]">This menu may not be published yet.</p><button className={`${secondary} mt-5`} onClick={() => query.refetch()} data-testid="button-retry-public-menu">Try again</button></section></main>;

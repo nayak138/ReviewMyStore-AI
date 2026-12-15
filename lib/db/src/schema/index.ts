@@ -39,3 +39,4 @@ export * from "./cafeRestaurantInvitations";
 export * from "./cafeRestaurantMenus";
 export * from "./cafeRestaurantSurpriseMe";
 export * from "./cafeMenuImports";
+export * from "./cafeRestaurantAnalytics";

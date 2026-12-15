@@ -606,6 +606,56 @@ paths:
       responses:
         "200": { description: Active text-only offers in Cafe-local time, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeOffers" } } } }
         "404": { description: Offers are unavailable }
+  /v1/cafe-restaurant/analytics:
+    get:
+      operationId: getCafeRestaurantAnalytics
+      tags: [cafe-restaurant]
+      summary: Read Cafe-scoped daily aggregate analytics and coverage status
+      parameters:
+        - { name: profileId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 90 } }
+        - { name: startDate, in: query, required: false, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" } }
+        - { name: endDate, in: query, required: false, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" } }
+      responses:
+        "200": { description: Cafe daily aggregate analytics dashboard, content: { application/json: { schema: { $ref: "#/components/schemas/CafeAnalyticsDashboard" } } } }
+        "400": { description: Invalid date range }
+        "403": { description: Cafe access required }
+        "404": { description: Cafe profile not found }
+        "503": { description: Analytics schema is not ready }
+  /v1/cafe-restaurant/profiles/{profileId}/analytics/settings:
+    put:
+      operationId: updateCafeRestaurantAnalyticsSettings
+      tags: [cafe-restaurant]
+      summary: Enable or disable Cafe-scoped aggregate analytics collection
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeAnalyticsSettingsInput" }
+      responses:
+        "200": { description: Updated analytics settings, content: { application/json: { schema: { $ref: "#/components/schemas/CafeAnalyticsSettingsResult" } } } }
+        "400": { description: Invalid settings }
+        "403": { description: Cafe manage permission required }
+        "404": { description: Cafe profile not found }
+        "503": { description: Analytics schema is not ready }
+  /v1/public/cafes/{slug}/analytics/events:
+    post:
+      operationId: recordPublicCafeAnalyticsEvent
+      tags: [cafe-restaurant]
+      summary: Record a privacy-preserving aggregate interaction counter for a published Cafe
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublicCafeAnalyticsEventInput" }
+      responses:
+        "202": { description: Event accepted or ignored without blocking guest flow, content: { application/json: { schema: { $ref: "#/components/schemas/PublicCafeAnalyticsEventResult" } } } }
+        "400": { description: Invalid event type or dimension }
+        "429": { description: Analytics event rate limit reached }
   /v1/cafe-restaurant/profiles:
     get:
       operationId: listCafeRestaurantProfiles
@@ -9153,3 +9203,170 @@ components:
         features: { $ref: "#/components/schemas/CafeFeatureFlags" }
         businessContact: { $ref: "#/components/schemas/CafeBusinessContact" }
       required: [displayName, description, brandColor, welcomeMessage, logoUrl, coverUrl, xUrl, youtubeUrl, features, businessContact]
+
+    CafeAnalyticsEventType:
+      type: string
+      enum:
+        - cafe_open
+        - feature_open
+        - menu_item_view
+        - surprise_result
+        - wifi_copy
+        - game_start
+        - game_complete
+        - review_draft_generated
+        - review_draft_copy
+        - google_review_click
+        - offer_detail_view
+
+    CafeAnalyticsDimension:
+      type: string
+      enum:
+        - menu
+        - surprise_me
+        - wifi
+        - games
+        - google_reviews
+        - offers
+        - tic_tac_toe
+        - memory_match
+
+    CafeAnalyticsFeatureKey:
+      type: string
+      enum:
+        - menu
+        - surprise_me
+        - wifi
+        - games
+        - google_reviews
+        - offers
+
+    CafeAnalyticsCoverageStatus:
+      type: string
+      enum: [FULL, PARTIAL, UNCOVERED]
+
+    CafeAnalyticsSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+      required: [enabled]
+
+    CafeAnalyticsSettingsResult:
+      type: object
+      properties:
+        profileId: { type: string, format: uuid }
+        enabled: { type: boolean }
+        retentionDays: { type: integer, minimum: 1, maximum: 365 }
+        updatedAt: { type: string, format: date-time }
+      required: [profileId, enabled, retentionDays, updatedAt]
+
+    PublicCafeAnalyticsEventInput:
+      type: object
+      additionalProperties: false
+      properties:
+        eventType: { $ref: "#/components/schemas/CafeAnalyticsEventType" }
+        dimension:
+          oneOf:
+            - { $ref: "#/components/schemas/CafeAnalyticsDimension" }
+            - { type: "null" }
+      required: [eventType]
+
+    PublicCafeAnalyticsEventResult:
+      type: object
+      properties:
+        accepted: { type: boolean }
+      required: [accepted]
+
+    CafeAnalyticsFeatureBreakdownItem:
+      type: object
+      properties:
+        feature: { $ref: "#/components/schemas/CafeAnalyticsFeatureKey" }
+        label: { type: string }
+        enabled: { type: boolean }
+        opens: { type: integer, minimum: 0 }
+      required: [feature, label, enabled, opens]
+
+    CafeAnalyticsDailyPoint:
+      type: object
+      properties:
+        date: { type: string }
+        coverage: { $ref: "#/components/schemas/CafeAnalyticsCoverageStatus" }
+        cafeOpens: { type: ["integer", "null"] }
+        featureOpens: { type: ["integer", "null"] }
+        googleReviewClicks: { type: ["integer", "null"] }
+        totalInteractions: { type: ["integer", "null"] }
+      required: [date, coverage, cafeOpens, featureOpens, googleReviewClicks, totalInteractions]
+
+    CafeAnalyticsDashboard:
+      type: object
+      properties:
+        profileId: { type: string, format: uuid }
+        cafeName: { type: string }
+        timeZone: { type: string }
+        enabled: { type: boolean }
+        retentionDays: { type: integer, minimum: 1, maximum: 365 }
+        canManage: { type: boolean }
+        range:
+          type: object
+          properties:
+            startDate: { type: string }
+            endDate: { type: string }
+            days: { type: integer, minimum: 1, maximum: 90 }
+          required: [startDate, endDate, days]
+        coverage:
+          type: object
+          properties:
+            status: { $ref: "#/components/schemas/CafeAnalyticsCoverageStatus" }
+            fullDays: { type: integer, minimum: 0 }
+            partialDays: { type: integer, minimum: 0 }
+            uncoveredDays: { type: integer, minimum: 0 }
+            firstCoveredDate: { type: ["string", "null"] }
+            lastUpdatedAt: { type: ["string", "null"] }
+          required: [status, fullDays, partialDays, uncoveredDays, firstCoveredDate, lastUpdatedAt]
+        summary:
+          type: object
+          properties:
+            cafeOpens: { type: integer, minimum: 0 }
+            featureOpens: { type: integer, minimum: 0 }
+            reviewDraftsGenerated: { type: integer, minimum: 0 }
+            googleReviewClicks: { type: integer, minimum: 0 }
+          required: [cafeOpens, featureOpens, reviewDraftsGenerated, googleReviewClicks]
+        featureBreakdown:
+          type: array
+          items: { $ref: "#/components/schemas/CafeAnalyticsFeatureBreakdownItem" }
+        operationalDetails:
+          type: object
+          properties:
+            menuItemViews: { type: integer, minimum: 0 }
+            surpriseResults: { type: integer, minimum: 0 }
+            wifiCopies: { type: integer, minimum: 0 }
+            gameStarts: { type: integer, minimum: 0 }
+            gameCompletes: { type: integer, minimum: 0 }
+            reviewDraftCopies: { type: integer, minimum: 0 }
+            offerDetailViews: { type: integer, minimum: 0 }
+            gamesByType:
+              type: object
+              properties:
+                ticTacToeStarts: { type: integer, minimum: 0 }
+                ticTacToeCompletes: { type: integer, minimum: 0 }
+                memoryMatchStarts: { type: integer, minimum: 0 }
+                memoryMatchCompletes: { type: integer, minimum: 0 }
+              required: [ticTacToeStarts, ticTacToeCompletes, memoryMatchStarts, memoryMatchCompletes]
+          required: [menuItemViews, surpriseResults, wifiCopies, gameStarts, gameCompletes, reviewDraftCopies, offerDetailViews, gamesByType]
+        dailySeries:
+          type: array
+          items: { $ref: "#/components/schemas/CafeAnalyticsDailyPoint" }
+      required:
+        - profileId
+        - cafeName
+        - timeZone
+        - enabled
+        - retentionDays
+        - canManage
+        - range
+        - coverage
+        - summary
+        - featureBreakdown
+        - operationalDetails
+        - dailySeries

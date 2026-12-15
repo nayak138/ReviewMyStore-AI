@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 
-function TicTacToe() {
+type GameKey = "tic_tac_toe" | "memory_match";
+
+function TicTacToe({
+  onStart,
+  onComplete,
+}: {
+  onStart?: (game: GameKey) => void;
+  onComplete?: (game: GameKey) => void;
+}) {
   const [board, setBoard] = useState<(string | null)[]>(Array(9).fill(null));
   const [turn, setTurn] = useState("X");
   const turnRef = useRef("X");
   const boardRef = useRef(board);
   const winnerRef = useRef<string | null>(null);
+  const startedRef = useRef(false);
+  const completedRef = useRef(false);
   const winner = (() => {
     for (const [a, b, c] of [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]) {
       if (board[a] && board[a] === board[b] && board[b] === board[c]) return board[a];
@@ -15,11 +25,19 @@ function TicTacToe() {
   })();
   const play = (index: number) => {
     if (boardRef.current[index] || winnerRef.current) return;
+    if (!startedRef.current) {
+      startedRef.current = true;
+      onStart?.("tic_tac_toe");
+    }
     const next = [...boardRef.current];
     next[index] = turnRef.current;
     boardRef.current = next;
     for (const [a, b, c] of [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]) {
       if (next[a] && next[a] === next[b] && next[b] === next[c]) winnerRef.current = next[a];
+    }
+    if (!completedRef.current && (winnerRef.current || next.every(Boolean))) {
+      completedRef.current = true;
+      onComplete?.("tic_tac_toe");
     }
     setBoard(next);
     turnRef.current = turnRef.current === "X" ? "O" : "X";
@@ -29,6 +47,8 @@ function TicTacToe() {
     const empty = Array(9).fill(null);
     boardRef.current = empty;
     winnerRef.current = null;
+    startedRef.current = false;
+    completedRef.current = false;
     turnRef.current = "X";
     setBoard(empty);
     setTurn("X");
@@ -46,17 +66,29 @@ function createDeck() {
   return [..."AABBCCDDEEFFGGHH"].sort(() => Math.random() - 0.5);
 }
 
-function MemoryMatch() {
+function MemoryMatch({
+  onStart,
+  onComplete,
+}: {
+  onStart?: (game: GameKey) => void;
+  onComplete?: (game: GameKey) => void;
+}) {
   const [deck, setDeck] = useState(createDeck);
   const [open, setOpen] = useState<number[]>([]);
   const [matched, setMatched] = useState<number[]>([]);
   const openRef = useRef<number[]>([]);
   const matchedRef = useRef<number[]>([]);
+  const startedRef = useRef(false);
+  const completedRef = useRef(false);
   const locked = useRef(false);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
   const reveal = (index: number) => {
     if (locked.current || openRef.current.includes(index) || matchedRef.current.includes(index)) return;
+    if (!startedRef.current) {
+      startedRef.current = true;
+      onStart?.("memory_match");
+    }
     const next = [...openRef.current, index];
     openRef.current = next;
     setOpen(next);
@@ -66,6 +98,10 @@ function MemoryMatch() {
     if (isMatch) {
       matchedRef.current = [...matchedRef.current, ...next];
       setMatched(matchedRef.current);
+      if (!completedRef.current && matchedRef.current.length === 16) {
+        completedRef.current = true;
+        onComplete?.("memory_match");
+      }
     }
     const timer = window.setTimeout(() => {
       openRef.current = [];
@@ -79,6 +115,8 @@ function MemoryMatch() {
     timers.current = [];
     openRef.current = [];
     matchedRef.current = [];
+    startedRef.current = false;
+    completedRef.current = false;
     locked.current = false;
     setDeck(createDeck());
     setOpen([]);
@@ -93,6 +131,26 @@ function MemoryMatch() {
   );
 }
 
-export default function CafeLocalGames({ ticTacToe, memoryMatch }: { ticTacToe: boolean; memoryMatch: boolean }) {
-  return <div className="grid gap-5">{ticTacToe && <TicTacToe />}{memoryMatch && <MemoryMatch />}{!ticTacToe && !memoryMatch && <p className="rounded-xl bg-[#f5f6ef] p-5 text-sm text-[#71827b]" data-testid="empty-cafe-games">No games are available right now.</p>}</div>;
+export default function CafeLocalGames({
+  ticTacToe,
+  memoryMatch,
+  onGameStart,
+  onGameComplete,
+}: {
+  ticTacToe: boolean;
+  memoryMatch: boolean;
+  onGameStart?: (game: GameKey) => void;
+  onGameComplete?: (game: GameKey) => void;
+}) {
+  return (
+    <div className="grid gap-5">
+      {ticTacToe && <TicTacToe onStart={onGameStart} onComplete={onGameComplete} />}
+      {memoryMatch && <MemoryMatch onStart={onGameStart} onComplete={onGameComplete} />}
+      {!ticTacToe && !memoryMatch && (
+        <p className="rounded-xl bg-[#f5f6ef] p-5 text-sm text-[#71827b]" data-testid="empty-cafe-games">
+          No games are available right now.
+        </p>
+      )}
+    </div>
+  );
 }

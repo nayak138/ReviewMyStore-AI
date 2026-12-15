@@ -27,6 +27,7 @@ import {
 import { isMenuImportSchemaReady } from "./services/menuImport/readiness";
 import { startMenuImportWorker } from "./services/menuImport/worker";
 import { processBusinessSubscriptionRenewalReminders } from "./services/businessSubscriptionReminderService";
+import { pruneExpiredCafeAnalytics } from "./services/cafeRestaurantAnalyticsService";
 
 const rawPort = process.env["PORT"];
 
@@ -295,6 +296,35 @@ const menuImportMaintenanceTimer = setInterval(
 );
 menuImportMaintenanceTimer.unref();
 
+const CAFE_ANALYTICS_RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+async function runCafeAnalyticsRetentionCleanup(): Promise<void> {
+  try {
+    const result = await pruneExpiredCafeAnalytics();
+    if (result.deletedRows > 0) {
+      logger.info(
+        {
+          deletedRows: result.deletedRows,
+          operation: "cafe_analytics_retention_cleanup",
+        },
+        "Pruned expired Cafe analytics daily aggregates",
+      );
+    }
+  } catch (err) {
+    logger.error(
+      { err, operation: "cafe_analytics_retention_cleanup" },
+      "Failed to prune expired Cafe analytics daily aggregates",
+    );
+  }
+}
+
+void runCafeAnalyticsRetentionCleanup();
+const cafeAnalyticsRetentionTimer = setInterval(
+  runCafeAnalyticsRetentionCleanup,
+  CAFE_ANALYTICS_RETENTION_INTERVAL_MS,
+);
+cafeAnalyticsRetentionTimer.unref();
+
 /** How long to wait for in-flight requests to drain before forcing exit. */
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -307,6 +337,7 @@ function shutdown(signal: NodeJS.Signals): void {
   clearInterval(pendingReservationRecoveryTimer);
   clearInterval(businessSubscriptionReminderTimer);
   clearInterval(menuImportMaintenanceTimer);
+  clearInterval(cafeAnalyticsRetentionTimer);
   void menuImportWorker.stop();
 
   logger.info({ signal }, "Received shutdown signal; draining connections");

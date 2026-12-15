@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
+import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import { Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed } from "lucide-react";
 import {
   getGetCafeSurpriseMeSettingsQueryKey,
@@ -181,6 +182,13 @@ export default function CafeSurpriseMe() {
   const { slug = "" } = useParams<{ slug: string }>();
   const settingsQuery = useGetPublicCafeSurpriseMeSettings(slug, { query: { enabled: !!slug, queryKey: getGetPublicCafeSurpriseMeSettingsQueryKey(slug) } });
   const settings = settingsQuery.data;
+  const trackedOpenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (settings && slug && trackedOpenRef.current !== slug) {
+      trackedOpenRef.current = slug;
+      trackCafeAnalyticsEvent(slug, "feature_open", "surprise_me");
+    }
+  }, [settings, slug]);
   const [form, setForm] = useState<GuestForm | null>(null);
   const [result, setResult] = useState<CafeSurpriseMeResult | null>(null);
   const [staffCurrent, setStaffCurrent] = useState(false);

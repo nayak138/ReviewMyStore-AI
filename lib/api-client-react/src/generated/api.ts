@@ -52,6 +52,9 @@ import type {
   BusinessUsageBilling,
   BusinessUsagePricingInput,
   CafeActionResult,
+  CafeAnalyticsDashboard,
+  CafeAnalyticsSettingsInput,
+  CafeAnalyticsSettingsResult,
   CafeAssetFinalizeInput,
   CafeAssetUploadInput,
   CafeAssetUploadResult,
@@ -122,6 +125,7 @@ import type {
   FinalizeUploadRequest,
   GetAdminProductAnalyticsParams,
   GetBusinessAnalyticsParams,
+  GetCafeRestaurantAnalyticsParams,
   GetPlacePhotoParams,
   GetProductOfferPromotionsParams,
   GetReviewDashboardParams,
@@ -186,6 +190,8 @@ import type {
   ProductWebhookEnvelope,
   PublicAgencyInvitation,
   PublicCafe,
+  PublicCafeAnalyticsEventInput,
+  PublicCafeAnalyticsEventResult,
   PublicCafeEngagement,
   PublicCafeInvitation,
   PublicCafeMenu,
@@ -3532,6 +3538,234 @@ export function useGetPublicCafeOffers<TData = Awaited<ReturnType<typeof getPubl
 
 
 
+
+export const getGetCafeRestaurantAnalyticsUrl = (params: GetCafeRestaurantAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cafe-restaurant/analytics?${stringifiedParams}` : `/api/v1/cafe-restaurant/analytics`
+}
+
+/**
+ * @summary Read Cafe-scoped daily aggregate analytics and coverage status
+ */
+export const getCafeRestaurantAnalytics = async (params: GetCafeRestaurantAnalyticsParams, options?: Parameters<typeof customFetch>[1]): Promise<CafeAnalyticsDashboard> => {
+
+  return customFetch<CafeAnalyticsDashboard>(getGetCafeRestaurantAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeRestaurantAnalyticsQueryKey = (params?: GetCafeRestaurantAnalyticsParams,) => {
+    return [
+    `/api/v1/cafe-restaurant/analytics`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCafeRestaurantAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getCafeRestaurantAnalytics>>, TError = ErrorType<void>>(params: GetCafeRestaurantAnalyticsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeRestaurantAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeRestaurantAnalytics>>> = ({ signal }) => getCafeRestaurantAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantAnalytics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeRestaurantAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeRestaurantAnalytics>>>
+export type GetCafeRestaurantAnalyticsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read Cafe-scoped daily aggregate analytics and coverage status
+ */
+
+export function useGetCafeRestaurantAnalytics<TData = Awaited<ReturnType<typeof getCafeRestaurantAnalytics>>, TError = ErrorType<void>>(
+ params: GetCafeRestaurantAnalyticsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeRestaurantAnalyticsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCafeRestaurantAnalyticsSettingsUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/analytics/settings`
+}
+
+/**
+ * @summary Enable or disable Cafe-scoped aggregate analytics collection
+ */
+export const updateCafeRestaurantAnalyticsSettings = async (profileId: string,
+    cafeAnalyticsSettingsInput: CafeAnalyticsSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeAnalyticsSettingsResult> => {
+
+  return customFetch<CafeAnalyticsSettingsResult>(getUpdateCafeRestaurantAnalyticsSettingsUrl(profileId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeAnalyticsSettingsInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeRestaurantAnalyticsSettingsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAnalyticsSettings>>, TError,{profileId: string;data: BodyType<CafeAnalyticsSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAnalyticsSettings>>, TError,{profileId: string;data: BodyType<CafeAnalyticsSettingsInput>}, TContext> => {
+
+const mutationKey = ['updateCafeRestaurantAnalyticsSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeRestaurantAnalyticsSettings>>, {profileId: string;data: BodyType<CafeAnalyticsSettingsInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  updateCafeRestaurantAnalyticsSettings(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeRestaurantAnalyticsSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeRestaurantAnalyticsSettings>>>
+    export type UpdateCafeRestaurantAnalyticsSettingsMutationBody = BodyType<CafeAnalyticsSettingsInput>
+    export type UpdateCafeRestaurantAnalyticsSettingsMutationError = ErrorType<void>
+
+    /**
+ * @summary Enable or disable Cafe-scoped aggregate analytics collection
+ */
+export const useUpdateCafeRestaurantAnalyticsSettings = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAnalyticsSettings>>, TError,{profileId: string;data: BodyType<CafeAnalyticsSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeRestaurantAnalyticsSettings>>,
+        TError,
+        {profileId: string;data: BodyType<CafeAnalyticsSettingsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeRestaurantAnalyticsSettingsMutationOptions(options));
+    }
+
+export const getRecordPublicCafeAnalyticsEventUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/public/cafes/${slug}/analytics/events`
+}
+
+/**
+ * @summary Record a privacy-preserving aggregate interaction counter for a published Cafe
+ */
+export const recordPublicCafeAnalyticsEvent = async (slug: string,
+    publicCafeAnalyticsEventInput: PublicCafeAnalyticsEventInput, options?: Parameters<typeof customFetch>[1]): Promise<PublicCafeAnalyticsEventResult> => {
+
+  return customFetch<PublicCafeAnalyticsEventResult>(getRecordPublicCafeAnalyticsEventUrl(slug),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(publicCafeAnalyticsEventInput)
+  }
+);}
+
+
+
+
+
+export const getRecordPublicCafeAnalyticsEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordPublicCafeAnalyticsEvent>>, TError,{slug: string;data: BodyType<PublicCafeAnalyticsEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordPublicCafeAnalyticsEvent>>, TError,{slug: string;data: BodyType<PublicCafeAnalyticsEventInput>}, TContext> => {
+
+const mutationKey = ['recordPublicCafeAnalyticsEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordPublicCafeAnalyticsEvent>>, {slug: string;data: BodyType<PublicCafeAnalyticsEventInput>}> = (props) => {
+          const {slug,data} = props ?? {};
+
+          return  recordPublicCafeAnalyticsEvent(slug,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordPublicCafeAnalyticsEventMutationResult = NonNullable<Awaited<ReturnType<typeof recordPublicCafeAnalyticsEvent>>>
+    export type RecordPublicCafeAnalyticsEventMutationBody = BodyType<PublicCafeAnalyticsEventInput>
+    export type RecordPublicCafeAnalyticsEventMutationError = ErrorType<void>
+
+    /**
+ * @summary Record a privacy-preserving aggregate interaction counter for a published Cafe
+ */
+export const useRecordPublicCafeAnalyticsEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordPublicCafeAnalyticsEvent>>, TError,{slug: string;data: BodyType<PublicCafeAnalyticsEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recordPublicCafeAnalyticsEvent>>,
+        TError,
+        {slug: string;data: BodyType<PublicCafeAnalyticsEventInput>},
+        TContext
+      > => {
+      return useMutation(getRecordPublicCafeAnalyticsEventMutationOptions(options));
+    }
 
 export const getListCafeRestaurantProfilesUrl = () => {
 

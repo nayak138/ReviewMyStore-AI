@@ -4354,6 +4354,186 @@ export interface PublicCafe {
   businessContact: CafeBusinessContact;
 }
 
+export type CafeAnalyticsEventType = typeof CafeAnalyticsEventType[keyof typeof CafeAnalyticsEventType];
+
+
+export const CafeAnalyticsEventType = {
+  cafe_open: 'cafe_open',
+  feature_open: 'feature_open',
+  menu_item_view: 'menu_item_view',
+  surprise_result: 'surprise_result',
+  wifi_copy: 'wifi_copy',
+  game_start: 'game_start',
+  game_complete: 'game_complete',
+  review_draft_generated: 'review_draft_generated',
+  review_draft_copy: 'review_draft_copy',
+  google_review_click: 'google_review_click',
+  offer_detail_view: 'offer_detail_view',
+} as const;
+
+export type CafeAnalyticsDimension = typeof CafeAnalyticsDimension[keyof typeof CafeAnalyticsDimension];
+
+
+export const CafeAnalyticsDimension = {
+  menu: 'menu',
+  surprise_me: 'surprise_me',
+  wifi: 'wifi',
+  games: 'games',
+  google_reviews: 'google_reviews',
+  offers: 'offers',
+  tic_tac_toe: 'tic_tac_toe',
+  memory_match: 'memory_match',
+} as const;
+
+export type CafeAnalyticsFeatureKey = typeof CafeAnalyticsFeatureKey[keyof typeof CafeAnalyticsFeatureKey];
+
+
+export const CafeAnalyticsFeatureKey = {
+  menu: 'menu',
+  surprise_me: 'surprise_me',
+  wifi: 'wifi',
+  games: 'games',
+  google_reviews: 'google_reviews',
+  offers: 'offers',
+} as const;
+
+export type CafeAnalyticsCoverageStatus = typeof CafeAnalyticsCoverageStatus[keyof typeof CafeAnalyticsCoverageStatus];
+
+
+export const CafeAnalyticsCoverageStatus = {
+  FULL: 'FULL',
+  PARTIAL: 'PARTIAL',
+  UNCOVERED: 'UNCOVERED',
+} as const;
+
+export interface CafeAnalyticsSettingsInput {
+  enabled: boolean;
+}
+
+export interface CafeAnalyticsSettingsResult {
+  profileId: string;
+  enabled: boolean;
+  /**
+     * @minimum 1
+     * @maximum 365
+     */
+  retentionDays: number;
+  updatedAt: string;
+}
+
+export interface PublicCafeAnalyticsEventInput {
+  eventType: CafeAnalyticsEventType;
+  dimension?: CafeAnalyticsDimension | null;
+}
+
+export interface PublicCafeAnalyticsEventResult {
+  accepted: boolean;
+}
+
+export interface CafeAnalyticsFeatureBreakdownItem {
+  feature: CafeAnalyticsFeatureKey;
+  label: string;
+  enabled: boolean;
+  /** @minimum 0 */
+  opens: number;
+}
+
+export interface CafeAnalyticsDailyPoint {
+  date: string;
+  coverage: CafeAnalyticsCoverageStatus;
+  /** @nullable */
+  cafeOpens: number | null;
+  /** @nullable */
+  featureOpens: number | null;
+  /** @nullable */
+  googleReviewClicks: number | null;
+  /** @nullable */
+  totalInteractions: number | null;
+}
+
+export type CafeAnalyticsDashboardRange = {
+  startDate: string;
+  endDate: string;
+  /**
+     * @minimum 1
+     * @maximum 90
+     */
+  days: number;
+};
+
+export type CafeAnalyticsDashboardCoverage = {
+  status: CafeAnalyticsCoverageStatus;
+  /** @minimum 0 */
+  fullDays: number;
+  /** @minimum 0 */
+  partialDays: number;
+  /** @minimum 0 */
+  uncoveredDays: number;
+  /** @nullable */
+  firstCoveredDate: string | null;
+  /** @nullable */
+  lastUpdatedAt: string | null;
+};
+
+export type CafeAnalyticsDashboardSummary = {
+  /** @minimum 0 */
+  cafeOpens: number;
+  /** @minimum 0 */
+  featureOpens: number;
+  /** @minimum 0 */
+  reviewDraftsGenerated: number;
+  /** @minimum 0 */
+  googleReviewClicks: number;
+};
+
+export type CafeAnalyticsDashboardOperationalDetailsGamesByType = {
+  /** @minimum 0 */
+  ticTacToeStarts: number;
+  /** @minimum 0 */
+  ticTacToeCompletes: number;
+  /** @minimum 0 */
+  memoryMatchStarts: number;
+  /** @minimum 0 */
+  memoryMatchCompletes: number;
+};
+
+export type CafeAnalyticsDashboardOperationalDetails = {
+  /** @minimum 0 */
+  menuItemViews: number;
+  /** @minimum 0 */
+  surpriseResults: number;
+  /** @minimum 0 */
+  wifiCopies: number;
+  /** @minimum 0 */
+  gameStarts: number;
+  /** @minimum 0 */
+  gameCompletes: number;
+  /** @minimum 0 */
+  reviewDraftCopies: number;
+  /** @minimum 0 */
+  offerDetailViews: number;
+  gamesByType: CafeAnalyticsDashboardOperationalDetailsGamesByType;
+};
+
+export interface CafeAnalyticsDashboard {
+  profileId: string;
+  cafeName: string;
+  timeZone: string;
+  enabled: boolean;
+  /**
+     * @minimum 1
+     * @maximum 365
+     */
+  retentionDays: number;
+  canManage: boolean;
+  range: CafeAnalyticsDashboardRange;
+  coverage: CafeAnalyticsDashboardCoverage;
+  summary: CafeAnalyticsDashboardSummary;
+  featureBreakdown: CafeAnalyticsFeatureBreakdownItem[];
+  operationalDetails: CafeAnalyticsDashboardOperationalDetails;
+  dailySeries: CafeAnalyticsDailyPoint[];
+}
+
 export type GetProductOfferPromotionsParams = {
 order_id: string;
 /**
@@ -4417,6 +4597,23 @@ page?: number;
 
 export type ListBusinessTeamParams = {
 businessId: string;
+};
+
+export type GetCafeRestaurantAnalyticsParams = {
+profileId: string;
+/**
+ * @minimum 1
+ * @maximum 90
+ */
+days?: number;
+/**
+ * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+ */
+startDate?: string;
+/**
+ * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+ */
+endDate?: string;
 };
 
 export type GetReviewDashboardParams = {

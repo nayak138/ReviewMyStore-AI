@@ -51,6 +51,7 @@ import {
   updateCafeEngagementManagement,
   validatePublicCafeReviewSelection,
 } from "../services/cafeRestaurantEngagementService";
+import { recordCafeAnalyticsEventSafely } from "../services/cafeRestaurantAnalyticsService";
 
 const router: IRouter = Router();
 
@@ -280,6 +281,7 @@ router.post(
         },
         requestMeta(req),
       );
+      void recordCafeAnalyticsEventSafely(slugParam(req), "review_draft_generated");
       res.json(GeneratePublicCafeReviewDraftResponse.parse(result));
     } catch (error) {
       sendError(res, error);

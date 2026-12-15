@@ -1,6 +1,7 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { useParams } from "wouter";
-import { ArrowLeft, Check, Copy, Eye, EyeOff, RotateCcw, Star, Wifi, Gamepad2, Gift } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Eye, EyeOff, RotateCcw, Star, Wifi, Gamepad2, Gift } from "lucide-react";
+import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import {
   CafeEngagementKeywordCategory,
   CafeEngagementOfferScheduleType,
@@ -64,6 +65,13 @@ export function CafeWifiPage() {
   const wifi = useGetPublicCafeWifiCredential(slug, { query: { queryKey: getGetPublicCafeWifiCredentialQueryKey(slug), enabled: !!slug, staleTime: 0, gcTime: 0 }, request: { cache: "no-store" } });
   const [visible, setVisible] = useState(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "password" | "network" | "manual">("idle");
+  const trackedOpenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (wifi.data && slug && trackedOpenRef.current !== slug) {
+      trackedOpenRef.current = slug;
+      trackCafeAnalyticsEvent(slug, "feature_open", "wifi");
+    }
+  }, [wifi.data, slug]);
   const copyPassword = async () => {
     setCopyStatus("idle");
     const isOpenNetwork = wifi.data?.networkType === "OPEN";
@@ -71,6 +79,7 @@ export function CafeWifiPage() {
     try {
       if (typeof navigator.clipboard?.writeText !== "function") throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(value);
+      trackCafeAnalyticsEvent(slug, "wifi_copy");
       setCopyStatus(isOpenNetwork ? "network" : "password");
       window.setTimeout(() => setCopyStatus("idle"), 1800);
     } catch {
@@ -108,10 +117,17 @@ export function CafeWifiPage() {
 export function CafeGamesPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const query = useGetPublicCafeEngagement(slug, { query: { queryKey: getGetPublicCafeEngagementQueryKey(slug), enabled: !!slug } });
+  const trackedOpenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (query.data && slug && (query.data.games.ticTacToe || query.data.games.memoryMatch) && trackedOpenRef.current !== slug) {
+      trackedOpenRef.current = slug;
+      trackCafeAnalyticsEvent(slug, "feature_open", "games");
+    }
+  }, [query.data, slug]);
   if (query.isLoading) return <CafePublicFrame name="Games" kicker="Take a little break"><div className="space-y-4" role="status"><div className="h-48 animate-pulse rounded-2xl bg-[#e5ece2]" /><div className="h-48 animate-pulse rounded-2xl bg-[#e5ece2]" /></div></CafePublicFrame>;
   if (query.isError || !query.data) return <CafePublicFrame name="Games" kicker="Take a little break"><PublicQueryError retry={() => query.refetch()} /></CafePublicFrame>;
   const games = query.data.games;
-  return <CafePublicFrame name={query.data.cafeName} kicker="A little play between sips"><Suspense fallback={<div className="space-y-4" role="status" aria-label="Loading local games"><div className="h-48 animate-pulse rounded-2xl bg-[#e5ece2]" /></div>}><LocalGames ticTacToe={games.ticTacToe} memoryMatch={games.memoryMatch} /></Suspense></CafePublicFrame>;
+  return <CafePublicFrame name={query.data.cafeName} kicker="A little play between sips"><Suspense fallback={<div className="space-y-4" role="status" aria-label="Loading local games"><div className="h-48 animate-pulse rounded-2xl bg-[#e5ece2]" /></div>}><LocalGames ticTacToe={games.ticTacToe} memoryMatch={games.memoryMatch} onGameStart={(game) => trackCafeAnalyticsEvent(slug, "game_start", game)} onGameComplete={(game) => trackCafeAnalyticsEvent(slug, "game_complete", game)} /></Suspense></CafePublicFrame>;
 }
 
 export function CafeReviewsPage() {
@@ -127,6 +143,13 @@ export function CafeReviewsPage() {
     try { const key = `cafe_review_${slug}`; const existing = sessionStorage.getItem(key); if (existing) return existing; const id = crypto.randomUUID(); sessionStorage.setItem(key, id); return id; } catch { return crypto.randomUUID(); }
   });
   const generate = useGeneratePublicCafeReviewDraft({ mutation: { onSuccess: (result) => setDraft(result.reviewText) } });
+  const trackedOpenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (query.data && slug && trackedOpenRef.current !== slug) {
+      trackedOpenRef.current = slug;
+      trackCafeAnalyticsEvent(slug, "feature_open", "google_reviews");
+    }
+  }, [query.data, slug]);
   if (query.isLoading) return <CafePublicFrame name="Google Reviews" kicker="Your visit, in your words"><div className="h-[480px] animate-pulse rounded-2xl bg-[#e5ece2]" role="status" /></CafePublicFrame>;
   if (query.isError || !query.data) return <CafePublicFrame name="Google Reviews" kicker="Your visit, in your words"><PublicQueryError retry={() => query.refetch()} /></CafePublicFrame>;
   const settings = query.data;
@@ -148,7 +171,10 @@ export function CafeReviewsPage() {
     }
     return destination;
   };
-  const openGoogle = () => window.open(googleDestination(), "_blank", "noopener,noreferrer");
+  const openGoogle = () => {
+    trackCafeAnalyticsEvent(slug, "google_review_click");
+    window.open(googleDestination(), "_blank", "noopener,noreferrer");
+  };
   const handleDraft = () => {
     if (!rating) return;
     generate.mutate({ slug, data: { sessionId: session, rating, productServiceKeywordIds: products, experienceKeywordIds: experiences, ...(note.trim() ? { note: note.trim() } : {}) } });
@@ -156,6 +182,7 @@ export function CafeReviewsPage() {
   const copyAndOpen = () => {
     if (!draft.trim()) return;
     setDraftCopyStatus("idle");
+    trackCafeAnalyticsEvent(slug, "google_review_click");
     let copyPromise: Promise<void> | null = null;
     try {
       if (typeof navigator.clipboard?.writeText === "function") copyPromise = navigator.clipboard.writeText(draft);
@@ -173,6 +200,7 @@ export function CafeReviewsPage() {
       try {
         if (!copyPromise) throw new Error("Clipboard unavailable");
         await copyPromise;
+        trackCafeAnalyticsEvent(slug, "review_draft_copy");
         setDraftCopyStatus("copied");
       } catch {
         setDraftCopyStatus("manual");
@@ -198,9 +226,29 @@ export function CafeReviewsPage() {
 export function CafeOffersPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const query = useGetPublicCafeOffers(slug, { query: { queryKey: getGetPublicCafeOffersQueryKey(slug), enabled: !!slug } });
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
+  const trackedOpenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (query.data && slug && trackedOpenRef.current !== slug) {
+      trackedOpenRef.current = slug;
+      trackCafeAnalyticsEvent(slug, "feature_open", "offers");
+    }
+  }, [query.data, slug]);
   if (query.isLoading) return <CafePublicFrame name="Offers" kicker="A little something extra"><div className="space-y-3" role="status">{[1,2].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-[#e5ece2]" />)}</div></CafePublicFrame>;
   if (query.isError || !query.data) return <CafePublicFrame name="Offers" kicker="A little something extra"><PublicQueryError retry={() => query.refetch()} /></CafePublicFrame>;
-  return <CafePublicFrame name={query.data.cafeName} kicker="Offers & small pleasures"><div className="mx-auto max-w-xl"><div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e5ece2] text-[#527a70]"><Gift className="h-5 w-5" /></div><h2 className="cafe-display text-2xl text-[#36564e]">A little something for your visit.</h2><div className="mt-5 space-y-3">{query.data.offers.map((offer) => <article key={offer.id} className="rounded-2xl border border-[#dce2d9] bg-[#f7f7f0] p-5" data-testid={`card-cafe-offer-${offer.id}`}><h3 className="text-lg font-semibold text-[#36564e]" data-testid={`text-cafe-offer-title-${offer.id}`}>{offer.title}</h3><p className="mt-2 text-sm leading-6 text-[#63776d]">{offer.summary}</p>{offer.terms && <p className="mt-3 border-t border-[#e1e7df] pt-3 text-xs leading-5 text-[#87968d]">{offer.terms}</p>}</article>)}</div>{query.data.offers.length === 0 && <p className="mt-5 rounded-xl bg-[#f5f6ef] p-5 text-sm text-[#71827b]" data-testid="empty-cafe-offers">There are no active offers right now.</p>}</div></CafePublicFrame>;
+  const toggleOfferDetails = (offerId: string) => {
+    const isExpanded = expandedIds.includes(offerId);
+    if (isExpanded) {
+      setExpandedIds((current) => current.filter((id) => id !== offerId));
+    } else {
+      setExpandedIds((current) => [...current, offerId]);
+      trackCafeAnalyticsEvent(slug, "offer_detail_view");
+    }
+  };
+  return <CafePublicFrame name={query.data.cafeName} kicker="Offers & small pleasures"><div className="mx-auto max-w-xl"><div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e5ece2] text-[#527a70]"><Gift className="h-5 w-5" /></div><h2 className="cafe-display text-2xl text-[#36564e]">A little something for your visit.</h2><div className="mt-5 space-y-3">{query.data.offers.map((offer) => {
+    const expanded = expandedIds.includes(offer.id);
+    return <article key={offer.id} className="rounded-2xl border border-[#dce2d9] bg-[#f7f7f0] p-5" data-testid={`card-cafe-offer-${offer.id}`}><div className="flex items-start justify-between gap-3"><h3 className="text-lg font-semibold text-[#36564e]" data-testid={`text-cafe-offer-title-${offer.id}`}>{offer.title}</h3><button type="button" aria-expanded={expanded} onClick={() => toggleOfferDetails(offer.id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#d0dad1] bg-[#fbfaf5] px-2.5 py-1.5 text-xs font-semibold text-[#36564e] hover:bg-[#edf3e9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid={`button-cafe-offer-details-${offer.id}`}>{expanded ? <>Hide details<ChevronUp className="h-3.5 w-3.5" /></> : <>View details<ChevronDown className="h-3.5 w-3.5" /></>}</button></div><p className="mt-2 text-sm leading-6 text-[#63776d]">{offer.summary}</p>{expanded && <div className="mt-3 space-y-1.5 border-t border-[#e1e7df] pt-3 text-xs leading-5 text-[#75867d]" data-testid={`panel-cafe-offer-details-${offer.id}`}>{offer.terms ? <p>{offer.terms}</p> : <p>Ask staff for current availability.</p>}{offer.endsAt && <p className="text-[11px] text-[#87968d]">Valid until {new Date(offer.endsAt).toLocaleString("en-IN", { timeZone: query.data.timeZone || "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</p>}</div>}</article>;
+  })}</div>{query.data.offers.length === 0 && <p className="mt-5 rounded-xl bg-[#f5f6ef] p-5 text-sm text-[#71827b]" data-testid="empty-cafe-offers">There are no active offers right now.</p>}</div></CafePublicFrame>;
 }
 
 type DraftKeyword = { id?: string; category: typeof CafeEngagementKeywordCategory[keyof typeof CafeEngagementKeywordCategory]; label: string; sortOrder: number };

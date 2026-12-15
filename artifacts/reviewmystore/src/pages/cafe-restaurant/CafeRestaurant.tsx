@@ -70,6 +70,7 @@ import { useToast } from "@/hooks/use-toast";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
 import { CafeMenuManager } from "@/pages/cafe-restaurant/CafeMenu";
 import { CafeEngagementManager } from "@/pages/cafe-restaurant/CafeEngagementManager";
+import { CafeAnalyticsDashboard } from "@/pages/cafe-restaurant/CafeAnalyticsDashboard";
 
 const FEATURE_TILES: {
   key: keyof CafeFeatureFlags;
@@ -548,6 +549,8 @@ export default function CafeRestaurant() {
               </div>
             </div>
           </header>
+
+          <CafeAnalyticsDashboard profileId={profileId} canManage={canManage} />
 
           <div className="mt-7">
             <CafeMenuManager profileId={profileId} slug={profile.slug} canManage={canManage} />

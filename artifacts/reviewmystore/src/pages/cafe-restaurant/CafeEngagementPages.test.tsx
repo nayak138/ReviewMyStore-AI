@@ -34,6 +34,7 @@ vi.mock("@workspace/api-client-react", () => ({
   useGeneratePublicCafeReviewDraft: mocked.useGeneratePublicCafeReviewDraft,
   useGetCafeEngagementManagement: mocked.useGetCafeEngagementManagement,
   useUpdateCafeEngagementManagement: mocked.useUpdateCafeEngagementManagement,
+  recordPublicCafeAnalyticsEvent: vi.fn().mockResolvedValue({ accepted: true }),
 }));
 
 const reviewSettings = {
