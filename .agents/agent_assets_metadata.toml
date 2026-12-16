@@ -714,3 +714,17 @@ mtime_ms = 1797450945916
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9fb3c6fc-d623-470d-90eb-1c32d1f9a371/d5264757-df74-4a2c-a2ab-98533793f433"
 storage_version_token = "1797450948120585"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "m21POPa00hlgB5OE9pfSx"
+uri = "file://generated-artifacts/menu-import-benchmark/heldout/retrieval/marathon-6d-heldout-materials.zip"
+type = "unspecified"
+title = "Marathon 6D held-out benchmark materials"
+description = "ZIP of 12 selected menu assets, all 17 original downloads, 12 draft truth labels, manifest, review CSV, freeze/provenance records, and the full Plan #403 audit."
+logical_id = "75f63574-55d2-4ba3-8ad6-b236d78266de"
+content_hash = "sha256:05fbfba7ea9223e5e0dae37eed3bc229c0773c6ec69cab6308f1a5178281d635"
+size = 56378747
+mtime_ms = 1797454009420
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/75f63574-55d2-4ba3-8ad6-b236d78266de/562c744d-9ba3-43e1-97d6-27c8855a81d8"
+storage_version_token = "1797454030853711"
+content_type = "application/octet-stream"
