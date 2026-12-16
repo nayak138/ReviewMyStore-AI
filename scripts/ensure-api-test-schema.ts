@@ -1,10 +1,19 @@
 import { pool } from "@workspace/db";
+import {
+  assertVerifiedDevelopmentDatabase,
+  formatIdentity,
+} from "./cafe-menu-import-identity";
 
-if (process.env.NODE_ENV === "production" || process.env.REPLIT_ENVIRONMENT === "production") {
+if (
+  process.env.NODE_ENV === "production" ||
+  process.env.REPLIT_DEPLOYMENT === "1"
+) {
   throw new Error("API test schema setup is development-only.");
 }
 
 try {
+  const identity = await assertVerifiedDevelopmentDatabase(pool);
+
   await pool.query(`
     DO $$
     BEGIN
@@ -209,7 +218,7 @@ try {
   `);
 
   console.log(
-    "API test schema is ready in the development database.",
+    `API test schema is ready in the verified Development database ${formatIdentity(identity)}.`,
   );
 } finally {
   await pool.end();
