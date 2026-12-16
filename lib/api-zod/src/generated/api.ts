@@ -7817,3 +7817,226 @@ export const ApplyCafeMenuImportResponse = zod.object({
 })
 
 
+/**
+ * @summary Parse an Excel or CSV menu without AI
+ */
+export const ParseCafeMenuSpreadsheetFileParams = zod.object({
+  "profileId": zod.uuid(),
+  "format": zod.enum(['xlsx', 'csv'])
+})
+
+export const parseCafeMenuSpreadsheetFileResponseDishesItemCategoryMax = 80;
+
+export const parseCafeMenuSpreadsheetFileResponseDishesItemNameMax = 120;
+
+export const parseCafeMenuSpreadsheetFileResponseDishesItemDescriptionMax = 500;
+
+export const parseCafeMenuSpreadsheetFileResponseDishesItemVariantsItemLabelMax = 80;
+
+export const parseCafeMenuSpreadsheetFileResponseDishesItemVariantsItemPricePaiseMax = 100000000;
+
+export const parseCafeMenuSpreadsheetFileResponseDishesItemVariantsMax = 12;
+
+export const parseCafeMenuSpreadsheetFileResponseDishesMax = 500;
+
+
+export const parseCafeMenuSpreadsheetFileResponseIssuesItemCodeMax = 80;
+
+export const parseCafeMenuSpreadsheetFileResponseIssuesItemMessageMax = 300;
+
+export const parseCafeMenuSpreadsheetFileResponseRowsReadMin = 0;
+
+
+
+export const ParseCafeMenuSpreadsheetFileResponse = zod.object({
+  "dishes": zod.array(zod.object({
+  "category": zod.string().min(1).max(parseCafeMenuSpreadsheetFileResponseDishesItemCategoryMax),
+  "name": zod.string().min(1).max(parseCafeMenuSpreadsheetFileResponseDishesItemNameMax),
+  "description": zod.string().max(parseCafeMenuSpreadsheetFileResponseDishesItemDescriptionMax).nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "variants": zod.array(zod.object({
+  "label": zod.string().min(1).max(parseCafeMenuSpreadsheetFileResponseDishesItemVariantsItemLabelMax),
+  "pricePaise": zod.int().min(1).max(parseCafeMenuSpreadsheetFileResponseDishesItemVariantsItemPricePaiseMax)
+})).min(1).max(parseCafeMenuSpreadsheetFileResponseDishesItemVariantsMax)
+})).max(parseCafeMenuSpreadsheetFileResponseDishesMax),
+  "issues": zod.array(zod.object({
+  "rowNumber": zod.int().min(1),
+  "code": zod.string().max(parseCafeMenuSpreadsheetFileResponseIssuesItemCodeMax),
+  "message": zod.string().max(parseCafeMenuSpreadsheetFileResponseIssuesItemMessageMax),
+  "category": zod.string().optional(),
+  "dish": zod.string().optional()
+})),
+  "rowsRead": zod.int().min(parseCafeMenuSpreadsheetFileResponseRowsReadMin)
+})
+
+
+/**
+ * @summary Import a publicly readable Google Sheet once
+ */
+export const ParseCafeMenuGoogleSheetParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const parseCafeMenuGoogleSheetBodyUrlMax = 2048;
+
+
+
+export const ParseCafeMenuGoogleSheetBody = zod.object({
+  "url": zod.url().min(1).max(parseCafeMenuGoogleSheetBodyUrlMax)
+})
+
+export const parseCafeMenuGoogleSheetResponseDishesItemCategoryMax = 80;
+
+export const parseCafeMenuGoogleSheetResponseDishesItemNameMax = 120;
+
+export const parseCafeMenuGoogleSheetResponseDishesItemDescriptionMax = 500;
+
+export const parseCafeMenuGoogleSheetResponseDishesItemVariantsItemLabelMax = 80;
+
+export const parseCafeMenuGoogleSheetResponseDishesItemVariantsItemPricePaiseMax = 100000000;
+
+export const parseCafeMenuGoogleSheetResponseDishesItemVariantsMax = 12;
+
+export const parseCafeMenuGoogleSheetResponseDishesMax = 500;
+
+
+export const parseCafeMenuGoogleSheetResponseIssuesItemCodeMax = 80;
+
+export const parseCafeMenuGoogleSheetResponseIssuesItemMessageMax = 300;
+
+export const parseCafeMenuGoogleSheetResponseRowsReadMin = 0;
+
+
+
+export const ParseCafeMenuGoogleSheetResponse = zod.object({
+  "dishes": zod.array(zod.object({
+  "category": zod.string().min(1).max(parseCafeMenuGoogleSheetResponseDishesItemCategoryMax),
+  "name": zod.string().min(1).max(parseCafeMenuGoogleSheetResponseDishesItemNameMax),
+  "description": zod.string().max(parseCafeMenuGoogleSheetResponseDishesItemDescriptionMax).nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "variants": zod.array(zod.object({
+  "label": zod.string().min(1).max(parseCafeMenuGoogleSheetResponseDishesItemVariantsItemLabelMax),
+  "pricePaise": zod.int().min(1).max(parseCafeMenuGoogleSheetResponseDishesItemVariantsItemPricePaiseMax)
+})).min(1).max(parseCafeMenuGoogleSheetResponseDishesItemVariantsMax)
+})).max(parseCafeMenuGoogleSheetResponseDishesMax),
+  "issues": zod.array(zod.object({
+  "rowNumber": zod.int().min(1),
+  "code": zod.string().max(parseCafeMenuGoogleSheetResponseIssuesItemCodeMax),
+  "message": zod.string().max(parseCafeMenuGoogleSheetResponseIssuesItemMessageMax),
+  "category": zod.string().optional(),
+  "dish": zod.string().optional()
+})),
+  "rowsRead": zod.int().min(parseCafeMenuGoogleSheetResponseRowsReadMin)
+})
+
+
+/**
+ * @summary Preview spreadsheet changes to a menu draft
+ */
+export const PreviewCafeSpreadsheetMenuImportParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const previewCafeSpreadsheetMenuImportBodyDishesItemCategoryMax = 80;
+
+export const previewCafeSpreadsheetMenuImportBodyDishesItemNameMax = 120;
+
+export const previewCafeSpreadsheetMenuImportBodyDishesItemDescriptionMax = 500;
+
+export const previewCafeSpreadsheetMenuImportBodyDishesItemVariantsItemLabelMax = 80;
+
+export const previewCafeSpreadsheetMenuImportBodyDishesItemVariantsItemPricePaiseMax = 100000000;
+
+export const previewCafeSpreadsheetMenuImportBodyDishesItemVariantsMax = 12;
+
+export const previewCafeSpreadsheetMenuImportBodyDishesMax = 500;
+
+
+
+export const PreviewCafeSpreadsheetMenuImportBody = zod.object({
+  "mode": zod.enum(['MERGE', 'REPLACE']),
+  "dishes": zod.array(zod.object({
+  "category": zod.string().min(1).max(previewCafeSpreadsheetMenuImportBodyDishesItemCategoryMax),
+  "name": zod.string().min(1).max(previewCafeSpreadsheetMenuImportBodyDishesItemNameMax),
+  "description": zod.string().max(previewCafeSpreadsheetMenuImportBodyDishesItemDescriptionMax).nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "variants": zod.array(zod.object({
+  "label": zod.string().min(1).max(previewCafeSpreadsheetMenuImportBodyDishesItemVariantsItemLabelMax),
+  "pricePaise": zod.int().min(1).max(previewCafeSpreadsheetMenuImportBodyDishesItemVariantsItemPricePaiseMax)
+})).min(1).max(previewCafeSpreadsheetMenuImportBodyDishesItemVariantsMax)
+})).min(1).max(previewCafeSpreadsheetMenuImportBodyDishesMax)
+})
+
+export const PreviewCafeSpreadsheetMenuImportResponse = zod.object({
+  "mode": zod.enum(['MERGE', 'REPLACE']),
+  "fingerprint": zod.string(),
+  "canImport": zod.boolean(),
+  "problems": zod.array(zod.string()),
+  "counts": zod.object({
+  "added": zod.int(),
+  "matchedUpdated": zod.int(),
+  "removed": zod.int(),
+  "categoriesAdded": zod.int(),
+  "categoriesRemoved": zod.int(),
+  "excluded": zod.int()
+}),
+  "addedNames": zod.array(zod.string()),
+  "updatedNames": zod.array(zod.string()),
+  "removedNames": zod.array(zod.string()),
+  "chefSpecialImpact": zod.object({
+  "itemLinksRemoved": zod.int(),
+  "specialsRemoved": zod.int(),
+  "affectedItemNames": zod.array(zod.string())
+}),
+  "publishNote": zod.string()
+})
+
+
+/**
+ * @summary Apply reviewed spreadsheet changes to a menu draft
+ */
+export const ApplyCafeSpreadsheetMenuImportParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const applyCafeSpreadsheetMenuImportBodyDishesItemCategoryMax = 80;
+
+export const applyCafeSpreadsheetMenuImportBodyDishesItemNameMax = 120;
+
+export const applyCafeSpreadsheetMenuImportBodyDishesItemDescriptionMax = 500;
+
+export const applyCafeSpreadsheetMenuImportBodyDishesItemVariantsItemLabelMax = 80;
+
+export const applyCafeSpreadsheetMenuImportBodyDishesItemVariantsItemPricePaiseMax = 100000000;
+
+export const applyCafeSpreadsheetMenuImportBodyDishesItemVariantsMax = 12;
+
+export const applyCafeSpreadsheetMenuImportBodyDishesMax = 500;
+
+export const applyCafeSpreadsheetMenuImportBodyFingerprintMin = 32;
+export const applyCafeSpreadsheetMenuImportBodyFingerprintMax = 128;
+
+
+
+export const ApplyCafeSpreadsheetMenuImportBody = zod.object({
+  "mode": zod.enum(['MERGE', 'REPLACE']),
+  "dishes": zod.array(zod.object({
+  "category": zod.string().min(1).max(applyCafeSpreadsheetMenuImportBodyDishesItemCategoryMax),
+  "name": zod.string().min(1).max(applyCafeSpreadsheetMenuImportBodyDishesItemNameMax),
+  "description": zod.string().max(applyCafeSpreadsheetMenuImportBodyDishesItemDescriptionMax).nullable(),
+  "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "variants": zod.array(zod.object({
+  "label": zod.string().min(1).max(applyCafeSpreadsheetMenuImportBodyDishesItemVariantsItemLabelMax),
+  "pricePaise": zod.int().min(1).max(applyCafeSpreadsheetMenuImportBodyDishesItemVariantsItemPricePaiseMax)
+})).min(1).max(applyCafeSpreadsheetMenuImportBodyDishesItemVariantsMax)
+})).min(1).max(applyCafeSpreadsheetMenuImportBodyDishesMax),
+  "fingerprint": zod.string().min(applyCafeSpreadsheetMenuImportBodyFingerprintMin).max(applyCafeSpreadsheetMenuImportBodyFingerprintMax),
+  "confirmImport": zod.boolean(),
+  "confirmReplace": zod.boolean()
+})
+
+export const ApplyCafeSpreadsheetMenuImportResponse = zod.object({
+  "summary": zod.record(zod.string(), zod.unknown())
+})
+
+

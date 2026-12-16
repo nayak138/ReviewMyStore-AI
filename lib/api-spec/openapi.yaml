@@ -4504,6 +4504,78 @@ paths:
         "403": { description: Manage permission required }
         "409": { description: Conflict, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
 
+  /v1/cafe-restaurant/profiles/{profileId}/menu/spreadsheet/file/{format}:
+    post:
+      operationId: parseCafeMenuSpreadsheetFile
+      tags: [cafe-restaurant]
+      summary: Parse an Excel or CSV menu without AI
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: path, required: true, schema: { type: string, enum: [xlsx, csv] } }
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+          text/csv:
+            schema: { type: string, format: binary }
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200": { description: Parsed rows and validation issues, content: { application/json: { schema: { $ref: "#/components/schemas/CafeSpreadsheetMenuParseResult" } } } }
+        "400": { description: Invalid spreadsheet request }
+        "403": { description: Manage permission required }
+        "413": { description: File is too large }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/spreadsheet/google:
+    post:
+      operationId: parseCafeMenuGoogleSheet
+      tags: [cafe-restaurant]
+      summary: Import a publicly readable Google Sheet once
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeGoogleSheetMenuImportInput" }
+      responses:
+        "200": { description: Parsed rows and validation issues, content: { application/json: { schema: { $ref: "#/components/schemas/CafeSpreadsheetMenuParseResult" } } } }
+        "400": { description: Invalid URL or spreadsheet }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/spreadsheet/preview:
+    post:
+      operationId: previewCafeSpreadsheetMenuImport
+      tags: [cafe-restaurant]
+      summary: Preview spreadsheet changes to a menu draft
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportPreviewInput" }
+      responses:
+        "200": { description: Preview, content: { application/json: { schema: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportPreview" } } } }
+        "400": { description: Invalid spreadsheet data }
+        "403": { description: Manage permission required }
+  /v1/cafe-restaurant/profiles/{profileId}/menu/spreadsheet/import:
+    post:
+      operationId: applyCafeSpreadsheetMenuImport
+      tags: [cafe-restaurant]
+      summary: Apply reviewed spreadsheet changes to a menu draft
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportApplyInput" }
+      responses:
+        "200": { description: Imported into draft, content: { application/json: { schema: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportApplyResult" } } } }
+        "400": { description: Invalid request or missing confirmation }
+        "403": { description: Manage permission required }
+        "409": { description: Draft changed since preview }
+
 components:
   schemas:
     CafeEngagementKeywordCategory:
@@ -5022,6 +5094,127 @@ components:
       properties:
         updated: { type: integer }
       required: [updated]
+
+    CafeSpreadsheetMenuImportDiet:
+      type: ["string", "null"]
+      enum: [VEG, NON_VEG, EGGETARIAN, null]
+
+    CafeSpreadsheetMenuImportVariant:
+      type: object
+      properties:
+        label: { type: string, minLength: 1, maxLength: 80 }
+        pricePaise: { type: integer, minimum: 1, maximum: 100000000 }
+      required: [label, pricePaise]
+
+    CafeSpreadsheetMenuImportDish:
+      type: object
+      properties:
+        category: { type: string, minLength: 1, maxLength: 80 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: ["string", "null"], maxLength: 500 }
+        diet: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportDiet" }
+        variants:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportVariant" }
+      required: [category, name, description, diet, variants]
+
+    CafeSpreadsheetMenuImportIssue:
+      type: object
+      properties:
+        rowNumber: { type: integer, minimum: 1 }
+        code: { type: string, maxLength: 80 }
+        message: { type: string, maxLength: 300 }
+        category: { type: string }
+        dish: { type: string }
+      required: [rowNumber, code, message]
+
+    CafeSpreadsheetMenuParseResult:
+      type: object
+      properties:
+        dishes:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportDish" }
+        issues:
+          type: array
+          items: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportIssue" }
+        rowsRead: { type: integer, minimum: 0 }
+      required: [dishes, issues, rowsRead]
+
+    CafeGoogleSheetMenuImportInput:
+      type: object
+      properties:
+        url: { type: string, minLength: 1, maxLength: 2048, format: uri }
+      required: [url]
+
+    CafeSpreadsheetMenuImportPreviewInput:
+      type: object
+      properties:
+        mode: { type: string, enum: [MERGE, REPLACE] }
+        dishes:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportDish" }
+      required: [mode, dishes]
+
+    CafeSpreadsheetMenuImportApplyInput:
+      type: object
+      properties:
+        mode: { type: string, enum: [MERGE, REPLACE] }
+        dishes:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportDish" }
+        fingerprint: { type: string, minLength: 32, maxLength: 128 }
+        confirmImport: { type: boolean }
+        confirmReplace: { type: boolean }
+      required: [mode, dishes, fingerprint, confirmImport, confirmReplace]
+
+    CafeSpreadsheetMenuImportCounts:
+      type: object
+      properties:
+        added: { type: integer }
+        matchedUpdated: { type: integer }
+        removed: { type: integer }
+        categoriesAdded: { type: integer }
+        categoriesRemoved: { type: integer }
+        excluded: { type: integer }
+      required: [added, matchedUpdated, removed, categoriesAdded, categoriesRemoved, excluded]
+
+    CafeSpreadsheetMenuChefSpecialImpact:
+      type: object
+      properties:
+        itemLinksRemoved: { type: integer }
+        specialsRemoved: { type: integer }
+        affectedItemNames: { type: array, items: { type: string } }
+      required: [itemLinksRemoved, specialsRemoved, affectedItemNames]
+
+    CafeSpreadsheetMenuImportPreview:
+      type: object
+      properties:
+        mode: { type: string, enum: [MERGE, REPLACE] }
+        fingerprint: { type: string }
+        canImport: { type: boolean }
+        problems: { type: array, items: { type: string } }
+        counts: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportCounts" }
+        addedNames: { type: array, items: { type: string } }
+        updatedNames: { type: array, items: { type: string } }
+        removedNames: { type: array, items: { type: string } }
+        chefSpecialImpact: { $ref: "#/components/schemas/CafeSpreadsheetMenuChefSpecialImpact" }
+        publishNote: { type: string }
+      required: [mode, fingerprint, canImport, problems, counts, addedNames, updatedNames, removedNames, chefSpecialImpact, publishNote]
+
+    CafeSpreadsheetMenuImportApplyResult:
+      type: object
+      properties:
+        summary:
+          type: object
+          additionalProperties: true
+      required: [summary]
 
     CafeMenuImportPreviewInput:
       type: object

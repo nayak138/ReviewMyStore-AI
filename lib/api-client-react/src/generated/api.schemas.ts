@@ -796,6 +796,165 @@ export interface CafeMenuImportBulkResult {
   updated: number;
 }
 
+/**
+ * @nullable
+ */
+export type CafeSpreadsheetMenuImportDiet = typeof CafeSpreadsheetMenuImportDiet[keyof typeof CafeSpreadsheetMenuImportDiet] | null;
+
+
+export const CafeSpreadsheetMenuImportDiet = {
+  VEG: 'VEG',
+  NON_VEG: 'NON_VEG',
+  EGGETARIAN: 'EGGETARIAN',
+} as const;
+
+export interface CafeSpreadsheetMenuImportVariant {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     */
+  pricePaise: number;
+}
+
+export interface CafeSpreadsheetMenuImportDish {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  category: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  description: string | null;
+  diet: CafeSpreadsheetMenuImportDiet | null;
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  variants: CafeSpreadsheetMenuImportVariant[];
+}
+
+export interface CafeSpreadsheetMenuImportIssue {
+  /** @minimum 1 */
+  rowNumber: number;
+  /** @maxLength 80 */
+  code: string;
+  /** @maxLength 300 */
+  message: string;
+  category?: string;
+  dish?: string;
+}
+
+export interface CafeSpreadsheetMenuParseResult {
+  /** @maxItems 500 */
+  dishes: CafeSpreadsheetMenuImportDish[];
+  issues: CafeSpreadsheetMenuImportIssue[];
+  /** @minimum 0 */
+  rowsRead: number;
+}
+
+export interface CafeGoogleSheetMenuImportInput {
+  /**
+     * @minLength 1
+     * @maxLength 2048
+     */
+  url: string;
+}
+
+export type CafeSpreadsheetMenuImportPreviewInputMode = typeof CafeSpreadsheetMenuImportPreviewInputMode[keyof typeof CafeSpreadsheetMenuImportPreviewInputMode];
+
+
+export const CafeSpreadsheetMenuImportPreviewInputMode = {
+  MERGE: 'MERGE',
+  REPLACE: 'REPLACE',
+} as const;
+
+export interface CafeSpreadsheetMenuImportPreviewInput {
+  mode: CafeSpreadsheetMenuImportPreviewInputMode;
+  /**
+     * @minItems 1
+     * @maxItems 500
+     */
+  dishes: CafeSpreadsheetMenuImportDish[];
+}
+
+export type CafeSpreadsheetMenuImportApplyInputMode = typeof CafeSpreadsheetMenuImportApplyInputMode[keyof typeof CafeSpreadsheetMenuImportApplyInputMode];
+
+
+export const CafeSpreadsheetMenuImportApplyInputMode = {
+  MERGE: 'MERGE',
+  REPLACE: 'REPLACE',
+} as const;
+
+export interface CafeSpreadsheetMenuImportApplyInput {
+  mode: CafeSpreadsheetMenuImportApplyInputMode;
+  /**
+     * @minItems 1
+     * @maxItems 500
+     */
+  dishes: CafeSpreadsheetMenuImportDish[];
+  /**
+     * @minLength 32
+     * @maxLength 128
+     */
+  fingerprint: string;
+  confirmImport: boolean;
+  confirmReplace: boolean;
+}
+
+export interface CafeSpreadsheetMenuImportCounts {
+  added: number;
+  matchedUpdated: number;
+  removed: number;
+  categoriesAdded: number;
+  categoriesRemoved: number;
+  excluded: number;
+}
+
+export interface CafeSpreadsheetMenuChefSpecialImpact {
+  itemLinksRemoved: number;
+  specialsRemoved: number;
+  affectedItemNames: string[];
+}
+
+export type CafeSpreadsheetMenuImportPreviewMode = typeof CafeSpreadsheetMenuImportPreviewMode[keyof typeof CafeSpreadsheetMenuImportPreviewMode];
+
+
+export const CafeSpreadsheetMenuImportPreviewMode = {
+  MERGE: 'MERGE',
+  REPLACE: 'REPLACE',
+} as const;
+
+export interface CafeSpreadsheetMenuImportPreview {
+  mode: CafeSpreadsheetMenuImportPreviewMode;
+  fingerprint: string;
+  canImport: boolean;
+  problems: string[];
+  counts: CafeSpreadsheetMenuImportCounts;
+  addedNames: string[];
+  updatedNames: string[];
+  removedNames: string[];
+  chefSpecialImpact: CafeSpreadsheetMenuChefSpecialImpact;
+  publishNote: string;
+}
+
+export type CafeSpreadsheetMenuImportApplyResultSummary = { [key: string]: unknown };
+
+export interface CafeSpreadsheetMenuImportApplyResult {
+  summary: CafeSpreadsheetMenuImportApplyResultSummary;
+}
+
 export type CafeMenuImportPreviewInputMode = typeof CafeMenuImportPreviewInputMode[keyof typeof CafeMenuImportPreviewInputMode];
 
 

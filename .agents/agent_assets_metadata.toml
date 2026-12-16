@@ -728,3 +728,45 @@ mtime_ms = 1797454256376
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/75f63574-55d2-4ba3-8ad6-b236d78266de/0c15e511-f927-4ddd-b227-18141c493e50"
 storage_version_token = "1797454266853312"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "epsC7SPt8LmQbaPOthAoO"
+uri = "file://generated-artifacts/spreadsheet-import-desktop.png"
+type = "image"
+title = "Spreadsheet import preview — desktop"
+description = "Desktop Chromium screenshot of the spreadsheet import preview with parsed dishes, variants, merge/replace choices, and draft-only confirmation."
+logical_id = "49f1e5c5-99b3-47b6-a961-babc09fdbd00"
+content_hash = "sha256:c7ef541602db34f3187e3004400e28d1bbd68709e803302db1ff6cf0cf7bed9a"
+size = 68887
+mtime_ms = 1797457138451
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/49f1e5c5-99b3-47b6-a961-babc09fdbd00/8dbcd5fd-0004-40e6-b873-155cee181534"
+storage_version_token = "1797457175801895"
+content_type = "image/png"
+
+[[outputs]]
+id = "sus_KgMB7hSOZN2mDMSLB"
+uri = "file://generated-artifacts/spreadsheet-import-mobile.png"
+type = "image"
+title = "Spreadsheet import preview — mobile"
+description = "Mobile Chromium screenshot of the same spreadsheet import preview, including the full confirmation controls."
+logical_id = "19501a4d-d76b-486c-a109-787cf0959ab0"
+content_hash = "sha256:d6cf65b62385b9eb22f9205374e651df1e597b01e71263759d0101734c2478e4"
+size = 39353
+mtime_ms = 1797457138435
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/19501a4d-d76b-486c-a109-787cf0959ab0/b84c0c72-ff31-4b5f-96cc-10c2456509ee"
+storage_version_token = "1797457177146502"
+content_type = "image/png"
+
+[[outputs]]
+id = "7oOp9f3-XdbjndipAgpjK"
+uri = "file://artifacts/reviewmystore/public/downloads/5-STAR-AI-Menu-Template.xlsx"
+type = "table"
+title = "5-STAR-AI menu spreadsheet template"
+description = "Valid Excel workbook with Sample Menu and Instructions sheets, ready to download and fill in."
+logical_id = "13d40d69-a102-49e1-8afa-6dc5c88eef5e"
+content_hash = "sha256:11631963880dfafa0cf8752f07a8107f9067ff01a2fdbcf7129957aaed2bc752"
+size = 9343
+mtime_ms = 1797455625354
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/13d40d69-a102-49e1-8afa-6dc5c88eef5e/5b17ba4d-1c3d-4c19-9b84-10cb0369d2eb"
+storage_version_token = "1797457192314578"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

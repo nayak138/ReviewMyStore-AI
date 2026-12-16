@@ -171,6 +171,12 @@ app.post("/api/v1/product-orders/razorpay/webhook",
   express.raw({ type: "application/json", limit: "64kb" }), razorpayWebhook);
 app.post("/api/v1/product-orders/email/webhook",
   express.raw({ type: "application/json", limit: "64kb" }), resendEmailWebhook);
+// Spreadsheet preview/apply carries at most 500 validated menu rows. Keep its
+// larger JSON ceiling isolated from the rest of the API request surface.
+app.use(
+  "/api/v1/cafe-restaurant/profiles/:profileId/menu/spreadsheet",
+  express.json({ limit: "1mb" }),
+);
 app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: false, limit: "64kb" }));
 

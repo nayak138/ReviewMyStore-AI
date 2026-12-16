@@ -62,6 +62,7 @@ import type {
   CafeChefSpecialInput,
   CafeEngagementManagement,
   CafeEngagementManagementInput,
+  CafeGoogleSheetMenuImportInput,
   CafeInvitation,
   CafeInvitationAcceptInput,
   CafeInvitationCreateInput,
@@ -99,6 +100,11 @@ import type {
   CafeProfileCreateInput,
   CafeProfileList,
   CafeProfileUpdateInput,
+  CafeSpreadsheetMenuImportApplyInput,
+  CafeSpreadsheetMenuImportApplyResult,
+  CafeSpreadsheetMenuImportPreview,
+  CafeSpreadsheetMenuImportPreviewInput,
+  CafeSpreadsheetMenuParseResult,
   CafeSurpriseMeManagement,
   CafeSurpriseMeManagementInput,
   CafeSurpriseMeRequest,
@@ -14934,5 +14940,295 @@ export const useApplyCafeMenuImport = <TError = ErrorType<ErrorResponse | void>,
         TContext
       > => {
       return useMutation(getApplyCafeMenuImportMutationOptions(options));
+    }
+
+export const getParseCafeMenuSpreadsheetFileUrl = (profileId: string,
+    format: 'xlsx' | 'csv',) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu/spreadsheet/file/${format}`
+}
+
+/**
+ * @summary Parse an Excel or CSV menu without AI
+ */
+export const parseCafeMenuSpreadsheetFile = async (profileId: string,
+    format: 'xlsx' | 'csv',
+    parseCafeMenuSpreadsheetFileBody: Blob, options?: Parameters<typeof customFetch>[1]): Promise<CafeSpreadsheetMenuParseResult> => {
+
+  return customFetch<CafeSpreadsheetMenuParseResult>(getParseCafeMenuSpreadsheetFileUrl(profileId,format),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ...options?.headers },
+    body: JSON.stringify(parseCafeMenuSpreadsheetFileBody)
+  }
+);}
+
+
+
+
+
+export const getParseCafeMenuSpreadsheetFileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseCafeMenuSpreadsheetFile>>, TError,{profileId: string;format: 'xlsx' | 'csv';data: BodyType<Blob>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseCafeMenuSpreadsheetFile>>, TError,{profileId: string;format: 'xlsx' | 'csv';data: BodyType<Blob>}, TContext> => {
+
+const mutationKey = ['parseCafeMenuSpreadsheetFile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseCafeMenuSpreadsheetFile>>, {profileId: string;format: 'xlsx' | 'csv';data: BodyType<Blob>}> = (props) => {
+          const {profileId,format,data} = props ?? {};
+
+          return  parseCafeMenuSpreadsheetFile(profileId,format,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseCafeMenuSpreadsheetFileMutationResult = NonNullable<Awaited<ReturnType<typeof parseCafeMenuSpreadsheetFile>>>
+    export type ParseCafeMenuSpreadsheetFileMutationBody = BodyType<Blob>
+    export type ParseCafeMenuSpreadsheetFileMutationError = ErrorType<void>
+
+    /**
+ * @summary Parse an Excel or CSV menu without AI
+ */
+export const useParseCafeMenuSpreadsheetFile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseCafeMenuSpreadsheetFile>>, TError,{profileId: string;format: 'xlsx' | 'csv';data: BodyType<Blob>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof parseCafeMenuSpreadsheetFile>>,
+        TError,
+        {profileId: string;format: 'xlsx' | 'csv';data: BodyType<Blob>},
+        TContext
+      > => {
+      return useMutation(getParseCafeMenuSpreadsheetFileMutationOptions(options));
+    }
+
+export const getParseCafeMenuGoogleSheetUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu/spreadsheet/google`
+}
+
+/**
+ * @summary Import a publicly readable Google Sheet once
+ */
+export const parseCafeMenuGoogleSheet = async (profileId: string,
+    cafeGoogleSheetMenuImportInput: CafeGoogleSheetMenuImportInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeSpreadsheetMenuParseResult> => {
+
+  return customFetch<CafeSpreadsheetMenuParseResult>(getParseCafeMenuGoogleSheetUrl(profileId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeGoogleSheetMenuImportInput)
+  }
+);}
+
+
+
+
+
+export const getParseCafeMenuGoogleSheetMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseCafeMenuGoogleSheet>>, TError,{profileId: string;data: BodyType<CafeGoogleSheetMenuImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseCafeMenuGoogleSheet>>, TError,{profileId: string;data: BodyType<CafeGoogleSheetMenuImportInput>}, TContext> => {
+
+const mutationKey = ['parseCafeMenuGoogleSheet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseCafeMenuGoogleSheet>>, {profileId: string;data: BodyType<CafeGoogleSheetMenuImportInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  parseCafeMenuGoogleSheet(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseCafeMenuGoogleSheetMutationResult = NonNullable<Awaited<ReturnType<typeof parseCafeMenuGoogleSheet>>>
+    export type ParseCafeMenuGoogleSheetMutationBody = BodyType<CafeGoogleSheetMenuImportInput>
+    export type ParseCafeMenuGoogleSheetMutationError = ErrorType<void>
+
+    /**
+ * @summary Import a publicly readable Google Sheet once
+ */
+export const useParseCafeMenuGoogleSheet = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseCafeMenuGoogleSheet>>, TError,{profileId: string;data: BodyType<CafeGoogleSheetMenuImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof parseCafeMenuGoogleSheet>>,
+        TError,
+        {profileId: string;data: BodyType<CafeGoogleSheetMenuImportInput>},
+        TContext
+      > => {
+      return useMutation(getParseCafeMenuGoogleSheetMutationOptions(options));
+    }
+
+export const getPreviewCafeSpreadsheetMenuImportUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu/spreadsheet/preview`
+}
+
+/**
+ * @summary Preview spreadsheet changes to a menu draft
+ */
+export const previewCafeSpreadsheetMenuImport = async (profileId: string,
+    cafeSpreadsheetMenuImportPreviewInput: CafeSpreadsheetMenuImportPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeSpreadsheetMenuImportPreview> => {
+
+  return customFetch<CafeSpreadsheetMenuImportPreview>(getPreviewCafeSpreadsheetMenuImportUrl(profileId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeSpreadsheetMenuImportPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewCafeSpreadsheetMenuImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCafeSpreadsheetMenuImport>>, TError,{profileId: string;data: BodyType<CafeSpreadsheetMenuImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCafeSpreadsheetMenuImport>>, TError,{profileId: string;data: BodyType<CafeSpreadsheetMenuImportPreviewInput>}, TContext> => {
+
+const mutationKey = ['previewCafeSpreadsheetMenuImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCafeSpreadsheetMenuImport>>, {profileId: string;data: BodyType<CafeSpreadsheetMenuImportPreviewInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  previewCafeSpreadsheetMenuImport(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCafeSpreadsheetMenuImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewCafeSpreadsheetMenuImport>>>
+    export type PreviewCafeSpreadsheetMenuImportMutationBody = BodyType<CafeSpreadsheetMenuImportPreviewInput>
+    export type PreviewCafeSpreadsheetMenuImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Preview spreadsheet changes to a menu draft
+ */
+export const usePreviewCafeSpreadsheetMenuImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCafeSpreadsheetMenuImport>>, TError,{profileId: string;data: BodyType<CafeSpreadsheetMenuImportPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewCafeSpreadsheetMenuImport>>,
+        TError,
+        {profileId: string;data: BodyType<CafeSpreadsheetMenuImportPreviewInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewCafeSpreadsheetMenuImportMutationOptions(options));
+    }
+
+export const getApplyCafeSpreadsheetMenuImportUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu/spreadsheet/import`
+}
+
+/**
+ * @summary Apply reviewed spreadsheet changes to a menu draft
+ */
+export const applyCafeSpreadsheetMenuImport = async (profileId: string,
+    cafeSpreadsheetMenuImportApplyInput: CafeSpreadsheetMenuImportApplyInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeSpreadsheetMenuImportApplyResult> => {
+
+  return customFetch<CafeSpreadsheetMenuImportApplyResult>(getApplyCafeSpreadsheetMenuImportUrl(profileId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeSpreadsheetMenuImportApplyInput)
+  }
+);}
+
+
+
+
+
+export const getApplyCafeSpreadsheetMenuImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyCafeSpreadsheetMenuImport>>, TError,{profileId: string;data: BodyType<CafeSpreadsheetMenuImportApplyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applyCafeSpreadsheetMenuImport>>, TError,{profileId: string;data: BodyType<CafeSpreadsheetMenuImportApplyInput>}, TContext> => {
+
+const mutationKey = ['applyCafeSpreadsheetMenuImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyCafeSpreadsheetMenuImport>>, {profileId: string;data: BodyType<CafeSpreadsheetMenuImportApplyInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  applyCafeSpreadsheetMenuImport(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyCafeSpreadsheetMenuImportMutationResult = NonNullable<Awaited<ReturnType<typeof applyCafeSpreadsheetMenuImport>>>
+    export type ApplyCafeSpreadsheetMenuImportMutationBody = BodyType<CafeSpreadsheetMenuImportApplyInput>
+    export type ApplyCafeSpreadsheetMenuImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Apply reviewed spreadsheet changes to a menu draft
+ */
+export const useApplyCafeSpreadsheetMenuImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyCafeSpreadsheetMenuImport>>, TError,{profileId: string;data: BodyType<CafeSpreadsheetMenuImportApplyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof applyCafeSpreadsheetMenuImport>>,
+        TError,
+        {profileId: string;data: BodyType<CafeSpreadsheetMenuImportApplyInput>},
+        TContext
+      > => {
+      return useMutation(getApplyCafeSpreadsheetMenuImportMutationOptions(options));
     }
 
