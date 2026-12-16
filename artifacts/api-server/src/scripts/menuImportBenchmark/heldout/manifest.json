@@ -1,0 +1,193 @@
+[
+  {
+    "id": "param-food",
+    "group": "legible",
+    "file": "param-food.pdf",
+    "truth": "param-food.truth.txt",
+    "title": "Param Food (Gwalior) pure vegetarian menu PDF — pre-selected 7 representative pages (orig p2, p3, p4, p5, p12, p17, p20 of 24)",
+    "source": "https://www.paramfood.in/front-assets/img/our-menu-card.pdf (original 24p SHA-256: 691c324ac23ac2e5e67cd21f660bd9c18bf7371df7e213d1738bddd8db9b7fb7)",
+    "license": "Restaurant-published public menu PDF; owner permission confirmation required before public sharing (internal Development evaluation only)",
+    "traits": [
+      "text-PDF",
+      "variant-heavy",
+      "multi-column-prices",
+      "dot-leaders",
+      "INR-symbol"
+    ]
+  },
+  {
+    "id": "social-blr",
+    "group": "legible",
+    "file": "social-blr.pdf",
+    "truth": "social-blr.truth.txt",
+    "title": "SOCIAL Bengaluru Khaana menu PDF — pre-selected 3 representative pages (orig p2, p9, p10 of 12)",
+    "source": "https://socialoffline.in/cdn/uploads/Khaana-Menu-BLR-CSS-01.26-compressed.pdf (original 12p SHA-256: bd61d1900b3b6dc883be1b3f396b1edc87883fc64b8a7c68f91d581d038fbcd7)",
+    "license": "Restaurant-published public menu PDF; owner permission confirmation required before public sharing (internal Development evaluation only)",
+    "traits": [
+      "text-PDF",
+      "multi-column",
+      "illustrated-dense",
+      "Half/Full-variants",
+      "Veg/Non-Veg-variants",
+      "Hinglish"
+    ]
+  },
+  {
+    "id": "annam-odisha",
+    "group": "legible",
+    "file": "annam-odisha.pdf",
+    "truth": "annam-odisha.truth.txt",
+    "title": "Annam Odisha A-La-Carte Indian & Odia menu PDF — pre-selected 3 representative pages (orig p20, p21, p24 of 31)",
+    "source": "https://annamodisha.com/wp-content/uploads/2026/03/A-La-Cart-Meal-Box-South-Indian-Menu.pdf (original 31p SHA-256: 376b837af0ac4831f757245058d78eda2324ba28c298d5966b744e04fc866ff5)",
+    "license": "Restaurant-published public menu PDF; owner permission confirmation required before public sharing (internal Development evaluation only)",
+    "traits": [
+      "hybrid-text-vector-PDF",
+      "two-column",
+      "Odia-regional-cuisine",
+      "Container/Matka-variants",
+      "Half/Full-variants"
+    ]
+  },
+  {
+    "id": "mitra-bhubaneswar",
+    "group": "legible",
+    "file": "mitra-bhubaneswar.pdf",
+    "truth": "mitra-bhubaneswar.truth.txt",
+    "title": "Mitra Cafe Bhubaneswar Roll & Mughlai counter menu PDF — page 2 of 2",
+    "source": "https://mitracafe.co.in/wp-content/uploads/2025/05/Menu-Card_BHUBANESWAR_Roll-Counter-2-compressed.pdf (original 2p SHA-256: 7d6bc0a34c1e9d3069b9944aed793fe1331a9359720386b91e4e5ab967e79cac)",
+    "license": "Restaurant-published public menu PDF; owner permission confirmation required before public sharing (internal Development evaluation only)",
+    "traits": [
+      "text-PDF",
+      "single-column",
+      "backtick-rupee-font",
+      "Bengali-Mughlai"
+    ]
+  },
+  {
+    "id": "delhi-secretariat-canteen",
+    "group": "legible",
+    "file": "delhi-secretariat-canteen.pdf",
+    "truth": "delhi-secretariat-canteen.truth.txt",
+    "title": "Government of NCT of Delhi Secretariat Cafeteria approved rate list — flatbed office scan PDF, pre-selected 2 pages (orig p2 Annexure-A 1/2, p3 Annexure-D of 6)",
+    "source": "https://gad.delhi.gov.in/sites/default/files/gad/circulars-orders/img20260615_13303380.pdf (original 6p SHA-256: cc58e5d466780198914b1152bfab4a0a5ea30244ff707ffd71ceda052fafab1b)",
+    "license": "Government-published public circular (GNCTD General Administration Department)",
+    "traits": [
+      "true-scan",
+      "image-only-PDF",
+      "table-layout",
+      "two-rate-columns",
+      "Existing/Revised-variants"
+    ]
+  },
+  {
+    "id": "leh-menu",
+    "group": "legible",
+    "file": "leh-menu.jpg",
+    "truth": "leh-menu.truth.txt",
+    "title": "Printed Korean & Chinese restaurant menu page in Leh, photograph",
+    "source": "https://commons.wikimedia.org/wiki/File:Food_menu_in_Leh_(Friar%27s_Balsam_Flickr).jpg",
+    "license": "CC BY 2.0; Christopher John SSF (Flickr/Wikimedia Commons)",
+    "traits": [
+      "photo",
+      "single-column",
+      "decimal-paise",
+      "FULL/HALF-variants",
+      "VEG/NON-VEG-variants"
+    ]
+  },
+  {
+    "id": "indian-coffee-house",
+    "group": "legible",
+    "file": "indian-coffee-house.jpg",
+    "truth": "indian-coffee-house.truth.txt",
+    "title": "Indian Coffee House (M.G. Road, Bangalore) laminated two-column menu card, photograph",
+    "source": "https://commons.wikimedia.org/wiki/File:Indian_Coffee_House,_Bangalore_(43501422).jpg",
+    "license": "CC BY-SA 2.0; Miles Goodhew (M0les, Flickr/Wikimedia Commons)",
+    "traits": [
+      "photo",
+      "two-column",
+      "decimal-paise",
+      "blank-price-rows",
+      "laminated-card"
+    ]
+  },
+  {
+    "id": "adigas-maddur",
+    "group": "legible",
+    "file": "adigas-maddur.jpg",
+    "truth": "adigas-maddur.truth.txt",
+    "title": "Vasudev Adiga's (Maddur, Bangalore–Mysore Highway) three-column menu card, photograph",
+    "source": "https://commons.wikimedia.org/wiki/File:Adigas_menu_maddur.jpg",
+    "license": "CC BY-SA 3.0; MikeLynch (Wikimedia Commons)",
+    "traits": [
+      "photo",
+      "three-column",
+      "hyphenated-paise",
+      "braced-price-groups",
+      "left-edge-thumb-crop"
+    ]
+  },
+  {
+    "id": "mahamaya-bolpur",
+    "group": "legible",
+    "file": "mahamaya-bolpur.jpg",
+    "truth": "mahamaya-bolpur.truth.txt",
+    "title": "Mahamaya Hotel (Bolpur, Birbhum, West Bengal) painted wall menu board in Bengali script and Bengali numerals, photograph",
+    "source": "https://commons.wikimedia.org/wiki/File:Menu_Board_-_Mahamaya_Hotel_-_Bolpur_-_Birbhum_20220214_121933.jpg",
+    "license": "CC BY 3.0; Biswarup Ganguly (Wikimedia Commons)",
+    "traits": [
+      "photo",
+      "multilingual",
+      "Bengali-script",
+      "Bengali-numerals",
+      "wall-board"
+    ]
+  },
+  {
+    "id": "mumbai-menu",
+    "group": "degraded",
+    "file": "mumbai-menu.jpg",
+    "truth": "mumbai-menu.truth.txt",
+    "title": "Crinkled Mumbai restaurant menu with handwritten pasted-over prices, struck-through rows, and adjacent-page prices on left edge, photograph",
+    "source": "https://commons.wikimedia.org/wiki/File:Food_menus_in_Mumbai.jpg",
+    "license": "CC BY 2.0; Christopher John SSF (Flickr/Wikimedia Commons)",
+    "traits": [
+      "photo",
+      "degraded",
+      "handwritten-prices",
+      "struck-through-items",
+      "adjacent-column-bleed"
+    ]
+  },
+  {
+    "id": "chennai-menu",
+    "group": "degraded",
+    "file": "chennai-menu.jpg",
+    "truth": "chennai-menu.truth.txt",
+    "title": "Cropped South Indian rate board in Chennai with adjacent-column prices on left, cropped names on right, and Tamil script at bottom, photograph",
+    "source": "https://commons.wikimedia.org/wiki/File:Chennai_(8746963967).jpg",
+    "license": "CC BY-SA 2.0; Aleksandr Zykov (Flickr/Wikimedia Commons)",
+    "traits": [
+      "photo",
+      "degraded",
+      "cropped-board",
+      "adjacent-column-prices",
+      "Tamil-script"
+    ]
+  },
+  {
+    "id": "india-crispy-menu",
+    "group": "degraded",
+    "file": "india-crispy-menu.jpg",
+    "truth": "india-crispy-menu.truth.txt",
+    "title": "Restaurant Starters menu page partially occluded by a beverage glass in foreground, photograph",
+    "source": "https://commons.wikimedia.org/wiki/File:India_-_Signs_-_crispy_ginger%3F_we_really_didnt_think_this_app_was_a_drink..._(3986393343).jpg",
+    "license": "CC BY 2.0; Flickr/Wikimedia Commons",
+    "traits": [
+      "photo",
+      "degraded",
+      "foreground-occlusion",
+      "angled-page"
+    ]
+  }
+]

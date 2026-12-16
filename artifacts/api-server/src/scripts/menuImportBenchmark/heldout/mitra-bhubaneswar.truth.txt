@@ -1,0 +1,12 @@
+# Roll
+Egg Roll = 45
+Double Egg Roll = 75
+Chicken Roll = 90
+Egg Chicken Roll = 99
+Double Chicken Roll = 110
+Double Egg Chicken Roll = 120
+Double Egg Double Chicken Roll = 135
+# Mughlai
+Egg Mughlai Paratha = 110
+Chicken Mughlai Paratha = 125
+Laccha Paratha (Tawa Fry) = 35

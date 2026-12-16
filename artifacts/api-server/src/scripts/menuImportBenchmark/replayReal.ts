@@ -15,11 +15,19 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isBlocking, nameSimilarity, resolveVariants } from "../../services/menuImport/itemRules";
 import { applyCategoryPriceChecks } from "../../services/menuImport/extraction";
+import {
+  exactMultisetOverlap,
+  normalizeMatchKey,
+  normalizeVariantLabel,
+  parseTruthFile,
+  type BenchmarkSample,
+  type TruthEntry,
+} from "./benchmarkUtils";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-type Sample = { id: string; group: "legible" | "degraded"; file: string; truth: string; title: string };
-type Truth = { category: string; names: string[]; variants: Array<{ label: string; paise: number }> | null };
+type Sample = BenchmarkSample;
+type Truth = TruthEntry;
 type SavedDraft = {
   c: string;
   n: string;
@@ -61,42 +69,10 @@ const PRICE_WARNINGS = new Set([
   "PRICE_REVIEW_REQUIRED",
 ]);
 
-function parseTruth(path: string): Truth[] {
-  const out: Truth[] = [];
-  let category = "";
-  for (const raw of readFileSync(path, "utf8").split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith("#")) { category = line.slice(1).trim(); continue; }
-    const cut = line.lastIndexOf(" = ");
-    if (cut < 0) throw new Error(`Bad truth line in ${path}: ${line}`);
-    const names = line.slice(0, cut).split(" ~ ").map((s) => s.trim());
-    const value = line.slice(cut + 3).trim();
-    const paise = (s: string) => Math.round(Number(s) * 100);
-    const variants = value === "?" ? null
-      : value.includes(":") ? value.split(",").map((v) => ({ label: v.split(":")[0], paise: paise(v.split(":")[1]) }))
-      : [{ label: "Regular", paise: paise(value) }];
-    out.push({ category, names, variants });
-  }
-  return out;
-}
-
-const key = (s: string) => s.normalize("NFC").replace(/[\s.]/g, "").toLowerCase();
-const LABELS: Record<string, string> = { "फुल": "full", "हाफ": "half" };
-const labelKey = (s: string) => LABELS[s.trim()] ?? key(s);
-function exactAssociationOverlap(expected: string[], actual: string[]): number {
-  const remaining = new Map<string, number>();
-  for (const pair of actual) remaining.set(pair, (remaining.get(pair) ?? 0) + 1);
-  let matched = 0;
-  for (const pair of expected) {
-    const count = remaining.get(pair) ?? 0;
-    if (count > 0) {
-      matched += 1;
-      remaining.set(pair, count - 1);
-    }
-  }
-  return matched;
-}
+const parseTruth = parseTruthFile;
+const key = normalizeMatchKey;
+const labelKey = normalizeVariantLabel;
+const exactAssociationOverlap = exactMultisetOverlap<string>;
 
 function reconstructVariants(draft: SavedDraft): Array<{ label: string; priceText: string | null }> {
   const labels = draft.v
@@ -168,7 +144,7 @@ function replayFile(filePath: string, manifestPath: string) {
       });
     }
 
-    let found = 0, priced = 0, priceOk = 0, wrongFlagged = 0, wrongUnflagged = 0, missingPrice = 0;
+    let found = 0, priced = 0, priceOk = 0, priceFieldsTruth = 0, priceFieldsOk = 0, wrongFlagged = 0, wrongUnflagged = 0, missingPrice = 0;
     let variantTruth = 0, variantOk = 0, variantWrongFlagged = 0, variantWrongUnflagged = 0;
     let variantAssociationsTruth = 0, variantAssociationsOk = 0;
     let unknownTruth = 0, unknownLeftBlank = 0, unknownGuessFlagged = 0, unknownGuessUnflagged = 0;
@@ -192,6 +168,8 @@ function replayFile(filePath: string, manifestPath: string) {
       }
       priced++;
       const want = t.variants.map((x) => x.paise).sort((a, b) => a - b);
+      priceFieldsTruth += want.length;
+      priceFieldsOk += exactMultisetOverlap(want, got);
       const same = d !== null && got.join(",") === want.join(",") && d.variants.length === want.length;
       if (same) {
         priceOk++;
@@ -228,6 +206,8 @@ function replayFile(filePath: string, manifestPath: string) {
       priced,
       legacyParserPriceOk: savedRow.priceOk,
       normPriceOk: priceOk,
+      priceFieldsTruth,
+      priceFieldsOk,
       flaggedItems: replayed.filter((d) => isBlocking(d.warnings)).length,
       wrongFlagged,
       wrongUnflagged,
@@ -265,6 +245,9 @@ function replayFile(filePath: string, manifestPath: string) {
       legacyParserPricePct: pct(sum("legacyParserPriceOk"), sum("priced")),
       normPriceOk: sum("normPriceOk"),
       normPricePct: pct(sum("normPriceOk"), sum("priced")),
+      priceFieldsTruth: sum("priceFieldsTruth"),
+      priceFieldsOk: sum("priceFieldsOk"),
+      priceFieldPct: pct(sum("priceFieldsOk"), sum("priceFieldsTruth")),
       wrongFlagged: sum("wrongFlagged"),
       wrongUnflagged: sum("wrongUnflagged"),
       missingPrice: sum("missingPrice"),
@@ -276,6 +259,7 @@ function replayFile(filePath: string, manifestPath: string) {
       legacyParserVariantPct: pct(sum("legacyParserVariantOk"), sum("variantTruth")),
       normVariantOk: sum("normVariantOk"),
       normVariantPct: pct(sum("normVariantOk"), sum("variantTruth")),
+      wholeDishVariantMappingPct: pct(sum("normVariantOk"), sum("variantTruth")),
       variantAssociationsTruth: sum("variantAssociationsTruth"),
       variantAssociationsOk: sum("variantAssociationsOk"),
       variantAssociationPct: pct(sum("variantAssociationsOk"), sum("variantAssociationsTruth")),

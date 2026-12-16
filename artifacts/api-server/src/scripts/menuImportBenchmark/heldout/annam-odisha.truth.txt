@@ -1,0 +1,136 @@
+# Indian Starter
+Tandoor da phool = 189
+Methi corn kebab = 189
+Papdi paneer tikki = 189
+Hariyali paneer tikka = 219
+Achari paneer tikka = 219
+Hariyali seekh Kebab = 219
+Chicken Malai Tikka = 315
+Tandoori jhinga = 389
+Machhiamritsari ~ Machhi amritsari = 349
+Sarson mahi tikka = 349
+Tandoori chicken = Half:369,Full:499
+Chicken kali mirch malai tikka = 299
+Highway murghtikka ~ Highway murgh tikka = 299
+Bharwan tangdi kebab = 319
+Mutton seekh kebab = 369
+Non veg tandoori mix platter = 339
+Hariyali fish tikka = 349
+Dahi ke kabab = 189
+Fried chicken kebeb ~ Fried chicken kebab = 189
+chicken pepper dry = 189
+Mysore chilly chicken = 189
+Lassoni murgh tikka = 299
+# Salad
+Kachumbar salad = 129
+Dhaba ka Salad = 129
+Aloo channa chaat = 129
+# Indian Main Course Vegetarian
+Kadhai paneer = 239
+Paneer butter masala = 239
+Hyderabadi paneer = 239
+Paneer bhurji = 229
+Shahi Paneer = 259
+Paneer methi lababdar = 239
+Malai Kofta = 259
+Mushroom Do piyaza = 209
+Mushroom Hara matar ke subzi(Home style) ~ Mushroom Hara matar ke subzi = 209
+Dum aloo Punjabi = 179
+Mix vegetable makhanwala = 199
+Lasooni corn palak = 199
+Methi Matar Malai = 199
+Subz Diwani Handi = 199
+Subz miloni bahar = 199
+Mix vegetable bhaja = 169
+Aloo jeera = 169
+Kadhi pakodi = 169
+Achari bhindi = 189
+Bengali begun bhaja (6 pcs) = 169
+Palak Paneer/Corn = Paneer:219,Corn:189
+Dum aloo kashmiri = 219
+# Indian Main Course Non Vegetarian
+Prawn malai curry = 399
+Spicy prawn Punjabi masala = 399
+Mutton roganjosh = 359
+Mutton curry home-style = 359
+Champaran mutton = 359
+Laal maas = 359
+Rara gosht = 349
+Chicken tikka butter masala = 319
+Chicken bharta curry = 319
+Kadai murgh = 309
+Rohu fish tawa masala = 309
+Egg roast curry = 309
+Malabar prawn curry = 399
+MuttonKeema matar ~ Mutton Keema matar = 359
+Chicken Patiala = 329
+Chicken bhuna masala = 319
+Ghee Roast Chicken = 339
+Chicken tikka lababdar = 339
+Rohu fish punjabi masala = 299
+Rohu fish tawa fry = 259
+Fish tikka chatpata masala = 299
+Chicken chettinad = 319
+Chicken Vindallo = 329
+Chicken Hydrabadi = 319
+Chicken saagwala = 319
+Chicken Kolhapuri = 319
+# Lentil (Dal)
+Yellow dal tadka = 169
+Dhaba Dal = 179
+Dal makhani = 229
+Lasooni Moong Dal = 169
+Rajma Rasilla = 179
+Channa dal tadka = 179
+# Rice
+Steamed basmati rice = 89
+Jeera rice = 99
+Vegetable pulao = 139
+# Biryani
+Vegetable biryani = Container:239,Matka:259
+Murgh dum Biryani = Container:289,Matka:309
+Gosht dum biryani = Container:349,Matka:369
+Prawn biryani = Container:399,Matka:419
+# Odia Starter
+Chhatu bara = 199
+Paneer Chatpati = 229
+Baigani (8 pcs) = 169
+Kakharu phula pithou bhaja (Seasonal) (8 pcs) ~ Kakharu phula pithou bhaja = 169
+Chicken Pakoda (8 pcs) = 249
+Fish pakoda (8 pcs) = 219
+Fish cutlet (6 pcs) = 229
+Odia Style Chicken 65 = 289
+# Odia Main Course
+Chhena matar tarkari = 239
+Aloo potala rassa = 189
+Aloo kobi bilati (Jhola/kassa) ~ Aloo kobi bilati = 189
+Chhatu pyaza bhaja = 219
+Vegetable chakabhaja = 169
+Kaju paneer = 229
+Matar paneer = 239
+Santula = 169
+Pariba ghanta = 199
+Gota bhindi tawa bhaja = 159
+Janhi aloo posta = 189
+Matar chuin aloo and vadi besara = 189
+Rohi machha (Tawabhaja/Masala/Besara/Jhola) ~ Rohi machha = 299
+Chingudi (Besara/Tarakari/Masala/Dalma) ~ Chingudi = 399
+Chuna machha (Bhaja/Besara) ~ Chuna machha = 299
+Chicken (Tarkari /Kassa) ~ Chicken Tarkari/Kassa = 319
+Mutton (Tarkari/Kassa) ~ Mutton Tarkari/Kassa = 369
+Dahi macha = 309
+# Odia Rice
+Pariba khichri = 159
+Kanika = 139
+Ghee arna = 129
+Dal Khichidi = 199
+# Odia Dal
+Dalma = 249
+Matar ghugni = 159
+Muga dali palak = 209
+# Odia Sides
+Badi chura = 99
+Aloo bharta = 99
+Tamata Khajuri khata = 109
+Dahi baigana = 109
+Baigan bharta = 99

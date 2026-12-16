@@ -1,0 +1,38 @@
+# Drinks
+Hot Coffee (Per Cup) ~ Hot Coffee = 6.00
+Hot Coffee (In Set) = ?
+Cold Coffee = 12.00
+Lemon Juice = 7.00
+Orange Squash = ?
+Milk = 7.00
+Rose Milk = 14.00
+# Caterings
+Potato Chips = 8.00
+Potato Finger Chips = 10.00
+Vegetable Cutlet = 10.00
+Masala Dosa = 13.00
+Plain Dosa = 11.00
+Bread & Butter = 8.50
+Bread Toast = 9.00
+Bread Toast & Jam = 10.00
+Bread Butter & Jam = 9.50
+Mutton Cutlet = 14.00
+# Sandwitches
+Tomato Sandwich ~ Tomato = 11.00
+Cucumber Sandwich ~ Cucumber = 11.00
+Egg Sandwich ~ Egg = 13.00
+# Egg Preparations
+Omlette (2 Eggs) ~ Omlette = 13.00
+Fried Egg = 13.00
+Tomato Minced Omlette = 15.00
+Omlette with Chips = 16.00
+Tomato Minced with Chips = 17.00
+Scrambled with Toast = 19.00
+Omlette (One Egg) = 7.00
+Boiled Egg = 6.00
+Poached Egg = 6.00
+# Extras
+Jam = 4.00
+Milk (2 Oz) ~ Milk = 2.00
+Butter = 5.00
+Sauce = 3.00

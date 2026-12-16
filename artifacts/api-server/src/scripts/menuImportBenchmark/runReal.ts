@@ -14,7 +14,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "@workspace/db";
 import { getMenuImportAiClient } from "../../services/menuImport/aiClient";
@@ -33,12 +33,26 @@ import { estimateMaxCostMicroUsd, getMenuImportModelConfig, type MenuImportModel
 import { extractionOutputBudget, extractionTimeoutMs } from "../../services/menuImport/outputBudget";
 import { buildMenuExtractionUserPrompt, MENU_EXTRACTION_SYSTEM_PROMPT } from "../../services/menuImport/prompts";
 import { releaseSpend, reserveSpend, retainSpend, settleSpend } from "../../services/menuImport/usageControls";
+import {
+  exactMultisetOverlap,
+  normalizeMatchKey,
+  normalizeVariantLabel,
+  parseTruthFile,
+  resolveInside,
+  RunBudgetGuard,
+  verifyFreezeRecord,
+  type BenchmarkSample,
+  type TruthEntry,
+} from "./benchmarkUtils";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
+}
+function hasFlag(name: string): boolean {
+  return process.argv.includes(`--${name}`);
 }
 
 const manifestPath = resolve(
@@ -54,18 +68,13 @@ const resultsDirectory = resolve(
   process.cwd(),
   arg("results-dir") ?? `${filesDirectory}/results`,
 );
+const freezeRecordArg = arg("freeze-record");
+const preflightOnly = hasFlag("preflight");
+const maxCostUsdArg = arg("max-cost-usd");
+const maxCallsArg = arg("max-calls");
 
-function resolveInside(root: string, relativePath: string, kind: string): string {
-  const fullPath = resolve(root, relativePath);
-  const fromRoot = relative(root, fullPath);
-  if (!relativePath || isAbsolute(fromRoot) || fromRoot === ".." || fromRoot.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)) {
-    throw new Error(`${kind} path must stay inside its configured directory.`);
-  }
-  return fullPath;
-}
-
-type Sample = { id: string; group: "legible" | "degraded"; file: string; truth: string; title: string };
-type Truth = { category: string; names: string[]; variants: Array<{ label: string; paise: number }> | null };
+type Sample = BenchmarkSample;
+type Truth = TruthEntry;
 type Draft = ReturnType<typeof normalizePage>[number];
 type Prepared = { pageNumber: number; text?: { text: string }; image?: string; lowQuality?: boolean };
 
@@ -77,25 +86,7 @@ if (!modelId || price.length < 2 || price.some((n) => !Number.isFinite(n))) {
 const model: MenuImportModel = { id: modelId, inputUsdPerMillion: price[0], outputUsdPerMillion: price[1], imageUsdEach: 0 };
 const only = arg("only")?.split(",");
 
-function parseTruth(path: string): Truth[] {
-  const out: Truth[] = [];
-  let category = "";
-  for (const raw of readFileSync(path, "utf8").split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith("#")) { category = line.slice(1).trim(); continue; }
-    const cut = line.lastIndexOf(" = ");
-    if (cut < 0) throw new Error(`Bad truth line in ${path}: ${line}`);
-    const names = line.slice(0, cut).split(" ~ ").map((s) => s.trim());
-    const value = line.slice(cut + 3).trim();
-    const paise = (s: string) => Math.round(Number(s) * 100);
-    const variants = value === "?" ? null
-      : value.includes(":") ? value.split(",").map((v) => ({ label: v.split(":")[0], paise: paise(v.split(":")[1]) }))
-      : [{ label: "Regular", paise: paise(value) }];
-    out.push({ category, names, variants });
-  }
-  return out;
-}
+const parseTruth = parseTruthFile;
 
 async function prepare(file: string): Promise<Prepared[]> {
   if (file.endsWith(".pdf")) {
@@ -113,24 +104,35 @@ async function prepare(file: string): Promise<Prepared[]> {
   return [{ pageNumber: 1, image: `data:image/jpeg;base64,${r.data.toString("base64")}`, lowQuality: (await measureSharpness(r.data)) < MIN_PAGE_SHARPNESS }];
 }
 
-const key = (s: string) => s.normalize("NFC").replace(/[\s.]/g, "").toLowerCase();
-const LABELS: Record<string, string> = { "फुल": "full", "हाफ": "half" };
-const labelKey = (s: string) => LABELS[s.trim()] ?? key(s);
-function exactAssociationOverlap(expected: string[], actual: string[]): number {
-  const remaining = new Map<string, number>();
-  for (const pair of actual) remaining.set(pair, (remaining.get(pair) ?? 0) + 1);
-  let matched = 0;
-  for (const pair of expected) {
-    const count = remaining.get(pair) ?? 0;
-    if (count > 0) {
-      matched += 1;
-      remaining.set(pair, count - 1);
-    }
-  }
-  return matched;
-}
+const key = normalizeMatchKey;
+const labelKey = normalizeVariantLabel;
+const exactAssociationOverlap = exactMultisetOverlap<string>;
 
 async function main() {
+  const isLegacyReal = manifestPath === resolve(`${HERE}/real/manifest.json`);
+  if (!preflightOnly) {
+    if (freezeRecordArg) {
+      const verified = verifyFreezeRecord({
+        freezeRecordPath: resolve(process.cwd(), freezeRecordArg),
+        manifestPath,
+        filesDirectory,
+        enforceExcludedIds: !isLegacyReal,
+      });
+      console.log(`FREEZE_VERIFIED ${JSON.stringify(verified)}`);
+    } else if (!isLegacyReal) {
+      throw new Error(
+        "FREEZE_REQUIRED: Non-legacy benchmark runs must pass --freeze-record <path> with status FROZEN and verified SHA-256 hashes.",
+      );
+    }
+  }
+
+  const budgetGuard = preflightOnly
+    ? null
+    : new RunBudgetGuard({
+        maxCostUsd: maxCostUsdArg ? Number(maxCostUsdArg) : 1.0,
+        maxCalls: maxCallsArg ? Number(maxCallsArg) : 44,
+      });
+
   const manifest: Sample[] = JSON.parse(readFileSync(manifestPath, "utf8"));
   if (!Array.isArray(manifest) || manifest.length === 0) {
     throw new Error("Benchmark manifest must contain at least one sample.");
@@ -148,6 +150,72 @@ async function main() {
     resolveInside(manifestDirectory, sample.truth, "Truth");
   }
   const batchMax = getMenuImportLimits().batchMaxPages;
+  if (preflightOnly) {
+    const isPrimary = model.id === getMenuImportModelConfig()?.primary.id;
+    let totalPages = 0, totalInitialCalls = 0, totalMaxCallsWithTruncationSplits = 0;
+    let totalInitialMaxMicroUsd = 0, totalWorstCaseWithSplitsMicroUsd = 0;
+    const preflightRows: Array<Record<string, unknown>> = [];
+    for (const sample of manifest) {
+      if (only && !only.includes(sample.id)) continue;
+      const truth = parseTruth(resolveInside(manifestDirectory, sample.truth, "Truth"));
+      const pages = await prepare(resolveInside(filesDirectory, sample.file, "Source"));
+      let sampleInitialCalls = 0, sampleMaxCalls = 0;
+      let sampleInitialMicroUsd = 0, sampleWorstMicroUsd = 0;
+      for (let at = 0; at < pages.length; at += batchMax) {
+        const batch = pages.slice(at, at + batchMax);
+        const images = batch.filter((p) => p.image).length;
+        const textChars = batch.reduce((n, p) => n + (p.text?.text.length ?? 0), 0);
+        const maxOut = extractionOutputBudget({ pageCount: batch.length, primary: isPrimary, afterTruncation: false });
+        const initialEst = estimateMaxCostMicroUsd(model, Math.ceil(textChars / 2) + images * 2200 + 2500, maxOut, images);
+        sampleInitialCalls += 1;
+        sampleInitialMicroUsd += initialEst;
+        sampleMaxCalls += 1;
+        sampleWorstMicroUsd += initialEst;
+        // Worst-case truncation split: multi-page batch or non-primary single page retries one page at a time
+        if (batch.length > 1 || !isPrimary) {
+          for (const p of batch) {
+            const pImg = p.image ? 1 : 0;
+            const pChars = p.text?.text.length ?? 0;
+            const retryOut = extractionOutputBudget({ pageCount: 1, primary: isPrimary, afterTruncation: true });
+            const retryEst = estimateMaxCostMicroUsd(model, Math.ceil(pChars / 2) + pImg * 2200 + 2500, retryOut, pImg);
+            sampleMaxCalls += 1;
+            sampleWorstMicroUsd += retryEst;
+          }
+        }
+      }
+      totalPages += pages.length;
+      totalInitialCalls += sampleInitialCalls;
+      totalMaxCallsWithTruncationSplits += sampleMaxCalls;
+      totalInitialMaxMicroUsd += sampleInitialMicroUsd;
+      totalWorstCaseWithSplitsMicroUsd += sampleWorstMicroUsd;
+      preflightRows.push({
+        sample: sample.id,
+        group: sample.group,
+        pages: pages.length,
+        textPages: pages.filter((p) => p.text).length,
+        visionPages: pages.filter((p) => p.image).length,
+        lowQualityPages: pages.filter((p) => p.lowQuality).length,
+        truthDishes: truth.length,
+        initialCalls: sampleInitialCalls,
+        maxCallsWithSplits: sampleMaxCalls,
+        initialReserveUsd: +(sampleInitialMicroUsd / 1e6).toFixed(5),
+        worstCaseReserveUsd: +(sampleWorstMicroUsd / 1e6).toFixed(5),
+      });
+    }
+    console.log(JSON.stringify({
+      preflight: true,
+      model: model.id,
+      totalSamples: preflightRows.length,
+      totalPages,
+      totalInitialCalls,
+      totalMaxCallsWithTruncationSplits,
+      totalInitialReserveUsd: +(totalInitialMaxMicroUsd / 1e6).toFixed(5),
+      totalWorstCaseWithSplitsUsd: +(totalWorstCaseWithSplitsMicroUsd / 1e6).toFixed(5),
+      rows: preflightRows,
+    }, null, 2));
+    return;
+  }
+
   const rows: Array<Record<string, unknown>> = [];
   for (const sample of manifest) {
     if (only && !only.includes(sample.id)) continue;
@@ -170,6 +238,8 @@ async function main() {
       const textChars = batch.reduce((n, p) => n + (p.text?.text.length ?? 0), 0);
       const maxOut = extractionOutputBudget({ pageCount: batch.length, primary: isPrimary, afterTruncation });
       const maxCost = estimateMaxCostMicroUsd(model, Math.ceil(textChars / 2) + images * 2200 + 2500, maxOut, images);
+      const callContext = `${sample.id} pages ${batch[0].pageNumber}-${batch[batch.length - 1].pageNumber}${afterTruncation ? " (truncation retry)" : ""}`;
+      budgetGuard!.reserveForCall(maxCost, callContext);
       const reservation = await reserveSpend({ purpose: "BENCHMARK", model: model.id, maxCostMicroUsd: maxCost });
       let settled = false;
       calls++;
@@ -188,6 +258,7 @@ async function main() {
         });
         const callCost = response.costUsd !== null ? Math.ceil(response.costUsd * 1e6) : estimateMaxCostMicroUsd(model, response.inputTokens, response.outputTokens, images);
         await settleSpend(reservation, { actualMicroUsd: callCost, inputTokens: response.inputTokens, outputTokens: response.outputTokens, latencyMs: response.latencyMs });
+        budgetGuard!.settleCall(maxCost, callCost);
         settled = true;
         latency += response.latencyMs; tin += response.inputTokens; tout += response.outputTokens; cost += callCost;
         if (response.truncated) {
@@ -212,8 +283,13 @@ async function main() {
         errors.push(`pages ${batch[0].pageNumber}-${batch[batch.length - 1].pageNumber}: ${(e as { code?: string }).code ?? ""} ${(e as Error).message}`.slice(0, 300));
         if (!settled) {
           const code = (e as { code?: string }).code ?? "ERR";
-          if ((e as { ambiguousCharge?: boolean }).ambiguousCharge) await retainSpend(reservation, code, 0);
-          else await releaseSpend(reservation, code);
+          if ((e as { ambiguousCharge?: boolean }).ambiguousCharge) {
+            await retainSpend(reservation, code, 0);
+            budgetGuard!.retainAmbiguousCall(maxCost);
+          } else {
+            await releaseSpend(reservation, code);
+            budgetGuard!.releaseUnbilledCall(maxCost);
+          }
         }
       }
     }
@@ -240,7 +316,7 @@ async function main() {
       });
     }
 
-    let found = 0, priced = 0, priceOk = 0, wrongFlagged = 0, wrongUnflagged = 0, wrongAdvisoryOnly = 0;
+    let found = 0, priced = 0, priceOk = 0, priceFieldsTruth = 0, priceFieldsOk = 0, wrongFlagged = 0, wrongUnflagged = 0, wrongAdvisoryOnly = 0;
     let variantTruth = 0, variantOk = 0, variantAssociationsTruth = 0, variantAssociationsOk = 0;
     let unknownTruth = 0, unknownLeftBlank = 0, unknownGuessFlagged = 0, unknownGuessUnflagged = 0;
     const mismatches: string[] = [];
@@ -261,6 +337,8 @@ async function main() {
       }
       priced++;
       const want = t.variants.map((x) => x.paise).sort((a, b) => a - b);
+      priceFieldsTruth += want.length;
+      priceFieldsOk += exactMultisetOverlap(want, got);
       const same = d !== null && got.join(",") === want.join(",") && d.variants.length === want.length;
       if (same) priceOk++;
       else if (d) {
@@ -284,7 +362,7 @@ async function main() {
       sample: sample.id, group: sample.group, pages: pages.length, route: pages.some((p) => p.text) ? "TEXT" : "VISION",
       lowQualityPages: pages.filter((p) => p.lowQuality).length, calls, truncatedCalls, errors,
       truth: truth.length, extracted: drafts.length, found, missed, falseAdds: falseAdds.map((d) => `${d.name} (${d.variants.map((v) => v.pricePaise).join("/")})`),
-      priced, priceOk, wrongFlagged, wrongUnflagged, wrongAdvisoryOnly, variantTruth, variantOk,
+      priced, priceOk, priceFieldsTruth, priceFieldsOk, wrongFlagged, wrongUnflagged, wrongAdvisoryOnly, variantTruth, variantOk,
       variantAssociationsTruth, variantAssociationsOk,
       unknownTruth, unknownLeftBlank, unknownGuessFlagged, unknownGuessUnflagged,
       anyWarning: drafts.filter((d) => d.warnings.length > 0).length,
@@ -314,8 +392,10 @@ async function main() {
       group, samples: rs.length, truth: sum("truth"), found: sum("found"), recallPct: pct(sum("found"), sum("truth")),
       falseAdds: rs.reduce((n, r) => n + (r.falseAdds as string[]).length, 0),
       priced: sum("priced"), priceOk: sum("priceOk"), rawPricePct: pct(sum("priceOk"), sum("priced")),
+      priceFieldsTruth: sum("priceFieldsTruth"), priceFieldsOk: sum("priceFieldsOk"), priceFieldPct: pct(sum("priceFieldsOk"), sum("priceFieldsTruth")),
       wrongFlagged: sum("wrongFlagged"), wrongUnflagged: sum("wrongUnflagged"), wrongAdvisoryOnly: sum("wrongAdvisoryOnly"),
       variantTruth: sum("variantTruth"), variantOk: sum("variantOk"), variantPct: pct(sum("variantOk"), sum("variantTruth")),
+      wholeDishVariantMappingPct: pct(sum("variantOk"), sum("variantTruth")),
       variantAssociationsTruth: sum("variantAssociationsTruth"),
       variantAssociationsOk: sum("variantAssociationsOk"),
       variantAssociationPct: pct(sum("variantAssociationsOk"), sum("variantAssociationsTruth")),

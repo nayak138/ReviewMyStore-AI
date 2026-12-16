@@ -1,0 +1,59 @@
+# Breakfast Sandwiches
+Cheese Scramble and Avo = 395
+Tokyo Pinja Meringue Sandwich = 375
+Classic Ham and Cheese = 395
+Tenderloin Fried Egg & Sauerkraut = 425
+# Breakfast
+Poori Bhaji Nashta = 345
+Blueberry Pancakes = 375
+Avocado Toast = 475
+Social Egg Bhurjee = 325
+Irani Bun Omelette = 325
+Andaaz Apna Apna = 375
+Anda Kheema Ghotala = 425
+Salli Par Edu = 375
+Bhai Benedict = 395
+Behen Florentine = 395
+# Breakfast Trays
+Dhingra's Punjabi Breakfast = 525
+Divya's Chic Breakfast = 525
+Ranveer's English Breakfast = 545
+Kiran's Big Apple Breakfast = 525
+Hardy's Bhai Istyle Breakfast = 525
+Riyaaz's Breakfast of Champions = 525
+# Mains
+Classic Mac-N-Cheese = 495
+Social Spicy Spaghetti = 445
+Penne in Curried Veg = 495
+Aroraji Punjabi Kadhi = 395
+Social Khichdi = 345
+Punjabi Chole = 395
+Dal Tadka = 345
+Dal Makhani = 375
+Mix Veg = 345
+Kadhai Paneer = 495
+Toofani Makhani Paneer = 495
+Parkstreet Paneer = 495
+Beach Shack Goan Prawn Curry = 595
+Achari Basa = 575
+Pepper Chicken with Black Rice Congee = 545
+Changezi Chicken = 575
+Smokey White Chicken = 575
+Black Label Butter Chicken = 575
+Parkstreet Chicken = 575
+Dhaba Style Cooker Meat = Mutton:625,Chicken:595
+Nina Aunty's Mutton Dhansak = 595
+Saleem's Haleem = 595
+Pulled Mutton Nihari = 695
+# Thalis & Tiffins
+Dabbawala Tiffin = Veg:395,Non-Veg:425
+Thai Thali = Veg:475,Non-Veg:575
+Chinjabi Thali = Veg:495,Non-Veg:575
+Desi Thali = Veg:495,Non-Veg:575
+# Biryani
+Paneer Makhani Biryani = Half:345,Full:495
+Butter Chicken Biryani = Half:375,Full:525
+Dum Pukht Chicken Biryani = Half:375,Full:525
+Dum Pukht Mutton Biryani = Half:395,Full:595
+Lucknowee Mutton Biryani = Half:395,Full:595
+Bhuna Gosht Biryani = Half:395,Full:595

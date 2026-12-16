@@ -1,0 +1,82 @@
+# South Indian
+Cofee / Tea / Milk ~ Coffee / Tea / Milk = 18.00
+Idly (2 ps) = 20.00
+Uddina Vada (1ps) = 15.00
+Rava Idly (After 12.00 p.m.) ~ Rava Idly = 25.00
+Kharabath ~ rabath = 20.00
+Kesari bath ~ sari bath = 20.00
+Poori Sagu (2 ps) = 25.00
+Veg Palav/Ghee Rice, Puliyogare/Veg Biriyani, Vangibath/B. Bath/Pongal = 30.00
+Curd Vada = 25.00
+Curd Rice = 30.00
+Rava Vada / Maddur Vada / Bonda / Masala Vada / Pakoda / Bajji = 20.00
+Set Dosa (2 ps) = 25.00
+Masala Dosa = 33.00
+Plain Dosa = 30.00
+Onion Dosa = 38.00
+Open Butter Masala Dosa = 38.00
+South Meals = 75.00
+Ghee / Butter = 8.00
+# Evening Special
+Channa Batura ~ anna Batura = 50.00
+Vada Soup / Veg Bonda ~ da Soup / Veg Bonda = 25.00
+Akki Roti ~ i Roti = 35.00
+Samosa / Cutlet ~ osa / Cutlet = 25.00
+Shavige Bath ~ vige Bath = 30.00
+# Soup
+Tomato Soup ~ to Soup = 40.00
+Sweet Corn Soup ~ Corn Soup = 40.00
+# Manchurian
+Gobi Manchurian = 60.00
+Baby Corn Manchurian = 70.00
+Panner Manchurian ~ Paneer Manchurian = 70.00
+# Chinese Dishes
+Veg. Noodles = 70.00
+Ghee Rice = 70.00
+Jeera Rice = 70.00
+Veg. Fried Rice = 70.00
+# North Indian Curry
+Dhal Fry = 50.00
+Aloo Gobi Masala = 70.00
+Mixed Veg. Curry = 70.00
+Panner Butter Masala ~ Paneer Butter Masala = 80.00
+Panner Mutter Masala ~ Paneer Mutter Masala = 80.00
+Baby Corn Masala = 80.00
+Plain Palak = 70.00
+Palak Panner ~ Palak Paneer = 80.00
+Channa Masala = 70.00
+Green Peas Masala = 70.00
+North Indian Meals = 105.00
+# North Indian
+Veg Biryani = 70.00
+Veg Palav = 70.00
+Plain Basumathi Rice = 45.00
+# Thandoori Roti
+Roti = 25.00
+Kulcha = 30.00
+Naan = 30.00
+Butter Naan/Butter Kulcha/Butter Roti = 35.00
+# Sweets
+Gulab Jamoon = 17.00
+Carrot Halwa = 25.00
+# Chaats
+Panipoori / Masalapoori / Bhelpoori / Sevpoori = 30.00
+Dahipoori / Dahi Batata Poori / Dahi Sevpoori / Aloopoori = 35.00
+Pakodi Bhel = 40.00
+Pav Bhaji = 50.00
+Extra Pav = 25.00
+# Ice-Cream Milk Shakes
+Vanilla, Strawberry, Chocolate = 65.00
+Mango / Pista, Butter Scotch / Lichi = 80.00
+Chocolate with Nuts = 85.00
+# Fruit Juices
+Moosambi = 55.00
+Orange = 45.00
+Grape / Pineapple, Watermelon / Tomato = 40.00
+Lemon = 30.00
+# Fruit Milk Shakes
+Apple, Sapota, Papaya, Banana, Mango = 55.00
+Dry Fruit Milk Shake = 90.00
+Cold Badam Milk = 35.00
+Lassi = 40.00
+Adigas Fruit Mixture = 65.00

@@ -1,0 +1,17 @@
+# South Indian Tiffin
+Pongal = 16.00
+Poorimasal ~ Poori Masal = 16.00
+Sadadosai ~ Sada Dosai = 16.00
+Masaldosai ~ Masal Dosai = 20.00
+Oothappam = 25.00
+Oniondosai ~ Onion Dosai = 25.00
+Ravakitchadi ~ Rava Kitchadi = 16.00
+Idiyappamkuruma ~ Idiyappam Kuruma = 25.00
+Parottakuruma ~ Parotta Kuruma = 25.00
+Tomatorice ~ Tomato Rice = 16.00
+Lemonrice ~ Lemon Rice = 16.00
+Curdrice ~ Curd Rice = 16.00
+Veg.Biriyani ~ Veg Biriyani = 25.00
+Onionbajji -2 ~ Onion Bajji = 12.00
+Mysorebonda -2 ~ Mysore Bonda = 12.00
+Veg.Samosa -2 ~ Veg Samosa = 12.00

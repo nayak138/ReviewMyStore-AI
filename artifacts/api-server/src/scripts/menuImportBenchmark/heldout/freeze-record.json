@@ -1,0 +1,137 @@
+{
+  "dataset_id": "marathon-6d-heldout-v1-draft",
+  "status": "DRAFT",
+  "frozen_at_utc": null,
+  "manifest_sha256": "9a64cc927decbca5b594141da3a0130bfcb2ef1453f940d949d978d8d7cc797f",
+  "truth_files": [
+    {
+      "sample_id": "param-food",
+      "path": "param-food.truth.txt",
+      "sha256": "25ccdebdc9667bd9674e9044872e6ae5077a4cd880431d2394d3cf4f7c936bf2"
+    },
+    {
+      "sample_id": "social-blr",
+      "path": "social-blr.truth.txt",
+      "sha256": "050beadc9383ef2ab86687e59c6db741b334ac3e3c638b1c61c9ae54497b04bc"
+    },
+    {
+      "sample_id": "annam-odisha",
+      "path": "annam-odisha.truth.txt",
+      "sha256": "7cf79e2322004e0346f0553bd64d13638777197c58304248b05a5b3f2c017516"
+    },
+    {
+      "sample_id": "mitra-bhubaneswar",
+      "path": "mitra-bhubaneswar.truth.txt",
+      "sha256": "9375142ae093ebf7392af0fd2994bf77a37d802e2bd98f150c4b878b304bc66c"
+    },
+    {
+      "sample_id": "delhi-secretariat-canteen",
+      "path": "delhi-secretariat-canteen.truth.txt",
+      "sha256": "71f74a62291f6738398e29638c43085c7fb3cd5118c09086c79cc9eb6ee2e4e0"
+    },
+    {
+      "sample_id": "leh-menu",
+      "path": "leh-menu.truth.txt",
+      "sha256": "3992ee9b720bdb8c7c58090bfc6b126d776551c21a4bb0c593263baf77ec181c"
+    },
+    {
+      "sample_id": "indian-coffee-house",
+      "path": "indian-coffee-house.truth.txt",
+      "sha256": "b24a7e37ed6d5f2ab66f26f3716a8c73b90edb7140aaa5af21037c2f8078dc13"
+    },
+    {
+      "sample_id": "adigas-maddur",
+      "path": "adigas-maddur.truth.txt",
+      "sha256": "26db082bffaf5338af24b02ae7483983d99d91ab4a5278465907f31d51b1d9f9"
+    },
+    {
+      "sample_id": "mahamaya-bolpur",
+      "path": "mahamaya-bolpur.truth.txt",
+      "sha256": "ecc56aa5f5fde3fc56a2cadf28261b49b539cfedf9bb5212456e91b714a59fe6"
+    },
+    {
+      "sample_id": "mumbai-menu",
+      "path": "mumbai-menu.truth.txt",
+      "sha256": "05942fbc9351f0932a62b8eb7a0d914488614dd0815f48be8a4c0dae4770146f"
+    },
+    {
+      "sample_id": "chennai-menu",
+      "path": "chennai-menu.truth.txt",
+      "sha256": "7ad1ed740a15a9f70fe6d19179965ccf0300254ef5678226c22d5dd9287dc4ec"
+    },
+    {
+      "sample_id": "india-crispy-menu",
+      "path": "india-crispy-menu.truth.txt",
+      "sha256": "6927e0e02734b778e50368d6c387b1468247fdef16679cd3ab0ebafd35766e0e"
+    }
+  ],
+  "source_files": [
+    {
+      "sample_id": "param-food",
+      "path": "param-food.pdf",
+      "sha256": "38b3fa26502d3655743b96f19f3face0e6832dddade005fc45fbd7f622d2ee18"
+    },
+    {
+      "sample_id": "social-blr",
+      "path": "social-blr.pdf",
+      "sha256": "3c2a5ec9a6e9f2c5223f794a780973f6e0538bdb51d573b03e8c09e445fdf3e8"
+    },
+    {
+      "sample_id": "annam-odisha",
+      "path": "annam-odisha.pdf",
+      "sha256": "34080fa4fca0a48fa3f54734d9f1ec6d66e8a764d1aee7f6bb4ba7cbbcb36676"
+    },
+    {
+      "sample_id": "mitra-bhubaneswar",
+      "path": "mitra-bhubaneswar.pdf",
+      "sha256": "791f14f3f8e11bfe9a43d2d3af5ed8b2fd1194a4f369c251a3fc07a7a38213f1"
+    },
+    {
+      "sample_id": "delhi-secretariat-canteen",
+      "path": "delhi-secretariat-canteen.pdf",
+      "sha256": "4321426e0d9148b3de861987ed6215dedf53d9d83cc7bef43b5fed2aa54d9567"
+    },
+    {
+      "sample_id": "leh-menu",
+      "path": "leh-menu.jpg",
+      "sha256": "3e609525babfd32af44fc84ada38a204b25a0c74c2c323222497a4a326d2ca43"
+    },
+    {
+      "sample_id": "indian-coffee-house",
+      "path": "indian-coffee-house.jpg",
+      "sha256": "f189f18cedba279e315914ada3f9b9a423f2c91ece6ede0004ac08c511a7c698"
+    },
+    {
+      "sample_id": "adigas-maddur",
+      "path": "adigas-maddur.jpg",
+      "sha256": "7aa06bfaa5437b2dfc7b7487985cbc4094d10cef5267de3c4c4f31ff96382082"
+    },
+    {
+      "sample_id": "mahamaya-bolpur",
+      "path": "mahamaya-bolpur.jpg",
+      "sha256": "736b641be247ed82db76e966921ac7b2c02c4a3e67384eb6546ffc930b0e465e"
+    },
+    {
+      "sample_id": "mumbai-menu",
+      "path": "mumbai-menu.jpg",
+      "sha256": "4796572d1cdcb4dc1b8aa1311b8ee158fa0fdc0025b4cc37fb0badc5f46fd556"
+    },
+    {
+      "sample_id": "chennai-menu",
+      "path": "chennai-menu.jpg",
+      "sha256": "6309b2ede359e0978c7c828fd6ffa12ee3fbcf05ee819dc0a81cbc331e8bec35"
+    },
+    {
+      "sample_id": "india-crispy-menu",
+      "path": "india-crispy-menu.jpg",
+      "sha256": "dd856e44f808e0b0d61e2715e880987361b4f51ff71ff662dd56d7c38e482f35"
+    }
+  ],
+  "label_review_file": "labels-review.csv",
+  "label_review_sha256": "95d87d50dec64ec09f090c03df5f194f9d62ab58235d4a9ab9749b852b5812ba",
+  "labelers": [
+    "agent-draft-pass-1",
+    "PENDING_SECOND_REVIEWER"
+  ],
+  "model_evaluation_started_at_utc": null
+}

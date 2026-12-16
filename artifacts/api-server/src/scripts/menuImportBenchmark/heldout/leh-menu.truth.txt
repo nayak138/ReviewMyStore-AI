@@ -1,0 +1,21 @@
+# Korean Food
+Ramyun = 80.00
+Ramyun Set = 100.00
+Soojebi = 60.00
+Dakjuk = 60.00
+Baeksuk = Full:300.00,Half:150.00
+Kimbab = Veg:100.00,Tuna:120.00
+Mayonnaise Dressing Salad = 100.00
+Veg Bibim-Bab = 100.00
+Kimchi Fried Rice = Veg:70.00,Non Veg:85.00
+Kimchi Mandoo = 70.00
+Kimchi Pancake = 70.00
+Dhonjang Soup = 50.00
+Mutton Spicy Soup with Rice = 80.00
+# Chinese Food (Rice Noodles)
+Vegetable Fried Rice/ Veg Hakka Noodle = 60.00
+Egg Fried Rice/ Egg Hakka Noodle = 70.00
+Chicken Fried Rice/ Chicken Noodle = 80.00
+Chicken Chilly Garlic Rice = 90.00
+Veg Ginger Fried Rice = 65.00
+Mixed Fried Rice/ Noodles = ?

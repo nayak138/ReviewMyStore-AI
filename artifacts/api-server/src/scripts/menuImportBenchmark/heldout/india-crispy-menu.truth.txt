@@ -1,0 +1,8 @@
+# Starters
+Jal Jeera = 35
+Adrak Nimbu Mein = 35
+Chicken Hawaiian = 70
+Greek Salad = 60
+Garden Fresh Greens = 50
+Coleslaw = 50
+Russian Salad = 50

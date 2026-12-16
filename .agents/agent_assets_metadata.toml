@@ -700,3 +700,17 @@ mtime_ms = 1797449728672
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/2a5de916-ca4d-4625-8f7f-001bca3ab0a9/65208511-a3da-4eb9-baf3-26248a1ea7a0"
 storage_version_token = "1797449736183152"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "liXwEQjoq12cVnUgeG1dc"
+uri = "file://generated-artifacts/marathon-6d-heldout-draft-review.zip"
+type = "unspecified"
+title = "Marathon 6D Held-Out Draft Dataset for Owner Review (DRAFT — NOT FROZEN)"
+description = "Contains manifest.json, all 12 draft truth files, labels-review.csv (589 DRAFT_UNVERIFIED rows), freeze-record.json (status: DRAFT), and source-provenance.json with original and subset SHA-256 hashes."
+logical_id = "9fb3c6fc-d623-470d-90eb-1c32d1f9a371"
+content_hash = "sha256:edc08ddabf6edd1bfa2b400ff184b936bcc667a841a97531b20c2bf30523e68e"
+size = 23509
+mtime_ms = 1797450945916
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9fb3c6fc-d623-470d-90eb-1c32d1f9a371/d5264757-df74-4a2c-a2ab-98533793f433"
+storage_version_token = "1797450948120585"
+content_type = "application/octet-stream"

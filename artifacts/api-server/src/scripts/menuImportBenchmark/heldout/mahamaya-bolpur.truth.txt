@@ -1,0 +1,9 @@
+# খাদ্য দ্রব্য ও মূল্য তালিকা (Mahamaya Hotel)
+নিরামিষ মিল ~ Niramish Meal = 70.00
+ডিম মিল (১ পিস) ~ Dim Meal (1 pc) = 80.00
+মাছ মিল (১ পিস) ~ Machh Meal (1 pc) = 120.00
+মুরগী মাংস মিল (২ পিস) ~ Murgi Mangsho Meal (2 pcs) = 130.00
+খাসি মাংস মিল (২ পিস) ~ Khashi Mangsho Meal (2 pcs) = 170.00
+প্লেন তড়কা (১ প্লেট) ~ Plain Tarka (1 plate) = 30.00
+ডিম তড়কা (১ প্লেট) ~ Dim Tarka (1 plate) = 45.00
+রুটি প্রতি পিস ~ Roti per piece = 5.00
