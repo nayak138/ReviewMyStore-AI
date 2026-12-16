@@ -1,18 +1,13 @@
 import { pool } from "@workspace/db";
 import {
-  assertVerifiedDevelopmentDatabase,
+  assertDevelopmentSchemaWriteAllowed,
   formatIdentity,
 } from "./cafe-menu-import-identity";
 
-if (
-  process.env.NODE_ENV === "production" ||
-  process.env.REPLIT_DEPLOYMENT === "1"
-) {
-  throw new Error("API test schema setup is development-only.");
-}
-
 try {
-  const identity = await assertVerifiedDevelopmentDatabase(pool);
+  const identity = await assertDevelopmentSchemaWriteAllowed(pool, {
+    scriptName: "API test schema setup",
+  });
 
   await pool.query(`
     DO $$

@@ -1,10 +1,11 @@
 import { pool } from "@workspace/db";
-
-if (process.env.NODE_ENV === "production") {
-  throw new Error("This schema bootstrap is for the development database only.");
-}
+import { assertDevelopmentSchemaWriteAllowed } from "./cafe-menu-import-identity";
 
 try {
+  await assertDevelopmentSchemaWriteAllowed(pool, {
+    scriptName: "Business subscription schema setup",
+  });
+
   await pool.query(`
     ALTER TABLE "businesses"
       ADD COLUMN IF NOT EXISTS "subscription_period" text NOT NULL DEFAULT 'MONTHLY',

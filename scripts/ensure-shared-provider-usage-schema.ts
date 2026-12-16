@@ -1,6 +1,11 @@
 import { pool } from "@workspace/db";
+import { assertDevelopmentSchemaWriteAllowed } from "./cafe-menu-import-identity";
 
 try {
+  await assertDevelopmentSchemaWriteAllowed(pool, {
+    scriptName: "Shared provider usage schema setup",
+  });
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS "shared_provider_usage_periods" (
       "id" text PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

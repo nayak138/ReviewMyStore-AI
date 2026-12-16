@@ -1,6 +1,11 @@
 import { pool } from "@workspace/db";
+import { assertDevelopmentSchemaWriteAllowed } from "./cafe-menu-import-identity";
 
 try {
+  await assertDevelopmentSchemaWriteAllowed(pool, {
+    scriptName: "Social media provider teams schema setup",
+  });
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS "social_media_provider_teams" (
       "id" text PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

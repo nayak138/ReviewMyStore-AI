@@ -25,7 +25,52 @@ export type DatabaseIdentity = {
   connectionDatabase: string;
 };
 
-export async function readDatabaseIdentity(pool: Pool): Promise<DatabaseIdentity> {
+export function assertNotPublishedDeployment(
+  scriptName: string,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  if (env.NODE_ENV === "production" || env.REPLIT_DEPLOYMENT === "1") {
+    throw new Error(
+      `${scriptName} is development-only and cannot run in a published or production environment.`,
+    );
+  }
+}
+
+export function parseVerifiedDatabaseUrl(
+  databaseUrl: string | undefined,
+): { connectionHost: string; connectionDatabase: string } {
+  const raw = databaseUrl?.trim();
+  if (!raw) {
+    throw new Error("Refusing to continue: DATABASE_URL is missing.");
+  }
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("Refusing to continue: DATABASE_URL is malformed.");
+  }
+  if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
+    throw new Error(
+      `Refusing to continue: DATABASE_URL must use postgres:// or postgresql:// (got "${url.protocol}").`,
+    );
+  }
+  const connectionHost = url.hostname.toLowerCase();
+  const connectionDatabase = decodeURIComponent(url.pathname.replace(/^\//, ""));
+  if (!connectionHost || !connectionDatabase) {
+    throw new Error(
+      "Refusing to continue: DATABASE_URL must include both a host and a database name.",
+    );
+  }
+  return { connectionHost, connectionDatabase };
+}
+
+export async function readDatabaseIdentity(
+  pool: Pool,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<DatabaseIdentity> {
+  const { connectionHost, connectionDatabase } = parseVerifiedDatabaseUrl(
+    env.DATABASE_URL,
+  );
   const result = await pool.query<{
     name: string;
     oid: string;
@@ -38,14 +83,13 @@ export async function readDatabaseIdentity(pool: Pool): Promise<DatabaseIdentity
            current_setting('server_version') AS server_version
   `);
   const row = result.rows[0];
-  const url = new URL(process.env.DATABASE_URL ?? "postgres://invalid/invalid");
   return {
     name: row?.name ?? "",
     oid: row?.oid ?? "",
     systemIdentifier: row?.system_identifier ?? "",
     serverVersion: row?.server_version ?? "",
-    connectionHost: url.hostname.toLowerCase(),
-    connectionDatabase: url.pathname.replace(/^\//, ""),
+    connectionHost,
+    connectionDatabase,
   };
 }
 
@@ -73,8 +117,9 @@ export function describeIdentityMismatches(identity: DatabaseIdentity): string[]
 /** Throws unless every identifier matches the verified Development database. */
 export async function assertVerifiedDevelopmentDatabase(
   pool: Pool,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<DatabaseIdentity> {
-  const identity = await readDatabaseIdentity(pool);
+  const identity = await readDatabaseIdentity(pool, env);
   const problems = describeIdentityMismatches(identity);
   if (problems.length) {
     throw new Error(
@@ -82,6 +127,29 @@ export async function assertVerifiedDevelopmentDatabase(
     );
   }
   return identity;
+}
+
+/**
+ * Enforces both deployment-environment rejection and verified Development
+ * database identity before any schema mutation may execute.
+ */
+export async function assertDevelopmentSchemaWriteAllowed(
+  pool: Pool,
+  options: { scriptName: string; env?: NodeJS.ProcessEnv },
+): Promise<DatabaseIdentity> {
+  const env = options.env ?? process.env;
+  assertNotPublishedDeployment(options.scriptName, env);
+  return assertVerifiedDevelopmentDatabase(pool, env);
+}
+
+/** Runs a schema mutation callback only after all Development safety checks pass. */
+export async function runGuardedDevelopmentSchemaWrite<T>(
+  pool: Pool,
+  options: { scriptName: string; env?: NodeJS.ProcessEnv },
+  mutate: (identity: DatabaseIdentity) => Promise<T>,
+): Promise<T> {
+  const identity = await assertDevelopmentSchemaWriteAllowed(pool, options);
+  return mutate(identity);
 }
 
 export function formatIdentity(identity: DatabaseIdentity): string {

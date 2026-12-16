@@ -1,6 +1,11 @@
 import { pool } from "@workspace/db";
+import { assertDevelopmentSchemaWriteAllowed } from "./cafe-menu-import-identity";
 
 try {
+  await assertDevelopmentSchemaWriteAllowed(pool, {
+    scriptName: "Additive team schema setup",
+  });
+
   await pool.query(`
     ALTER TYPE "user_role" ADD VALUE IF NOT EXISTS 'TEAM_MEMBER';
 

@@ -1,10 +1,11 @@
 import { pool } from "@workspace/db";
-
-if (process.env.NODE_ENV === "production") {
-  throw new Error("Platform business schema setup is development-only. Use Publish for production.");
-}
+import { assertDevelopmentSchemaWriteAllowed } from "../cafe-menu-import-identity";
 
 try {
+  await assertDevelopmentSchemaWriteAllowed(pool, {
+    scriptName: "Platform business schema setup",
+  });
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS platform_business_workspace (
       key text PRIMARY KEY DEFAULT 'direct',

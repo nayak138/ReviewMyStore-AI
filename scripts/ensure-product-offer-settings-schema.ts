@@ -1,10 +1,11 @@
 import { pool } from "@workspace/db";
-
-if (process.env.NODE_ENV === "production") {
-  throw new Error("Product offer settings schema setup is development-only. Use Publish for production.");
-}
+import { assertDevelopmentSchemaWriteAllowed } from "./cafe-menu-import-identity";
 
 try {
+  await assertDevelopmentSchemaWriteAllowed(pool, {
+    scriptName: "Product offer settings schema setup",
+  });
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS "product_offer_settings" (
       "id" text PRIMARY KEY DEFAULT 'main' NOT NULL,
