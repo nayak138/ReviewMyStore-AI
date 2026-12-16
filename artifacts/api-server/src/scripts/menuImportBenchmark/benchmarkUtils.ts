@@ -48,6 +48,50 @@ export type FreezeRecord = {
   model_evaluation_started_at_utc?: string | null;
 };
 
+const LABEL_REVIEW_REQUIRED_COLUMNS = [
+  "sample_id",
+  "page",
+  "location",
+  "dish_name",
+  "variant_label",
+  "price_inr",
+  "source_file_sha256",
+  "transcriber",
+  "verifier",
+  "verification_source",
+  "status",
+  "adjudication_note",
+] as const;
+
+function parseCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (quoted) {
+      if (char === '"' && line[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        cell += char;
+      }
+    } else if (char === '"') {
+      quoted = true;
+    } else if (char === ",") {
+      cells.push(cell);
+      cell = "";
+    } else {
+      cell += char;
+    }
+  }
+  if (quoted) throw new Error("FREEZE_LABEL_REVIEW_INVALID_CSV: unterminated quoted field.");
+  cells.push(cell);
+  return cells;
+}
+
 export function sha256File(filePath: string): string {
   const hash = createHash("sha256");
   hash.update(readFileSync(filePath));
@@ -140,7 +184,7 @@ export function verifyFreezeRecord(options: {
   manifestPath: string;
   filesDirectory: string;
   enforceExcludedIds?: boolean;
-}): { datasetId: string; verifiedSamples: number } {
+}): { datasetId: string; verifiedSamples: number; verifiedLabelRows: number } {
   const { freezeRecordPath, manifestPath, filesDirectory, enforceExcludedIds = true } = options;
   if (!existsSync(freezeRecordPath)) {
     throw new Error(`FREEZE_MISSING: Freeze record not found at ${freezeRecordPath}.`);
@@ -200,6 +244,7 @@ export function verifyFreezeRecord(options: {
   }
 
   const sourceByPath = new Map<string, string>();
+  const sourceHashBySampleId = new Map<string, string>();
   for (const entry of record.source_files ?? []) {
     if (!entry?.path || !entry?.sha256) {
       throw new Error("FREEZE_INVALID_SOURCE_ENTRY: Every source_files entry requires path and sha256.");
@@ -208,8 +253,11 @@ export function verifyFreezeRecord(options: {
       throw new Error(`FREEZE_DUPLICATE_SOURCE_ENTRY: Duplicate source file "${entry.path}".`);
     }
     sourceByPath.set(entry.path, entry.sha256);
+    if (entry.sample_id) sourceHashBySampleId.set(entry.sample_id, entry.sha256);
   }
 
+  const manifestIds = new Set(manifest.map((sample) => sample.id));
+  const expectedLabelRows = new Map<string, number>();
   for (const sample of manifest) {
     if (enforceExcludedIds && MARATHON_3_EXCLUDED_IDS.has(sample.id)) {
       throw new Error(
@@ -231,6 +279,14 @@ export function verifyFreezeRecord(options: {
         `FREEZE_TRUTH_MISMATCH: Truth file "${sample.truth}" sha256 mismatch (expected ${expectedTruthHash}, actual ${actualTruthHash}).`,
       );
     }
+    for (const truth of parseTruthFile(truthFullPath)) {
+      const expectedPrices = truth.variants ?? [{ label: "Regular", paise: -1 }];
+      for (const variant of expectedPrices) {
+        const price = variant.paise < 0 ? "?" : String(variant.paise);
+        const signature = JSON.stringify([sample.id, truth.names[0], variant.label, price]);
+        expectedLabelRows.set(signature, (expectedLabelRows.get(signature) ?? 0) + 1);
+      }
+    }
 
     const expectedSourceHash = sourceByPath.get(sample.file);
     if (!expectedSourceHash) {
@@ -248,7 +304,85 @@ export function verifyFreezeRecord(options: {
     }
   }
 
-  return { datasetId: record.dataset_id, verifiedSamples: manifest.length };
+  const reviewLines = readFileSync(labelReviewPath, "utf8")
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((line) => line.length > 0);
+  if (reviewLines.length < 2) {
+    throw new Error("FREEZE_LABEL_REVIEW_EMPTY: A frozen set requires independently verified label rows.");
+  }
+  const headers = parseCsvLine(reviewLines[0]);
+  const indexByHeader = new Map(headers.map((header, index) => [header, index]));
+  for (const required of LABEL_REVIEW_REQUIRED_COLUMNS) {
+    if (!indexByHeader.has(required)) {
+      throw new Error(`FREEZE_LABEL_REVIEW_HEADER_MISSING: Required column "${required}" is missing.`);
+    }
+  }
+  let verifiedLabelRows = 0;
+  for (let index = 1; index < reviewLines.length; index += 1) {
+    const lineNumber = index + 1;
+    const cells = parseCsvLine(reviewLines[index]);
+    if (cells.length !== headers.length) {
+      throw new Error(`FREEZE_LABEL_REVIEW_COLUMN_COUNT: CSV row ${lineNumber} has an unexpected number of columns.`);
+    }
+    const value = (name: (typeof LABEL_REVIEW_REQUIRED_COLUMNS)[number]) =>
+      cells[indexByHeader.get(name)!].trim();
+    const sampleId = value("sample_id");
+    if (!manifestIds.has(sampleId)) {
+      throw new Error(`FREEZE_LABEL_REVIEW_UNKNOWN_SAMPLE: CSV row ${lineNumber} refers to "${sampleId}".`);
+    }
+    const page = value("page");
+    if (!/^[1-9]\d*$/.test(page)) {
+      throw new Error(`FREEZE_LABEL_REVIEW_PAGE_UNLOCATED: CSV row ${lineNumber} needs a numeric source page.`);
+    }
+    for (const required of [
+      "location",
+      "dish_name",
+      "transcriber",
+      "verifier",
+      "verification_source",
+    ] as const) {
+      if (!value(required)) {
+        throw new Error(`FREEZE_LABEL_REVIEW_FIELD_MISSING: CSV row ${lineNumber} is missing "${required}".`);
+      }
+    }
+    const verifier = value("verifier").toUpperCase();
+    if (verifier.includes("PENDING") || verifier === value("transcriber").toUpperCase()) {
+      throw new Error(`FREEZE_LABEL_REVIEW_VERIFIER_PENDING: CSV row ${lineNumber} lacks an independent verifier.`);
+    }
+    if (value("status") !== "VERIFIED_INDEPENDENTLY") {
+      throw new Error(`FREEZE_LABEL_REVIEW_STATUS: CSV row ${lineNumber} is not VERIFIED_INDEPENDENTLY.`);
+    }
+    const rowSourceHash = value("source_file_sha256");
+    const expectedSourceHash = sourceHashBySampleId.get(sampleId);
+    if (!rowSourceHash || !expectedSourceHash || rowSourceHash !== expectedSourceHash) {
+      throw new Error(`FREEZE_LABEL_REVIEW_SOURCE_MISMATCH: CSV row ${lineNumber} does not match its frozen source hash.`);
+    }
+    const price = value("price_inr");
+    if (price !== "?" && (!/^\d+(?:\.\d{1,2})?$/.test(price) || !Number.isFinite(Number(price)))) {
+      throw new Error(`FREEZE_LABEL_REVIEW_PRICE_INVALID: CSV row ${lineNumber} has an invalid INR price.`);
+    }
+    const priceInPaise = price === "?" ? "?" : String(Math.round(Number(price) * 100));
+    const signature = JSON.stringify([
+      sampleId,
+      value("dish_name"),
+      value("variant_label"),
+      priceInPaise,
+    ]);
+    const expectedCount = expectedLabelRows.get(signature) ?? 0;
+    if (expectedCount === 0) {
+      throw new Error(`FREEZE_LABEL_REVIEW_TRUTH_MISMATCH: CSV row ${lineNumber} is not present in the hashed truth files.`);
+    }
+    if (expectedCount === 1) expectedLabelRows.delete(signature);
+    else expectedLabelRows.set(signature, expectedCount - 1);
+    verifiedLabelRows += 1;
+  }
+  const missingLabelRows = [...expectedLabelRows.values()].reduce((sum, count) => sum + count, 0);
+  if (missingLabelRows > 0) {
+    throw new Error(`FREEZE_LABEL_REVIEW_INCOMPLETE: ${missingLabelRows} truth price rows have no independent verification record.`);
+  }
+
+  return { datasetId: record.dataset_id, verifiedSamples: manifest.length, verifiedLabelRows };
 }
 
 export class RunBudgetGuard {
@@ -316,5 +450,11 @@ export class RunBudgetGuard {
 
   releaseUnbilledCall(reservedMicroUsd: number): void {
     this.inFlightMicroUsd = Math.max(0, this.inFlightMicroUsd - reservedMicroUsd);
+  }
+
+  /** Undo a budget reservation when the Development ledger rejects before a provider call starts. */
+  cancelBeforeProvider(reservedMicroUsd: number): void {
+    this.inFlightMicroUsd = Math.max(0, this.inFlightMicroUsd - reservedMicroUsd);
+    this.callsMade = Math.max(0, this.callsMade - 1);
   }
 }

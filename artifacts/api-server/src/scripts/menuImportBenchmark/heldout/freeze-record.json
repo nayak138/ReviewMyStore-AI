@@ -52,7 +52,7 @@
     {
       "sample_id": "mumbai-menu",
       "path": "mumbai-menu.truth.txt",
-      "sha256": "05942fbc9351f0932a62b8eb7a0d914488614dd0815f48be8a4c0dae4770146f"
+      "sha256": "35e2c0a9cd3fcbe8f9e8e782e459cd4291e772c8e29e4e6d59eaa22c5ce83ce1"
     },
     {
       "sample_id": "chennai-menu",
@@ -128,7 +128,7 @@
     }
   ],
   "label_review_file": "labels-review.csv",
-  "label_review_sha256": "95d87d50dec64ec09f090c03df5f194f9d62ab58235d4a9ab9749b852b5812ba",
+  "label_review_sha256": "fe9a52c611d48ba879a96a6264b8d2259c02bbd3abefacf60cf5ab62da8f8848",
   "labelers": [
     "agent-draft-pass-1",
     "PENDING_SECOND_REVIEWER"

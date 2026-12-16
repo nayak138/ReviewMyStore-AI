@@ -17,6 +17,11 @@ export type MenuImportModelConfig = {
   fallback: MenuImportModel | null;
 };
 
+export type MenuImportRetryState = {
+  attempts: number;
+  errorCode?: string | null;
+};
+
 let override: MenuImportModelConfig | null | undefined;
 
 export function setMenuImportModelConfigForTests(config: MenuImportModelConfig | null | undefined) {
@@ -59,6 +64,19 @@ export function getMenuImportModelConfig(): MenuImportModelConfig | null {
     return { primary, fallback: fromEnv("CAFE_MENU_IMPORT_FALLBACK_MODEL") };
   }
   return VERIFIED_DEFAULT;
+}
+
+/** Mirrors the worker's existing retry eligibility, shared with offline runners. */
+export function selectMenuImportModelForRetry(
+  config: MenuImportModelConfig,
+  pages: MenuImportRetryState[],
+): MenuImportModel {
+  if (pages.length === 0) throw new Error("At least one menu-import page is required for model selection.");
+  const worstAttempt = Math.max(...pages.map((page) => page.attempts));
+  const hasExtractionFailure = pages.some((page) => page.errorCode?.startsWith("EXTRACTION_"));
+  return config.fallback && (worstAttempt >= 2 || (worstAttempt === 1 && hasExtractionFailure))
+    ? config.fallback
+    : config.primary;
 }
 
 /** Upper bound of one call's cost in micro-USD, used for reservations. */

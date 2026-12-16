@@ -1,6 +1,6 @@
 # Held-out menu benchmark intake
 
-This directory contains templates only. It contains no menu sources, labels, or benchmark outputs. Do not copy the Marathon 3 sources from `../real/` or generated synthetic examples into this evaluation set.
+This is the Marathon 6D Option B held-out set. It contains 12 menu sources and draft truth labels; it is not frozen. See [`verification-plan.md`](./verification-plan.md) for current counts, source-audit findings, limits, permissions, and the exact offline/live matrix. Do not copy the Marathon 3 sources from `../real/` or generated synthetic examples into this evaluation set.
 
 ## Intake layout
 
@@ -59,21 +59,34 @@ Rules:
 
 1. Complete the source manifest and transcribe every dish/price/variant without viewing any model output.
 2. Have a second reviewer check every label against the source image and, where available, an authoritative typed source. Resolve differences; leave unresolved values out of price scoring with a documented reason.
-3. Confirm minimum denominators: legible priced dishes ≥400, explicit multi-price variant dishes ≥100, 10–15 distinct menus, and all layout/language strata represented. Report actual counts, not targets.
+3. Confirm minimum denominators: legible price fields ≥400, labelled variant-to-price pairs ≥100, 10–15 distinct menus, and all layout/language strata represented. Report actual counts, not targets. The verifier must confirm the row-by-row truth/CSV correspondence before the freeze record can pass.
 4. Compute SHA-256 for every source asset, truth file, `manifest.json`, and `labels-review.csv`. Commit or otherwise timestamp the freeze record before running the model. Do not alter parser, model, prompt, or safety rules based on this cohort.
 5. Preflight page count, model IDs, prices, per-call reservations, and the approved spending ceiling. No paid call is authorized by preparing these templates. Stop if a page/reservation would exceed any existing or separately approved ceiling.
-6. After separate spend approval, run each already-configured model against the exact same frozen files and manifest. Use explicit paths so held-out sources, truths, and results stay separate from `real/`. Do not tune on this set.
-7. Replay the saved output with the same manifest and report legible and degraded groups separately: dish recall/denominator, false additions, missing dishes, missing prices, exact prices, wrong prices flagged/unflagged, unreadable-price guesses, exact whole-menu variant mappings, and exact matched variant-price pairs over all labelled pairs; also report flagged items, model failures, calls, reservations, actual cost, and retained ambiguous reservations.
+6. Only after independent reviewer completion, permission confirmation, and separate spend approval, run the Option B command below once against the frozen files. The primary and production-eligible fallback share one $1 / 32-call run guard. Do not tune on this set.
+7. Replay the saved output with the same manifest and report primary-only and combined primary/fallback scores for legible and degraded groups separately: dish recall/denominator, false additions, missing dishes, missing prices, exact prices, wrong prices flagged/unflagged, unreadable-price guesses, exact whole-menu variant mappings, and exact matched variant-price pairs over all labelled pairs; also report flagged items, model failures, calls, reservations, actual cost, and retained ambiguous reservations.
 8. Preserve current confirmation gates. A blocking warning is not an automatic success; count all values requiring human review separately. Keep exact-price, variant, and independent held-out gates **OPEN** until their approved thresholds pass on these frozen labels.
 
-Example commands from `artifacts/api-server` after labels and the freeze record are ready (never run before explicit authorization):
+Offline preflight command from `artifacts/api-server` (no provider calls):
 
 ```bash
 pnpm exec tsx src/scripts/menuImportBenchmark/runReal.ts \
   --model <configured-model-id> --price <input-usd-per-million>,<output-usd-per-million> \
+  --option-b --preflight --max-cost-usd 1 --max-calls 32 \
+  --manifest src/scripts/menuImportBenchmark/heldout/manifest.json \
+  --files-dir ../../generated-artifacts/menu-import-benchmark/heldout/assets \
+  --results-dir ../../generated-artifacts/menu-import-benchmark/heldout/results
+```
+
+Live Option B command (must not be run until the separate approvals and all freeze checks are complete):
+
+```bash
+pnpm exec tsx src/scripts/menuImportBenchmark/runReal.ts \
+  --model <configured-primary-model-id> --price <primary-input-usd-per-million>,<primary-output-usd-per-million> \
+  --option-b --max-cost-usd 1 --max-calls 32 \
   --manifest src/scripts/menuImportBenchmark/heldout/manifest.json \
   --files-dir ../../generated-artifacts/menu-import-benchmark/heldout/assets \
   --results-dir ../../generated-artifacts/menu-import-benchmark/heldout/results \
+  --freeze-record src/scripts/menuImportBenchmark/heldout/freeze-record.json \
   --tag <frozen-set-id>
 
 pnpm exec tsx src/scripts/menuImportBenchmark/replayReal.ts \
@@ -81,4 +94,4 @@ pnpm exec tsx src/scripts/menuImportBenchmark/replayReal.ts \
   ../../generated-artifacts/menu-import-benchmark/heldout/results/<saved-result>.json
 ```
 
-The run-specific spend guard and freeze verification must be in place before the live command is used.
+`runReal.ts --option-b` requires the configured primary and configured production fallback. The same in-memory run guard covers every Haiku and Sonnet attempt, caps the combined run at $1.00 and 32 provider calls, and writes `primaryOnlyGroups` plus combined `groups` to the result. It stops at a ceiling and saves the completed rows; a stopped run is not a complete benchmark. The $5 Development lifetime allowance is a separate ledger ceiling and is not authorization.

@@ -64,7 +64,22 @@ test("verifyFreezeRecord fails closed on DRAFT status, hash mismatch, missing fi
     const sourcePath = join(assetsDir, "demo.jpg");
     rmSync(assetsDir, { recursive: true, force: true });
     writeFileSync(truthPath, "# Starters\nIdli = 40\n");
-    writeFileSync(reviewPath, "sample_id,page,location,dish_name,variant_label,price_inr,source_file_sha256,transcriber,verifier,verification_source,status,adjudication_note\n");
+    const reviewHeader =
+      "sample_id,page,location,dish_name,variant_label,price_inr,source_file_sha256,transcriber,verifier,verification_source,status,adjudication_note";
+    const verifiedReviewRow = [
+      "demo-menu",
+      "1",
+      "Starters row 1",
+      "Idli",
+      "Regular",
+      "40",
+      "",
+      "transcriber-a",
+      "reviewer-b",
+      "source image",
+      "VERIFIED_INDEPENDENTLY",
+      "Checked against the source",
+    ];
     mkdirSync(assetsDir, { recursive: true });
     writeFileSync(sourcePath, "fake-image-bytes");
     writeFileSync(
@@ -73,6 +88,8 @@ test("verifyFreezeRecord fails closed on DRAFT status, hash mismatch, missing fi
         { id: "demo-menu", group: "legible", file: "demo.jpg", truth: "demo.truth.txt", title: "Demo" },
       ]),
     );
+    verifiedReviewRow[6] = sha256File(sourcePath);
+    writeFileSync(reviewPath, `${reviewHeader}\n${verifiedReviewRow.join(",")}\n`);
 
     const validRecord = {
       dataset_id: "heldout-v1",
@@ -88,6 +105,26 @@ test("verifyFreezeRecord fails closed on DRAFT status, hash mismatch, missing fi
     writeFileSync(freezePath, JSON.stringify(validRecord));
     const ok = verifyFreezeRecord({ freezeRecordPath: freezePath, manifestPath, filesDirectory: assetsDir });
     assert.equal(ok.verifiedSamples, 1);
+    assert.equal(ok.verifiedLabelRows, 1);
+
+    // Placeholder page labels are not source locators.
+    writeFileSync(
+      reviewPath,
+      `${reviewHeader}\n${[
+        ...verifiedReviewRow.slice(0, 1),
+        "selected",
+        ...verifiedReviewRow.slice(2),
+      ].join(",")}\n`,
+    );
+    writeFileSync(freezePath, JSON.stringify({
+      ...validRecord,
+      label_review_sha256: sha256File(reviewPath),
+    }));
+    assert.throws(
+      () => verifyFreezeRecord({ freezeRecordPath: freezePath, manifestPath, filesDirectory: assetsDir }),
+      /FREEZE_LABEL_REVIEW_PAGE_UNLOCATED/,
+    );
+    writeFileSync(reviewPath, `${reviewHeader}\n${verifiedReviewRow.join(",")}\n`);
 
     // DRAFT status rejected:
     writeFileSync(freezePath, JSON.stringify({ ...validRecord, status: "DRAFT" }));
@@ -95,6 +132,28 @@ test("verifyFreezeRecord fails closed on DRAFT status, hash mismatch, missing fi
       () => verifyFreezeRecord({ freezeRecordPath: freezePath, manifestPath, filesDirectory: assetsDir }),
       /FREEZE_NOT_FROZEN/,
     );
+
+    // A FROZEN marker cannot bypass pending or agent-only review fields.
+    writeFileSync(
+      reviewPath,
+      `${reviewHeader}\n${[
+        ...verifiedReviewRow.slice(0, 8),
+        "PENDING_SECOND_REVIEWER",
+        ...verifiedReviewRow.slice(9, 10),
+        "DRAFT_UNVERIFIED",
+        verifiedReviewRow[11],
+      ].join(",")}\n`,
+    );
+    writeFileSync(freezePath, JSON.stringify({
+      ...validRecord,
+      label_review_sha256: sha256File(reviewPath),
+    }));
+    assert.throws(
+      () => verifyFreezeRecord({ freezeRecordPath: freezePath, manifestPath, filesDirectory: assetsDir }),
+      /FREEZE_LABEL_REVIEW_VERIFIER_PENDING/,
+    );
+    writeFileSync(reviewPath, `${reviewHeader}\n${verifiedReviewRow.join(",")}\n`);
+    writeFileSync(freezePath, JSON.stringify(validRecord));
 
     // Tampered truth file rejected:
     writeFileSync(freezePath, JSON.stringify(validRecord));
@@ -156,4 +215,29 @@ test("RunBudgetGuard enforces hard per-run cost and provider-call ceilings inclu
   costGuard.reserveForCall(30_000, "call 1");
   costGuard.settleCall(30_000, 30_000);
   assert.throws(() => costGuard.reserveForCall(25_000, "call 2"), /RUN_BUDGET_EXCEEDED/);
+});
+
+test("Option B uses one cumulative guard for primary and eligible fallback attempts", () => {
+  const guard = new RunBudgetGuard({ maxCostUsd: 1, maxCalls: 32 });
+  for (let index = 0; index < 28; index += 1) {
+    guard.reserveForCall(10_000, `Haiku primary/retry ${index + 1}`);
+    guard.settleCall(10_000, 8_000);
+  }
+  for (let index = 0; index < 4; index += 1) {
+    guard.reserveForCall(40_000, `Sonnet eligible fallback ${index + 1}`);
+    guard.settleCall(40_000, 30_000);
+  }
+  assert.equal(guard.snapshot().callsMade, 32);
+  assert.throws(
+    () => guard.reserveForCall(1, "another Sonnet fallback"),
+    /RUN_CALL_LIMIT_EXCEEDED/,
+  );
+  assert.equal(guard.snapshot().callsMade, 32);
+
+  const rejectedBeforeProvider = new RunBudgetGuard({ maxCostUsd: 1, maxCalls: 1 });
+  rejectedBeforeProvider.reserveForCall(50_000, "reservation attempt");
+  rejectedBeforeProvider.cancelBeforeProvider(50_000);
+  assert.equal(rejectedBeforeProvider.snapshot().callsMade, 0);
+  rejectedBeforeProvider.reserveForCall(50_000, "reservation retry");
+  assert.equal(rejectedBeforeProvider.snapshot().callsMade, 1);
 });

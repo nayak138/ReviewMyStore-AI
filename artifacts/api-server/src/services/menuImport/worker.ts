@@ -31,6 +31,7 @@ import {
   costMicroUsdFromUsage,
   estimateMaxCostMicroUsd,
   getMenuImportModelConfig,
+  selectMenuImportModelForRetry,
   type MenuImportModel,
 } from "./modelConfig";
 import {
@@ -368,12 +369,10 @@ async function preparePageInner(ctx: JobContext, row: PageRow): Promise<Prepared
 function pickModel(pages: PageRow[]): MenuImportModel {
   const config = getMenuImportModelConfig();
   if (!config) throw new Error("Import model is not configured.");
-  const worst = Math.max(...pages.map((p) => p.attempts));
-  const extractionFailure = pages.some((p) => p.error_code?.startsWith("EXTRACTION_"));
-  if (config.fallback && (worst >= 2 || (worst === 1 && extractionFailure))) {
-    return config.fallback;
-  }
-  return config.primary;
+  return selectMenuImportModelForRetry(
+    config,
+    pages.map((page) => ({ attempts: page.attempts, errorCode: page.error_code })),
+  );
 }
 
 function backoffMs(attempts: number) {

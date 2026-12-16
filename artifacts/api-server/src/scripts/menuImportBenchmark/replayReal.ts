@@ -57,7 +57,14 @@ type SavedRow = {
   drafts: SavedDraft[];
 };
 type SavedFile = {
-  summary: { model: string; groups: Array<Record<string, unknown>> };
+  summary: {
+    model: string;
+    groups: Array<Record<string, unknown>>;
+    primaryOnlyGroups?: Array<Record<string, unknown>>;
+    fallbackModel?: string | null;
+    optionB?: boolean;
+    budget?: Record<string, unknown>;
+  };
   rows: SavedRow[];
 };
 
@@ -271,10 +278,15 @@ function replayFile(filePath: string, manifestPath: string) {
 
   console.log(JSON.stringify({
     model: saved.summary.model,
+    fallbackModel: saved.summary.fallbackModel ?? null,
+    optionB: saved.summary.optionB ?? false,
     sourceFile: filePath,
     historicalSourceTextAvailable: hasSourceText,
     rawAiAccuracyAvailable: false,
     metricNote: "Historical priceOk measured the former parser, not independent raw AI transcription accuracy. Do not label it raw AI accuracy.",
+    primaryOnlyScoresFromRun: saved.summary.primaryOnlyGroups ?? null,
+    combinedScoresFromRun: saved.summary.groups,
+    cumulativeRunBudget: saved.summary.budget ?? null,
     groups: [summarize("legible"), summarize("degraded"), summarize("all")],
     rows,
   }, null, 2));

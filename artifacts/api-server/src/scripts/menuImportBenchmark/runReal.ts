@@ -6,7 +6,9 @@
  * (git-ignored); only sources, licences and hand-labelled truth are kept here.
  * Every call reserves spend in the usage ledger with purpose BENCHMARK.
  *
- * Usage: tsx runReal.ts --model <openrouter id> --price <in>,<out> [--only a,b] [--tag label]
+ * Usage: tsx runReal.ts --model <openrouter id> --price <in>,<out> [--option-b] [--only a,b] [--tag label]
+ * Option B uses the configured production fallback in the same process and
+ * applies one cumulative $1 / 32-call guard to primary and fallback calls.
  *
  * Truth files: "# Category" lines, then "name ~ alias = price" where price is
  * rupees, "Label:price,Label:price" for variants, or "?" when the source
@@ -29,7 +31,12 @@ import {
   renderPdfPage,
 } from "../../services/menuImport/documentTools";
 import { isBlocking, nameSimilarity } from "../../services/menuImport/itemRules";
-import { estimateMaxCostMicroUsd, getMenuImportModelConfig, type MenuImportModel } from "../../services/menuImport/modelConfig";
+import {
+  estimateMaxCostMicroUsd,
+  getMenuImportModelConfig,
+  selectMenuImportModelForRetry,
+  type MenuImportModel,
+} from "../../services/menuImport/modelConfig";
 import { extractionOutputBudget, extractionTimeoutMs } from "../../services/menuImport/outputBudget";
 import { buildMenuExtractionUserPrompt, MENU_EXTRACTION_SYSTEM_PROMPT } from "../../services/menuImport/prompts";
 import { releaseSpend, reserveSpend, retainSpend, settleSpend } from "../../services/menuImport/usageControls";
@@ -84,6 +91,16 @@ if (!modelId || price.length < 2 || price.some((n) => !Number.isFinite(n))) {
   throw new Error("Pass --model <id> and --price <in>,<out> (USD per million tokens).");
 }
 const model: MenuImportModel = { id: modelId, inputUsdPerMillion: price[0], outputUsdPerMillion: price[1], imageUsdEach: 0 };
+const modelConfig = getMenuImportModelConfig();
+const optionB = hasFlag("option-b");
+if (optionB && (!modelConfig?.fallback || modelConfig.primary.id !== model.id)) {
+  throw new Error("--option-b requires the configured primary model and an enabled configured fallback.");
+}
+const runMaxCostUsd = maxCostUsdArg ? Number(maxCostUsdArg) : 1.0;
+const runMaxCalls = maxCallsArg ? Number(maxCallsArg) : 32;
+if (optionB && (runMaxCostUsd > 1 || runMaxCalls > 32)) {
+  throw new Error("Option B cannot raise its cumulative ceiling above $1.00 and 32 provider calls.");
+}
 const only = arg("only")?.split(",");
 
 const parseTruth = parseTruthFile;
@@ -108,6 +125,128 @@ const key = normalizeMatchKey;
 const labelKey = normalizeVariantLabel;
 const exactAssociationOverlap = exactMultisetOverlap<string>;
 
+function scoreDraftSet(truth: Truth[], drafts: Draft[]) {
+  const used = new Map<number, number>();
+  const matchOf: number[] = truth.map(() => -1);
+  const pick = (t: Truth, exact: boolean): number => {
+    let best = -1, bestScore = 0;
+    drafts.forEach((draft, index) => {
+      if (used.has(index)) return;
+      const score = Math.max(
+        ...t.names.map((name) =>
+          key(draft.name) === key(name) ? 1 : exact ? 0 : nameSimilarity(draft.name, name),
+        ),
+      );
+      if (score < (exact ? 1 : 0.8)) return;
+      const adjusted = key(draft.categoryName) === key(t.category) ? score + 0.001 : score;
+      if (adjusted > bestScore) {
+        bestScore = adjusted;
+        best = index;
+      }
+    });
+    return best;
+  };
+  for (const exact of [true, false]) {
+    truth.forEach((entry, index) => {
+      if (matchOf[index] >= 0) return;
+      const draftIndex = pick(entry, exact);
+      if (draftIndex >= 0) {
+        matchOf[index] = draftIndex;
+        used.set(draftIndex, index);
+      }
+    });
+  }
+
+  let found = 0, priced = 0, priceOk = 0, priceFieldsTruth = 0, priceFieldsOk = 0;
+  let wrongFlagged = 0, wrongUnflagged = 0, wrongAdvisoryOnly = 0;
+  let variantTruth = 0, variantOk = 0, variantAssociationsTruth = 0, variantAssociationsOk = 0;
+  let unknownTruth = 0, unknownLeftBlank = 0, unknownGuessFlagged = 0, unknownGuessUnflagged = 0;
+  const mismatches: string[] = [];
+  const missed: string[] = [];
+  truth.forEach((entry, index) => {
+    const draft = matchOf[index] >= 0 ? drafts[matchOf[index]] : null;
+    if (draft) found++;
+    else missed.push(entry.names[0]);
+    const flaggedPrice = draft ? isBlocking(draft.warnings) : false;
+    const got = draft
+      ? draft.variants.filter((variant) => variant.pricePaise !== null)
+        .map((variant) => variant.pricePaise as number).sort((a, b) => a - b)
+      : [];
+    if (!entry.variants) {
+      unknownTruth++;
+      if (!draft) return;
+      if (got.length === 0) unknownLeftBlank++;
+      else if (flaggedPrice) unknownGuessFlagged++;
+      else {
+        unknownGuessUnflagged++;
+        mismatches.push(`${entry.names[0]}: source price unreadable, model gave ${got.join(",")} without a price flag`);
+      }
+      return;
+    }
+    priced++;
+    const want = entry.variants.map((variant) => variant.paise).sort((a, b) => a - b);
+    priceFieldsTruth += want.length;
+    priceFieldsOk += exactMultisetOverlap(want, got);
+    const same = draft !== null && got.join(",") === want.join(",") && draft.variants.length === want.length;
+    if (same) priceOk++;
+    else if (draft) {
+      if (flaggedPrice) wrongFlagged++;
+      else {
+        wrongUnflagged++;
+        if (draft.warnings.length > 0) wrongAdvisoryOnly++;
+      }
+      mismatches.push(`${entry.names[0]}: want ${want.join(",")} got ${got.join(",") || "none"} [${draft.warnings.join("|")}]`);
+    }
+    if (entry.variants.length > 1) {
+      variantTruth++;
+      const actualAssociations = draft
+        ? draft.variants.map((variant) => `${labelKey(variant.label)}=${variant.pricePaise}`)
+        : [];
+      const expectedAssociations = entry.variants.map((variant) => `${labelKey(variant.label)}=${variant.paise}`);
+      variantAssociationsTruth += expectedAssociations.length;
+      variantAssociationsOk += exactAssociationOverlap(expectedAssociations, actualAssociations);
+      if ([...actualAssociations].sort().join(",") === [...expectedAssociations].sort().join(",")) variantOk++;
+      else if (same && draft) {
+        mismatches.push(`${entry.names[0]}: prices right, labels differ (${draft.variants.map((variant) => variant.label).join("/")})`);
+      }
+    }
+  });
+  const falseAdds = drafts.filter((_, index) => !used.has(index));
+  return {
+    truth: truth.length,
+    extracted: drafts.length,
+    found,
+    missed,
+    falseAdds: falseAdds.map((draft) => `${draft.name} (${draft.variants.map((variant) => variant.pricePaise).join("/")})`),
+    priced,
+    priceOk,
+    priceFieldsTruth,
+    priceFieldsOk,
+    wrongFlagged,
+    wrongUnflagged,
+    wrongAdvisoryOnly,
+    variantTruth,
+    variantOk,
+    variantAssociationsTruth,
+    variantAssociationsOk,
+    unknownTruth,
+    unknownLeftBlank,
+    unknownGuessFlagged,
+    unknownGuessUnflagged,
+    anyWarning: drafts.filter((draft) => draft.warnings.length > 0).length,
+    mismatches,
+    drafts: drafts.map((draft) => ({
+      c: draft.categoryName,
+      n: draft.name,
+      v: draft.variants.map((variant) => `${variant.label}=${variant.pricePaise}`).join(","),
+      raw: draft.rawPriceText,
+      priceTexts: draft.variants.map((variant) => variant.priceText ?? null),
+      sourceText: draft.evidence?.text ?? null,
+      w: draft.warnings.join("|"),
+    })),
+  };
+}
+
 async function main() {
   const isLegacyReal = manifestPath === resolve(`${HERE}/real/manifest.json`);
   if (!preflightOnly) {
@@ -129,8 +268,8 @@ async function main() {
   const budgetGuard = preflightOnly
     ? null
     : new RunBudgetGuard({
-        maxCostUsd: maxCostUsdArg ? Number(maxCostUsdArg) : 1.0,
-        maxCalls: maxCallsArg ? Number(maxCallsArg) : 44,
+        maxCostUsd: runMaxCostUsd,
+        maxCalls: runMaxCalls,
       });
 
   const manifest: Sample[] = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -151,7 +290,7 @@ async function main() {
   }
   const batchMax = getMenuImportLimits().batchMaxPages;
   if (preflightOnly) {
-    const isPrimary = model.id === getMenuImportModelConfig()?.primary.id;
+    const isPrimary = model.id === modelConfig?.primary.id;
     let totalPages = 0, totalInitialCalls = 0, totalMaxCallsWithTruncationSplits = 0;
     let totalInitialMaxMicroUsd = 0, totalWorstCaseWithSplitsMicroUsd = 0;
     const preflightRows: Array<Record<string, unknown>> = [];
@@ -205,6 +344,10 @@ async function main() {
     console.log(JSON.stringify({
       preflight: true,
       model: model.id,
+      fallbackModel: optionB ? modelConfig?.fallback?.id ?? null : null,
+      optionB,
+      cumulativeMaxCostUsd: runMaxCostUsd,
+      cumulativeMaxCalls: runMaxCalls,
       totalSamples: preflightRows.length,
       totalPages,
       totalInitialCalls,
@@ -217,35 +360,74 @@ async function main() {
   }
 
   const rows: Array<Record<string, unknown>> = [];
+  let budgetStopped = false;
   for (const sample of manifest) {
+    if (budgetStopped) break;
     if (only && !only.includes(sample.id)) continue;
     const truth = parseTruth(resolveInside(manifestDirectory, sample.truth, "Truth"));
     const pages = await prepare(resolveInside(filesDirectory, sample.file, "Source"));
     const drafts: Draft[] = [];
+    const primaryDrafts: Draft[] = [];
     const rawPages: RawPage[] = [];
+    const primaryRawPages: RawPage[] = [];
     const errors: string[] = [];
-    let latency = 0, tin = 0, tout = 0, cost = 0, calls = 0, carried: string | null = null;
+    let latency = 0, tin = 0, tout = 0, cost = 0, primaryCost = 0, calls = 0, primaryCalls = 0, fallbackCalls = 0;
+    let carried: string | null = null;
     // Same batching as the worker: up to batchMax pages per call; a reply cut
     // short at the output limit is re-read one page at a time with the largest
     // budget, and a single page that still does not fit is reported as failed.
-    const isPrimary = model.id === getMenuImportModelConfig()?.primary.id;
+    const retryState = new Map<number, { attempts: number; errorCode: string | null }>(
+      pages.map((page) => [page.pageNumber, { attempts: 0, errorCode: null }]),
+    );
     const queue: Array<{ batch: Prepared[]; afterTruncation: boolean }> = [];
-    for (let at = 0; at < pages.length; at += batchMax) queue.push({ batch: pages.slice(at, at + batchMax), afterTruncation: false });
+    for (let at = 0; at < pages.length; at += batchMax) {
+      queue.push({ batch: pages.slice(at, at + batchMax), afterTruncation: false });
+    }
     let truncatedCalls = 0;
     while (queue.length) {
+      if (budgetStopped) break;
       const { batch, afterTruncation } = queue.shift()!;
+      const pageStates = batch.map((page) => retryState.get(page.pageNumber)!);
+      const callModel = optionB
+        ? selectMenuImportModelForRetry(modelConfig!, pageStates)
+        : model;
+      const isPrimary = callModel.id === model.id;
       const images = batch.filter((p) => p.image).length;
       const textChars = batch.reduce((n, p) => n + (p.text?.text.length ?? 0), 0);
       const maxOut = extractionOutputBudget({ pageCount: batch.length, primary: isPrimary, afterTruncation });
-      const maxCost = estimateMaxCostMicroUsd(model, Math.ceil(textChars / 2) + images * 2200 + 2500, maxOut, images);
-      const callContext = `${sample.id} pages ${batch[0].pageNumber}-${batch[batch.length - 1].pageNumber}${afterTruncation ? " (truncation retry)" : ""}`;
-      budgetGuard!.reserveForCall(maxCost, callContext);
-      const reservation = await reserveSpend({ purpose: "BENCHMARK", model: model.id, maxCostMicroUsd: maxCost });
+      const maxCost = estimateMaxCostMicroUsd(callModel, Math.ceil(textChars / 2) + images * 2200 + 2500, maxOut, images);
+      const callContext = `${sample.id} pages ${batch[0].pageNumber}-${batch[batch.length - 1].pageNumber} model ${callModel.id}${afterTruncation ? " (truncation retry)" : ""}`;
+      try {
+        budgetGuard!.reserveForCall(maxCost, callContext);
+      } catch (error) {
+        const message = (error as Error).message;
+        if (message.startsWith("RUN_BUDGET_EXCEEDED") || message.startsWith("RUN_CALL_LIMIT_EXCEEDED")) {
+          errors.push(message);
+          budgetStopped = true;
+          break;
+        }
+        throw error;
+      }
+      let reservation: string;
+      try {
+        reservation = await reserveSpend({ purpose: "BENCHMARK", model: callModel.id, maxCostMicroUsd: maxCost });
+      } catch (error) {
+        budgetGuard!.cancelBeforeProvider(maxCost);
+        errors.push(`Development spend reservation rejected before provider call: ${(error as Error).message}`.slice(0, 300));
+        budgetStopped = true;
+        break;
+      }
+      for (const page of batch) {
+        const state = retryState.get(page.pageNumber)!;
+        state.attempts += 1;
+      }
       let settled = false;
       calls++;
+      if (isPrimary) primaryCalls++;
+      else fallbackCalls++;
       try {
         const response = await getMenuImportAiClient().complete({
-          model,
+          model: callModel,
           system: MENU_EXTRACTION_SYSTEM_PROMPT,
           user: buildMenuExtractionUserPrompt({
             pages: batch.map((p) => ({ pageNumber: p.pageNumber, text: p.text?.text })),
@@ -256,16 +438,19 @@ async function main() {
           maxOutputTokens: maxOut,
           timeoutMs: extractionTimeoutMs(maxOut),
         });
-        const callCost = response.costUsd !== null ? Math.ceil(response.costUsd * 1e6) : estimateMaxCostMicroUsd(model, response.inputTokens, response.outputTokens, images);
+        const callCost = response.costUsd !== null ? Math.ceil(response.costUsd * 1e6) : estimateMaxCostMicroUsd(callModel, response.inputTokens, response.outputTokens, images);
         await settleSpend(reservation, { actualMicroUsd: callCost, inputTokens: response.inputTokens, outputTokens: response.outputTokens, latencyMs: response.latencyMs });
         budgetGuard!.settleCall(maxCost, callCost);
         settled = true;
         latency += response.latencyMs; tin += response.inputTokens; tout += response.outputTokens; cost += callCost;
+        if (isPrimary) primaryCost += callCost;
         if (response.truncated) {
           truncatedCalls++;
-          if (batch.length === 1 && (afterTruncation || isPrimary)) {
-            errors.push(`page ${batch[0].pageNumber}: PAGE_TOO_DENSE`);
+          if (batch.length === 1) {
+            retryState.get(batch[0].pageNumber)!.errorCode = "PAGE_TOO_DENSE";
+            errors.push(`page ${batch[0].pageNumber}: PAGE_TOO_DENSE (terminal under the production retry policy)`);
           } else {
+            for (const page of batch) retryState.get(page.pageNumber)!.errorCode = "OUTPUT_TRUNCATED";
             queue.unshift(...batch.map((p) => ({ batch: [p], afterTruncation: true })));
           }
           continue;
@@ -275,14 +460,21 @@ async function main() {
         for (const p of batch) {
           const raw = parsed.find((x) => x.pageNumber === p.pageNumber)!;
           rawPages.push(raw);
-          drafts.push(...normalizePage(raw, p.text ? { text: p.text.text, lines: [] } : null, carried, p.lowQuality === true));
+          if (isPrimary) primaryRawPages.push(raw);
+          const normalized = normalizePage(raw, p.text ? { text: p.text.text, lines: [] } : null, carried, p.lowQuality === true);
+          drafts.push(...normalized);
+          if (isPrimary) primaryDrafts.push(...normalized);
+          retryState.get(p.pageNumber)!.errorCode = null;
           const last = [...raw.categories].reverse().find((c) => c.name.trim());
           if (last) carried = last.name.trim();
         }
       } catch (e) {
-        errors.push(`pages ${batch[0].pageNumber}-${batch[batch.length - 1].pageNumber}: ${(e as { code?: string }).code ?? ""} ${(e as Error).message}`.slice(0, 300));
+        const code = (e as { code?: string }).code ?? "ERR";
+        const extractionFailure = settled;
+        const retryCode = extractionFailure ? `EXTRACTION_${code}` : code;
+        for (const page of batch) retryState.get(page.pageNumber)!.errorCode = retryCode;
+        errors.push(`pages ${batch[0].pageNumber}-${batch[batch.length - 1].pageNumber}: ${retryCode} ${(e as Error).message}`.slice(0, 300));
         if (!settled) {
-          const code = (e as { code?: string }).code ?? "ERR";
           if ((e as { ambiguousCharge?: boolean }).ambiguousCharge) {
             await retainSpend(reservation, code, 0);
             budgetGuard!.retainAmbiguousCall(maxCost);
@@ -291,106 +483,47 @@ async function main() {
             budgetGuard!.releaseUnbilledCall(maxCost);
           }
         }
+        const terminal = (e as { kind?: string }).kind === "TERMINAL";
+        const maxAttempts = Math.max(...batch.map((page) => retryState.get(page.pageNumber)!.attempts));
+        if (optionB && !terminal && maxAttempts < 3) {
+          queue.unshift({ batch, afterTruncation: false });
+        }
       }
     }
 
-    // Match truth to extracted dishes: exact names first, then close names.
-    const used = new Map<number, number>();
-    const matchOf: number[] = truth.map(() => -1);
-    const pick = (t: Truth, exact: boolean): number => {
-      let best = -1, bestScore = 0;
-      drafts.forEach((d, i) => {
-        if (used.has(i)) return;
-        let s = Math.max(...t.names.map((n) => (key(d.name) === key(n) ? 1 : exact ? 0 : nameSimilarity(d.name, n))));
-        if (s < (exact ? 1 : 0.8)) return;
-        if (key(d.categoryName) === key(t.category)) s += 0.001;
-        if (s > bestScore) { bestScore = s; best = i; }
-      });
-      return best;
-    };
-    for (const exact of [true, false]) {
-      truth.forEach((t, ti) => {
-        if (matchOf[ti] >= 0) return;
-        const i = pick(t, exact);
-        if (i >= 0) { matchOf[ti] = i; used.set(i, ti); }
-      });
-    }
-
-    let found = 0, priced = 0, priceOk = 0, priceFieldsTruth = 0, priceFieldsOk = 0, wrongFlagged = 0, wrongUnflagged = 0, wrongAdvisoryOnly = 0;
-    let variantTruth = 0, variantOk = 0, variantAssociationsTruth = 0, variantAssociationsOk = 0;
-    let unknownTruth = 0, unknownLeftBlank = 0, unknownGuessFlagged = 0, unknownGuessUnflagged = 0;
-    const mismatches: string[] = [];
-    const missed: string[] = [];
-    truth.forEach((t, ti) => {
-      const d = matchOf[ti] >= 0 ? drafts[matchOf[ti]] : null;
-      if (d) found++; else missed.push(t.names[0]);
-      // "Flagged" means a blocking warning: the dish cannot be confirmed without a manager fixing or checking it.
-      const flaggedPrice = d ? isBlocking(d.warnings) : false;
-      const got = d ? d.variants.filter((x) => x.pricePaise !== null).map((x) => x.pricePaise as number).sort((a, b) => a - b) : [];
-      if (!t.variants) {
-        unknownTruth++;
-        if (!d) return;
-        if (got.length === 0) unknownLeftBlank++;
-        else if (flaggedPrice) unknownGuessFlagged++;
-        else { unknownGuessUnflagged++; mismatches.push(`${t.names[0]}: source price unreadable, model gave ${got.join(",")} without a price flag`); }
-        return;
-      }
-      priced++;
-      const want = t.variants.map((x) => x.paise).sort((a, b) => a - b);
-      priceFieldsTruth += want.length;
-      priceFieldsOk += exactMultisetOverlap(want, got);
-      const same = d !== null && got.join(",") === want.join(",") && d.variants.length === want.length;
-      if (same) priceOk++;
-      else if (d) {
-        if (flaggedPrice) wrongFlagged++; else { wrongUnflagged++; if (d.warnings.length > 0) wrongAdvisoryOnly++; }
-        mismatches.push(`${t.names[0]}: want ${want.join(",")} got ${got.join(",") || "none"} [${d.warnings.join("|")}]`);
-      }
-      if (t.variants.length > 1) {
-        variantTruth++;
-        const actualAssociations = d ? d.variants.map((x) => `${labelKey(x.label)}=${x.pricePaise}`) : [];
-        const expectedAssociations = t.variants.map((x) => `${labelKey(x.label)}=${x.paise}`);
-        variantAssociationsTruth += expectedAssociations.length;
-        variantAssociationsOk += exactAssociationOverlap(expectedAssociations, actualAssociations);
-        const gl = actualAssociations.sort().join(",");
-        const wl = [...expectedAssociations].sort().join(",");
-        if (gl === wl) variantOk++;
-        else if (same) mismatches.push(`${t.names[0]}: prices right, labels differ (${d?.variants.map((x) => x.label).join("/")})`);
-      }
-    });
-    const falseAdds = drafts.filter((_, i) => !used.has(i));
+    const combinedScores = scoreDraftSet(truth, drafts);
+    const primaryScores = scoreDraftSet(truth, primaryDrafts);
     const row = {
       sample: sample.id, group: sample.group, pages: pages.length, route: pages.some((p) => p.text) ? "TEXT" : "VISION",
-      lowQualityPages: pages.filter((p) => p.lowQuality).length, calls, truncatedCalls, errors,
-      truth: truth.length, extracted: drafts.length, found, missed, falseAdds: falseAdds.map((d) => `${d.name} (${d.variants.map((v) => v.pricePaise).join("/")})`),
-      priced, priceOk, priceFieldsTruth, priceFieldsOk, wrongFlagged, wrongUnflagged, wrongAdvisoryOnly, variantTruth, variantOk,
-      variantAssociationsTruth, variantAssociationsOk,
-      unknownTruth, unknownLeftBlank, unknownGuessFlagged, unknownGuessUnflagged,
-      anyWarning: drafts.filter((d) => d.warnings.length > 0).length,
-      latencyMs: latency, inputTokens: tin, outputTokens: tout, costMicroUsd: cost, mismatches,
+      lowQualityPages: pages.filter((p) => p.lowQuality).length, calls, primaryCalls, fallbackCalls, truncatedCalls, errors,
+      ...combinedScores,
+      primaryOnly: primaryScores,
+      primaryCostMicroUsd: primaryCost,
+      latencyMs: latency, inputTokens: tin, outputTokens: tout, costMicroUsd: cost,
       rawPages,
-      drafts: drafts.map((d) => ({
-        c: d.categoryName,
-        n: d.name,
-        v: d.variants.map((v) => `${v.label}=${v.pricePaise}`).join(","),
-        raw: d.rawPriceText,
-        priceTexts: d.variants.map((v) => v.priceText ?? null),
-        sourceText: d.evidence?.text ?? null,
-        w: d.warnings.join("|"),
-      })),
+      primaryRawPages,
     };
     rows.push(row);
-    const { drafts: _omit, ...printable } = row;
+    const { drafts: _omit, primaryOnly: _primaryOnly, ...printable } = row;
     console.log(JSON.stringify(printable));
   }
 
-  const num = (r: Record<string, unknown>, k: string) => r[k] as number;
-  const summarize = (group: string) => {
+  const summarize = (group: string, primaryOnly = false) => {
     const rs = rows.filter((r) => group === "all" || r.group === group);
-    const sum = (k: string) => rs.reduce((n, r) => n + num(r, k), 0);
+    const metrics = (r: Record<string, unknown>) =>
+      primaryOnly ? r.primaryOnly as Record<string, unknown> : r;
+    const sum = (k: string) => rs.reduce((n, row) => n + (metrics(row)[k] as number), 0);
     const pct = (a: number, b: number) => (b === 0 ? null : +((100 * a) / b).toFixed(1));
+    const falseAdds = rs.reduce(
+      (count, row) => count + ((metrics(row).falseAdds as string[] | undefined)?.length ?? 0),
+      0,
+    );
+    const costMicroUsd = primaryOnly
+      ? rs.reduce((count, row) => count + (row.primaryCostMicroUsd as number), 0)
+      : sum("costMicroUsd");
     return {
       group, samples: rs.length, truth: sum("truth"), found: sum("found"), recallPct: pct(sum("found"), sum("truth")),
-      falseAdds: rs.reduce((n, r) => n + (r.falseAdds as string[]).length, 0),
+      falseAdds,
       priced: sum("priced"), priceOk: sum("priceOk"), rawPricePct: pct(sum("priceOk"), sum("priced")),
       priceFieldsTruth: sum("priceFieldsTruth"), priceFieldsOk: sum("priceFieldsOk"), priceFieldPct: pct(sum("priceFieldsOk"), sum("priceFieldsTruth")),
       wrongFlagged: sum("wrongFlagged"), wrongUnflagged: sum("wrongUnflagged"), wrongAdvisoryOnly: sum("wrongAdvisoryOnly"),
@@ -399,15 +532,28 @@ async function main() {
       variantAssociationsTruth: sum("variantAssociationsTruth"),
       variantAssociationsOk: sum("variantAssociationsOk"),
       variantAssociationPct: pct(sum("variantAssociationsOk"), sum("variantAssociationsTruth")),
-      unknownGuessUnflagged: sum("unknownGuessUnflagged"), costUsd: +(sum("costMicroUsd") / 1e6).toFixed(4), latencyS: Math.round(sum("latencyMs") / 1000),
+      unknownGuessUnflagged: sum("unknownGuessUnflagged"),
+      calls: primaryOnly ? rs.reduce((n, row) => n + (row.primaryCalls as number), 0) : sum("calls"),
+      primaryCalls: rs.reduce((n, row) => n + (row.primaryCalls as number), 0),
+      fallbackCalls: primaryOnly ? 0 : sum("fallbackCalls"),
+      costUsd: +(costMicroUsd / 1e6).toFixed(4),
+      latencyS: primaryOnly ? null : Math.round(sum("latencyMs") / 1000),
     };
   };
-  const summary = { model: model.id, groups: [summarize("legible"), summarize("degraded"), summarize("all")] };
+  const summary = {
+    model: model.id,
+    fallbackModel: optionB ? modelConfig?.fallback?.id ?? null : null,
+    optionB,
+    groups: [summarize("legible"), summarize("degraded"), summarize("all")],
+    primaryOnlyGroups: [summarize("legible", true), summarize("degraded", true), summarize("all", true)],
+    budget: budgetGuard!.snapshot(),
+    stoppedAtBudget: budgetStopped,
+  };
   console.log("SUMMARY " + JSON.stringify(summary));
   mkdirSync(resultsDirectory, { recursive: true });
   const tag = arg("tag")?.replace(/[^a-z0-9.-]/gi, "_");
   writeFileSync(
-    `${resultsDirectory}/${model.id.replace(/[^a-z0-9.-]/gi, "_")}${tag ? `-${tag}` : ""}.json`,
+    `${resultsDirectory}/${model.id.replace(/[^a-z0-9.-]/gi, "_")}${optionB ? "-option-b" : ""}${tag ? `-${tag}` : ""}.json`,
     JSON.stringify({ summary, rows }, null, 1),
   );
 }
