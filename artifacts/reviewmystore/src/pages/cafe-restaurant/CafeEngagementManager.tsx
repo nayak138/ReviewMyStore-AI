@@ -87,6 +87,7 @@ export function CafeEngagementManager({ profileId, canManage }: { profileId: str
   const query = useGetCafeEngagementManagement(profileId, { query: { enabled: !!profileId, queryKey: getGetCafeEngagementManagementQueryKey(profileId) } });
   const update = useUpdateCafeEngagementManagement();
   const [draft, setDraft] = useState<CafeEngagementManagementInput | null>(null);
+  const [hasSavedPassword, setHasSavedPassword] = useState(false);
   const [newKeyword, setNewKeyword] = useState<Record<Category, string>>({ PRODUCT_SERVICE: "", EXPERIENCE: "" });
   const [newOffer, setNewOffer] = useState({ title: "", summary: "", terms: "" });
   const [showPassword, setShowPassword] = useState(false);
@@ -94,7 +95,10 @@ export function CafeEngagementManager({ profileId, canManage }: { profileId: str
   const [draggedKeyword, setDraggedKeyword] = useState<string | null>(null);
 
   useEffect(() => {
-    if (query.data) setDraft(initialDraft(query.data));
+    if (query.data) {
+      setDraft(initialDraft(query.data));
+      setHasSavedPassword(query.data.wifi.hasPassword);
+    }
   }, [query.data]);
 
   if (query.isLoading || !draft) {
@@ -124,6 +128,8 @@ export function CafeEngagementManager({ profileId, canManage }: { profileId: str
     update.mutate({ profileId, data: payload }, {
       onSuccess: (saved) => {
         setDraft(initialDraft(saved));
+        setHasSavedPassword(saved.wifi.hasPassword);
+        void query.refetch?.();
         toast({ title: "Guest settings saved" });
       },
       onError: (error) => toast({ title: "Could not save guest settings", description: error.message, variant: "destructive" }),
@@ -192,7 +198,7 @@ export function CafeEngagementManager({ profileId, canManage }: { profileId: str
           <label className="text-xs font-semibold text-[#657771]">Network security<select value={draft.wifi.networkType} disabled={!editable} onChange={(event) => patchWifi({ networkType: event.target.value as "OPEN" | "SECURED" })} className={fieldClass} data-testid="select-cafe-wifi-network-type"><option value="OPEN">Open network</option><option value="SECURED">Password protected</option></select></label>
         </div>
         <fieldset className="mt-3"><legend className="mb-2 text-xs font-semibold text-[#657771]">Password</legend><div className="flex flex-wrap gap-2">{Object.values(CafeEngagementManagementInputWifiPasswordAction).map((action) => <button key={action} type="button" disabled={!editable} onClick={() => patchWifi({ passwordAction: action, ...(action === CafeEngagementManagementInputWifiPasswordAction.SET ? {} : { password: undefined }) })} aria-pressed={draft.wifi.passwordAction === action} className={`rounded-full border px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70] ${draft.wifi.passwordAction === action ? "border-[#527a70] bg-[#e5ece2] text-[#36564e]" : "border-[#dce2d9] text-[#73837b]"}`} data-testid={`button-wifi-password-${action.toLowerCase()}`}>{action === "KEEP" ? "Keep saved password" : action === "SET" ? "Set new password" : "Clear password"}</button>)}</div></fieldset>
-        <p className="mt-2 text-xs text-[#87968d]" data-testid="status-cafe-wifi-password">{query.data?.wifi.hasPassword ? "A saved password is set. Choosing KEEP preserves it; the saved value is never exposed here." : "No saved password is currently set."}</p>
+        <p className="mt-2 text-xs text-[#87968d]" data-testid="status-cafe-wifi-password">{hasSavedPassword ? "A saved password is set. Choosing KEEP preserves it; the saved value is never exposed here." : "No saved password is currently set."}</p>
         {editable && draft.wifi.passwordAction === CafeEngagementManagementInputWifiPasswordAction.SET && <div className="mt-3 flex gap-2"><Input type={showPassword ? "text" : "password"} value={draft.wifi.password ?? ""} maxLength={128} onChange={(event) => patchWifi({ password: event.target.value })} placeholder="Enter new guest password" data-testid="input-cafe-wifi-password" /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="rounded-lg border border-[#dce2d9] px-3 text-[#527a70] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-toggle-management-wifi-password">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>}
       </section>
       <section aria-labelledby="cafe-games-settings-heading"><SectionTitle icon={Gamepad2} title="Games" id="cafe-games-settings-heading" /><div className="grid gap-2 sm:grid-cols-2">{toggleField("Tic-tac-toe", draft.games.ticTacToeEnabled, "toggle-cafe-game-tic-tac-toe", (ticTacToeEnabled) => patchGames({ ticTacToeEnabled }))}{toggleField("4 × 4 Memory Match", draft.games.memoryMatchEnabled, "toggle-cafe-game-memory-match", (memoryMatchEnabled) => patchGames({ memoryMatchEnabled }))}</div></section>

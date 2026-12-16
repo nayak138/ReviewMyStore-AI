@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CafeGamesPage, CafeReviewsPage, CafeWifiPage } from "./CafeEngagementPages";
+import { CafeGamesPage, CafeOffersPage, CafeReviewsPage, CafeWifiPage } from "./CafeEngagementPages";
 import { CafeEngagementManager } from "./CafeEngagementManager";
 
 const mocked = vi.hoisted(() => ({
@@ -308,5 +308,71 @@ describe("Cafe guest engagement", () => {
     expect(submitted.wifi.passwordAction).toBe("CLEAR");
     expect(submitted.wifi).not.toHaveProperty("password");
     expect(submitted.games).toEqual({ ticTacToeEnabled: true, memoryMatchEnabled: true });
+  });
+
+  it("shows unavailable state with Back to Cafe for disabled utilities (404) and preserves retry for genuine 500 errors", () => {
+    mocked.useGetPublicCafeOffers.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: { status: 404, data: { code: "NOT_FOUND", message: "Offers are turned off." } },
+      refetch: vi.fn(),
+    });
+    render(<CafeOffersPage />);
+    expect(screen.getByTestId("status-cafe-utility-unavailable")).toHaveTextContent("Offers are turned off.");
+    expect(screen.getByTestId("button-back-to-cafe")).toHaveAttribute("href", "/cafe/willow-room");
+    expect(screen.queryByTestId("button-retry-cafe-utility")).not.toBeInTheDocument();
+
+    cleanup();
+    const refetch = vi.fn();
+    mocked.useGetPublicCafeOffers.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: { status: 503, data: { code: "SERVICE_UNAVAILABLE", message: "Temporary outage" } },
+      refetch,
+    });
+    render(<CafeOffersPage />);
+    expect(screen.getByTestId("error-cafe-utility")).toHaveTextContent("This guest feature could not be loaded.");
+    expect(screen.getByTestId("button-retry-cafe-utility")).toBeInTheDocument();
+  });
+
+  it("shows server allowance-exhausted message on 429 review generation while keeping Write Your Own Review accessible", () => {
+    mocked.useGeneratePublicCafeReviewDraft.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      isError: true,
+      error: {
+        status: 429,
+        data: {
+          code: "AI_QUOTA_EXHAUSTED",
+          message: "Review drafting allowance is exhausted for today.",
+        },
+      },
+    });
+    render(<CafeReviewsPage />);
+    expect(screen.getByTestId("error-generate-cafe-review")).toHaveTextContent(
+      "Review drafting allowance is exhausted for today.",
+    );
+    expect(screen.getByTestId("button-write-own-google")).toBeEnabled();
+  });
+
+  it("updates the Owner Wi-Fi saved-password indicator immediately after save without a page reload", async () => {
+    mocked.useGetCafeEngagementManagement.mockReturnValue({
+      data: { ...management, wifi: { ...management.wifi, hasPassword: false } },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const update = vi.fn((_variables, options) =>
+      options?.onSuccess?.({ ...management, wifi: { ...management.wifi, hasPassword: true } }),
+    );
+    mocked.useUpdateCafeEngagementManagement.mockReturnValue({ mutate: update, isPending: false });
+    render(<CafeEngagementManager profileId="cafe-1" canManage />);
+    expect(screen.getByTestId("status-cafe-wifi-password")).toHaveTextContent("No saved password is currently set.");
+    await userEvent.click(screen.getByTestId("button-wifi-password-set"));
+    await userEvent.type(screen.getByTestId("input-cafe-wifi-password"), "fresh-guest-pass");
+    await userEvent.click(screen.getByTestId("button-save-cafe-engagement"));
+    expect(screen.getByTestId("status-cafe-wifi-password")).toHaveTextContent("A saved password is set.");
   });
 });

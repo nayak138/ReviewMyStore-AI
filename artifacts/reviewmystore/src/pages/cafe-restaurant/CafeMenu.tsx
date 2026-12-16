@@ -528,7 +528,32 @@ export function PublicCafeMenu({ detail = false }: { detail?: boolean }) {
   }, [slug, menu, detail, selected]);
   const special = menu?.chefSpecials.find((entry) => entry.enabled && now >= new Date(entry.startsAt).getTime() && now <= new Date(entry.endsAt).getTime());
   if (query.isLoading) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] p-5" role="status" aria-label="Loading published menu" data-testid="status-public-menu-loading"><div className="mx-auto max-w-3xl animate-pulse"><div className="h-36 rounded-2xl bg-[#e2e8df]" /><div className="mt-6 h-8 w-1/2 rounded bg-[#e2e8df]" /><div className="mt-4 h-52 rounded-2xl bg-[#e2e8df]" /></div></main>;
-  if (query.isError || !menu) return <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] p-5"><section className={`${panel} max-w-md p-8 text-center`} role="alert" data-testid="status-public-menu-error"><h1 className="cafe-display text-3xl">Menu not available</h1><p className="mt-2 text-sm text-[#71827b]">This menu may not be published yet.</p><button className={`${secondary} mt-5`} onClick={() => query.refetch()} data-testid="button-retry-public-menu">Try again</button></section></main>;
+  if (query.isError || !menu) {
+    const err = query.error as { status?: number; data?: { code?: string; message?: string } } | null;
+    const isUnavailable = err?.status === 404 || err?.data?.code === "NOT_FOUND";
+    return (
+      <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] p-5">
+        <section className={`${panel} max-w-md p-8 text-center`} role={isUnavailable ? "status" : "alert"} data-testid="status-public-menu-error">
+          <h1 className="cafe-display text-3xl">Menu not available</h1>
+          <p className="mt-2 text-sm text-[#71827b]">
+            {isUnavailable
+              ? err?.data?.message || "This menu is currently unavailable at this Cafe."
+              : "This menu could not be loaded right now."}
+          </p>
+          {isUnavailable ? (
+            <Link href={`/cafe/${slug}`} className={`${secondary} mt-5 inline-flex`} data-testid="button-back-to-cafe">
+              <ArrowLeft className="h-4 w-4" />
+              Back to Cafe
+            </Link>
+          ) : (
+            <button className={`${secondary} mt-5`} onClick={() => query.refetch()} data-testid="button-retry-public-menu">
+              Try again
+            </button>
+          )}
+        </section>
+      </main>
+    );
+  }
   if (detail && !selected) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] p-5"><div className="mx-auto max-w-2xl"><Link href={`/cafe/${slug}/menu`} className={secondary} data-testid="link-back-to-public-menu"><ArrowLeft className="h-4 w-4" />Back to menu</Link><section className={`${panel} mt-5 p-7`} role="status" data-testid={`status-public-menu-item-not-found-${itemId}`}>This dish is not available.</section></div></main>;
   if (detail && selected) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 py-6 sm:py-10"><article className={`${panel} mx-auto max-w-2xl p-6 sm:p-9`} data-testid={`article-public-menu-item-${selected.id}`}><Link href={`/cafe/${slug}/menu`} className="inline-flex items-center gap-2 text-sm font-semibold text-[#567268]" data-testid={`link-back-to-public-menu-item-${selected.id}`}><ArrowLeft className="h-4 w-4" />Back to {menu.displayName} menu</Link><h1 className="cafe-display mt-7 text-4xl text-[#263b3a]" data-testid={`text-public-menu-item-detail-name-${selected.id}`}>{selected.name}</h1><MenuPhoto publicSlug={slug} item={selected} context="public-detail" /><p className="mt-4 text-base leading-7 text-[#687a72]" data-testid={`text-public-menu-item-detail-description-${selected.id}`}>{selected.description}</p><p className="mt-3 text-sm text-[#77877e]" data-testid={`text-public-menu-item-detail-information-${selected.id}`}>{selected.portionLabel}{selected.diet ? ` · ${selected.diet.replace("_", " ")}` : ""}{selected.available ? "" : " · Currently unavailable"}</p><div className="mt-6 divide-y divide-[#e7ebe3] border-y border-[#e7ebe3]" data-testid={`list-public-menu-item-variants-${selected.id}`}>{selected.variants.map((variant) => <div key={variant.id} className="flex justify-between py-3 text-sm" data-testid={`row-public-menu-item-variant-${variant.id}`}><span>{variant.label}</span><strong className="text-[#36564e]">{money(variant.pricePaise)}</strong></div>)}</div>{selected.allergens.length > 0 && <p className="mt-5 text-xs leading-5 text-[#8a7562]" data-testid={`text-public-menu-item-allergens-${selected.id}`}>Contains: {selected.allergens.join(", ")}</p>}</article></main>;
   return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] pb-16">

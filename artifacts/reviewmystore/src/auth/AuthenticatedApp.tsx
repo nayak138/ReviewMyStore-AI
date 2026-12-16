@@ -39,6 +39,8 @@ import {
   resolveInvitationToken,
 } from "./invitation-token";
 import {
+  clearCafeInvitationToken,
+  resolveCafeInvitationToken,
   resolveTeamInvitationToken,
 } from "./team-invitation-token";
 import {
@@ -251,8 +253,9 @@ function SignUpPage() {
   const returnTo = safeReturnPath(
     new URLSearchParams(window.location.search).get("redirect_url"),
   );
-  const cafeInviteToken =
-    new URLSearchParams(window.location.search).get("cafe_invite") ?? "";
+  const [cafeInviteToken] = useState(() =>
+    resolveCafeInvitationToken(window.location.search, window.sessionStorage),
+  );
   const { data: invitation, isLoading } = useGetPublicAgencyInvitation(
     teamInviteToken ? "" : inviteToken,
     {
@@ -282,7 +285,15 @@ function SignUpPage() {
   }
 
   if (isSignedIn) {
-    return <Redirect to="/post-sign-in" />;
+    return (
+      <Redirect
+        to={
+          cafeInviteToken
+            ? `/cafe-team/join/${encodeURIComponent(cafeInviteToken)}`
+            : "/post-sign-in"
+        }
+      />
+    );
   }
 
   if (teamInviteToken && !teamInvitation) {
@@ -373,6 +384,7 @@ function RoleAwareRedirect({
   useEffect(() => {
     if (isSignedIn) {
       clearInvitationToken(window.sessionStorage);
+      clearCafeInvitationToken(window.sessionStorage);
     }
   }, [isSignedIn]);
 

@@ -56,15 +56,74 @@ function CafePublicFrame({ name, kicker, children }: { name: string; kicker: str
   );
 }
 
-function PublicQueryError({ retry }: { retry: () => void }) {
+function extractApiError(error: unknown): { status?: number; code?: string; message?: string } {
+  if (!error || typeof error !== "object") return {};
+  const err = error as {
+    status?: unknown;
+    message?: unknown;
+    data?: { code?: unknown; message?: unknown } | null;
+    response?: { status?: unknown };
+  };
+  const status = typeof err.status === "number"
+    ? err.status
+    : typeof err.response?.status === "number"
+      ? err.response.status
+      : undefined;
+  const code = typeof err.data?.code === "string" ? err.data.code : undefined;
+  const message = typeof err.data?.message === "string" && err.data.message.trim()
+    ? err.data.message.trim()
+    : undefined;
+  return { status, code, message };
+}
+
+function isDisabledUtilityError(error: unknown): boolean {
+  const { status, code } = extractApiError(error);
+  return status === 404 || code === "NOT_FOUND" || code === "FEATURE_DISABLED";
+}
+
+function PublicQueryError({
+  retry,
+  error,
+  slug,
+  featureName,
+}: {
+  retry: () => void;
+  error?: unknown;
+  slug: string;
+  featureName: string;
+}) {
+  if (isDisabledUtilityError(error)) {
+    const { message } = extractApiError(error);
+    return (
+      <div
+        className="rounded-2xl border border-[#dce2d9] bg-[#f5f6ef] p-6 text-center"
+        role="status"
+        data-testid="status-cafe-utility-unavailable"
+      >
+        <p className="text-sm font-medium text-[#36564e]">
+          {message || `${featureName} is currently unavailable at this Cafe.`}
+        </p>
+        <a
+          href={`/cafe/${slug}`}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[#cbd8cd] bg-[#fbfaf5] px-4 py-2 text-sm font-semibold text-[#36564e] hover:bg-[#edf3e9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]"
+          data-testid="button-back-to-cafe"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Cafe
+        </a>
+      </div>
+    );
+  }
   return <div className="rounded-2xl border border-[#e1c6bf] bg-[#fff9f5] p-6 text-center" role="alert" data-testid="error-cafe-utility"><p className="text-sm text-[#705d56]">This guest feature could not be loaded.</p><button type="button" onClick={retry} className="mt-3 rounded-lg border border-[#cbd8cd] px-4 py-2 text-sm font-semibold text-[#36564e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-retry-cafe-utility">Try again</button></div>;
 }
 
 export function CafeWifiPage() {
   const { slug = "" } = useParams<{ slug: string }>();
+  const { toast } = useToast();
   const wifi = useGetPublicCafeWifiCredential(slug, { query: { queryKey: getGetPublicCafeWifiCredentialQueryKey(slug), enabled: !!slug, staleTime: 0, gcTime: 0 }, request: { cache: "no-store" } });
   const [visible, setVisible] = useState(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "password" | "network" | "manual">("idle");
+  const copyTimerRef = useRef<number | null>(null);
   const trackedOpenRef = useRef<string | null>(null);
   useEffect(() => {
     if (wifi.data && slug && trackedOpenRef.current !== slug) {
@@ -72,7 +131,14 @@ export function CafeWifiPage() {
       trackCafeAnalyticsEvent(slug, "feature_open", "wifi");
     }
   }, [wifi.data, slug]);
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+  }, []);
   const copyPassword = async () => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     setCopyStatus("idle");
     const isOpenNetwork = wifi.data?.networkType === "OPEN";
     const value = isOpenNetwork ? wifi.data?.ssid ?? "" : wifi.data?.password ?? "";
@@ -81,7 +147,14 @@ export function CafeWifiPage() {
       await navigator.clipboard.writeText(value);
       trackCafeAnalyticsEvent(slug, "wifi_copy");
       setCopyStatus(isOpenNetwork ? "network" : "password");
-      window.setTimeout(() => setCopyStatus("idle"), 1800);
+      toast({
+        title: isOpenNetwork ? "Network name copied" : "Wi-Fi password copied",
+        description: "Paste it into your device Wi-Fi settings.",
+      });
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopyStatus("idle");
+        copyTimerRef.current = null;
+      }, 3500);
     } catch {
       setCopyStatus("manual");
       if (isOpenNetwork) {
@@ -100,16 +173,17 @@ export function CafeWifiPage() {
       }
     }
   };
+  const copied = copyStatus === "password" || copyStatus === "network";
   return <CafePublicFrame name="Guest Wi-Fi" kicker="A little more connected"><section className="mx-auto max-w-lg">
     <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e5ece2] text-[#527a70]"><Wifi className="h-5 w-5" /></div>
     <h2 className="cafe-display text-2xl text-[#36564e]">Stay a while. Stay connected.</h2>
     <p className="mt-2 text-sm leading-6 text-[#71827b]">Connect to the guest network while you enjoy your visit.</p>
     {wifi.isLoading ? <div className="mt-6 space-y-3" role="status" aria-label="Loading Wi-Fi details"><div className="h-12 animate-pulse rounded-xl bg-[#e5ece2]" /><div className="h-12 animate-pulse rounded-xl bg-[#e5ece2]" /></div> :
-      wifi.isError || !wifi.data ? <div className="mt-6"><PublicQueryError retry={() => wifi.refetch()} /></div> :
+      wifi.isError || !wifi.data ? <div className="mt-6"><PublicQueryError error={wifi.error} slug={slug} featureName="Guest Wi-Fi" retry={() => wifi.refetch()} /></div> :
       <div className="mt-6 space-y-3" data-testid="panel-wifi-details">
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f5f6ef] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#87968d]">Network name</span><input id="wifi-network-name-manual" type="text" readOnly value={wifi.data.ssid} onClick={copyPassword} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full cursor-pointer bg-transparent text-left font-semibold text-[#36564e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-copy-password-from-ssid" aria-label={wifi.data.networkType === "OPEN" ? "Network name, tap to copy" : "Network name, tap to copy Wi-Fi password"} /></div><button type="button" aria-label={wifi.data.networkType === "OPEN" ? "Copy network name" : "Copy Wi-Fi password"} onClick={copyPassword} className="rounded-lg p-2 text-[#527a70] hover:bg-[#e5ece2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-copy-wifi-password-from-ssid"><Copy className="h-4 w-4" /></button></div>
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f5f6ef] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#87968d]">Network name</span><input id="wifi-network-name-manual" type="text" readOnly value={wifi.data.ssid} onClick={copyPassword} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full cursor-pointer bg-transparent text-left font-semibold text-[#36564e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-copy-password-from-ssid" aria-label={wifi.data.networkType === "OPEN" ? "Network name, tap to copy" : "Network name, tap to copy Wi-Fi password"} /></div><button type="button" aria-label={wifi.data.networkType === "OPEN" ? "Copy network name" : "Copy Wi-Fi password"} onClick={copyPassword} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70] ${copied ? "bg-[#e5ece2] text-[#36564e]" : "text-[#527a70] hover:bg-[#e5ece2]"}`} data-testid="button-copy-wifi-password-from-ssid">{copied ? <><Check className="h-4 w-4" />Copied</> : <Copy className="h-4 w-4" />}</button></div>
         {wifi.data.networkType === "SECURED" && <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f5f6ef] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#87968d]">Password</span><div className="mt-1 flex gap-2"><input id="wifi-password-manual" type={visible ? "text" : "password"} readOnly value={wifi.data.password ?? ""} aria-label="Wi-Fi password, select to copy manually" onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[#36564e] focus-visible:outline-none" data-testid="input-wifi-password-manual" /><button type="button" onClick={() => setVisible((v) => !v)} className="rounded-lg p-2 text-[#527a70] hover:bg-[#e5ece2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" aria-label={visible ? "Hide Wi-Fi password" : "Reveal Wi-Fi password"} data-testid="button-toggle-wifi-password">{visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div></div>}
-        <p className={`min-h-5 text-center text-xs ${copyStatus === "manual" ? "text-[#8b6d60]" : "text-[#527a70]"}`} aria-live="polite" data-testid="status-wifi-copy">{copyStatus === "password" ? "Password copied" : copyStatus === "network" ? "Network name copied" : copyStatus === "manual" ? wifi.data.networkType === "OPEN" ? "Could not copy automatically. The open network has no password; copy the network name manually." : "Could not copy automatically. The password is revealed and selected above so you can copy it manually." : ""}</p>
+        <p className={`min-h-5 text-center text-xs font-medium ${copyStatus === "manual" ? "text-[#8b6d60]" : "text-[#36564e]"}`} aria-live="polite" data-testid="status-wifi-copy">{copyStatus === "password" ? "Password copied" : copyStatus === "network" ? "Network name copied" : copyStatus === "manual" ? wifi.data.networkType === "OPEN" ? "Could not copy automatically. The open network has no password; copy the network name manually." : "Could not copy automatically. The password is revealed and selected above so you can copy it manually." : ""}</p>
       </div>}
   </section></CafePublicFrame>;
 }
@@ -125,8 +199,11 @@ export function CafeGamesPage() {
     }
   }, [query.data, slug]);
   if (query.isLoading) return <CafePublicFrame name="Games" kicker="Take a little break"><div className="space-y-4" role="status"><div className="h-48 animate-pulse rounded-2xl bg-[#e5ece2]" /><div className="h-48 animate-pulse rounded-2xl bg-[#e5ece2]" /></div></CafePublicFrame>;
-  if (query.isError || !query.data) return <CafePublicFrame name="Games" kicker="Take a little break"><PublicQueryError retry={() => query.refetch()} /></CafePublicFrame>;
+  if (query.isError || !query.data) return <CafePublicFrame name="Games" kicker="Take a little break"><PublicQueryError error={query.error} slug={slug} featureName="Games" retry={() => query.refetch()} /></CafePublicFrame>;
   const games = query.data.games;
+  if (!games.ticTacToe && !games.memoryMatch) {
+    return <CafePublicFrame name={query.data.cafeName} kicker="A little play between sips"><PublicQueryError error={{ status: 404, data: { code: "NOT_FOUND", message: "Games are currently unavailable at this Cafe." } }} slug={slug} featureName="Games" retry={() => query.refetch()} /></CafePublicFrame>;
+  }
   return <CafePublicFrame name={query.data.cafeName} kicker="A little play between sips"><Suspense fallback={<div className="space-y-4" role="status" aria-label="Loading local games"><div className="h-48 animate-pulse rounded-2xl bg-[#e5ece2]" /></div>}><LocalGames ticTacToe={games.ticTacToe} memoryMatch={games.memoryMatch} onGameStart={(game) => trackCafeAnalyticsEvent(slug, "game_start", game)} onGameComplete={(game) => trackCafeAnalyticsEvent(slug, "game_complete", game)} /></Suspense></CafePublicFrame>;
 }
 
@@ -151,8 +228,21 @@ export function CafeReviewsPage() {
     }
   }, [query.data, slug]);
   if (query.isLoading) return <CafePublicFrame name="Google Reviews" kicker="Your visit, in your words"><div className="h-[480px] animate-pulse rounded-2xl bg-[#e5ece2]" role="status" /></CafePublicFrame>;
-  if (query.isError || !query.data) return <CafePublicFrame name="Google Reviews" kicker="Your visit, in your words"><PublicQueryError retry={() => query.refetch()} /></CafePublicFrame>;
+  if (query.isError || !query.data) return <CafePublicFrame name="Google Reviews" kicker="Your visit, in your words"><PublicQueryError error={query.error} slug={slug} featureName="Google Reviews" retry={() => query.refetch()} /></CafePublicFrame>;
   const settings = query.data;
+  const generateErrorInfo = generate.isError ? extractApiError(generate.error) : null;
+  const isAllowanceExhausted = Boolean(
+    generateErrorInfo &&
+      (generateErrorInfo.status === 429 ||
+        generateErrorInfo.code === "REGENERATION_LIMIT_REACHED" ||
+        generateErrorInfo.code === "AI_QUOTA_EXHAUSTED" ||
+        generateErrorInfo.code === "GENERATION_LIMIT_REACHED" ||
+        generateErrorInfo.code === "RATE_LIMITED"),
+  );
+  const generateErrorMessage = isAllowanceExhausted
+    ? generateErrorInfo?.message ||
+      "You've reached the review draft allowance for now. You can still write your own review directly on Google below."
+    : "Draft unavailable. Please try again.";
   const toggle = (id: string, current: string[], set: (v: string[]) => void) => set(current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
   const googleDestination = () => {
     let destination = "";
@@ -218,7 +308,7 @@ export function CafeReviewsPage() {
     <div data-testid="section-review-product-keywords">{keywords("2. Product / Service", settings.productServiceKeywords, products, setProducts, "button-review-product-keyword")}</div>
     <div data-testid="section-review-experience-keywords">{keywords("3. How was the experience? (optional)", settings.experienceKeywords, experiences, setExperiences, "button-review-experience-keyword")}</div>
     <section className="mt-7" data-testid="section-review-note"><label htmlFor="cafe-review-note" className="mb-2 block text-sm font-semibold text-[#36564e]">4. Add a note <span className="font-normal text-[#87968d]">(optional)</span></label><textarea id="cafe-review-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Anything else you’d like to mention?" className="min-h-24 w-full resize-y rounded-xl border border-[#d6ded4] bg-[#fffefa] p-3 text-sm text-[#36564e] placeholder:text-[#9aa69e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="textarea-review-note" /><p className="mt-1 text-right text-[11px] text-[#87968d]">{note.length}/500</p></section>
-    <section className="mt-7 rounded-2xl border border-[#dce2d9] bg-[#f5f6ef] p-4 sm:p-5" data-testid="section-generate-review-draft"><h2 className="text-sm font-semibold text-[#36564e]">5. Generate a review draft</h2><p className="mt-1 text-xs leading-5 text-[#71827b]">Your selections help shape a draft. Review and edit it before copying to Google.</p><Button type="button" onClick={handleDraft} disabled={generate.isPending} className="mt-4 w-full bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-generate-cafe-review">{generate.isPending ? "Preparing your draft…" : draft ? "Generate another draft" : "Generate review draft"}</Button>{!rating && <p className="mt-2 text-xs text-[#87968d]" role="status">Choose a rating to generate a draft. You can write directly on Google at any time.</p>}{generate.isError && <p className="mt-2 text-xs text-[#a34f42]" role="alert" data-testid="error-generate-cafe-review">Draft unavailable. Please try again.</p>}{draft && <><label htmlFor="cafe-review-draft" className="mt-4 block text-xs font-semibold text-[#526a60]">Your editable draft</label><textarea id="cafe-review-draft" value={draft} onChange={(e) => setDraft(e.target.value)} className="mt-2 min-h-32 w-full rounded-xl border border-[#d6ded4] bg-[#fffefa] p-3 text-sm leading-6 text-[#36564e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="textarea-review-draft" /><Button type="button" variant="outline" onClick={copyAndOpen} className="mt-3 w-full border-[#b8cbb8] text-[#36564e]" data-testid="button-copy-and-open-google"><Copy className="mr-2 h-4 w-4" />Copy draft and open Google</Button><p className="mt-2 text-center text-[11px] text-[#87968d]" aria-live="polite" data-testid="status-review-draft-copy">{draftCopyStatus === "copied" ? "Draft copied. Paste it into Google to submit." : draftCopyStatus === "manual" ? "Copy could not be completed. Select the draft above and copy it manually, then paste it into Google." : "Google opens separately. Paste and submit your review there."}</p></>}</section>
+    <section className="mt-7 rounded-2xl border border-[#dce2d9] bg-[#f5f6ef] p-4 sm:p-5" data-testid="section-generate-review-draft"><h2 className="text-sm font-semibold text-[#36564e]">5. Generate a review draft</h2><p className="mt-1 text-xs leading-5 text-[#71827b]">Your selections help shape a draft. Review and edit it before copying to Google.</p><Button type="button" onClick={handleDraft} disabled={generate.isPending} className="mt-4 w-full bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-generate-cafe-review">{generate.isPending ? "Preparing your draft…" : draft ? "Generate another draft" : "Generate review draft"}</Button>{!rating && <p className="mt-2 text-xs text-[#87968d]" role="status">Choose a rating to generate a draft. You can write directly on Google at any time.</p>}{generate.isError && <p className="mt-2 text-xs text-[#a34f42]" role="alert" data-testid="error-generate-cafe-review">{generateErrorMessage}</p>}{draft && <><label htmlFor="cafe-review-draft" className="mt-4 block text-xs font-semibold text-[#526a60]">Your editable draft</label><textarea id="cafe-review-draft" value={draft} onChange={(e) => setDraft(e.target.value)} className="mt-2 min-h-32 w-full rounded-xl border border-[#d6ded4] bg-[#fffefa] p-3 text-sm leading-6 text-[#36564e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="textarea-review-draft" /><Button type="button" variant="outline" onClick={copyAndOpen} className="mt-3 w-full border-[#b8cbb8] text-[#36564e]" data-testid="button-copy-and-open-google"><Copy className="mr-2 h-4 w-4" />Copy draft and open Google</Button><p className="mt-2 text-center text-[11px] text-[#87968d]" aria-live="polite" data-testid="status-review-draft-copy">{draftCopyStatus === "copied" ? "Draft copied. Paste it into Google to submit." : draftCopyStatus === "manual" ? "Copy could not be completed. Select the draft above and copy it manually, then paste it into Google." : "Google opens separately. Paste and submit your review there."}</p></>}</section>
     <section className="mt-6 rounded-2xl border border-[#dce2d9] p-4 sm:p-5" data-testid="section-write-own-review"><h2 className="text-sm font-semibold text-[#36564e]">6. Write your own review</h2><p className="mt-1 text-xs leading-5 text-[#71827b]">Go directly to Google and write whatever you’d like.</p><Button type="button" variant="outline" onClick={openGoogle} className="mt-4 w-full border-[#b8cbb8] text-[#36564e]" data-testid="button-write-own-google">Write your own review on Google</Button></section>
   </div></CafePublicFrame>;
 }
@@ -235,7 +325,7 @@ export function CafeOffersPage() {
     }
   }, [query.data, slug]);
   if (query.isLoading) return <CafePublicFrame name="Offers" kicker="A little something extra"><div className="space-y-3" role="status">{[1,2].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-[#e5ece2]" />)}</div></CafePublicFrame>;
-  if (query.isError || !query.data) return <CafePublicFrame name="Offers" kicker="A little something extra"><PublicQueryError retry={() => query.refetch()} /></CafePublicFrame>;
+  if (query.isError || !query.data) return <CafePublicFrame name="Offers" kicker="A little something extra"><PublicQueryError error={query.error} slug={slug} featureName="Offers" retry={() => query.refetch()} /></CafePublicFrame>;
   const toggleOfferDetails = (offerId: string) => {
     const isExpanded = expandedIds.includes(offerId);
     if (isExpanded) {

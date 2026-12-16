@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
-import { Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed } from "lucide-react";
 import {
   getGetCafeSurpriseMeSettingsQueryKey,
   getGetPublicCafeSurpriseMeSettingsQueryKey,
@@ -216,7 +216,32 @@ export default function CafeSurpriseMe() {
   const formValid = useMemo(() => !!form && form.partySize >= (settings?.minPartySize ?? 1) && form.partySize <= (settings?.maxPartySize ?? 12) && form.budgetPaise >= (settings?.minBudgetPaise ?? 1) && form.budgetPaise <= (settings?.maxBudgetPaise ?? 100000000), [form, settings]);
 
   if (settingsQuery.isLoading) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 py-8" role="status" aria-label="Loading Surprise Me"><div className="mx-auto max-w-xl animate-pulse"><div className="h-8 w-56 rounded bg-[#e2e8df]" /><div className="mt-5 h-72 rounded-2xl bg-[#e2e8df]" /></div></main>;
-  if (settingsQuery.isError || !settings) return <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] px-4"><section className={`${panel} max-w-md p-7 text-center`} role="alert"><h1 className="cafe-display text-3xl">Surprise Me is unavailable</h1><p className="mt-2 text-sm leading-6 text-[#71827b]">We could not load the current menu settings.</p><button className={`${quietButton} mt-5`} onClick={() => settingsQuery.refetch()} data-testid="button-retry-surprise-settings">Try again</button></section></main>;
+  if (settingsQuery.isError || !settings) {
+    const err = settingsQuery.error as { status?: number; data?: { code?: string; message?: string } } | null;
+    const isUnavailable = err?.status === 404 || err?.data?.code === "NOT_FOUND";
+    return (
+      <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] px-4">
+        <section className={`${panel} max-w-md p-7 text-center`} role={isUnavailable ? "status" : "alert"} data-testid={isUnavailable ? "status-surprise-unavailable" : "error-surprise-settings"}>
+          <h1 className="cafe-display text-3xl">Surprise Me is unavailable</h1>
+          <p className="mt-2 text-sm leading-6 text-[#71827b]">
+            {isUnavailable
+              ? err?.data?.message || "Surprise Me is currently turned off at this Cafe."
+              : "We could not load the current menu settings."}
+          </p>
+          {isUnavailable ? (
+            <Link href={`/cafe/${slug}`} className={`${quietButton} mt-5 inline-flex`} data-testid="button-back-to-cafe">
+              <ArrowLeft className="h-4 w-4" />
+              Back to Cafe
+            </Link>
+          ) : (
+            <button className={`${quietButton} mt-5`} onClick={() => settingsQuery.refetch()} data-testid="button-retry-surprise-settings">
+              Try again
+            </button>
+          )}
+        </section>
+      </main>
+    );
+  }
   if (!form) return null;
 
   const requestFromForm = (previousRecommendationToken: string | null): CafeSurpriseMeRequest => ({
