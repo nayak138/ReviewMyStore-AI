@@ -59,6 +59,9 @@ const VERIFIED_DEFAULT: MenuImportModelConfig | null = {
 
 export function getMenuImportModelConfig(): MenuImportModelConfig | null {
   if (override !== undefined) return override;
+  if (process.env.CAFE_MENU_IMPORT_ENABLED?.trim().toLowerCase() === "false") {
+    return null;
+  }
   const primary = fromEnv("CAFE_MENU_IMPORT_PRIMARY_MODEL");
   if (primary) {
     return { primary, fallback: fromEnv("CAFE_MENU_IMPORT_FALLBACK_MODEL") };

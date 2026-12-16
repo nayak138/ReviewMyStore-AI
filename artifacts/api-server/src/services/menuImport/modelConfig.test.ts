@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  getMenuImportModelConfig,
   selectMenuImportModelForRetry,
   type MenuImportModelConfig,
 } from "./modelConfig";
@@ -22,4 +23,17 @@ test("menu-import fallback selection matches the production retry eligibility", 
     ]).id,
     "sonnet",
   );
+});
+
+test("CAFE_MENU_IMPORT_ENABLED=false disables AI Menu Import independently without altering model defaults", () => {
+  const prev = process.env.CAFE_MENU_IMPORT_ENABLED;
+  try {
+    process.env.CAFE_MENU_IMPORT_ENABLED = "false";
+    assert.equal(getMenuImportModelConfig(), null);
+    delete process.env.CAFE_MENU_IMPORT_ENABLED;
+    assert.equal(getMenuImportModelConfig()?.primary.id, "anthropic/claude-haiku-5.5");
+  } finally {
+    if (prev === undefined) delete process.env.CAFE_MENU_IMPORT_ENABLED;
+    else process.env.CAFE_MENU_IMPORT_ENABLED = prev;
+  }
 });
