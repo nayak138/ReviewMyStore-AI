@@ -363,18 +363,12 @@ export function ClerkQueryClientCacheInvalidator() {
   return null;
 }
 
-function RoleAwareRedirect() {
-  const { isLoaded, isSignedIn } = useAuth();
-  const {
-    data: session,
-    isLoading,
-    isError,
-  } = useGetCurrentUser({
-    query: {
-      enabled: isLoaded && !!isSignedIn,
-      queryKey: getGetCurrentUserQueryKey(),
-    },
-  });
+function RoleAwareRedirect({
+  session,
+}: {
+  session?: { user: { role: string } };
+}) {
+  const { isSignedIn } = useAuth();
 
   useEffect(() => {
     if (isSignedIn) {
@@ -382,26 +376,11 @@ function RoleAwareRedirect() {
     }
   }, [isSignedIn]);
 
-  if (!isLoaded || (isSignedIn && isLoading)) {
-    return <AuthPageLoader />;
-  }
   if (!isSignedIn) {
     return <Redirect to="/sign-in" />;
   }
-  if (isError || !session) {
-    return (
-      <AuthLayout>
-        <div className="w-full text-center">
-          <h1 className="text-2xl font-semibold text-slate-950">
-            We couldn&apos;t open your account
-          </h1>
-          <p className="mt-3 text-sm text-slate-600">
-            Refresh the page. If the problem continues, sign out and sign in
-            again.
-          </p>
-        </div>
-      </AuthLayout>
-    );
+  if (!session) {
+    return <AuthPageLoader />;
   }
 
   return (
@@ -433,6 +412,7 @@ function AuthPageLoader() {
 
 export function AuthenticatedRoutes() {
   const { isLoaded, isSignedIn } = useAuth();
+  const { signOut } = useClerk();
   const [location] = useLocation();
   const path = location.split("?")[0];
   const cafeWorkspacePath =
@@ -448,11 +428,15 @@ export function AuthenticatedRoutes() {
     cafeInvitePath;
   const {
     data: session,
+    error: sessionError,
     isLoading: isSessionLoading,
+    isError: isSessionError,
   } = useGetCurrentUser({
     query: {
       enabled: isLoaded && !!isSignedIn && !publicAuthRoute,
       queryKey: getGetCurrentUserQueryKey(),
+      refetchOnMount: false,
+      retry: false,
     },
   });
 
@@ -460,7 +444,45 @@ export function AuthenticatedRoutes() {
   if (!isSignedIn && !publicAuthRoute) {
     return <Redirect to={signInRedirectFor(location)} />;
   }
-  if (isSignedIn && !publicAuthRoute && isSessionLoading) return <AuthPageLoader />;
+  if (isSignedIn && !publicAuthRoute && isSessionError) {
+    const errorData =
+      typeof sessionError === "object" && sessionError !== null && "data" in sessionError
+        ? (sessionError as { data?: { code?: string; message?: string } }).data
+        : undefined;
+    const isInvitationRequired =
+      errorData?.code === "INVITATION_REQUIRED" ||
+      errorData?.code === "CAFE_INVITATION_REQUIRED";
+    return (
+      <AuthLayout>
+        <div className="w-full text-center">
+          <h1 className="text-2xl font-semibold text-slate-950">
+            {isInvitationRequired
+              ? "Invitation required"
+              : "We couldn't open your account"}
+          </h1>
+          <p className="mt-3 text-sm text-slate-600">
+            {isInvitationRequired
+              ? errorData?.message ||
+                "An active invitation is required to access this workspace."
+              : "Refresh the page. If the problem continues, sign out and sign in again."}
+          </p>
+          <div className="mt-6 flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => signOut({ redirectUrl: withBasePath("/sign-in") })}
+              data-testid="button-post-sign-in-sign-out"
+            >
+              Sign out
+            </Button>
+          </div>
+        </div>
+      </AuthLayout>
+    );
+  }
+  if (isSignedIn && !publicAuthRoute && isSessionLoading) {
+    return <AuthPageLoader />;
+  }
   if (
     isSignedIn &&
     session?.user.role === "CAFE_TEAM_MEMBER" &&
@@ -487,8 +509,12 @@ export function AuthenticatedRoutes() {
         <Route path="/team/join/:token" component={TeamJoin} />
         <Route path="/cafe-team/join/:token" component={CafeTeamJoin} />
         <Route path="/team/accept" component={TeamAccept} />
-        <Route path="/post-sign-in" component={RoleAwareRedirect} />
-        <Route path="/dashboard" component={RoleAwareRedirect} />
+        <Route path="/post-sign-in">
+          {() => <RoleAwareRedirect session={session} />}
+        </Route>
+        <Route path="/dashboard">
+          {() => <RoleAwareRedirect session={session} />}
+        </Route>
         <Route path="/onboarding" component={Onboarding} />
         <Route path="/businesses" component={Businesses} />
         <Route path="/campaigns" component={Campaigns} />
