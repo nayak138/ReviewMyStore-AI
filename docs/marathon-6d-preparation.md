@@ -72,7 +72,26 @@ The planned role/data matrix is Owner, assigned MANAGE teammate, assigned VIEW t
 4. Use a fresh anonymous browser context with no Clerk session for customer journeys. Do not reuse the owner's cookies or session.
 5. After evidence capture, revoke unused invitations, remove test teammates, and unpublish the disposable Cafe. Delete synthetic records only through existing application UI where safe; otherwise leave the Cafe isolated and unpublished for owner cleanup. Never delete rows directly in SQL.
 
-The Development database currently has no Cafe profile, memberships, or team-member users, and this environment is in Free Mode, where App Testing is unavailable. The signed-in screenshot and analytics-counter gates are therefore **OPEN**, not passed. No credentials were requested or captured.
+## Browser verification results (updated during App Testing)
+
+Genuine application screenshots were captured via App Testing at 1280×900 (desktop) and 390×844 (mobile) with zero authentication bypasses and zero live paid AI provider calls.
+
+### Completed gates (PASS)
+- **Post-sign-in 403 loop fix:** App Testing caught `/post-sign-in` firing `/api/v1/auth/me` 134 times on HTTP 403 (`INVITATION_REQUIRED`). Fixed in `artifacts/reviewmystore/src/auth/AuthenticatedApp.tsx` (single `useGetCurrentUser` observer + explicit **Invitation required** and **Sign out** UI). Verified in unit tests (7/7), typecheck, and live browser (1 request, clean sign-out to `/sign-in`).
+- **Legitimate Development provisioning:** Signed in as `SUPER_ADMIN` via browser takeover, created disposable Primary Owner agency `6D Cafe Verification MJ_0Qh` (`bubunayak007@gmail.com`) and Unrelated-tenant agency `6D Unrelated Tenant z7ZasO` (`listindia92@gmail.com`). Signed in as Primary Owner via takeover, created synthetic business `6D Synthetic Brew House` (`ChIJsynthetic6dBrewHouse001`, using `[MOCKED Google Places lookup]`), disposable Cafe profile `233ddf39-89d1-4c1c-84d9-2da58f2fcac4` (`/cafe/6d-synthetic-brew-house`), and pending `MANAGE` (`odichatai@gmail.com`) and `VIEW` (`hello@5-star.ai`) invitations.
+- **Owner walkthrough (desktop 1280×900 & mobile 390×844):** Configured and published menu revision 2 (`Synthetic Espresso` ₹180, `Cold Brew Tonic` ₹240, `Cardamom Croissant` ₹195), added `Unpublished Draft Tart` (₹299) without republishing, and verified published-menu protection. Enabled all six utilities (Menu, Surprise Me, Wi-Fi `SyntheticCafe_5G`, Games Tic-tac-toe & 4×4 Memory Match, Google Reviews `6D Synthetic Review Campaign`, Offers `Morning Brew 20% Off`), enabled Guest Analytics, and published the Cafe. Verified live Analytics counts against known synthetic interactions: Cafe opens = 3, Feature opens = 10 (Menu 3, Surprise Me 1, Wi-Fi 1, Games 1, Google Reviews 3, Offers 1), Review drafts = 0 (confirming zero live AI calls), Google review clicks = 2. Verified disabled Offers state (re-enabled afterward).
+- **Anonymous guest walkthrough (desktop 1280×900 & mobile 390×844):** Verified all six utility tiles, published-menu protection, dish detail, Wi-Fi reveal/copy, Games Tic-tac-toe play, Offers display, `[MOCKED AI Surprise Me]` 200 recommendation + 503 error recovery, and Google Reviews (`[MOCKED AI Review Draft]` across all 5 ratings 1–5, custom note input across all 5 ratings 1–5, clipboard-failure fallback alert, 429 exhausted-allowance alert, and direct Google review URL `https://search.google.com/local/writereview?placeid=ChIJsynthetic6dBrewHouse001` verified via stub without submitting). Zero horizontal overflow on desktop or mobile; zero live AI calls.
+
+### Non-blocking UX observations captured
+- Disabled Offers (`/cafe/6d-synthetic-brew-house/offers`) renders `"This guest feature could not be loaded."` with a `"Try again"` button instead of a dedicated unavailable state.
+- On HTTP 429 exhausted review draft allowance, the Reviews page shows `"Draft unavailable. Please try again."` without surfacing the server's exhausted-allowance message or `remainingGenerations` counter.
+- Wi-Fi Copy wrote to clipboard cleanly without showing a visible confirmation toast, and `"No saved password"` in the Owner Wi-Fi editor stayed stale until reload.
+
+### Remaining OPEN browser gates
+- **Assigned MANAGE teammate (`odichatai@gmail.com`)** — invitation active; blocked when the remote Browserbase takeover view became unresponsive during sign-in.
+- **Assigned VIEW teammate (`hello@5-star.ai`)** — invitation active; awaiting takeover sign-in.
+- **Unrelated-tenant Owner (`listindia92@gmail.com`)** — agency invitation active; awaiting takeover sign-in.
+- **Post-walkthrough UI cleanup** — disposable Cafe `6D Synthetic Brew House` remains published until the three remaining role checks finish, then will be unpublished and cleaned up through the Owner UI.
 
 ## Current release gates
 
