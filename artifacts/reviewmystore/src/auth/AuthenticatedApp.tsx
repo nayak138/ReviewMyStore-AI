@@ -188,6 +188,12 @@ export function SignInPage() {
   const sessionExpired = searchParams.get("session_expired") === "1";
   const { isLoaded, isSignedIn } = useAuth();
 
+  useEffect(() => {
+    if (!returnTo.startsWith("/cafe-team/join/")) {
+      clearCafeInvitationToken(window.sessionStorage);
+    }
+  }, [returnTo]);
+
   if (stripBase(window.location.pathname) === "/sign-in/create") {
     return <Redirect to="/sign-in" />;
   }
@@ -253,9 +259,18 @@ function SignUpPage() {
   const returnTo = safeReturnPath(
     new URLSearchParams(window.location.search).get("redirect_url"),
   );
-  const [cafeInviteToken] = useState(() =>
-    resolveCafeInvitationToken(window.location.search, window.sessionStorage),
+  const searchParams = new URLSearchParams(window.location.search);
+  const explicitOtherInvite = Boolean(
+    !searchParams.get("cafe_invite")?.trim() &&
+      (searchParams.get("invite")?.trim() || searchParams.get("teamInvite")?.trim()),
   );
+  const [cafeInviteToken] = useState(() => {
+    if (explicitOtherInvite) {
+      clearCafeInvitationToken(window.sessionStorage);
+      return "";
+    }
+    return resolveCafeInvitationToken(window.location.search, window.sessionStorage);
+  });
   const { data: invitation, isLoading } = useGetPublicAgencyInvitation(
     teamInviteToken ? "" : inviteToken,
     {
@@ -301,6 +316,7 @@ function SignUpPage() {
   }
 
   if (cafeInviteToken && !cafeInvitation) {
+    clearCafeInvitationToken(window.sessionStorage);
     return <Redirect to="/sign-in" />;
   }
 

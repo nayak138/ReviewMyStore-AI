@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useAuth } from "@clerk/react";
 import { ArrowRight, Coffee, LoaderCircle, ShieldCheck, Users } from "lucide-react";
@@ -6,6 +7,7 @@ import {
   useAcceptCafeRestaurantInvitation,
   useGetPublicCafeRestaurantInvitation,
 } from "@workspace/api-client-react";
+import { clearCafeInvitationToken } from "@/auth/team-invitation-token";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
@@ -19,9 +21,15 @@ export default function CafeTeamJoin() {
     query: { enabled: !!token, queryKey: getGetPublicCafeRestaurantInvitationQueryKey(token) },
   });
   const invitation = invitationQuery.data;
+  useEffect(() => {
+    if (invitationQuery.isError) {
+      clearCafeInvitationToken(window.sessionStorage);
+    }
+  }, [invitationQuery.isError]);
   const acceptInvitation = useAcceptCafeRestaurantInvitation({
     mutation: {
       onSuccess: (result) => {
+        clearCafeInvitationToken(window.sessionStorage);
         toast({ title: "You’re in", description: "Your Cafe workspace is ready." });
         setLocation(`/cafe-restaurant/${result.profileId || invitation?.profileId}`);
       },

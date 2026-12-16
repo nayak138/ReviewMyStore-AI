@@ -672,3 +672,17 @@ mtime_ms = 1797360429444
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/e4904cf7-4d12-44ad-841c-513b9cf0943a/61d95436-7f01-4d7d-992d-74c2cb3aa68b"
 storage_version_token = "1797360441482822"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "l_jJ96j298gwueXckLM5G"
+uri = "file://generated-artifacts/marathon-6d-browser-evidence.zip"
+type = "unspecified"
+title = "Marathon 6D Browser Verification Evidence (123 screenshots + report)"
+description = "Downloadable archive containing all 123 Marathon 6D Development browser screenshots (Owner, MANAGE, VIEW, unrelated-tenant, anonymous guest, UX fixes, games, mocked Menu Import, and cleanup) plus marathon-6d-preparation.md."
+logical_id = "da12a898-08f1-40e1-9f00-9109d6ac03fe"
+content_hash = "sha256:a080d7bf7b08e27addd6c3e5685f5e4720b4fdb6c6090e64a746076d7a0857df"
+size = 3903909
+mtime_ms = 1797449321317
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/da12a898-08f1-40e1-9f00-9109d6ac03fe/c91d8751-16df-469c-98d2-23c6950a8a65"
+storage_version_token = "1797449332502508"
+content_type = "application/octet-stream"

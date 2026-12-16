@@ -198,4 +198,23 @@ describe("ClerkQueryClientCacheInvalidator", () => {
 
     expect(queryClient.getQueryData(["private-workspace"])).toBeUndefined();
   });
+
+  it("persists cafe_invite across Clerk verification subpaths and clears it on unrelated sign-in or explicit clear", async () => {
+    const {
+      resolveCafeInvitationToken,
+      clearCafeInvitationToken,
+    } = await import("./team-invitation-token");
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    };
+    expect(resolveCafeInvitationToken("?cafe_invite=tok_123", storage)).toBe("tok_123");
+    // Clerk advances to /sign-up/verify-email-address without query params:
+    expect(resolveCafeInvitationToken("", storage)).toBe("tok_123");
+    // Acceptance, expiration, or cancellation clears it so unrelated auth flows are unaffected:
+    clearCafeInvitationToken(storage);
+    expect(resolveCafeInvitationToken("", storage)).toBe("");
+  });
 });

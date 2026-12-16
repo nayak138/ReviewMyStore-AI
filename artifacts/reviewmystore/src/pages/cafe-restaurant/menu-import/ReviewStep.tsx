@@ -230,7 +230,10 @@ export function ReviewStep({ profileId, jobId, onNext }: { profileId: string; jo
       </div>}
 
       <div className="flex flex-col gap-2 border-t border-[#e6e9e1] pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-[#5f7168]" data-testid="text-import-review-progress">{counts.CONFIRMED} of {active} dishes confirmed{counts.NEEDS_REVIEW ? ` · ${counts.NEEDS_REVIEW} still need a fix` : ""}{counts.EXCLUDED ? ` · ${counts.EXCLUDED} excluded` : ""}. Corrections are saved as you make them.</p>
+        <div>
+          <p className="text-sm text-[#5f7168]" data-testid="text-import-review-progress">{counts.CONFIRMED} of {active} dishes confirmed{counts.NEEDS_REVIEW ? ` · ${counts.NEEDS_REVIEW} still need a fix` : ""}{counts.EXCLUDED ? ` · ${counts.EXCLUDED} excluded` : ""}. Corrections are saved as you make them.</p>
+          {counts.NEEDS_REVIEW > 0 && <p className="mt-1 text-xs font-medium text-[#8a3b2b]" data-testid="text-import-review-blocking-note">Flagged dishes cannot be imported until their price or review warning is fixed or excluded.</p>}
+        </div>
         <button className={primary} onClick={onNext} data-testid="button-review-continue">Continue to import</button>
       </div>
     </div>

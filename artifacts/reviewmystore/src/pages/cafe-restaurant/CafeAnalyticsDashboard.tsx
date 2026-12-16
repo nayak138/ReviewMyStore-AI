@@ -546,7 +546,7 @@ export function CafeAnalyticsDashboard({
         </div>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,.65fr)]">
+      <div className="mt-5 grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,.65fr)]">
         <div className="min-w-0 rounded-xl border border-[#e0e6dd] bg-[#fffefa] p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <div>

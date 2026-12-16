@@ -134,7 +134,7 @@ function CafeOnlyLayout({
           </Button>
         </div>
       </header>
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</main>
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</div>
     </div>
   );
 }
@@ -507,7 +507,7 @@ export default function CafeRestaurant() {
 
   return (
     <CafeWorkspaceFrame title="Cafe & Restaurant" businessName={profile.businessName} role={role}>
-      <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec]">
+      <main className="cafe-page min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#f4f3ec]">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-7 lg:px-10">
           <button type="button" onClick={() => setLocation("/cafe-restaurant")} className="mb-5 inline-flex items-center gap-2 rounded-md text-sm font-medium text-[#70817a] hover:text-[#263b3a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-back-cafe-list">
             <ArrowLeft className="h-4 w-4" /> All Cafe profiles
@@ -745,19 +745,19 @@ export default function CafeRestaurant() {
               </aside>
             </div>
           ) : (
-            <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,.75fr)]">
-              <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-7">
-                <div className="mb-5 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e4ebe2] text-[#527a70]"><CircleUserRound className="h-5 w-5" /></span><div><h2 className="cafe-display text-2xl">Cafe workspace</h2><p className="text-sm text-[#778780]">Your access is limited to this Cafe.</p></div></div>
-                <div className="flex items-center gap-3 rounded-xl border border-[#dce2d9] bg-[#f8f8f2] p-4">
-                  <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-[#e4ebe2] text-[#527a70]">{profile.logoUrl ? <img src={profile.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-5 w-5" />}</div>
+            <div className="mt-7 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,.75fr)]">
+              <section className="min-w-0 rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-7">
+                <div className="mb-5 flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e4ebe2] text-[#527a70]"><CircleUserRound className="h-5 w-5" /></span><div className="min-w-0"><h2 className="cafe-display text-2xl">Cafe workspace</h2><p className="text-sm text-[#778780]">Your access is limited to this Cafe.</p></div></div>
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#dce2d9] bg-[#f8f8f2] p-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#e4ebe2] text-[#527a70]">{profile.logoUrl ? <img src={profile.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-5 w-5" />}</div>
                   <div className="min-w-0 flex-1"><p className="truncate font-semibold">{profile.displayName}</p><p className="mt-0.5 truncate text-xs text-[#87968d]">{profile.businessName}</p></div>
-                  <span className="rounded-full bg-[#e6eee5] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#557168]" data-testid="status-cafe-teammate-permission">View access</span>
+                  <span className="shrink-0 rounded-full bg-[#e6eee5] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#557168]" data-testid="status-cafe-teammate-permission">View access</span>
                 </div>
                 <p className="mt-5 text-sm leading-6 text-[#73837b]">{profile.description || "The Cafe owner has not added a description yet."}</p>
                 {profile.status === "PUBLISHED" && <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#426a5d] hover:underline" data-testid="link-teammate-public-cafe">Open the public page <ArrowUpRight className="h-4 w-4" /></a>}
               </section>
-              <section className="rounded-2xl border border-[#dce2d9] bg-[#e9eee6] p-5 sm:p-6">
-                <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 text-[#527a70]" /><div><h2 className="text-sm font-semibold">View-only access</h2><p className="mt-2 text-sm leading-6 text-[#687b72]">You can review this Cafe’s workspace and public page. Profile editing and team actions are reserved for a Cafe manager.</p></div></div>
+              <section className="min-w-0 rounded-2xl border border-[#dce2d9] bg-[#e9eee6] p-5 sm:p-6">
+                <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#527a70]" /><div className="min-w-0"><h2 className="text-sm font-semibold">View-only access</h2><p className="mt-2 text-sm leading-6 text-[#687b72]">You can review this Cafe’s workspace and public page. Profile editing and team actions are reserved for a Cafe manager.</p></div></div>
               </section>
             </div>
           )}
