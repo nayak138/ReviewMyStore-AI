@@ -686,3 +686,17 @@ mtime_ms = 1797449321317
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/da12a898-08f1-40e1-9f00-9109d6ac03fe/c91d8751-16df-469c-98d2-23c6950a8a65"
 storage_version_token = "1797449332502508"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "MQUks28QIIDqmYO5O0P86"
+uri = "file://generated-artifacts/marathon-6d-benchmark-materials.zip"
+type = "unspecified"
+title = "Marathon 6D Benchmark Materials"
+description = "ZIP of the complete heldout directory and blank templates, original Marathon 3 real-menu manifest listing seven menus, benchmark reconciliation and 6D preparation documents, plus runReal.ts and replayReal.ts. This archive contains existing files only; no benchmark was run."
+logical_id = "2a5de916-ca4d-4625-8f7f-001bca3ab0a9"
+content_hash = "sha256:4061e83e6af0b87baf187e063d0a849c846550fdf85621786f55f31264ed544d"
+size = 28492
+mtime_ms = 1797449728672
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/2a5de916-ca4d-4625-8f7f-001bca3ab0a9/65208511-a3da-4eb9-baf3-26248a1ea7a0"
+storage_version_token = "1797449736183152"
+content_type = "application/octet-stream"
