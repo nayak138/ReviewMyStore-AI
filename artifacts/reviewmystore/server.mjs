@@ -28,6 +28,7 @@ const mimeTypes = {
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
 export function escapeHtml(value) {
@@ -189,7 +190,9 @@ export function isSpaRoute(pathname) {
   return /^\/(?:home-legacy|post-sign-in|dashboard|onboarding|businesses|campaigns|qr-codes|reviews|feedback|social-media|business-analytics|insights|insigts|settings)$/.test(pathname)
     || /^\/admin\/(?:leads|portal|businesses|product-orders)$/.test(pathname)
     || /^\/(?:sign-in|sign-up)(?:\/.*)?$/.test(pathname)
-    || /^\/(?:agency|team)\/join\/[^/]+$/.test(pathname)
+    || /^\/(?:agency|team|cafe-team)\/join\/[^/]+$/.test(pathname)
+    || /^\/cafe-restaurant(?:\/[^/]+)?$/.test(pathname)
+    || /^\/cafe\/[^/]+(?:\/(?:menu(?:\/[^/]+)?|surprise-me|wifi|games|reviews|offers))?$/.test(pathname)
     || pathname === "/team/accept";
 }
 

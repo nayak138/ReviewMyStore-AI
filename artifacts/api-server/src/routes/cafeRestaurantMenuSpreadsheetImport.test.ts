@@ -1,0 +1,324 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import type { Server } from "node:http";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import express from "express";
+import { eq } from "drizzle-orm";
+import {
+  businessesTable,
+  cafeRestaurantMembershipsTable,
+  db,
+  organizationsTable,
+  pool,
+  usersTable,
+} from "@workspace/db";
+import { setCafeMenuSchemaReadinessProbeForTests } from "../services/cafeMenuSchemaReadiness";
+import { setCafeRestaurantSchemaReadinessProbeForTests } from "../services/cafeRestaurantSchemaReadiness";
+import cafeRestaurantRouter from "./cafeRestaurant";
+import cafeRestaurantMenuRouter from "./cafeRestaurantMenu";
+import cafeRestaurantMenuSpreadsheetImportRouter from "./cafeRestaurantMenuSpreadsheetImport";
+
+const runId = randomUUID().replaceAll("-", "").slice(0, 12);
+const ownerClerkId = `cafe-sheet-owner-${runId}`;
+const managerClerkId = `cafe-sheet-manager-${runId}`;
+const viewerClerkId = `cafe-sheet-viewer-${runId}`;
+const otherOwnerClerkId = `cafe-sheet-other-${runId}`;
+
+let organizationId = "";
+let otherOrganizationId = "";
+let profileId = "";
+let profileSlug = "";
+let server: Server;
+let base = "";
+
+before(async () => {
+  const identity = await pool.query<{ name: string; oid: string }>(`
+    SELECT current_database() AS name,
+           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid
+  `);
+  if (identity.rows[0]?.name !== "heliumdb" || identity.rows[0]?.oid !== "16384") {
+    throw new Error(
+      `Refusing spreadsheet route tests on ${identity.rows[0]?.name ?? "unknown"} (OID ${identity.rows[0]?.oid ?? "unknown"}); expected Development heliumdb (OID 16384).`,
+    );
+  }
+
+  const [org] = await db.insert(organizationsTable).values({
+    name: `Cafe Sheet Test ${runId}`,
+    slug: `cafe-sheet-test-${runId}`,
+    status: "ACTIVE",
+  }).returning();
+  organizationId = org.id;
+
+  const [otherOrg] = await db.insert(organizationsTable).values({
+    name: `Cafe Sheet Other ${runId}`,
+    slug: `cafe-sheet-other-${runId}`,
+    status: "ACTIVE",
+  }).returning();
+  otherOrganizationId = otherOrg.id;
+
+  await db.insert(usersTable).values([
+    {
+      organizationId,
+      clerkUserId: ownerClerkId,
+      name: "Sheet Owner",
+      email: `sheet-owner-${runId}@example.com`,
+      role: "OWNER",
+      status: "ACTIVE",
+    },
+    {
+      organizationId: otherOrganizationId,
+      clerkUserId: otherOwnerClerkId,
+      name: "Sheet Other Owner",
+      email: `sheet-other-${runId}@example.com`,
+      role: "OWNER",
+      status: "ACTIVE",
+    },
+  ]);
+
+  const [manager] = await db.insert(usersTable).values({
+    organizationId,
+    clerkUserId: managerClerkId,
+    name: "Sheet Manager",
+    email: `sheet-manager-${runId}@example.com`,
+    role: "CAFE_TEAM_MEMBER",
+    status: "ACTIVE",
+  }).returning();
+
+  const [viewer] = await db.insert(usersTable).values({
+    organizationId,
+    clerkUserId: viewerClerkId,
+    name: "Sheet Viewer",
+    email: `sheet-viewer-${runId}@example.com`,
+    role: "CAFE_TEAM_MEMBER",
+    status: "ACTIVE",
+  }).returning();
+
+  const [business] = await db.insert(businessesTable).values({
+    organizationId,
+    name: `Sheet Brew House ${runId}`,
+    category: "Cafe",
+    slug: `sheet-brew-${runId}`,
+  }).returning();
+
+  setCafeRestaurantSchemaReadinessProbeForTests(async () => true);
+  setCafeMenuSchemaReadinessProbeForTests(async () => true);
+
+  const app = express();
+  app.use((req, _res, next) => {
+    (req as unknown as Record<string, unknown>).log = { error: () => {}, warn: () => {}, info: () => {} };
+    const clerkId = req.header("x-test-clerk-id") ?? null;
+    const authFn = () => ({ userId: clerkId, tokenType: "session_token" });
+    Object.assign(authFn, {
+      [Symbol.for("@clerk/express.auth")]: true,
+    });
+    (req as unknown as Record<string, unknown>).auth = authFn;
+    next();
+  });
+  app.use("/api/v1", express.json({ limit: "2mb" }));
+  app.use("/api/v1", cafeRestaurantRouter);
+  app.use("/api/v1", cafeRestaurantMenuRouter);
+  app.use("/api/v1", cafeRestaurantMenuSpreadsheetImportRouter);
+
+  server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Could not bind test server");
+  base = `http://127.0.0.1:${address.port}/api/v1`;
+
+  const createProfileRes = await fetch(`${base}/cafe-restaurant/profiles`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": ownerClerkId },
+    body: JSON.stringify({ businessId: business.id }),
+  });
+  assert.equal(createProfileRes.status, 201);
+  const createdProfile = (await createProfileRes.json()) as { id: string; slug: string };
+  profileId = createdProfile.id;
+  profileSlug = createdProfile.slug;
+
+  await db.insert(cafeRestaurantMembershipsTable).values([
+    { organizationId, profileId, userId: manager.id, permission: "MANAGE" },
+    { organizationId, profileId, userId: viewer.id, permission: "VIEW" },
+  ]);
+});
+
+after(async () => {
+  setCafeRestaurantSchemaReadinessProbeForTests(undefined);
+  setCafeMenuSchemaReadinessProbeForTests(undefined);
+  if (server) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+  if (organizationId) {
+    await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
+  }
+  if (otherOrganizationId) {
+    await db.delete(organizationsTable).where(eq(organizationsTable.id, otherOrganizationId));
+  }
+});
+
+test("spreadsheet routes enforce Owner/MANAGE/VIEW/cross-tenant RBAC, preserve dish IDs/images/Chef Specials, and keep published menu untouched", async () => {
+  const sheetBase = `${base}/cafe-restaurant/profiles/${profileId}/menu/spreadsheet`;
+  const menuBase = `${base}/cafe-restaurant/profiles/${profileId}/menu`;
+
+  // 1. Seed an initial draft category, dish with image_object_path + Chef's Special, and publish revision 1
+  const catRes = await fetch(`${menuBase}/categories`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": ownerClerkId },
+    body: JSON.stringify({ name: "Beverages" }),
+  });
+  assert.equal(catRes.status, 201);
+  const cat = (await catRes.json()) as { id: string };
+
+  const itemRes = await fetch(`${menuBase}/items`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": ownerClerkId },
+    body: JSON.stringify({
+      categoryId: cat.id,
+      name: "Masala Chai",
+      description: "Original chai",
+      diet: "VEG",
+      allergens: [],
+      portionLabel: null,
+      badge: null,
+      available: true,
+      variants: [{ label: "Cup", pricePaise: 4000 }],
+    }),
+  });
+  assert.equal(itemRes.status, 201, await itemRes.clone().text());
+  const originalItem = (await itemRes.json()) as { id: string };
+
+  await pool.query(
+    `UPDATE cafe_restaurant_menu_items SET image_object_path = $2, available = false WHERE id = $1 AND profile_id = $3`,
+    [originalItem.id, "/objects/uploads/private/chai-6e.webp", profileId],
+  );
+
+  const now = new Date();
+  const specialRes = await fetch(`${menuBase}/chef-specials`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": ownerClerkId },
+    body: JSON.stringify({
+      description: "Morning Special",
+      startsAt: new Date(now.getTime() - 3600_000).toISOString(),
+      endsAt: new Date(now.getTime() + 86_400_000).toISOString(),
+      enabled: true,
+      items: [{ itemId: originalItem.id, specialPricePaise: 3500 }],
+    }),
+  });
+  assert.equal(specialRes.status, 201);
+
+  const publishProfileRes = await fetch(`${base}/cafe-restaurant/profiles/${profileId}/publish`, {
+    method: "POST",
+    headers: { "x-test-clerk-id": ownerClerkId },
+  });
+  assert.equal(publishProfileRes.status, 200);
+
+  const publishMenuRes = await fetch(`${menuBase}/publish`, {
+    method: "POST",
+    headers: { "x-test-clerk-id": ownerClerkId },
+  });
+  assert.equal(publishMenuRes.status, 200);
+  const publicBefore = (await (await fetch(`${base}/public/cafes/${profileSlug}/menu`)).json()) as {
+    publication: { revision: number };
+    categories: Array<{ items: Array<{ id: string; name: string; variants: Array<{ pricePaise: number }> }> }>;
+  };
+  assert.equal(publicBefore.categories[0].items[0].variants[0].pricePaise, 4000);
+
+  // 2. RBAC checks: unauthenticated -> 401, VIEW -> 403, unrelated tenant -> 404
+  const unauthRes = await fetch(`${sheetBase}/file/csv`, {
+    method: "POST",
+    headers: { "content-type": "text/csv" },
+    body: "Category,Dish Name,Price\nBeverages,Masala Chai,55",
+  });
+  assert.equal(unauthRes.status, 401);
+
+  const viewRes = await fetch(`${sheetBase}/file/csv`, {
+    method: "POST",
+    headers: { "content-type": "text/csv", "x-test-clerk-id": viewerClerkId },
+    body: "Category,Dish Name,Price\nBeverages,Masala Chai,55",
+  });
+  assert.equal(viewRes.status, 403);
+
+  const otherRes = await fetch(`${sheetBase}/file/csv`, {
+    method: "POST",
+    headers: { "content-type": "text/csv", "x-test-clerk-id": otherOwnerClerkId },
+    body: "Category,Dish Name,Price\nBeverages,Masala Chai,55",
+  });
+  assert.equal(otherRes.status, 404);
+
+  // 3. MANAGE teammate parses real Excel template, previews, and MERGEs into draft
+  const templatePath = path.resolve(
+    import.meta.dirname,
+    "../../../../artifacts/reviewmystore/public/downloads/5-STAR-AI-Menu-Template.xlsx",
+  );
+  const templateBytes = await readFile(templatePath);
+  const parseXlsxRes = await fetch(`${sheetBase}/file/xlsx`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "x-test-clerk-id": managerClerkId,
+    },
+    body: templateBytes,
+  });
+  assert.equal(parseXlsxRes.status, 200);
+  const parsedTemplate = (await parseXlsxRes.json()) as { dishes: unknown[]; issues: unknown[] };
+  assert.equal(parsedTemplate.issues.length, 0);
+  assert.ok(parsedTemplate.dishes.length >= 8);
+
+  // Parse CSV that updates Masala Chai price to Rs 55 and adds Filter Coffee
+  const parseCsvRes = await fetch(`${sheetBase}/file/csv`, {
+    method: "POST",
+    headers: { "content-type": "text/csv", "x-test-clerk-id": managerClerkId },
+    body: "Category,Dish Name,Price,Variant,Diet\nBeverages,Masala Chai,55,Cup,Veg\nBeverages,Filter Coffee,70,Cup,Veg",
+  });
+  assert.equal(parseCsvRes.status, 200);
+  const parsedCsv = (await parseCsvRes.json()) as { dishes: unknown[]; issues: unknown[] };
+  assert.equal(parsedCsv.issues.length, 0);
+
+  const previewRes = await fetch(`${sheetBase}/preview`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": managerClerkId },
+    body: JSON.stringify({ mode: "MERGE", dishes: parsedCsv.dishes }),
+  });
+  assert.equal(previewRes.status, 200);
+  const preview = (await previewRes.json()) as { fingerprint: string; counts: { added: number; matchedUpdated: number } };
+  assert.equal(preview.counts.added, 1);
+  assert.equal(preview.counts.matchedUpdated, 1);
+
+  const applyRes = await fetch(`${sheetBase}/import`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": managerClerkId },
+    body: JSON.stringify({
+      mode: "MERGE",
+      dishes: parsedCsv.dishes,
+      fingerprint: preview.fingerprint,
+      confirmImport: true,
+      confirmReplace: false,
+    }),
+  });
+  assert.equal(applyRes.status, 200);
+
+  // 4. Verify dish ID, image_object_path, available=false, and Chef's Special link survived MERGE
+  const itemRow = (await pool.query<{ id: string; image_object_path: string | null; available: boolean }>(
+    `SELECT id, image_object_path, available FROM cafe_restaurant_menu_items WHERE id = $1`,
+    [originalItem.id],
+  )).rows[0];
+  assert.equal(itemRow?.id, originalItem.id);
+  assert.equal(itemRow?.image_object_path, "/objects/uploads/private/chai-6e.webp");
+  assert.equal(itemRow?.available, false);
+
+  const specialLinks = (await pool.query<{ item_id: string }>(
+    `SELECT item_id FROM cafe_restaurant_chef_special_items WHERE profile_id = $1 AND item_id = $2`,
+    [profileId, originalItem.id],
+  )).rows;
+  assert.equal(specialLinks.length, 1);
+
+  // 5. Verify published menu is STILL untouched (revision unchanged, price still 4000 paise)
+  const publicAfter = (await (await fetch(`${base}/public/cafes/${profileSlug}/menu`)).json()) as {
+    publication: { revision: number };
+    categories: Array<{ items: Array<{ id: string; name: string; variants: Array<{ pricePaise: number }> }> }>;
+  };
+  assert.equal(publicAfter.publication.revision, publicBefore.publication.revision);
+  assert.equal(publicAfter.categories[0].items.length, 1);
+  assert.equal(publicAfter.categories[0].items[0].variants[0].pricePaise, 4000);
+});

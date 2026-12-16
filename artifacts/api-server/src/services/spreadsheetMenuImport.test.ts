@@ -2,12 +2,61 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { deflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import {
   parsePublicGoogleSheet,
   parseSpreadsheetBuffer,
   SPREADSHEET_IMPORT_MAX_BYTES,
+  XLSX_MAX_COLUMNS,
+  XLSX_MAX_ENTRIES,
 } from "./spreadsheetMenuImport";
+
+function buildSyntheticZip(
+  entries: Array<{ name: string; data: Buffer; compress?: boolean; spoofExpanded?: number }>,
+): Buffer {
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, "utf8");
+    const method = entry.compress ? 8 : 0;
+    const payload = entry.compress ? deflateRawSync(entry.data) : entry.data;
+    const declaredExpanded = entry.spoofExpanded ?? entry.data.length;
+
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(payload.length, 18);
+    local.writeUInt32LE(declaredExpanded, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+    localParts.push(local, payload);
+
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(payload.length, 20);
+    central.writeUInt32LE(declaredExpanded, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    nameBuf.copy(central, 46);
+    centralParts.push(central);
+
+    offset += local.length + payload.length;
+  }
+  const centralBuf = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...localParts, centralBuf, eocd]);
+}
 
 function csv(contents: string) {
   return Buffer.from(contents, "utf8");
@@ -173,4 +222,112 @@ test("Google Sheets retrieval parses a public CSV response without any synchroni
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("Google Sheets selected-worksheet handling prefers active hash gid and reports missing or empty tabs", async () => {
+  const originalFetch = globalThis.fetch;
+  const requested: string[] = [];
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
+    const urlStr = String(input);
+    requested.push(urlStr);
+    const gid = new URL(urlStr).searchParams.get("gid");
+    if (gid === "999999") {
+      return new Response("Not Found", { status: 400, headers: { "content-type": "text/html" } });
+    }
+    if (gid === "777") {
+      return new Response("", { status: 200, headers: { "content-type": "text/csv" } });
+    }
+    return new Response("Category,Dish Name,Price\nMains,Idli,60", {
+      status: 200,
+      headers: { "content-type": "text/csv" },
+    });
+  }) as typeof fetch;
+  try {
+    const hashWins = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit?gid=0#gid=456789",
+    );
+    assert.equal(hashWins.issues.length, 0);
+    assert.equal(new URL(requested[0]).searchParams.get("gid"), "456789");
+
+    const htmlView = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/htmlview#gid=123",
+    );
+    assert.equal(htmlView.issues.length, 0);
+    assert.equal(new URL(requested[1]).searchParams.get("gid"), "123");
+
+    const missingTab = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit#gid=999999",
+    );
+    assert.ok(missingTab.issues.some((issue) => issue.code === "WORKSHEET_NOT_FOUND"));
+
+    const emptyTab = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit#gid=777",
+    );
+    assert.ok(emptyTab.issues.some((issue) => issue.code === "EMPTY_FILE"));
+
+    const emptyGid = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit?gid=",
+    );
+    assert.ok(emptyGid.issues.some((issue) => issue.code === "INVALID_SHEETS_URL"));
+
+    const badGid = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit#gid=sheet1",
+    );
+    assert.ok(badGid.issues.some((issue) => issue.code === "INVALID_SHEETS_URL"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("XLSX archive safety limits reject zip bombs, spoofed sizes, excessive entries, macros, external links, path traversal, and wide sheets", async () => {
+  const highRatioZip = buildSyntheticZip([
+    { name: "xl/worksheets/sheet1.xml", data: Buffer.alloc(512 * 1024, 0x41), compress: true },
+  ]);
+  const highRatioRes = await parseSpreadsheetBuffer(highRatioZip, "xlsx");
+  assert.ok(highRatioRes.issues.some((issue) => issue.code === "UNSAFE_XLSX_ARCHIVE"));
+
+  const spoofedZip = buildSyntheticZip([
+    {
+      name: "xl/worksheets/sheet1.xml",
+      data: Buffer.alloc(21 * 1024 * 1024, 0x42),
+      compress: true,
+      spoofExpanded: 1024,
+    },
+  ]);
+  const spoofedRes = await parseSpreadsheetBuffer(spoofedZip, "xlsx");
+  assert.ok(spoofedRes.issues.some((issue) => issue.code === "UNSAFE_XLSX_ARCHIVE"));
+
+  const tooManyEntriesZip = buildSyntheticZip(
+    Array.from({ length: XLSX_MAX_ENTRIES + 1 }, (_, i) => ({
+      name: `xl/entry-${i}.xml`,
+      data: Buffer.from("<a/>"),
+    })),
+  );
+  const tooManyEntriesRes = await parseSpreadsheetBuffer(tooManyEntriesZip, "xlsx");
+  assert.ok(tooManyEntriesRes.issues.some((issue) => issue.code === "UNSAFE_XLSX_ARCHIVE"));
+
+  const macroZip = buildSyntheticZip([
+    { name: "xl/vbaProject.bin", data: Buffer.from("macro") },
+  ]);
+  const macroRes = await parseSpreadsheetBuffer(macroZip, "xlsx");
+  assert.ok(macroRes.issues.some((issue) => issue.code === "UNSAFE_XLSX_CONTENT"));
+
+  const externalLinkZip = buildSyntheticZip([
+    { name: "xl/externalLinks/externalLink1.xml", data: Buffer.from("<externalLink/>") },
+  ]);
+  const externalLinkRes = await parseSpreadsheetBuffer(externalLinkZip, "xlsx");
+  assert.ok(externalLinkRes.issues.some((issue) => issue.code === "UNSAFE_XLSX_CONTENT"));
+
+  const traversalZip = buildSyntheticZip([
+    { name: "../evil.xml", data: Buffer.from("<x/>") },
+  ]);
+  const traversalRes = await parseSpreadsheetBuffer(traversalZip, "xlsx");
+  assert.ok(traversalRes.issues.some((issue) => issue.code === "UNSAFE_XLSX_ARCHIVE"));
+
+  const wideWorkbook = new ExcelJS.Workbook();
+  const wideSheet = wideWorkbook.addWorksheet("Sample Menu");
+  wideSheet.addRow(["Category", "Dish Name", "Price", ...Array.from({ length: XLSX_MAX_COLUMNS }, (_, i) => `Col${i}`)]);
+  const wideBuf = Buffer.from(await wideWorkbook.xlsx.writeBuffer());
+  const wideRes = await parseSpreadsheetBuffer(wideBuf, "xlsx");
+  assert.ok(wideRes.issues.some((issue) => issue.code === "WORKSHEET_TOO_WIDE"));
 });

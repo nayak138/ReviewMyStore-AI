@@ -193,7 +193,12 @@ test("production server only falls back for known app routes", async (t) => {
       "/business-analytics", "/insights", "/insigts", "/settings",
       "/admin/leads", "/admin/portal", "/admin/businesses", "/admin/product-orders",
       "/sign-in", "/sign-in/sso-callback", "/sign-up", "/sign-up/verify-email-address",
-      "/agency/join/token", "/team/join/token", "/team/accept?__clerk_ticket=test",
+      "/agency/join/token", "/team/join/token", "/cafe-team/join/token",
+      "/team/accept?__clerk_ticket=test",
+      "/cafe-restaurant", "/cafe-restaurant/profile-123",
+      "/cafe/my-cafe", "/cafe/my-cafe/menu", "/cafe/my-cafe/menu/item-1",
+      "/cafe/my-cafe/surprise-me", "/cafe/my-cafe/wifi", "/cafe/my-cafe/games",
+      "/cafe/my-cafe/reviews", "/cafe/my-cafe/offers",
       "/dashboard/",
     ]) {
       const response = await fetch(`${base}${route}`);

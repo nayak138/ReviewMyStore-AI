@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { inflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import { pool } from "@workspace/db";
 
@@ -6,6 +7,11 @@ export const SPREADSHEET_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export const SPREADSHEET_IMPORT_MAX_ROWS = 500;
 export const SPREADSHEET_IMPORT_MAX_DISHES = 500;
 export const SPREADSHEET_IMPORT_MAX_PRICE_PAISE = 100_000_000;
+export const XLSX_MAX_ENTRIES = 200;
+export const XLSX_MAX_EXPANDED_BYTES = 20 * 1024 * 1024;
+export const XLSX_MAX_COMPRESSION_RATIO = 100;
+export const XLSX_MAX_COLUMNS = 50;
+export const XLSX_PARSE_TIMEOUT_MS = 5_000;
 const XLSX_MIME =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -143,7 +149,7 @@ function xlsxCell(cell: ExcelJS.Cell): { value: RawCell; formula: boolean } {
   if (typeof value === "string" || typeof value === "number") {
     return { value, formula: false };
   }
-  if (typeof value === "object" && "formula" in value) {
+  if (typeof value === "object" && ("formula" in value || "sharedFormula" in value)) {
     return { value: null, formula: true };
   }
   if (typeof value === "object" && "richText" in value) {
@@ -172,36 +178,103 @@ function inspectXlsxArchive(buffer: Buffer): SpreadsheetIssue | null {
   const directoryOffset = buffer.readUInt32LE(eocd + 16);
   if (
     entries < 1 ||
-    entries > 200 ||
+    entries > XLSX_MAX_ENTRIES ||
     directoryOffset + directorySize > eocd ||
     directoryOffset + directorySize > buffer.length
   ) {
     return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook contains too many or invalid compressed entries." };
   }
   let cursor = directoryOffset;
-  let expandedBytes = 0;
+  let declaredExpandedBytes = 0;
+  let actualExpandedBytes = 0;
+  let totalCompressedBytes = 0;
   const names: string[] = [];
   for (let index = 0; index < entries; index += 1) {
     if (cursor + 46 > directoryOffset + directorySize || buffer.readUInt32LE(cursor) !== 0x02014b50) {
       return { rowNumber: 1, code: "MALFORMED_XLSX", message: "This Excel workbook has an invalid ZIP directory." };
     }
+    const method = buffer.readUInt16LE(cursor + 10);
+    const compressed = buffer.readUInt32LE(cursor + 20);
     const expanded = buffer.readUInt32LE(cursor + 24);
     const nameLength = buffer.readUInt16LE(cursor + 28);
     const extraLength = buffer.readUInt16LE(cursor + 30);
     const commentLength = buffer.readUInt16LE(cursor + 32);
-    if (expanded === 0xffffffff || nameLength === 0 || cursor + 46 + nameLength + extraLength + commentLength > directoryOffset + directorySize) {
+    const localHeaderOffset = buffer.readUInt32LE(cursor + 42);
+    if (
+      compressed === 0xffffffff ||
+      expanded === 0xffffffff ||
+      localHeaderOffset === 0xffffffff ||
+      (compressed === 0 && expanded > 0) ||
+      (method !== 0 && method !== 8) ||
+      nameLength === 0 ||
+      cursor + 46 + nameLength + extraLength + commentLength > directoryOffset + directorySize
+    ) {
       return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook uses unsupported ZIP features." };
     }
     const name = buffer.toString("utf8", cursor + 46, cursor + 46 + nameLength);
+    if (name.includes("..") || name.startsWith("/") || name.startsWith("\\")) {
+      return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook contains invalid archive paths." };
+    }
     names.push(name);
-    expandedBytes += expanded;
-    if (expandedBytes > 20 * 1024 * 1024) {
+    totalCompressedBytes += compressed;
+    declaredExpandedBytes += expanded;
+    if (declaredExpandedBytes > XLSX_MAX_EXPANDED_BYTES) {
       return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook expands beyond the supported size limit." };
+    }
+    if (expanded > 64 * 1024 && expanded / Math.max(compressed, 1) > XLSX_MAX_COMPRESSION_RATIO) {
+      return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook compression ratio exceeds the supported safety limit." };
+    }
+    if (localHeaderOffset + 30 > directoryOffset || buffer.readUInt32LE(localHeaderOffset) !== 0x04034b50) {
+      return { rowNumber: 1, code: "MALFORMED_XLSX", message: "This Excel workbook has an invalid ZIP entry header." };
+    }
+    const localNameLength = buffer.readUInt16LE(localHeaderOffset + 26);
+    const localExtraLength = buffer.readUInt16LE(localHeaderOffset + 28);
+    const dataStart = localHeaderOffset + 30 + localNameLength + localExtraLength;
+    const dataEnd = dataStart + compressed;
+    if (dataEnd > directoryOffset || dataEnd > buffer.length) {
+      return { rowNumber: 1, code: "MALFORMED_XLSX", message: "This Excel workbook has a truncated ZIP entry." };
+    }
+    const remainingBudget = XLSX_MAX_EXPANDED_BYTES - actualExpandedBytes;
+    if (method === 0) {
+      if (compressed > remainingBudget) {
+        return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook expands beyond the supported size limit." };
+      }
+      actualExpandedBytes += compressed;
+    } else {
+      try {
+        const inflated = inflateRawSync(buffer.subarray(dataStart, dataEnd), {
+          maxOutputLength: remainingBudget,
+        });
+        if (inflated.length > 64 * 1024 && inflated.length / Math.max(compressed, 1) > XLSX_MAX_COMPRESSION_RATIO) {
+          return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook compression ratio exceeds the supported safety limit." };
+        }
+        actualExpandedBytes += inflated.length;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException | null)?.code;
+        if (code === "ERR_BUFFER_TOO_LARGE" || /maxOutputLength|length/i.test(String(error))) {
+          return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook expands beyond the supported size limit." };
+        }
+        return { rowNumber: 1, code: "MALFORMED_XLSX", message: "This Excel workbook could not be decompressed safely." };
+      }
     }
     cursor += 46 + nameLength + extraLength + commentLength;
   }
-  if (names.some((name) => name.toLowerCase().includes("externallinks/") || name.toLowerCase().includes("vbaproject"))) {
-    return { rowNumber: 1, code: "UNSAFE_XLSX_CONTENT", message: "External workbook links and macros are not supported." };
+  if (
+    actualExpandedBytes > XLSX_MAX_EXPANDED_BYTES ||
+    (actualExpandedBytes > 256 * 1024 && actualExpandedBytes / Math.max(totalCompressedBytes, 1) > XLSX_MAX_COMPRESSION_RATIO)
+  ) {
+    return { rowNumber: 1, code: "UNSAFE_XLSX_ARCHIVE", message: "The workbook expands beyond the supported safety limit." };
+  }
+  const blockedFragments = [
+    "externallinks/",
+    "vbaproject",
+    "activex/",
+    "embeddings/",
+    "xl/macrosheets/",
+    "xl/dialogsheets/",
+  ];
+  if (names.some((name) => blockedFragments.some((fragment) => name.toLowerCase().includes(fragment)))) {
+    return { rowNumber: 1, code: "UNSAFE_XLSX_CONTENT", message: "External workbook links, macros, and embedded objects are not supported." };
   }
   return null;
 }
@@ -219,6 +292,7 @@ async function parseXlsx(buffer: Buffer): Promise<{ rows: RawRow[]; issue: Sprea
   }
   const archiveIssue = inspectXlsxArchive(buffer);
   if (archiveIssue) return { rows: [], issue: archiveIssue };
+  const startedAt = Date.now();
   try {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(
@@ -238,10 +312,27 @@ async function parseXlsx(buffer: Buffer): Promise<{ rows: RawRow[]; issue: Sprea
         },
       };
     }
+    if (sheet.columnCount > XLSX_MAX_COLUMNS) {
+      return {
+        rows: [],
+        issue: {
+          rowNumber: 1,
+          code: "WORKSHEET_TOO_WIDE",
+          message: `The worksheet has more than ${XLSX_MAX_COLUMNS} columns. Keep only the menu columns and upload again.`,
+        },
+      };
+    }
     const rows: RawRow[] = [];
     let rowLimitExceeded = false;
+    let columnLimitExceeded = false;
+    let timedOut = false;
     let overflowRowNumber = SPREADSHEET_IMPORT_MAX_ROWS + 2;
     sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+      if (timedOut || columnLimitExceeded) return;
+      if (Date.now() - startedAt > XLSX_PARSE_TIMEOUT_MS) {
+        timedOut = true;
+        return;
+      }
       if (rows.length > SPREADSHEET_IMPORT_MAX_ROWS) {
         rowLimitExceeded = true;
         overflowRowNumber = rowNumber;
@@ -250,12 +341,38 @@ async function parseXlsx(buffer: Buffer): Promise<{ rows: RawRow[]; issue: Sprea
       const values: RawCell[] = [];
       const formulaColumns: number[] = [];
       row.eachCell({ includeEmpty: true }, (cell, columnNumber) => {
+        if (columnNumber > XLSX_MAX_COLUMNS) {
+          columnLimitExceeded = true;
+          return;
+        }
         const result = xlsxCell(cell);
         values[columnNumber - 1] = result.value;
         if (result.formula) formulaColumns.push(columnNumber - 1);
       });
-      rows.push({ rowNumber, values, formulaColumns });
+      if (!columnLimitExceeded) {
+        rows.push({ rowNumber, values, formulaColumns });
+      }
     });
+    if (timedOut) {
+      return {
+        rows: [],
+        issue: {
+          rowNumber: 1,
+          code: "XLSX_PARSE_TIMEOUT",
+          message: "The workbook took too long to read. Simplify the sheet and try again.",
+        },
+      };
+    }
+    if (columnLimitExceeded) {
+      return {
+        rows: [],
+        issue: {
+          rowNumber: 1,
+          code: "WORKSHEET_TOO_WIDE",
+          message: `The worksheet has more than ${XLSX_MAX_COLUMNS} columns. Keep only the menu columns and upload again.`,
+        },
+      };
+    }
     if (rowLimitExceeded) {
       return {
         rows,
@@ -497,7 +614,7 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
   } catch {
     return validateRows([], { rowNumber: 1, code: "INVALID_SHEETS_URL", message: "Enter a valid Google Sheets URL." });
   }
-  const match = url.pathname.match(/^\/spreadsheets\/d\/([A-Za-z0-9_-]{10,200})(?:\/(?:edit|view))?\/?$/);
+  const match = url.pathname.match(/^\/spreadsheets\/d\/([A-Za-z0-9_-]{10,200})(?:\/(?:edit|view|htmlview))?\/?$/);
   if (
     url.protocol !== "https:" ||
     url.hostname !== "docs.google.com" ||
@@ -513,7 +630,15 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
     });
   }
   const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
-  const gid = url.searchParams.get("gid") ?? hashParams.get("gid") ?? undefined;
+  const hashGid = hashParams.has("gid") ? hashParams.get("gid")?.trim() ?? "" : null;
+  const queryGid = url.searchParams.has("gid") ? url.searchParams.get("gid")?.trim() ?? "" : null;
+  // Google Sheets updates the URL hash (#gid=...) when switching tabs while keeping any initial ?gid=...
+  const gid = (hashGid && hashGid.length > 0 ? hashGid : null) ??
+    (queryGid && queryGid.length > 0 ? queryGid : null) ??
+    undefined;
+  if ((hashGid !== null && hashGid === "") || (queryGid !== null && queryGid === "" && !hashGid)) {
+    return validateRows([], { rowNumber: 1, code: "INVALID_SHEETS_URL", message: "The sheet tab identifier is invalid." });
+  }
   if (gid && !/^\d{1,12}$/.test(gid)) {
     return validateRows([], { rowNumber: 1, code: "INVALID_SHEETS_URL", message: "The sheet tab identifier is invalid." });
   }
@@ -529,6 +654,13 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
       signal: controller.signal,
       headers: { Accept: "text/csv" },
     });
+    if (gid && (response.status === 400 || response.status === 404)) {
+      return validateRows([], {
+        rowNumber: 1,
+        code: "WORKSHEET_NOT_FOUND",
+        message: "The selected worksheet tab could not be found or is unavailable. Open the menu tab in Google Sheets and copy its link again.",
+      });
+    }
     if (!response.ok || !response.headers.get("content-type")?.toLowerCase().includes("text/csv")) {
       return validateRows([], {
         rowNumber: 1,
