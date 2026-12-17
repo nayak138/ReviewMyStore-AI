@@ -144,6 +144,44 @@ test("parser blocks duplicate variants, conflicting prices, and ambiguous repeat
   assert.ok(ambiguous.issues.some((issue) => issue.code === "AMBIGUOUS_VARIANTS"));
 });
 
+test("variant-specific descriptions are warnings while variants and prices remain intact", async () => {
+  const result = await parseSpreadsheetBuffer(csv([
+    "Category,Dish Name,Price,Variant,Diet,Description",
+    "Starters,Spring Rolls,180,Regular,Veg,Crisp vegetable rolls.",
+    "Starters,Spring Rolls,290,Large,Veg,Crisp vegetable rolls, 8 pieces.",
+    "Starters,Plain Dosa,100,Regular,Veg,",
+    "Starters,Plain Dosa,140,Ghee,Veg,Served with ghee.",
+  ].join("\n")), "csv");
+
+  assert.equal(result.rowsRead, 4);
+  assert.equal(result.issues.length, 0);
+  assert.equal(result.warnings.length, 1);
+  assert.equal(result.warnings[0].code, "VARIANT_DESCRIPTION_CONFLICT");
+  assert.equal(result.warnings[0].dish, "Spring Rolls");
+  assert.deepEqual(result.warnings[0].variantDescriptions, [
+    { variantLabel: "Regular", description: "Crisp vegetable rolls." },
+    { variantLabel: "Large", description: "Crisp vegetable rolls, 8 pieces." },
+  ]);
+  assert.deepEqual(result.dishes[0].variants, [
+    { label: "Regular", pricePaise: 18000 },
+    { label: "Large", pricePaise: 29000 },
+  ]);
+  const plainDosa = result.dishes.find((dish) => dish.name === "Plain Dosa");
+  assert.equal(plainDosa?.description, "Served with ghee.");
+  assert.equal(result.warnings.some((warning) => warning.dish === "Plain Dosa"), false);
+});
+
+test("genuine dietary conflicts remain blocking", async () => {
+  const result = await parseSpreadsheetBuffer(csv([
+    "Category,Dish Name,Price,Variant,Diet,Description",
+    "Main,Special Curry,180,Regular,Veg,Vegetable curry.",
+    "Main,Special Curry,220,Large,Non-Veg,Chicken curry.",
+  ].join("\n")), "csv");
+
+  assert.ok(result.issues.some((issue) => issue.code === "CONFLICTING_DIET"));
+  assert.equal(result.dishes.some((dish) => dish.name === "Special Curry"), false);
+});
+
 test("malformed, formula-bearing, and oversized files are rejected without evaluation", async () => {
   const malformed = await parseSpreadsheetBuffer(Buffer.from("not a workbook"), "xlsx");
   assert.ok(malformed.issues.some((issue) => issue.code === "MALFORMED_XLSX"));

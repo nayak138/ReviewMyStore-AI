@@ -59,6 +59,7 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
   const [file, setFile] = useState<File | null>(null);
   const [sheetUrl, setSheetUrl] = useState("");
   const [parsed, setParsed] = useState<CafeSpreadsheetMenuParseResult | null>(null);
+  const [reviewedDescriptions, setReviewedDescriptions] = useState<Record<string, boolean>>({});
   const [mode, setMode] = useState<CafeSpreadsheetMenuImportApplyInputMode>("MERGE");
   const [preview, setPreview] = useState<CafeSpreadsheetMenuImportPreview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -71,9 +72,36 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
 
   function setParseResult(value: CafeSpreadsheetMenuParseResult) {
     setParsed(value);
+    setReviewedDescriptions({});
     setPreview(null);
     setConfirmed(false);
     setError("");
+  }
+
+  function warningKey(category: string, dish: string) {
+    return `${category}\u0000${dish}`;
+  }
+
+  function updateSharedDescription(category: string, dishName: string, description: string) {
+    setParsed((current) => current
+      ? {
+          ...current,
+          dishes: current.dishes.map((dish) =>
+            dish.category === category && dish.name === dishName
+              ? { ...dish, description: description || null }
+              : dish,
+          ),
+        }
+      : current);
+    setPreview(null);
+    setConfirmed(false);
+  }
+
+  function acknowledgeDescription(category: string, dishName: string, acknowledged: boolean) {
+    setReviewedDescriptions((current) => ({
+      ...current,
+      [warningKey(category, dishName)]: acknowledged,
+    }));
   }
 
   async function parseFile() {
@@ -165,7 +193,10 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
   }
 
   const parsing = busyFile || googleImport.isPending;
-  const canPreview = !!parsed && parsed.issues.length === 0 && parsed.dishes.length > 0;
+  const descriptionsReviewed = !!parsed && parsed.warnings.every(
+    (warning) => reviewedDescriptions[warningKey(warning.category, warning.dish)] === true,
+  );
+  const canPreview = !!parsed && parsed.issues.length === 0 && parsed.dishes.length > 0 && descriptionsReviewed;
   const summary = preview?.counts;
   return (
     <section className={`${panel} p-5 sm:p-7`} aria-labelledby="spreadsheet-import-title" data-testid="panel-spreadsheet-import">
@@ -243,6 +274,69 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
           </ul>
           {parsed.issues.length > 50 && <p className="mt-2 text-xs text-[#8a3b2b]">Showing the first 50 issues.</p>}
         </div>}
+        {parsed.warnings.length > 0 && <section className="space-y-3" aria-label="Non-blocking spreadsheet warnings" data-testid="list-spreadsheet-warnings">
+          <div className="rounded-xl border border-[#ead7a2] bg-[#fffaf0] p-3 text-sm text-[#705a21]">
+            {parsed.warnings.length} non-blocking description warning(s). Choose or edit one shared description for each affected dish. Variant names and prices stay unchanged; only the selected shared description will be saved.
+          </div>
+          {parsed.warnings.map((warning) => {
+            const dish = parsed.dishes.find((item) => item.category === warning.category && item.name === warning.dish);
+            if (!dish) return null;
+            const key = warningKey(warning.category, warning.dish);
+            return (
+              <article
+                key={key}
+                className="rounded-xl border border-[#ead7a2] bg-[#fffaf0] p-4"
+                data-testid={`panel-description-warning-${warning.rowNumber}`}
+              >
+                <h4 className="font-semibold text-[#604f24]">{warning.dish} · {warning.category}</h4>
+                <p className="mt-1 text-sm text-[#705a21]">{warning.message}</p>
+                <ul className="mt-2 space-y-1 text-xs text-[#655a3c]">
+                  {warning.variantDescriptions.map((option, index) => (
+                    <li key={`${option.variantLabel}-${index}`}>
+                      <strong>{option.variantLabel}:</strong> {option.description}
+                    </li>
+                  ))}
+                </ul>
+                <label className="mt-3 block text-xs font-semibold text-[#64766d]">
+                  Select a variant description for the shared dish description
+                  <select
+                    className={`${inputClass} mt-1`}
+                    value={dish.description ?? ""}
+                    onChange={(event) => updateSharedDescription(warning.category, warning.dish, event.target.value)}
+                    data-testid={`select-shared-description-${warning.rowNumber}`}
+                  >
+                    <option value="" disabled>Choose a description</option>
+                    {warning.variantDescriptions.map((option, index) => (
+                      <option key={`${option.variantLabel}-${index}`} value={option.description}>
+                        {option.variantLabel}: {option.description}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="mt-3 block text-xs font-semibold text-[#64766d]">
+                  Edit the shared dish description
+                  <textarea
+                    className={`${inputClass} mt-1 min-h-20`}
+                    value={dish.description ?? ""}
+                    maxLength={500}
+                    onChange={(event) => updateSharedDescription(warning.category, warning.dish, event.target.value)}
+                    data-testid={`input-shared-description-${warning.rowNumber}`}
+                  />
+                </label>
+                <label className="mt-3 flex items-start gap-2 text-xs text-[#604f24]">
+                  <input
+                    className="mt-0.5"
+                    type="checkbox"
+                    checked={reviewedDescriptions[key] === true}
+                    onChange={(event) => acknowledgeDescription(warning.category, warning.dish, event.target.checked)}
+                    data-testid={`checkbox-review-description-${warning.rowNumber}`}
+                  />
+                  I reviewed the variant descriptions and confirm this shared description. Other variant-specific descriptions will not be stored separately.
+                </label>
+              </article>
+            );
+          })}
+        </section>}
         {parsed.dishes.length > 0 && <div className="max-h-[28rem] space-y-3 overflow-auto rounded-xl border border-[#e0e6dc] bg-[#fffefa] p-3" data-testid="list-spreadsheet-dishes">
           {parsed.dishes.map((dish, index) => <article key={`${dish.category}-${dish.name}-${index}`} className="border-b border-[#e6e9e1] pb-3 last:border-0 last:pb-0">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
