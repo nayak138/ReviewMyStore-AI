@@ -5,12 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { PublicCafeOffer } from './publicCafeOffer';
 
 export interface PublicCafeOffers {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   timeZone: string;
   offers: PublicCafeOffer[];
 }

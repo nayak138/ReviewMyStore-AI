@@ -2132,6 +2132,7 @@ export const getPublicCafeReviewSettingsResponseExperienceKeywordsItemSortOrderM
 export const GetPublicCafeReviewSettingsResponse = zod.object({
   "cafeName": zod.string(),
   "brandColor": zod.string().nullable(),
+  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
   "businessSlug": zod.string(),
   "campaignSlug": zod.string(),
   "googleReviewUrl": zod.url(),
@@ -2199,6 +2200,7 @@ export const GetPublicCafeOffersParams = zod.object({
 export const GetPublicCafeOffersResponse = zod.object({
   "cafeName": zod.string(),
   "brandColor": zod.string().nullable(),
+  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
   "timeZone": zod.string(),
   "offers": zod.array(zod.object({
   "id": zod.uuid(),

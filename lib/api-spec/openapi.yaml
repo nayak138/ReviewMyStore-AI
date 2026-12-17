@@ -4744,6 +4744,10 @@ components:
       properties:
         cafeName: { type: string }
         brandColor: { type: ["string", "null"] }
+        guestTheme:
+          anyOf:
+            - { $ref: "#/components/schemas/CafeGuestTheme" }
+            - { type: "null" }
         businessSlug: { type: string }
         campaignSlug: { type: string }
         googleReviewUrl: { type: string, format: uri }
@@ -4786,6 +4790,10 @@ components:
       properties:
         cafeName: { type: string }
         brandColor: { type: ["string", "null"] }
+        guestTheme:
+          anyOf:
+            - { $ref: "#/components/schemas/CafeGuestTheme" }
+            - { type: "null" }
         timeZone: { type: string }
         offers:
           type: array

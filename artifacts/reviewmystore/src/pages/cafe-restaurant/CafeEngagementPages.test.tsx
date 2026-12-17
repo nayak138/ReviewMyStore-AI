@@ -150,6 +150,34 @@ describe("Cafe guest engagement", () => {
     expect(screen.getByTestId("button-write-own-google")).toBeInTheDocument();
   });
 
+  it("uses the published review theme and allows keyboard rating without preselection", () => {
+    mocked.useGetPublicCafeReviewSettings.mockReturnValue({data:{...reviewSettings,brandColor:"#253c68",guestTheme:{secondary:"#e0e7f5",accent:"#d7a64a",background:"#f5f7fc"}},isLoading:false,isError:false,refetch:vi.fn()});
+    mocked.useGeneratePublicCafeReviewDraft.mockReturnValue({mutate:vi.fn(),isPending:false,isError:false});
+    const {container}=render(<CafeReviewsPage/>);
+    expect(container.querySelector(".gp-page")).toHaveStyle({"--gv-primary":"#253c68","--gv-bg":"#f5f7fc"});
+    expect(container.querySelector(".gp-header img")).toBeNull();
+    expect(screen.queryByTestId("button-copy-review-text")).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId("button-review-rating-1"),{key:"ArrowRight"});
+    expect(screen.getByTestId("button-review-rating-2")).toHaveAttribute("aria-checked","true");
+    expect(screen.getByTestId("button-review-rating-2")).toHaveFocus();
+    expect(screen.getByTestId("button-write-own-google")).toBeEnabled();
+  });
+
+  it("filters actual published offers by validity and does not invent expiry dates", () => {
+    mocked.useGetPublicCafeOffers.mockReturnValue({data:{cafeName:"The Willow Room",brandColor:"#253c68",guestTheme:{secondary:"#e0e7f5",accent:"#d7a64a",background:"#f5f7fc"},timeZone:"Asia/Kolkata",offers:[{id:"ongoing",title:"Tea hour",summary:"A tea on us",terms:"One per table",startsAt:null,endsAt:null},{id:"limited",title:"Lunch offer",summary:"See staff",terms:"Dine in",startsAt:null,endsAt:"2027-01-02T12:00:00.000Z"}]},isLoading:false,isError:false,refetch:vi.fn()});
+    const {container}=render(<CafeOffersPage/>);
+    expect(container.querySelector(".gp-page")).toHaveStyle({"--gv-primary":"#253c68"});
+    expect(screen.getByTestId("card-cafe-offer-ongoing")).not.toHaveTextContent("Valid until");
+    expect(screen.getByTestId("card-cafe-offer-limited")).toHaveTextContent("Valid until");
+    fireEvent.click(screen.getByTestId("button-offer-filter-limited"));
+    expect(screen.queryByTestId("card-cafe-offer-ongoing")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-cafe-offer-details-limited"));
+    expect(screen.getByTestId("panel-cafe-offer-details-limited")).toHaveTextContent("Dine in");
+    fireEvent.click(screen.getByTestId("button-offer-filter-ongoing"));
+    expect(screen.queryByTestId("card-cafe-offer-limited")).not.toBeInTheDocument();
+    expect(screen.getByTestId("card-cafe-offer-ongoing")).toBeInTheDocument();
+  });
+
   it("opens the direct Google review path without a rating, note, or keyword selection even when draft generation fails", async () => {
     mocked.useGeneratePublicCafeReviewDraft.mockReturnValue({ mutate: vi.fn(), isPending: false, isError: true });
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
@@ -198,6 +226,10 @@ describe("Cafe guest engagement", () => {
     await waitFor(() => expect(reservedTab.location.href).toBe(reviewSettings.googleReviewUrl));
     expect(writeText).toHaveBeenCalledWith("My edited words");
     expect(await screen.findByTestId("status-review-draft-copy")).toHaveTextContent("Draft copied");
+    const openCalls = open.mock.calls.length;
+    await userEvent.click(screen.getByTestId("button-copy-review-text"));
+    await waitFor(()=>expect(writeText).toHaveBeenCalledTimes(2));
+    expect(open.mock.calls).toHaveLength(openCalls);
     await userEvent.click(screen.getByTestId("button-generate-cafe-review"));
     expect(mutate).toHaveBeenCalledTimes(6);
     expect(mutate.mock.calls[5][0].data.rating).toBe(5);

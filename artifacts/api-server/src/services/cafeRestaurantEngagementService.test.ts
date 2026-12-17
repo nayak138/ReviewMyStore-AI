@@ -262,6 +262,8 @@ test("review settings, Cafe keywords, and offers stay scoped and honor one-time 
   });
   await updateCafeEngagementManagement(profileId, input, manager);
   const publicSettings = await getPublicCafeReviewSettings(`test-cafe-${runId}`);
+  assert.equal(publicSettings.brandColor, "#253c68");
+  assert.deepEqual(publicSettings.guestTheme, { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" });
   assert.equal(publicSettings.googleReviewUrl, `https://search.google.com/local/writereview?placeid=test-place-${runId}`);
   assert.deepEqual(publicSettings.productServiceKeywords.map((keyword) => keyword.label), ["Masala chai"]);
   assert.deepEqual(publicSettings.experienceKeywords.map((keyword) => keyword.label), ["Quiet corner"]);
@@ -297,6 +299,8 @@ test("review settings, Cafe keywords, and offers stay scoped and honor one-time 
   assert.equal(availability.offersEnabled, true);
   const publicOffers = await getPublicCafeOffers(`test-cafe-${runId}`, now);
   assert.deepEqual(publicOffers.offers.map((offer) => offer.title), ["Today"]);
+  assert.equal(publicOffers.brandColor, "#253c68");
+  assert.deepEqual(publicOffers.guestTheme, { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" });
 
   const sharedKeywordsAfter = await db.select().from(keywordsTable).where(eq(keywordsTable.campaignId, campaignId));
   assert.deepEqual(sharedKeywordsAfter.map((keyword) => keyword.id), sharedKeywordsBefore.map((keyword) => keyword.id));

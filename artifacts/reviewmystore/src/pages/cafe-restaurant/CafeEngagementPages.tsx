@@ -3,7 +3,9 @@ import { Link, useParams } from "wouter";
 import { guestThemeStyle } from "./guestTheme";
 import { GuestFeatureHeader } from "./GuestFeatureArt";
 import "./guest-feature-v3.css";
-import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Eye, EyeOff, RotateCcw, Star, Wifi, Gamepad2, Gift, Lock, Settings, X } from "lucide-react";
+import { PromotionFrame, GiftArt, GoogleMark } from "./GuestPromotionArt";
+import "./guest-promotion-v3.css";
+import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Eye, EyeOff, RotateCcw, Star, Wifi, Gamepad2, Gift, Lock, Settings, X, CalendarDays, ExternalLink, Sparkles, Tag, Clock3 } from "lucide-react";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import {
   CafeEngagementKeywordCategory,
@@ -31,25 +33,6 @@ import { useToast } from "@/hooks/use-toast";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
 const LocalGames = lazy(() => import("./CafeLocalGames"));
-
-function CafePublicFrame({ name, kicker, children }: { name: string; kicker: string; children: React.ReactNode }) {
-  const { slug = "" } = useParams<{ slug: string }>();
-  return (
-    <main className="cafe-page guest-v2 guest-utility min-h-[100dvh]">
-      <div className="guest-shell">
-        <header className="guest-topline">
-          <Link href={`/cafe/${slug}`} className="guest-back" data-testid="link-back-cafe"><ArrowLeft size={20} aria-hidden="true" /> Cafe home</Link>
-          
-        </header>
-        <article className="guest-utility-article">
-          <p className="guest-eyebrow">{kicker}</p>
-          <h1 data-testid="text-cafe-utility-name">{name}</h1>
-          <div className="guest-utility-body">{children}</div>
-        </article>
-      </div>
-    </main>
-  );
-}
 
 function extractApiError(error: unknown): { status?: number; code?: string; message?: string } {
   if (!error || typeof error !== "object") return {};
@@ -219,6 +202,9 @@ function ArcadeGuest({slug}:{slug:string}) {
 
 export function CafeReviewsPage() {
   const { slug = "" } = useParams<{ slug: string }>();
+  return <ReviewGuest key={slug} slug={slug}/>;
+}
+function ReviewGuest({slug}:{slug:string}) {
   const query = useGetPublicCafeReviewSettings(slug, { query: { queryKey: getGetPublicCafeReviewSettingsQueryKey(slug), enabled: !!slug } });
   const [rating, setRating] = useState<number | null>(null);
   const [products, setProducts] = useState<string[]>([]);
@@ -229,7 +215,9 @@ export function CafeReviewsPage() {
   const [session] = useState(() => {
     try { const key = `cafe_review_${slug}`; const existing = sessionStorage.getItem(key); if (existing) return existing; const id = crypto.randomUUID(); sessionStorage.setItem(key, id); return id; } catch { return crypto.randomUUID(); }
   });
-  const generate = useGeneratePublicCafeReviewDraft({ mutation: { onSuccess: (result) => setDraft(result.reviewText) } });
+  const generate = useGeneratePublicCafeReviewDraft({ mutation: { onSuccess: (result) => { setDraft(result.reviewText); setDraftCopyStatus("idle"); } } });
+  const reviewTextRef = useRef<HTMLTextAreaElement>(null);
+  const ratingRefs = useRef<Array<HTMLButtonElement|null>>([]);
   const trackedOpenRef = useRef<string | null>(null);
   useEffect(() => {
     if (query.data && slug && trackedOpenRef.current !== slug) {
@@ -237,8 +225,9 @@ export function CafeReviewsPage() {
       trackCafeAnalyticsEvent(slug, "feature_open", "google_reviews");
     }
   }, [query.data, slug]);
-  if (query.isLoading) return <CafePublicFrame name="Google Reviews" kicker="Your visit, in your words"><div className="h-[480px] animate-pulse rounded-2xl bg-[#eeece6]" role="status" /></CafePublicFrame>;
-  if (query.isError || !query.data) return <CafePublicFrame name="Google Reviews" kicker="Your visit, in your words"><PublicQueryError error={query.error} slug={slug} featureName="Google Reviews" retry={() => query.refetch()} /></CafePublicFrame>;
+  const theme = guestThemeStyle(query.data?.brandColor, query.data?.guestTheme);
+  if (query.isLoading) return <PromotionFrame slug={slug} kind="review" style={theme}><div className="gu-card gu-loading" role="status"><div/><div/><span>Loading review settings…</span></div></PromotionFrame>;
+  if (query.isError || !query.data) return <PromotionFrame slug={slug} kind="review" style={theme}><PublicQueryError error={query.error} slug={slug} featureName="Google Reviews" retry={() => query.refetch()} /></PromotionFrame>;
   const settings = query.data;
   const generateErrorInfo = generate.isError ? extractApiError(generate.error) : null;
   const isAllowanceExhausted = Boolean(
@@ -276,7 +265,7 @@ export function CafeReviewsPage() {
     window.open(googleDestination(), "_blank", "noopener,noreferrer");
   };
   const handleDraft = () => {
-    if (!rating) return;
+    if (!rating || generate.isPending) return;
     generate.mutate({ slug, data: { sessionId: session, rating, productServiceKeywordIds: products, experienceKeywordIds: experiences, ...(note.trim() ? { note: note.trim() } : {}) } });
   };
   const copyAndOpen = () => {
@@ -311,51 +300,76 @@ export function CafeReviewsPage() {
       }
     })();
   };
-  const keywords = (title: string, items: typeof settings.productServiceKeywords, selected: string[], setter: (v: string[]) => void, tid: string) => <fieldset className="mt-7"><legend className="mb-3 text-sm font-semibold text-[#242724]">{title}</legend><div className="flex flex-wrap gap-2">{items.map((item) => { const on = selected.includes(item.id); return <button key={item.id} type="button" aria-pressed={on} onClick={() => toggle(item.id, selected, setter)} className={`rounded-full border px-3.5 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b] ${on ? "border-[#4b514b] bg-[#242724] text-white" : "border-[#d6ded4] bg-[#ffffff] text-[#526a60] hover:bg-[#edf3e9]"}`} data-testid={`${tid}-${item.id}`}>{item.label}</button>; })}</div>{items.length === 0 && <p className="text-xs text-[#535650]">No suggestions added yet.</p>}</fieldset>;
-  return <CafePublicFrame name={settings.cafeName} kicker="Google Reviews"><div className="guest-review mx-auto max-w-xl">
-    <p className="text-sm leading-6 text-[#535650]">Tell others about your visit. Choose what feels right, or head straight to Google to write in your own words.</p>
-    <button type="button" className="guest-direct-review" onClick={openGoogle} data-testid="button-direct-google-review-top">Write directly on Google <ArrowLeft className="h-4 w-4 rotate-180" aria-hidden="true" /></button>
-    <section className="mt-7" aria-labelledby="cafe-review-rating-heading" data-testid="section-review-rating"><h2 id="cafe-review-rating-heading" className="text-sm font-semibold text-[#242724]">1. How was your visit?</h2><div className="mt-3 flex gap-1.5" role="radiogroup" aria-label="Choose a star rating">{[1,2,3,4,5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} stars`} onClick={() => setRating(n)} className="rounded-lg p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b]" data-testid={`button-review-rating-${n}`}><Star className={`h-8 w-8 ${rating !== null && n <= rating ? "fill-[#d7a949] text-[#85601e]" : "text-[#72766f]"}`} /></button>)}</div></section>
-    <div data-testid="section-review-product-keywords">{keywords("2. Product / Service", settings.productServiceKeywords, products, setProducts, "button-review-product-keyword")}</div>
-    <div data-testid="section-review-experience-keywords">{keywords("3. How was the experience? (optional)", settings.experienceKeywords, experiences, setExperiences, "button-review-experience-keyword")}</div>
-    <section className="mt-7" data-testid="section-review-note"><label htmlFor="cafe-review-note" className="mb-2 block text-sm font-semibold text-[#242724]">4. Add a note <span className="font-normal text-[#535650]">(optional)</span></label><textarea id="cafe-review-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Anything else you’d like to mention?" className="min-h-24 w-full resize-y rounded-xl border border-[#d6ded4] bg-[#fffefa] p-3 text-sm text-[#242724] placeholder:text-[#646760] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b]" data-testid="textarea-review-note" /><p className="mt-1 text-right text-[11px] text-[#535650]">{note.length}/500</p></section>
-    <section className="mt-7 rounded-2xl border border-[#dce2d9] bg-[#f1f0eb] p-4 sm:p-5" data-testid="section-generate-review-draft"><h2 className="text-sm font-semibold text-[#242724]">5. Generate a review draft</h2><p className="mt-1 text-xs leading-5 text-[#535650]">Your selections help shape a draft. Review and edit it before copying to Google.</p><Button type="button" onClick={handleDraft} disabled={!rating || generate.isPending} className="mt-4 w-full bg-[#242724] text-[#ffffff] hover:bg-[#414540]" data-testid="button-generate-cafe-review">{generate.isPending ? "Preparing your draft…" : draft ? "Generate another draft" : "Generate review draft"}</Button>{!rating && <p className="mt-2 text-xs text-[#535650]" role="status">Choose a rating to generate a draft. You can write directly on Google at any time.</p>}{generate.isError && <p className="mt-2 text-xs text-[#a34f42]" role="alert" data-testid="error-generate-cafe-review">{generateErrorMessage}</p>}{draft && <><label htmlFor="cafe-review-draft" className="mt-4 block text-xs font-semibold text-[#526a60]">Your editable draft</label><textarea id="cafe-review-draft" value={draft} onChange={(e) => setDraft(e.target.value)} className="mt-2 min-h-32 w-full rounded-xl border border-[#d6ded4] bg-[#fffefa] p-3 text-sm leading-6 text-[#242724] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b]" data-testid="textarea-review-draft" /><Button type="button" variant="outline" onClick={copyAndOpen} className="mt-3 w-full border-[#b8cbb8] text-[#242724]" data-testid="button-copy-and-open-google"><Copy className="mr-2 h-4 w-4" />Copy draft and open Google</Button><p className="mt-2 text-center text-[11px] text-[#535650]" aria-live="polite" data-testid="status-review-draft-copy">{draftCopyStatus === "copied" ? "Draft copied. Paste it into Google to submit." : draftCopyStatus === "manual" ? "Copy could not be completed. Select the draft above and copy it manually, then paste it into Google." : "Google opens separately. Paste and submit your review there."}</p></>}</section>
-    <section className="mt-6 rounded-2xl border border-[#dce2d9] p-4 sm:p-5" data-testid="section-write-own-review"><h2 className="text-sm font-semibold text-[#242724]">6. Write your own review</h2><p className="mt-1 text-xs leading-5 text-[#535650]">Go directly to Google and write whatever you’d like.</p><Button type="button" variant="outline" onClick={openGoogle} className="mt-4 w-full border-[#b8cbb8] text-[#242724]" data-testid="button-write-own-google">Write your own review on Google</Button></section>
-  </div></CafePublicFrame>;
+  const copyOnly = async () => {
+    if (!draft.trim()) return;
+    setDraftCopyStatus("idle");
+    try {
+      if (typeof navigator.clipboard?.writeText !== "function") throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(draft);
+      trackCafeAnalyticsEvent(slug, "review_draft_copy");
+      setDraftCopyStatus("copied");
+    } catch {
+      setDraftCopyStatus("manual");
+      reviewTextRef.current?.focus();
+      reviewTextRef.current?.select();
+    }
+  };
+  const keywords = (title: string, items: typeof settings.productServiceKeywords, selected: string[], setter: (v: string[]) => void, tid: string) => <fieldset className="gp-keywords"><legend>{title} <span>(Optional)</span></legend><div className="gp-chips">{items.map(item=>{const on=selected.includes(item.id);return <button key={item.id} type="button" aria-pressed={on} disabled={!on&&selected.length>=12} onClick={()=>toggle(item.id,selected,setter)} data-testid={`${tid}-${item.id}`}>{on&&<Check size={15} aria-hidden="true"/>}{item.label}</button>})}</div>{items.length===0&&<p className="gp-help">No suggestions added yet.</p>}{selected.length>=12&&<p className="gp-help">Up to 12 suggestions in this group.</p>}</fieldset>;
+  return <PromotionFrame slug={slug} kind="review" style={theme} cafeName={settings.cafeName}>
+    <button type="button" className="gp-direct-top" onClick={openGoogle} data-testid="button-direct-google-review-top">Write directly on Google <ExternalLink size={16} aria-hidden="true"/></button>
+    <div className="gu-card gp-review-card">
+      <section aria-labelledby="cafe-review-rating-heading" data-testid="section-review-rating">
+        <h2 id="cafe-review-rating-heading">Your rating</h2>
+        <div className="gp-stars" role="radiogroup" aria-label="Choose a star rating">{[1,2,3,4,5].map(n=><button key={n} type="button" ref={el=>{ratingRefs.current[n-1]=el}} role="radio" aria-checked={rating===n} aria-label={`${n} stars`} tabIndex={(rating??1)===n?0:-1} onClick={()=>setRating(n)} onKeyDown={e=>{const delta=e.key==="ArrowRight"||e.key==="ArrowDown"?1:e.key==="ArrowLeft"||e.key==="ArrowUp"?-1:0;if(delta){e.preventDefault();const next=(n-1+delta+5)%5+1;setRating(next);ratingRefs.current[next-1]?.focus()}}} data-testid={`button-review-rating-${n}`}><Star size={32} className={rating!==null&&n<=rating?"gp-star-on":"gp-star-off"} aria-hidden="true"/></button>)}</div>
+      </section>
+      <div className="gp-review-section" data-testid="section-review-product-keywords">{keywords("What did you try?",settings.productServiceKeywords,products,setProducts,"button-review-product-keyword")}</div>
+      <div className="gp-review-section" data-testid="section-review-experience-keywords">{keywords("What would you like to mention?",settings.experienceKeywords,experiences,setExperiences,"button-review-experience-keyword")}</div>
+      <section className="gp-review-section" data-testid="section-review-note"><label htmlFor="cafe-review-note">Your experience <span>(Optional)</span></label><textarea id="cafe-review-note" value={note} maxLength={500} onChange={e=>setNote(e.target.value)} placeholder="Share a few words about your visit…" data-testid="textarea-review-note"/><p className="gp-counter">{note.length}/500</p></section>
+      <section className="gp-review-section" data-testid="section-generate-review-draft">
+        <div className="gp-ai-panel"><Sparkles size={25} aria-hidden="true"/><div><h2>Write with AI</h2><p>Create an editable draft from your own experience.</p></div><button type="button" className="gp-generate" onClick={handleDraft} disabled={!rating||generate.isPending} data-testid="button-generate-cafe-review">{generate.isPending?"Preparing…":draft?"Generate another":"Generate"}</button></div>
+        {!rating&&<p className="gp-help" role="status">Choose a rating to generate a draft. You can write directly on Google at any time.</p>}
+        {generate.isError&&<p className="gp-error" role="alert" data-testid="error-generate-cafe-review">{generateErrorMessage}</p>}
+        {draft&&<div className="gp-draft"><label htmlFor="cafe-review-draft">Your editable draft</label><textarea ref={reviewTextRef} id="cafe-review-draft" value={draft} onChange={e=>{setDraft(e.target.value);setDraftCopyStatus("idle")}} data-testid="textarea-review-draft"/><button type="button" className="gu-secondary" onClick={copyAndOpen} disabled={!draft.trim()} data-testid="button-copy-and-open-google"><Copy size={18} aria-hidden="true"/> Copy draft and open Google</button></div>}
+      </section>
+    </div>
+    <section className="gp-review-actions" data-testid="section-write-own-review">
+      <button type="button" className="gu-primary" onClick={openGoogle} data-testid="button-write-own-google"><span className="gp-google-disc"><GoogleMark/></span> Review on Google <ExternalLink size={20} aria-hidden="true"/></button>
+      {draft&&<button type="button" className="gu-secondary gp-copy" disabled={!draft.trim()} onClick={copyOnly} data-testid="button-copy-review-text"><Copy size={20} aria-hidden="true"/> Copy Review Text</button>}
+      <p className="gp-review-status" role="status" aria-live="polite" data-testid="status-review-draft-copy">{draftCopyStatus==="copied"?"Draft copied. Paste it into Google to submit.":draftCopyStatus==="manual"?"Copy could not be completed. Select the draft above and copy it manually, then paste it into Google.":"You'll write or submit your review directly on Google."}</p>
+      <p className="gp-review-guidance">Share your genuine experience, positive or negative. AI drafts are optional; review and edit any draft before submitting.</p>
+    </section>
+  </PromotionFrame>;
 }
 
 export function CafeOffersPage() {
   const { slug = "" } = useParams<{ slug: string }>();
-  const query = useGetPublicCafeOffers(slug, { query: { queryKey: getGetPublicCafeOffersQueryKey(slug), enabled: !!slug } });
-  const [expandedIds, setExpandedIds] = useState<string[]>([]);
-  const trackedOpenRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (query.data && slug && trackedOpenRef.current !== slug) {
-      trackedOpenRef.current = slug;
-      trackCafeAnalyticsEvent(slug, "feature_open", "offers");
-    }
-  }, [query.data, slug]);
-  if (query.isLoading) return <CafePublicFrame name="Offers" kicker="A little something extra"><div className="space-y-3" role="status">{[1,2].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-[#eeece6]" />)}</div></CafePublicFrame>;
-  if (query.isError || !query.data) return <CafePublicFrame name="Offers" kicker="A little something extra"><PublicQueryError error={query.error} slug={slug} featureName="Offers" retry={() => query.refetch()} /></CafePublicFrame>;
-  const toggleOfferDetails = (offerId: string) => {
-    const isExpanded = expandedIds.includes(offerId);
-    if (isExpanded) {
-      setExpandedIds((current) => current.filter((id) => id !== offerId));
-    } else {
-      setExpandedIds((current) => [...current, offerId]);
-      trackCafeAnalyticsEvent(slug, "offer_detail_view");
-    }
-  };
-  return <CafePublicFrame name="Offers & discounts" kicker={query.data.cafeName}><div className="mx-auto max-w-xl">
-    <div className="guest-offer-intro"><Gift size={25} aria-hidden="true" /><span>Available during your visit</span></div>
-    <div className="guest-offer-list">{query.data.offers.map((offer) => {
-      const expanded = expandedIds.includes(offer.id);
-      return <article key={offer.id} className="guest-offer-ticket" data-testid={`card-cafe-offer-${offer.id}`}>
-        <div className="guest-ticket-main"><p className="guest-eyebrow">Guest offer</p><h3 data-testid={`text-cafe-offer-title-${offer.id}`}>{offer.title}</h3><p>{offer.summary}</p></div>
-        <button type="button" className="guest-ticket-action" aria-expanded={expanded} aria-controls={`offer-details-${offer.id}`} onClick={() => toggleOfferDetails(offer.id)} data-testid={`button-cafe-offer-details-${offer.id}`}>{expanded ? <>Hide details <ChevronUp size={19} aria-hidden="true" /></> : <>View details <ChevronDown size={19} aria-hidden="true" /></>}</button>
-        {expanded && <div id={`offer-details-${offer.id}`} className="guest-ticket-details" data-testid={`panel-cafe-offer-details-${offer.id}`}>{offer.terms ? <p>{offer.terms}</p> : <p>Ask staff for current availability.</p>}{offer.endsAt && <p>Valid until {new Date(offer.endsAt).toLocaleString("en-IN", { timeZone: query.data.timeZone || "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</p>}</div>}
-      </article>;
-    })}</div>{query.data.offers.length === 0 && <p className="guest-empty" data-testid="empty-cafe-offers">There are no active offers right now.</p>}</div></CafePublicFrame>;
+  return <OffersGuest key={slug} slug={slug}/>;
+}
+function OffersGuest({slug}:{slug:string}) {
+  const query=useGetPublicCafeOffers(slug,{query:{queryKey:getGetPublicCafeOffersQueryKey(slug),enabled:!!slug}});
+  const [expandedIds,setExpandedIds]=useState<string[]>([]);
+  const [filter,setFilter]=useState<"all"|"limited"|"ongoing">("all");
+  const trackedOpenRef=useRef<string|null>(null);
+  useEffect(()=>{if(query.data&&slug&&trackedOpenRef.current!==slug){trackedOpenRef.current=slug;trackCafeAnalyticsEvent(slug,"feature_open","offers")}},[query.data,slug]);
+  const theme=guestThemeStyle(query.data?.brandColor,query.data?.guestTheme);
+  if(query.isLoading)return <PromotionFrame slug={slug} kind="offer" style={theme}><div className="gu-card gu-loading" role="status"><div/><div/><span>Loading offers…</span></div></PromotionFrame>;
+  if(query.isError||!query.data)return <PromotionFrame slug={slug} kind="offer" style={theme}><PublicQueryError error={query.error} slug={slug} featureName="Offers" retry={()=>query.refetch()}/></PromotionFrame>;
+  const data=query.data;
+  const offers=data.offers.filter(o=>filter==="all"||(filter==="limited"?!!o.endsAt:!o.endsAt));
+  const dateLabel=(value:string)=>{try{return new Intl.DateTimeFormat("en-IN",{timeZone:data.timeZone||"Asia/Kolkata",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(value))}catch{return null}};
+  const toggleOfferDetails=(id:string)=>{const expanded=expandedIds.includes(id);setExpandedIds(current=>expanded?current.filter(x=>x!==id):[...current,id]);if(!expanded)trackCafeAnalyticsEvent(slug,"offer_detail_view")};
+  return <PromotionFrame slug={slug} kind="offer" style={theme} cafeName={data.cafeName}>
+    {data.offers.length>0&&<div className="gp-offer-filters" role="group" aria-label="Offer validity">{([{id:"all",label:"All",icon:Tag},{id:"limited",label:"Limited time",icon:Clock3},{id:"ongoing",label:"Ongoing",icon:Gift}] as const).map(({id,label,icon:Icon})=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)} data-testid={`button-offer-filter-${id}`}><Icon size={17} aria-hidden="true"/>{label}</button>)}</div>}
+    <div className="gp-offers">{offers.map((offer,i)=>{
+      const expanded=expandedIds.includes(offer.id),validity=offer.endsAt?dateLabel(offer.endsAt):null;
+      return <article key={offer.id} className={`gp-offer gp-offer-${i%3}`} data-testid={`card-cafe-offer-${offer.id}`}>
+        <div className="gp-offer-body"><div className="gp-offer-copy"><span className="gp-offer-tag">{offer.endsAt?<Clock3 size={15} aria-hidden="true"/>:<Gift size={15} aria-hidden="true"/>}{offer.endsAt?"Limited time":"Guest offer"}</span><h2 data-testid={`text-cafe-offer-title-${offer.id}`}>{offer.title}</h2><p>{offer.summary}</p></div><GiftArt variant={i%3}/></div>
+        <div className="gp-offer-footer"><div className="gp-validity"><CalendarDays size={19} aria-hidden="true"/><span>{validity?<>Valid until <time dateTime={offer.endsAt??undefined}>{validity}</time></>:offer.endsAt?"Ask staff for validity":"Available during your visit"}</span></div><button type="button" aria-expanded={expanded} aria-controls={`offer-details-${offer.id}`} onClick={()=>toggleOfferDetails(offer.id)} data-testid={`button-cafe-offer-details-${offer.id}`}>{expanded?"Hide terms":"View terms"}{expanded?<ChevronUp size={19} aria-hidden="true"/>:<ChevronDown size={19} aria-hidden="true"/>}</button></div>
+        {expanded&&<div id={`offer-details-${offer.id}`} className="gp-terms" data-testid={`panel-cafe-offer-details-${offer.id}`}><p>{offer.terms||"Ask staff for current availability."}</p>{validity&&<p>Valid until {validity}</p>}</div>}
+      </article>
+    })}</div>
+    {offers.length===0&&<div className="gu-card gp-empty" data-testid="empty-cafe-offers"><Gift size={33} aria-hidden="true"/><h2>{data.offers.length?"No matching offers":"There are no active offers right now."}</h2><p>{data.offers.length?"Try another filter.":"Check back during your next visit."}</p>{data.offers.length>0&&<button type="button" className="gu-secondary" onClick={()=>setFilter("all")}>View all offers</button>}</div>}
+  </PromotionFrame>;
 }
 
 type DraftKeyword = { id?: string; category: typeof CafeEngagementKeywordCategory[keyof typeof CafeEngagementKeywordCategory]; label: string; sortOrder: number };

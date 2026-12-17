@@ -241,6 +241,7 @@ export interface PublicCafeReviewSettings {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   businessSlug: string;
   campaignSlug: string;
   googleReviewUrl: string;
@@ -278,6 +279,7 @@ export interface PublicCafeOffers {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   timeZone: string;
   offers: PublicCafeOffer[];
 }

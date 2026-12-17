@@ -478,6 +478,7 @@ export async function getPublicCafeReviewSettings(slug: string) {
   return {
     cafeName: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
     brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
+    guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
     businessSlug: business.slug,
     campaignSlug: campaign.slug,
     googleReviewUrl: url,
@@ -546,6 +547,7 @@ export async function getPublicCafeOffers(slug: string, now = new Date()) {
   return {
     cafeName: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
     brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
+    guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
     timeZone: menuSettings?.timeZone ?? "Asia/Kolkata",
     offers: visibleOffers,
   };

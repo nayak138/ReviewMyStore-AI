@@ -5,12 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { CafeEngagementKeyword } from './cafeEngagementKeyword';
 
 export interface PublicCafeReviewSettings {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   businessSlug: string;
   campaignSlug: string;
   googleReviewUrl: string;
