@@ -784,3 +784,17 @@ mtime_ms = 1797484195970
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/81ce6b43-683f-4a38-848a-4943eaa02806/457a1a95-2e15-4a05-a7b3-1ff3ced76fd0"
 storage_version_token = "1797484207211460"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "cZSTkjKXPD-2Z83vT1oAv"
+uri = "file://production-shipping-mismatch-investigation.md"
+type = "text"
+title = "Production mismatch investigation"
+description = "Markdown copy of the investigation response."
+logical_id = "7ea9af4d-7665-4686-bfc1-e5420d26be25"
+content_hash = "sha256:8656fa131325288a57fa7f98f6a50b614bfc2c6a394d63b908751a59242d8f39"
+size = 1977
+mtime_ms = 1797496481257
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/7ea9af4d-7665-4686-bfc1-e5420d26be25/175bf598-f341-43fa-85fc-6f6094a5eb25"
+storage_version_token = "1797496487107174"
+content_type = "text/markdown"
