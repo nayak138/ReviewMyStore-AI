@@ -148,7 +148,7 @@ function normalizeGuestTheme(value: unknown): CafeGuestTheme | null {
   return { secondary: (theme.secondary as string).toLowerCase(), accent: (theme.accent as string).toLowerCase(), background: (theme.background as string).toLowerCase(), ...(typeof pos === "number" ? { coverPosition: pos } : {}) };
 }
 
-function readGuestTheme(value: unknown): CafeGuestTheme | null {
+export function readGuestTheme(value: unknown): CafeGuestTheme | null {
   try { return normalizeGuestTheme(value); } catch { return null; }
 }
 

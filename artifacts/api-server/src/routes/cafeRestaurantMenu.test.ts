@@ -59,6 +59,8 @@ type TestChefSpecial = {
   items: Array<{ itemId: string; specialPricePaise: number | null }>;
 };
 type TestMenu = {
+  brandColor?: string | null;
+  guestTheme?: { secondary: string; accent: string; background: string; coverPosition?: number } | null;
   timeZone: string;
   categories: TestMenuCategory[];
   publication: { revision: number } | null;
@@ -411,6 +413,9 @@ test("Cafe menu CRUD, permissions, one-time specials, and publication are tenant
   );
   assert.equal(oversizedUpload.status, 400);
 
+  const publishedTheme = { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc", coverPosition: 50 };
+  const { updateCafeRestaurantProfile } = await import("../services/cafeRestaurantService.ts");
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#253c68", guestTheme: publishedTheme }, owner);
   const profilePublish = await request(
     `/v1/cafe-restaurant/profiles/${profileId}/publish`,
     { user: ownerClerkId, method: "POST", body: {} },
@@ -433,6 +438,12 @@ test("Cafe menu CRUD, permissions, one-time specials, and publication are tenant
   assert.equal(publicMenu.categories[0].items[0].description, itemBody.description);
   assert.equal(publicMenu.categories[0].items[0].imageUrl, null);
   assert.equal(publicMenu.chefSpecials.length, 0);
+  assert.equal(publicMenu.brandColor, "#253c68");
+  assert.deepEqual(publicMenu.guestTheme, publishedTheme);
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#80365f", guestTheme: { ...publishedTheme, accent: "#bf6c90" } }, owner);
+  const draftThemeHidden = await readJson<TestMenu>(await request(publicPath));
+  assert.equal(draftThemeHidden.brandColor, "#253c68");
+  assert.deepEqual(draftThemeHidden.guestTheme, publishedTheme);
 
   const draftEdit = await request(`${menuPath()}/items/${item.id}`, {
     user: ownerClerkId,

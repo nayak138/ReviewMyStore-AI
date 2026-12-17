@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Route, Router } from "wouter";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Route, Router, Switch } from "wouter";
+import { forgetGuestMenu } from "./guestMenuState";
 import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CafeMenuItem, PublicCafeMenu } from "@workspace/api-client-react";
@@ -72,6 +73,8 @@ function dish(id: string, imageUrl: string | null): CafeMenuItem {
 function menu(items: CafeMenuItem[]): PublicCafeMenu {
   return {
     displayName: "Test Cafe",
+    brandColor: "#253c68",
+    guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" },
     timeZone: "Asia/Kolkata",
     categories: [{ id: "category-1", name: "All day", sortOrder: 0, items }],
     chefSpecials: [],
@@ -103,6 +106,7 @@ function renderPublicMenu(items: CafeMenuItem[], imageAvailableIds: string[]) {
 
 describe("public Cafe menu image layouts", () => {
   beforeEach(() => {
+    forgetGuestMenu("test-cafe");
     Object.defineProperty(URL, "createObjectURL", {
       configurable: true,
       value: vi.fn(() => "blob:optimized-menu-image"),
@@ -150,6 +154,42 @@ describe("public Cafe menu image layouts", () => {
     fireEvent.click(screen.getByTestId("button-reset-public-menu-filters"));
     expect(await screen.findByText("Dish text-1")).toBeInTheDocument();
     expect(screen.queryByTestId("status-public-menu-no-results")).not.toBeInTheDocument();
+  });
+
+  it("uses the published theme and a searchable category directory", () => {
+    const {container}=renderPublicMenu([dish("text-1",null)],[]);
+    expect(container.querySelector(".gm-page")).toHaveStyle({"--gv-primary":"#253c68","--gv-bg":"#f5f7fc"});
+    fireEvent.click(screen.getByRole("button",{name:"All categories"}));
+    const input=screen.getByRole("textbox",{name:"Find a category"});
+    fireEvent.change(input,{target:{value:"not present"}});
+    expect(screen.getByText("No matching categories.")).toBeInTheDocument();
+    fireEvent.change(input,{target:{value:"all day"}});
+    fireEvent.click(within(screen.getByRole("region",{name:"Searchable category directory"})).getByRole("button",{name:"All day",exact:true}));
+    expect(screen.getByTestId("button-filter-public-menu-category-category-1")).toHaveAttribute("aria-pressed","true");
+    expect(screen.queryByRole("textbox",{name:"Find a category"})).not.toBeInTheDocument();
+  });
+
+  it("restores query and diet after visiting a dish and returning", () => {
+    apiMocks.getMenu.mockReturnValue({data:menu([dish("one",null),dish("two",null)]),isLoading:false,isError:false,refetch:vi.fn()});
+    apiMocks.getImage.mockReturnValue({data:undefined});
+    apiMocks.getPrivateImage.mockReturnValue({data:undefined});
+    const loc=memoryLocation({path:"/cafe/test-cafe/menu"});
+    const scroll=vi.spyOn(window,"scrollTo").mockImplementation(()=>{});
+    render(<Router hook={loc.hook}><Switch>
+      <Route path="/cafe/:slug/menu/:itemId">{()=> <PublicCafeMenu detail/>}</Route>
+      <Route path="/cafe/:slug/menu">{()=> <PublicCafeMenu/>}</Route>
+    </Switch></Router>);
+    fireEvent.change(screen.getByTestId("input-search-public-menu"),{target:{value:"Dish one"}});
+    fireEvent.change(screen.getByTestId("select-filter-public-menu-diet"),{target:{value:"VEG"}});
+    fireEvent.click(screen.getByTestId("button-filter-public-menu-category-category-1"));
+    fireEvent.click(screen.getByTestId("link-public-menu-item-one"));
+    expect(screen.getByTestId("article-public-menu-item-one")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("link-back-to-public-menu-item-one"));
+    expect(screen.getByTestId("input-search-public-menu")).toHaveValue("Dish one");
+    expect(screen.getByTestId("select-filter-public-menu-diet")).toHaveValue("VEG");
+    expect(screen.getByTestId("button-filter-public-menu-category-category-1")).toHaveAttribute("aria-pressed","true");
+    expect(screen.queryByText("Dish two")).not.toBeInTheDocument();
+    scroll.mockRestore();
   });
 
   it("removes a failed photo rather than reserving empty image space", async () => {

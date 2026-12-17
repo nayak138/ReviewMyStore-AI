@@ -9392,6 +9392,11 @@ components:
       type: object
       properties:
         displayName: { type: string }
+        brandColor: { type: ["string", "null"] }
+        guestTheme:
+          anyOf:
+            - { $ref: "#/components/schemas/CafeGuestTheme" }
+            - { type: "null" }
         timeZone: { type: string }
         categories:
           type: array

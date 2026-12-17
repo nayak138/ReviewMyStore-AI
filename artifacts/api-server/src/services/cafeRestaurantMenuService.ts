@@ -33,6 +33,7 @@ import {
   CafeInvalidInputError,
   CafeNotFoundError,
   getCafeProfileAccess,
+  readGuestTheme,
 } from "./cafeRestaurantService";
 import {
   CafeMenuSchemaNotReadyError,
@@ -1211,6 +1212,8 @@ export async function getPublicCafeMenu(slug: string) {
       typeof record.profile.publishedSnapshot?.displayName === "string"
         ? record.profile.publishedSnapshot.displayName
         : record.profile.displayName,
+    brandColor: typeof record.profile.publishedSnapshot?.brandColor === "string" ? record.profile.publishedSnapshot.brandColor : null,
+    guestTheme: readGuestTheme(record.profile.publishedSnapshot?.guestTheme),
     timeZone: snapshot?.timeZone ?? record.settings?.timeZone ?? DEFAULT_TIME_ZONE,
     categories: (snapshot?.categories ?? []).map((category) => ({
       id: category.id,

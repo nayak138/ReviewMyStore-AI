@@ -4498,6 +4498,8 @@ export interface CafeMenuImageResult {
 
 export interface PublicCafeMenu {
   displayName: string;
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   timeZone: string;
   categories: CafeMenuCategory[];
   chefSpecials: CafeChefSpecial[];

@@ -4185,6 +4185,8 @@ export const GetPublicCafeMenuParams = zod.object({
 
 export const GetPublicCafeMenuResponse = zod.object({
   "displayName": zod.string(),
+  "brandColor": zod.string().nullish(),
+  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
   "timeZone": zod.string(),
   "categories": zod.array(zod.object({
   "id": zod.uuid(),
