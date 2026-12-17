@@ -23,6 +23,7 @@ import {
 import {
   createCafeRestaurantProfile,
   publishCafeRestaurantProfile,
+  updateCafeRestaurantProfile,
 } from "./cafeRestaurantService";
 import {
   getCafeEngagementManagement,
@@ -151,6 +152,7 @@ before(async () => {
     { organizationId, profileId, userId: manager.id, permission: "MANAGE" },
     { organizationId, profileId, userId: viewer.id, permission: "VIEW" },
   ]);
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#253c68", guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" } }, owner);
   await publishCafeRestaurantProfile(profileId, owner);
   await publishCafeRestaurantProfile(otherProfileId, owner);
 
@@ -220,9 +222,12 @@ test("engagement utilities default off and manager responses never expose the Wi
   });
   const updated = await updateCafeEngagementManagement(profileId, input, owner);
   assert.equal(updated.wifi.hasPassword, true);
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#80365f" }, owner);
   assert.equal(JSON.stringify(updated).includes(secretGuestPassword), false);
   assert.equal(JSON.stringify(await getCafeEngagementManagement(profileId, manager)).includes(secretGuestPassword), false);
   assert.deepEqual(await getPublicCafeWifiCredential(`test-cafe-${runId}`), {
+    brandColor: "#253c68",
+    guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" },
     ssid: "Guest House",
     networkType: "SECURED",
     password: secretGuestPassword,
@@ -305,6 +310,8 @@ test("VIEW cannot edit, cross-organization owners cannot read, and open networks
   const updated = await updateCafeEngagementManagement(profileId, valid, owner);
   assert.equal(updated.wifi.hasPassword, false);
   assert.deepEqual(await getPublicCafeWifiCredential(`test-cafe-${runId}`), {
+    brandColor: "#253c68",
+    guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" },
     ssid: "Open Guest",
     networkType: "OPEN",
     password: null,

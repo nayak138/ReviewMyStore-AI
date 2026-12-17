@@ -546,6 +546,8 @@ export async function getPublicCafeSurpriseMeSettings(
   }
   return {
     cafeName: publicProfile.displayName,
+    brandColor: publicProfile.brandColor,
+    guestTheme: publicProfile.guestTheme ?? null,
     minPartySize: settings.minPartySize,
     maxPartySize: settings.maxPartySize,
     minBudgetPaise: settings.minBudgetPaise,

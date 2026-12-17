@@ -8,7 +8,11 @@
 import type { CafeSurpriseMeDiet } from './cafeSurpriseMeDiet';
 import type { CafeSurpriseMeMealStyle } from './cafeSurpriseMeMealStyle';
 
+import type { CafeGuestTheme } from './cafeGuestTheme';
+
 export interface PublicCafeSurpriseMeSettings {
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   cafeName: string;
   minPartySize: number;
   maxPartySize: number;

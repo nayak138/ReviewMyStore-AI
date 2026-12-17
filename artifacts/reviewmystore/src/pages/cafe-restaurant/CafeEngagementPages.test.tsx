@@ -104,6 +104,17 @@ describe("Cafe guest engagement", () => {
     expect(screen.getByTestId("status-wifi-copy")).not.toHaveTextContent("Password copied");
   });
 
+  it("uses the published Wi-Fi theme, renders three steps and keeps the header logo-free", () => {
+    mocked.useGetPublicCafeWifiCredential.mockReturnValue({ data: { ssid: "Willow Guest", networkType: "SECURED", password: "tea-table-42", brandColor: "#253c68", guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" } }, isLoading: false, isError: false, refetch: vi.fn() });
+    const { container } = render(<CafeWifiPage />);
+    expect(container.querySelector(".gu-page")).toHaveStyle({ "--gv-primary": "#253c68", "--gv-bg": "#f5f7fc" });
+    expect(container.querySelector(".gu-header img")).toBeNull();
+    expect(container.querySelector(".gu-art")).toBeInTheDocument();
+    expect(container.querySelectorAll(".gu-connect li")).toHaveLength(3);
+    expect(screen.getByTestId("status-wifi-copy")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("input-wifi-password-manual")).toHaveAttribute("type", "password");
+  });
+
   it("shows open network instructions without a password or copy control", async () => {
     mocked.useGetPublicCafeWifiCredential.mockReturnValue({ data: { ssid: "Willow Open", networkType: "OPEN", password: null }, isLoading: false, isError: false, refetch: vi.fn() });
     const writeText = vi.fn().mockResolvedValue(undefined);

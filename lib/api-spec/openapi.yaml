@@ -4726,6 +4726,11 @@ components:
     PublicCafeWifiCredential:
       type: object
       properties:
+        brandColor: { type: ["string", "null"] }
+        guestTheme:
+          anyOf:
+            - { $ref: "#/components/schemas/CafeGuestTheme" }
+            - { type: "null" }
         ssid: { type: string }
         networkType: { type: string, enum: [OPEN, SECURED] }
         password: { type: ["string", "null"] }
@@ -9247,6 +9252,11 @@ components:
     PublicCafeSurpriseMeSettings:
       type: object
       properties:
+        brandColor: { type: ["string", "null"] }
+        guestTheme:
+          anyOf:
+            - { $ref: "#/components/schemas/CafeGuestTheme" }
+            - { type: "null" }
         cafeName: { type: string }
         minPartySize: { type: integer }
         maxPartySize: { type: integer }

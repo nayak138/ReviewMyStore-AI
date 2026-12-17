@@ -10,6 +10,8 @@ const updateMutate = vi.fn();
 const mockState = {
   publicSettings: {
     cafeName: "Spice Garden",
+    brandColor: "#253c68",
+    guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" },
     minPartySize: 1,
     maxPartySize: 10,
     minBudgetPaise: 10_000,
@@ -204,6 +206,9 @@ describe("CafeSurpriseMe UI", () => {
     render(wrap(<CafeSurpriseMe />));
 
     expect(screen.getByRole("heading", { name: "Surprise Me" })).toBeTruthy();
+    expect(document.querySelector(".gu-page")).toHaveStyle({ "--gv-primary": "#253c68", "--gv-bg": "#f5f7fc" });
+    expect(document.querySelector(".gu-header img")).toBeNull();
+    expect(document.querySelector(".gu-art")).toBeInTheDocument();
 
     const partyInput = screen.getByTestId(
       "input-surprise-party-size",

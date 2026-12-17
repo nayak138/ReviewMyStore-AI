@@ -228,6 +228,8 @@ export const PublicCafeWifiCredentialNetworkType = {
 } as const;
 
 export interface PublicCafeWifiCredential {
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   ssid: string;
   networkType: PublicCafeWifiCredentialNetworkType;
   /** @nullable */
@@ -4327,6 +4329,8 @@ export interface CafeSurpriseMeManagement {
 }
 
 export interface PublicCafeSurpriseMeSettings {
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   cafeName: string;
   minPartySize: number;
   maxPartySize: number;

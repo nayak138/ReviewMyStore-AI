@@ -7,7 +7,11 @@
  */
 import type { PublicCafeWifiCredentialNetworkType } from './publicCafeWifiCredentialNetworkType';
 
+import type { CafeGuestTheme } from './cafeGuestTheme';
+
 export interface PublicCafeWifiCredential {
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   ssid: string;
   networkType: PublicCafeWifiCredentialNetworkType;
   /** @nullable */

@@ -25,6 +25,7 @@ import {
   CafeInvalidInputError,
   CafeNotFoundError,
   getCafeProfileAccess,
+  readGuestTheme,
 } from "./cafeRestaurantService";
 import { assertCafeEngagementSchemaReady } from "./cafeRestaurantEngagementSchemaReadiness";
 
@@ -440,6 +441,8 @@ export async function getPublicCafeWifiCredential(slug: string) {
     )).limit(1);
   if (!settings || !settings.ssid) throw new CafeNotFoundError();
   return {
+    brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
+    guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
     ssid: settings.ssid,
     networkType: settings.networkType,
     password: settings.networkType === "OPEN" ? null : settings.password,

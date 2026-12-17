@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
+import { guestThemeStyle } from "./guestTheme";
+import { GuestFeatureHeader } from "./GuestFeatureArt";
+import "./guest-feature-v3.css";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
-import { ArrowLeft, Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed, Users, Coins, ConciergeBell, PenLine } from "lucide-react";
 import {
   getGetCafeSurpriseMeSettingsQueryKey,
   getGetPublicCafeSurpriseMeSettingsQueryKey,
@@ -180,8 +183,12 @@ const joinRequest = (existing: string, addition: string) => [existing.trim(), ad
 
 export default function CafeSurpriseMe() {
   const { slug = "" } = useParams<{ slug: string }>();
+  return <SurpriseGuest key={slug} slug={slug}/>;
+}
+function SurpriseGuest({slug}:{slug:string}) {
   const settingsQuery = useGetPublicCafeSurpriseMeSettings(slug, { query: { enabled: !!slug, queryKey: getGetPublicCafeSurpriseMeSettingsQueryKey(slug) } });
   const settings = settingsQuery.data;
+  const themeStyle = guestThemeStyle(settings?.brandColor, settings?.guestTheme);
   const trackedOpenRef = useRef<string | null>(null);
   useEffect(() => {
     if (settings && slug && trackedOpenRef.current !== slug) {
@@ -193,7 +200,7 @@ export default function CafeSurpriseMe() {
   const [result, setResult] = useState<CafeSurpriseMeResult | null>(null);
   const [staffCurrent, setStaffCurrent] = useState(false);
   const [message, setMessage] = useState("");
-  const [showAdvanced, setShowAdvanced] = useState(false);
+
 
   useEffect(() => {
     if (!settings) return;
@@ -215,13 +222,13 @@ export default function CafeSurpriseMe() {
   }, onError: (error) => { setStaffCurrent(false); setMessage(error.message || "This recommendation could not be checked. Please request a new one."); } } });
   const formValid = useMemo(() => !!form && form.partySize >= (settings?.minPartySize ?? 1) && form.partySize <= (settings?.maxPartySize ?? 12) && form.budgetPaise >= (settings?.minBudgetPaise ?? 1) && form.budgetPaise <= (settings?.maxBudgetPaise ?? 100000000), [form, settings]);
 
-  if (settingsQuery.isLoading) return <main className="cafe-page guest-v2 guest-state min-h-[100dvh] bg-[#faf9f6] px-4 py-8" role="status" aria-label="Loading Surprise Me"><div className="mx-auto max-w-xl animate-pulse"><div className="h-8 w-56 rounded bg-[#e6e5df]" /><div className="mt-5 h-72 rounded-2xl bg-[#e6e5df]" /></div></main>;
+  if (settingsQuery.isLoading) return <main className="cafe-page gu-page px-4 py-8" style={themeStyle} role="status" aria-label="Loading Surprise Me"><div className="mx-auto max-w-xl animate-pulse"><div className="h-8 w-56 rounded bg-[#e6e5df]" /><div className="mt-5 h-72 rounded-2xl bg-[#e6e5df]" /></div></main>;
   if (settingsQuery.isError || !settings) {
     const err = settingsQuery.error as { status?: number; data?: { code?: string; message?: string } } | null;
     const isUnavailable = err?.status === 404 || err?.data?.code === "NOT_FOUND";
     return (
-      <main className="cafe-page guest-v2 guest-state flex min-h-[100dvh] items-center justify-center bg-[#faf9f6] px-4">
-        <section className={`${panel} max-w-md p-7 text-center`} role={isUnavailable ? "status" : "alert"} data-testid={isUnavailable ? "status-surprise-unavailable" : "error-surprise-settings"}>
+      <main className="cafe-page gu-page flex items-center justify-center px-4" style={themeStyle}>
+        <section className="gu-card max-w-md p-7 text-center" role={isUnavailable ? "status" : "alert"} data-testid={isUnavailable ? "status-surprise-unavailable" : "error-surprise-settings"}>
           <h1 className="cafe-display text-3xl">Surprise Me is unavailable</h1>
           <p className="mt-2 text-sm leading-6 text-[#535650]">
             {isUnavailable
@@ -229,12 +236,12 @@ export default function CafeSurpriseMe() {
               : "We could not load the current menu settings."}
           </p>
           {isUnavailable ? (
-            <Link href={`/cafe/${slug}`} className={`${quietButton} mt-5 inline-flex`} data-testid="button-back-to-cafe">
+            <Link href={`/cafe/${slug}`} className="gu-primary mt-5" data-testid="button-back-to-cafe">
               <ArrowLeft className="h-4 w-4" />
               Back to Cafe
             </Link>
           ) : (
-            <button className={`${quietButton} mt-5`} onClick={() => settingsQuery.refetch()} data-testid="button-retry-surprise-settings">
+            <button className="gu-primary mt-5" onClick={() => settingsQuery.refetch()} data-testid="button-retry-surprise-settings">
               Try again
             </button>
           )}
@@ -278,104 +285,55 @@ export default function CafeSurpriseMe() {
     if (value === "NON_VEG") return <Drumstick className="h-4 w-4 text-[#a34d39]" />;
     return <UtensilsCrossed className="h-4 w-4 text-[#242724]" />;
   };
-  return <main className="cafe-page guest-v2 guest-surprise min-h-[100dvh] px-4 pb-10 pt-4 sm:px-6 sm:pt-7">
-    <div className="mx-auto max-w-xl">
-      <header className="guest-topline"><Link href={`/cafe/${slug}`} className="guest-back" data-testid="link-surprise-back-cafe"><ArrowLeft size={20} aria-hidden="true" /> Cafe home</Link></header>
-      <header className="guest-surprise-intro">
-        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#535650]"><Sparkles className="h-3.5 w-3.5" /> {settings.cafeName}</div>
-        <h1 className="guest-surprise-title">Surprise Me</h1><p>Tell us what you feel like. We’ll suggest a spread from the restaurant’s published menu.</p>
-      </header>
-      <form onSubmit={submit} className="guest-surprise-form space-y-4" data-testid="form-surprise-me">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3e8e0] bg-[#f7f8f2] px-3.5 py-2.5">
-          <div>
-            <label htmlFor="surprise-party-size" className="text-xs font-semibold text-[#304842]">Guests</label>
-            <p className="text-[10px] text-[#535650]">{settings.minPartySize}–{settings.maxPartySize} people</p>
-          </div>
-          <div className="inline-flex max-w-full flex-wrap items-center gap-1.5">
-            <button type="button" aria-label="Decrease guests" disabled={form.partySize <= settings.minPartySize} onClick={() => stepParty(-1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] text-[#242724] transition hover:bg-[#edf1e9] disabled:opacity-40" data-testid="button-party-decrement"><Minus className="h-4 w-4" /></button>
-            <input id="surprise-party-size" aria-label="Number of guests" type="number" min={settings.minPartySize} max={settings.maxPartySize} value={form.partySize} onChange={(event) => update({ partySize: Number(event.target.value) })} className="h-9 w-14 rounded-lg border border-[#d5ded5] bg-[#fffefa] text-center text-sm font-semibold text-[#263b3a] outline-none focus:ring-2 focus:ring-[#4b514b]/30" data-testid="input-surprise-party-size" />
-            <button type="button" aria-label="Increase guests" disabled={form.partySize >= settings.maxPartySize} onClick={() => stepParty(1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] text-[#242724] transition hover:bg-[#edf1e9] disabled:opacity-40" data-testid="button-party-increment"><Plus className="h-4 w-4" /></button>
+  return <main className="cafe-page gu-page gu-surprise" style={themeStyle}>
+    <div className="gu-shell">
+      <GuestFeatureHeader slug={slug} title="Surprise Me" description="Tell us what you like, and we’ll suggest a spread from our published menu." kind="cloche"/>
+      <form onSubmit={submit} className="gu-form" data-testid="form-surprise-me">
+        <div className="gu-block gu-party">
+          <div className="gu-label"><Users size={23} aria-hidden="true"/><div><label htmlFor="surprise-party-size">Guests</label><p>{settings.minPartySize}–{settings.maxPartySize} people</p></div></div>
+          <div className="gu-stepper">
+            <button type="button" aria-label="Decrease guests" disabled={form.partySize <= settings.minPartySize} onClick={()=>stepParty(-1)} data-testid="button-party-decrement"><Minus size={20}/></button>
+            <input id="surprise-party-size" aria-label="Number of guests" type="number" min={settings.minPartySize} max={settings.maxPartySize} value={form.partySize} onChange={event=>update({partySize:Number(event.target.value)})} data-testid="input-surprise-party-size"/>
+            <button type="button" aria-label="Increase guests" disabled={form.partySize >= settings.maxPartySize} onClick={()=>stepParty(1)} data-testid="button-party-increment"><Plus size={20}/></button>
           </div>
         </div>
-
-        <fieldset>
-          <legend className="text-xs font-semibold text-[#64766d]">Diet</legend>
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {settings.allowedDiets.map((diet) => {
-              const active = form.diet === diet;
-              const option = diets.find((entry) => entry.value === diet);
-              return <button type="button" key={diet} aria-pressed={active} onClick={() => update({ diet })} className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold transition ${active ? "border-[#242724] bg-[#eeece6] text-[#263b3a] ring-1 ring-[#242724]" : "border-[#d8e0d6] bg-[#fffefa] text-[#5e726a] hover:bg-[#f4f6ef]"}`} data-testid={`button-diet-${diet.toLowerCase()}`}>
-                {dietIcon(diet)}
-                <span>{option?.shortLabel ?? diet}</span>
-              </button>;
-            })}
-          </div>
+        <fieldset className="gu-block">
+          <legend className="gu-label"><Leaf size={22} aria-hidden="true"/> Diet</legend>
+          <div className="gu-diets">{settings.allowedDiets.map(diet=><button type="button" key={diet} aria-pressed={form.diet===diet} onClick={()=>update({diet})} className="gu-option" data-testid={`button-diet-${diet.toLowerCase()}`}>{dietIcon(diet)}<span>{diets.find(entry=>entry.value===diet)?.shortLabel??diet}</span></button>)}</div>
         </fieldset>
-
-        <div>
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <label htmlFor="surprise-budget-input" className="text-xs font-semibold text-[#64766d]">Budget (₹)</label>
-            <div className="inline-flex max-w-full flex-wrap rounded-lg border border-[#d5ded5] bg-[#f2f4ec] p-0.5" role="group" aria-label="Budget mode">
-              {([["TOTAL", "Total table"], ["PER_PERSON", "Per person"]] as const).map(([mode, label]) => {
-                const active = form.budgetMode === mode;
-                return <button type="button" key={mode} aria-pressed={active} onClick={() => setBudgetMode(mode)} className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${active ? "bg-[#242724] text-[#ffffff]" : "text-[#5e726a] hover:text-[#263b3a]"}`} data-testid={`button-budget-mode-${mode.toLowerCase()}`}>{label}</button>;
-              })}
-            </div>
-          </div>
-          <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2">
-            <input id="surprise-budget-input" className={`${field} mt-0`} type="number" min={settings.minBudgetPaise / 100} max={settings.maxBudgetPaise / 100} step="1" value={Math.round(form.budgetPaise / 100)} onChange={(event) => update({ budgetPaise: Math.round(Number(event.target.value) * 100) })} data-testid="input-surprise-budget" />
-            <span className="shrink-0 text-[10px] text-[#535650]">₹{(settings.minBudgetPaise / 100).toFixed(0)}–₹{(settings.maxBudgetPaise / 100).toFixed(0)}</span>
-          </div>
-          {budgetShortcuts.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">
-            {budgetShortcuts.map((amount) => {
-              const active = form.budgetPaise === amount;
-              return <button type="button" key={amount} onClick={() => update({ budgetPaise: amount })} className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${active ? "border-[#242724] bg-[#242724] text-[#ffffff]" : "border-[#dce4d9] bg-[#f4f6ef] text-[#5c7068] hover:bg-[#e9efe5]"}`} data-testid={`button-budget-chip-${amount / 100}`}>₹{(amount / 100).toLocaleString("en-IN")}</button>;
-            })}
-          </div>}
+        <div className="gu-block">
+          <div className="gu-budget-head"><label className="gu-label" htmlFor="surprise-budget-input"><Coins size={22} aria-hidden="true"/> Budget (₹)</label><div className="gu-segment" role="group" aria-label="Budget mode">{([["TOTAL","Total table"],["PER_PERSON","Per person"]] as const).map(([mode,label])=><button key={mode} type="button" aria-pressed={form.budgetMode===mode} onClick={()=>setBudgetMode(mode)} data-testid={`button-budget-mode-${mode.toLowerCase()}`}>{label}</button>)}</div></div>
+          <div className="gu-budget-input"><input id="surprise-budget-input" type="number" min={settings.minBudgetPaise/100} max={settings.maxBudgetPaise/100} step="0.01" value={form.budgetPaise/100} onChange={event=>update({budgetPaise:Math.round(Number(event.target.value)*100)})} data-testid="input-surprise-budget"/><span>{currency(settings.minBudgetPaise)}–{currency(settings.maxBudgetPaise)}</span></div>
+          {budgetShortcuts.length>0&&<div className="gu-chips">{budgetShortcuts.map(amount=><button type="button" key={amount} aria-pressed={form.budgetPaise===amount} onClick={()=>update({budgetPaise:amount})} data-testid={`button-budget-chip-${amount/100}`}>{currency(amount)}</button>)}</div>}
         </div>
-
-        <fieldset>
-          <legend className="text-xs font-semibold text-[#64766d]">Meal preference</legend>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {settings.mealStyles.map((style) => {
-              const active = form.mealStyle === style;
-              return <button type="button" key={style} aria-pressed={active} onClick={() => update({ mealStyle: style })} className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${active ? "border-[#242724] bg-[#eeece6] text-[#263b3a] ring-1 ring-[#242724]" : "border-[#d8e0d6] bg-[#fffefa] text-[#5e726a] hover:bg-[#f4f6ef]"}`} data-testid={`button-meal-style-${style.toLowerCase()}`}>{styles.find((option) => option.value === style)?.label ?? style}</button>;
-            })}
-          </div>
-        </fieldset>
-
-        {settings.customPreferencesEnabled && <div>
-          <label htmlFor="surprise-custom-request" className="flex items-center gap-1.5 text-xs font-semibold text-[#64766d]">Any special requests?<CircleHelp className="h-3.5 w-3.5 text-[#535650]" /></label>
-          <textarea id="surprise-custom-request" maxLength={300} value={form.customRequest} onChange={(event) => update({ customRequest: event.target.value.slice(0, 300) })} placeholder="I want Tandoori starters and Chinese main course." className="mt-1 min-h-16 w-full resize-y rounded-lg border border-[#d5ded5] bg-[#fffefa] px-3 py-2 text-sm text-[#263b3a] outline-none placeholder:text-[#646760] focus:ring-2 focus:ring-[#4b514b]/30" data-testid="textarea-surprise-custom-request" />
-          <div className="mt-1 flex justify-between text-[10px] text-[#535650]"><span>Optional</span><span data-testid="text-surprise-character-count">{form.customRequest.length}/300</span></div>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">{quickRequests.map((chip) => <button type="button" key={chip} className="rounded-full border border-[#dce4d9] bg-[#f4f6ef] px-2.5 py-1 text-[10px] font-medium text-[#60756d] hover:bg-[#e9efe5]" onClick={() => update({ customRequest: joinRequest(form.customRequest, chip) })} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{chip}</button>)}</div>
+        <fieldset className="gu-block"><legend className="gu-label"><ConciergeBell size={22} aria-hidden="true"/> Meal preference</legend><div className="gu-chips gu-meals">{settings.mealStyles.map(style=><button type="button" key={style} aria-pressed={form.mealStyle===style} onClick={()=>update({mealStyle:style})} data-testid={`button-meal-style-${style.toLowerCase()}`}>{styles.find(option=>option.value===style)?.label??style}</button>)}</div></fieldset>
+        {settings.customPreferencesEnabled&&<div className="gu-block"><label htmlFor="surprise-custom-request" className="gu-label"><PenLine size={22} aria-hidden="true"/> Any special requests? <span className="gu-optional">(Optional)</span></label>
+          <textarea id="surprise-custom-request" maxLength={300} value={form.customRequest} onChange={event=>update({customRequest:event.target.value.slice(0,300)})} placeholder="I want Tandoori starters and Chinese main course." data-testid="textarea-surprise-custom-request"/>
+          <div className="gu-counter"><span>Optional</span><span data-testid="text-surprise-character-count">{form.customRequest.length}/300</span></div>
+          <div className="gu-chips gu-request-chips">{quickRequests.map(chip=><button type="button" key={chip} onClick={()=>update({customRequest:joinRequest(form.customRequest,chip)})} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`}>{chip}</button>)}</div>
         </div>}
-        {settings.allergenOptions.length > 0 && <details className="rounded-lg border border-[#e5eae2] px-3">
-          <summary className="min-h-11 cursor-pointer py-2.5 text-xs font-semibold text-[#64766d]">Ingredients to avoid</summary>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 pb-2.5">{settings.allergenOptions.map((allergen) => <label key={allergen} className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={(event) => update({ allergenExclusions: event.target.checked ? [...form.allergenExclusions, allergen] : form.allergenExclusions.filter((entry) => entry !== allergen) })} className="accent-[#4b514b]" />{allergen}</label>)}</div>
-          <p className="pb-2.5 text-[11px] leading-5 text-[#635244]">Not an allergen safety guarantee. Please confirm with staff.</p>
-        </details>}
-        <div className="rounded-lg bg-[#f4f6ef] px-3 py-2 text-[11px] leading-4 text-[#535650]">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</div>
-        <button type="submit" className={`${button} guest-surprise-submit w-full`} disabled={!formValid || create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Find a spread</button>
-        {message && <p className={`text-sm leading-5 ${message.toLowerCase().includes("could not") || message.toLowerCase().includes("changed") ? "text-[#9b5b47]" : "text-[#4b514b]"}`} role="status" data-testid="status-surprise-message">{message}</p>}
+        {settings.allergenOptions.length>0&&<details className="gu-block gu-ingredients"><summary><Leaf size={22} aria-hidden="true"/><span>Ingredients to avoid</span><ChevronDown size={20} aria-hidden="true"/></summary><div className="gu-allergen-options">{settings.allergenOptions.map(allergen=><label key={allergen}><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={event=>update({allergenExclusions:event.target.checked?[...form.allergenExclusions,allergen]:form.allergenExclusions.filter(entry=>entry!==allergen)})}/>{allergen}</label>)}</div><p>Not an allergen safety guarantee. Please confirm with staff.</p></details>}
+        <p className="gu-note">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</p>
+        <div className="gu-action-wrap"><button type="submit" className="gu-primary" disabled={!formValid||create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending?<LoaderCircle className="gu-spinner" size={20}/>:<Sparkles size={21} aria-hidden="true"/>}{create.isPending?"Finding your spread…":"Find a spread"}</button></div>
+        {message&&<p className="gu-message" role="status" data-testid="status-surprise-message">{message}</p>}
       </form>
       {create.isError && <p className="mt-3 text-sm text-[#9b5b47]" role="alert">Your request did not go through. Adjust your choices or try again.</p>}
 
-      {result && <section className="guest-surprise-result mt-5 overflow-hidden" aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
-        <div className="border-b border-[#e6e9e1] bg-[#f1f0eb] p-4 sm:p-5">
+      {result && <section className="gu-result" aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
+        <div className="gu-result-header">
           <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#535650]">{result.status === "RECOMMENDED" ? "From the published menu" : "A quick menu check"}</p>
-          <h2 id="surprise-result-heading" className="cafe-display mt-1 text-2xl font-medium">{result.status === "RECOMMENDED" ? "A spread for your table" : "Let’s adjust the plan"}</h2>
+          <h2 id="surprise-result-heading" className="gu-result-title">{result.status === "RECOMMENDED" ? "A spread for your table" : "Let’s adjust the plan"}</h2>
           <p className="mt-1 text-sm leading-6 text-[#535650]">{result.message}</p>
-          {!!result.unresolvedRequirements.length && <p className="mt-2 rounded-lg bg-[#f7ead9] px-3 py-2 text-xs leading-5 text-[#86633f]">Not reflected in this spread: {result.unresolvedRequirements.join(", ")}</p>}
+          {!!result.unresolvedRequirements.length && <p className="mt-2 rounded-lg bg-[#f7ead9] px-3 py-2 text-xs leading-5 text-[#654422]">Not reflected in this spread: {result.unresolvedRequirements.join(", ")}</p>}
         </div>
         {result.status === "RECOMMENDED" && result.items.length > 0 && <div className="divide-y divide-[#edf0e9] px-4 sm:px-5">
-          {result.items.map((item, index) => <article key={`${item.itemId}-${item.variantId}-${index}`} className="flex gap-3 py-4" data-testid={`row-surprise-item-${item.itemId}-${index}`}>
+          {result.items.map((item, index) => <article key={`${item.itemId}-${item.variantId}-${index}`} className="gu-result-item" data-testid={`row-surprise-item-${item.itemId}-${index}`}>
             {item.imageUrl && <img src={item.imageUrl} alt={item.name} onError={(event) => { event.currentTarget.style.display = "none"; }} className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
-            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#304842]">{item.name}</h3>{item.isChefSpecial && <span className="rounded-full bg-[#f3ead8] px-2 py-0.5 text-[9px] font-bold uppercase text-[#856b42]">Chef’s Special</span>}</div><p className="mt-0.5 text-xs text-[#535650]">{[item.categoryName, item.course?.toLowerCase(), item.cuisineTags.join(", "), item.variantLabel].filter(Boolean).join(" · ")}</p><p className="mt-1 text-xs text-[#66786f]">Qty {item.quantity}{item.servesPeople ? ` · verified serves ${item.servesPeople}` : ""}{item.portionLabel ? ` · ${item.portionLabel}` : ""}{item.servingNote ? ` · ${item.servingNote}` : ""}</p><p className="mt-1 text-xs text-[#535650]">{currency(item.unitPricePaise)} each</p></div>
-            <div className="shrink-0 text-right text-sm font-semibold text-[#242724]">{currency(item.lineTotalPaise)}</div>
+            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#304842]">{item.name}</h3>{item.isChefSpecial && <span className="rounded-full bg-[#f3ead8] px-2 py-0.5 text-[10px] font-bold uppercase text-[#654b22]">Chef’s Special</span>}</div><p className="mt-0.5 text-xs text-[#535650]">{[item.categoryName, item.course?.toLowerCase(), item.cuisineTags.join(", "), item.variantLabel].filter(Boolean).join(" · ")}</p><p className="mt-1 text-xs text-[#535650]">Qty {item.quantity}{item.servesPeople ? ` · verified serves ${item.servesPeople}` : ""}{item.portionLabel ? ` · ${item.portionLabel}` : ""}{item.servingNote ? ` · ${item.servingNote}` : ""}</p><p className="mt-1 text-xs text-[#535650]">{currency(item.unitPricePaise)} each</p></div>
+            <div className="gu-result-price">{currency(item.lineTotalPaise)}</div>
           </article>)}
         </div>}
-        {result.status === "RECOMMENDED" && <div className="grid grid-cols-2 gap-3 border-t border-[#e6e9e1] p-4 text-xs sm:grid-cols-4 sm:px-5">
+        {result.status === "RECOMMENDED" && <div className="gu-totals">
           <div><p className="text-[#535650]">Table budget</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.tableBudgetPaise)}</p></div>
           <div><p className="text-[#535650]">Menu subtotal</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.subtotalPaise)}</p></div>
           <div><p className="text-[#535650]">Remaining</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.remainingPaise)}</p></div>
@@ -383,9 +341,9 @@ export default function CafeSurpriseMe() {
         </div>}
         <div className="flex flex-col gap-3 border-t border-[#e6e9e1] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <p className="max-w-sm text-[11px] leading-5 text-[#535650]">{result.taxInclusiveConfirmed ? "Prices are marked tax-inclusive by the cafe." : "Tax inclusion has not been confirmed by the cafe."} Quantities are suggestions; confirm portions and ingredient details with staff.</p>
-          <div className="flex gap-2">
-            <button className={quietButton} type="button" disabled={create.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
-            <button className={button} type="button" disabled={!result.recommendationToken || revalidate.isPending} onClick={showStaff} data-testid="button-show-staff">{revalidate.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : staffCurrent ? <Check className="h-4 w-4" /> : null}{staffCurrent ? "Current" : "Show staff"}</button>
+          <div className="gu-result-actions">
+            <button className="gu-secondary" type="button" disabled={create.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
+            <button className="gu-primary" type="button" disabled={!result.recommendationToken || revalidate.isPending} onClick={showStaff} data-testid="button-show-staff">{revalidate.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : staffCurrent ? <Check className="h-4 w-4" /> : null}{staffCurrent ? "Current" : "Show staff"}</button>
           </div>
         </div>
         {!staffCurrent && result.status === "RECOMMENDED" && <p className="px-4 pb-4 text-[10px] text-[#535650] sm:px-5">Show staff checks this suggestion against the current published menu before you share it.</p>}

@@ -1,6 +1,9 @@
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { Link, useParams } from "wouter";
-import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Eye, EyeOff, RotateCcw, Star, Wifi, Gamepad2, Gift } from "lucide-react";
+import { guestThemeStyle } from "./guestTheme";
+import { GuestFeatureHeader } from "./GuestFeatureArt";
+import "./guest-feature-v3.css";
+import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Eye, EyeOff, RotateCcw, Star, Wifi, Gamepad2, Gift, Lock, Settings, X } from "lucide-react";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import {
   CafeEngagementKeywordCategory,
@@ -111,6 +114,9 @@ function PublicQueryError({
 
 export function CafeWifiPage() {
   const { slug = "" } = useParams<{ slug: string }>();
+  return <WifiGuest key={slug} slug={slug}/>;
+}
+function WifiGuest({slug}:{slug:string}) {
   const { toast } = useToast();
   const wifi = useGetPublicCafeWifiCredential(slug, { query: { queryKey: getGetPublicCafeWifiCredentialQueryKey(slug), enabled: !!slug, staleTime: 0, gcTime: 0 }, request: { cache: "no-store" } });
   const [visible, setVisible] = useState(false);
@@ -157,21 +163,30 @@ export function CafeWifiPage() {
       }, 0);
     }
   };
-  return <CafePublicFrame name="Guest Wi-Fi" kicker="A little more connected"><section className="mx-auto max-w-lg">
-    <div className="guest-wifi-intro"><span><Wifi size={26} aria-hidden="true" /></span><div><h2>Connect to the guest network</h2><p>Select the network in your phone’s Wi-Fi settings.</p></div></div>
-    {wifi.isLoading ? <div className="mt-6 space-y-3" role="status" aria-label="Loading Wi-Fi details"><div className="h-12 animate-pulse rounded-xl bg-[#eeece6]" /><div className="h-12 animate-pulse rounded-xl bg-[#eeece6]" /></div> :
-      wifi.isError || !wifi.data ? <div className="mt-6"><PublicQueryError error={wifi.error} slug={slug} featureName="Guest Wi-Fi" retry={() => wifi.refetch()} /></div> :
-      <div className="mt-4 space-y-3" data-testid="panel-wifi-details">
-        <div className="rounded-xl border border-[#dce2d9] bg-[#f1f0eb] p-4">
-          <span className="block text-[10px] font-bold uppercase tracking-widest text-[#535650]">Network name</span>
-          <p className="mt-1 select-text break-words font-semibold text-[#242724]" data-testid="text-wifi-network-name">{wifi.data.ssid}</p>
-        </div>
-        {wifi.data.networkType === "SECURED" && <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f1f0eb] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#535650]">Password</span><div className="mt-1 flex gap-2"><input id="wifi-password-manual" type={visible ? "text" : "password"} readOnly value={wifi.data.password ?? ""} aria-label="Wi-Fi password, select to copy manually" onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[#242724] focus-visible:outline-none" data-testid="input-wifi-password-manual" /><button type="button" onClick={() => setVisible((v) => !v)} className="min-w-11 shrink-0 rounded-lg p-2 text-[#4b514b] hover:bg-[#eeece6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b]" aria-label={visible ? "Hide Wi-Fi password" : "Reveal Wi-Fi password"} data-testid="button-toggle-wifi-password">{visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div></div>}
-        {wifi.data.networkType === "SECURED" ? <button type="button" onClick={copyPassword} className="guest-copy-primary" data-testid="button-copy-wifi-primary" disabled={!wifi.data.password}>{copyStatus === "password" ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}{copyStatus === "password" ? "Password copied" : "Copy Wi-Fi password"}</button> : <p className="text-sm font-semibold text-[#242724]" data-testid="text-wifi-open-network">No password required.</p>}
-        <p className="guest-wifi-instructions">Open your device’s Wi-Fi settings, select the network shown above{wifi.data.networkType === "SECURED" ? ", and paste the password" : ""}.</p>
-        <p className={`min-h-5 text-center text-xs font-medium ${copyStatus === "manual" ? "text-[#68483a]" : "text-[#242724]"}`} aria-live="polite" data-testid="status-wifi-copy">{copyStatus === "password" ? "Password copied" : copyStatus === "manual" ? "Could not copy automatically. The password is revealed and selected above so you can copy it manually." : ""}</p>
-      </div>}
-  </section></CafePublicFrame>;
+  const secured=wifi.data?.networkType==="SECURED";
+  return <main className="cafe-page gu-page gu-wifi" style={guestThemeStyle(wifi.data?.brandColor,wifi.data?.guestTheme)}>
+    <div className="gu-shell">
+      <GuestFeatureHeader slug={slug} title="Guest Wi-Fi" description="Stay connected while you dine." kind="coffee" icon={<Wifi size={34} strokeWidth={2.5} aria-hidden="true"/>}/>
+      {wifi.isLoading?<div className="gu-card gu-loading" role="status" aria-label="Loading Wi-Fi details"><div/><div/><span>Loading Wi-Fi details…</span></div>:
+      wifi.isError||!wifi.data?<PublicQueryError error={wifi.error} slug={slug} featureName="Guest Wi-Fi" retry={()=>wifi.refetch()}/>:
+      <>
+        <section className="gu-card gu-wifi-card" data-testid="panel-wifi-details">
+          <div className="gu-credential">
+            <div className="gu-credential-row"><span className="gu-icon-box"><Wifi size={25} aria-hidden="true"/></span><div className="gu-credential-copy"><span>Network name</span><p className="select-text" data-testid="text-wifi-network-name">{wifi.data.ssid}</p></div></div>
+            {secured&&<div className="gu-credential-row"><span className="gu-icon-box"><Lock size={24} aria-hidden="true"/></span><div className="gu-credential-copy"><label htmlFor="wifi-password-manual">Password</label><input id="wifi-password-manual" type={visible?"text":"password"} readOnly value={wifi.data.password??""} aria-label="Wi-Fi password, select to copy manually" onFocus={event=>event.currentTarget.select()} data-testid="input-wifi-password-manual"/></div><button type="button" className="gu-eye" onClick={()=>setVisible(v=>!v)} aria-label={visible?"Hide Wi-Fi password":"Reveal Wi-Fi password"} data-testid="button-toggle-wifi-password">{visible?<EyeOff size={21}/>:<Eye size={21}/>}</button></div>}
+          </div>
+          {secured?<button type="button" onClick={copyPassword} className="gu-primary" data-testid="button-copy-wifi-primary" disabled={!wifi.data.password}>{copyStatus==="password"?<Check size={21} aria-hidden="true"/>:<Copy size={21} aria-hidden="true"/>}{copyStatus==="password"?"Password copied":"Copy Wi-Fi password"}</button>:<p className="gu-open-network" data-testid="text-wifi-open-network">No password required.</p>}
+        </section>
+        <section className="gu-connect"><h2>How to connect</h2><ol>
+          <li><span className="gu-step-number">1</span><span className="gu-icon-box"><Settings size={25} aria-hidden="true"/></span><div><strong>Open Wi-Fi settings</strong><p>On your phone or laptop.</p></div></li>
+          <li><span className="gu-step-number">2</span><span className="gu-icon-box"><Wifi size={25} aria-hidden="true"/></span><div><strong>Select “{wifi.data.ssid}”</strong><p>From the available networks.</p></div></li>
+          <li><span className="gu-step-number">3</span><span className="gu-icon-box">{secured?<Lock size={25} aria-hidden="true"/>:<Check size={25} aria-hidden="true"/>}</span><div><strong>{secured?"Paste the password":"Connect to the network"}</strong><p>{secured?"Use the copied password and connect.":"No password is needed."}</p></div></li>
+        </ol></section>
+        <div className={`gu-copy-feedback ${copyStatus==="idle"?"gu-feedback-idle":""}`} role="status" aria-live="polite" data-testid="status-wifi-copy">{copyStatus==="password"?<><Check size={23} aria-hidden="true"/><span>Password copied!</span><button type="button" onClick={()=>setCopyStatus("idle")} aria-label="Dismiss copy confirmation"><X size={19}/></button></>:copyStatus==="manual"?<span>Could not copy automatically. The password is revealed and selected above so you can copy it manually.</span>:null}</div>
+      </>}
+      <div className="gu-waves" aria-hidden="true"/>
+    </div>
+  </main>;
 }
 
 export function CafeGamesPage() {

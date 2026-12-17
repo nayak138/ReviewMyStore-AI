@@ -2100,6 +2100,8 @@ export const GetPublicCafeWifiCredentialParams = zod.object({
 })
 
 export const GetPublicCafeWifiCredentialResponse = zod.object({
+  "brandColor": zod.string().nullish(),
+  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
   "ssid": zod.string(),
   "networkType": zod.enum(['OPEN', 'SECURED']),
   "password": zod.string().nullable()
@@ -4007,6 +4009,8 @@ export const GetPublicCafeSurpriseMeSettingsParams = zod.object({
 })
 
 export const GetPublicCafeSurpriseMeSettingsResponse = zod.object({
+  "brandColor": zod.string().nullish(),
+  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
   "cafeName": zod.string(),
   "minPartySize": zod.int(),
   "maxPartySize": zod.int(),
