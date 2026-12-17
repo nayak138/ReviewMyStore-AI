@@ -672,10 +672,13 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
       });
     }
     if (!response.ok) {
+      const isClientError = response.status >= 400 && response.status < 500;
       return failedGoogleSheetResult({
         rowNumber: 1,
-        code: "SHEET_UNAVAILABLE",
-        message: `Google Sheets returned HTTP ${response.status}. Try again later.`,
+        code: isClientError ? "SHEET_NOT_PUBLIC" : "SHEET_UNAVAILABLE",
+        message: isClientError
+          ? "Google Sheets denied or could not find this public sheet. Confirm the link is correct and sharing is set to Anyone with the link → Viewer."
+          : `Google Sheets returned HTTP ${response.status}. Try again later.`,
       });
     }
     if (!response.headers.get("content-type")?.toLowerCase().includes("text/csv")) {
@@ -701,7 +704,7 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
       total += value.byteLength;
       if (total > SPREADSHEET_IMPORT_MAX_BYTES) {
         await reader.cancel();
-        return validateRows([], {
+        return failedGoogleSheetResult({
           rowNumber: 1,
           code: "FILE_TOO_LARGE",
           message: `The sheet must export to ${Math.floor(SPREADSHEET_IMPORT_MAX_BYTES / 1024 / 1024)} MB or less.`,

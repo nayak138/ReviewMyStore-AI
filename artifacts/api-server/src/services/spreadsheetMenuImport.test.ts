@@ -86,9 +86,11 @@ test("CSV parser groups named variants and converts INR decimals to integer pais
     { label: "Regular", pricePaise: 12050 },
     { label: "Ghee", pricePaise: 16000 },
   ]);
-  assert.equal(result.dishes[1].diet, "EGGETARIAN");
-  assert.equal(result.dishes[1].variants[0].pricePaise, 4500);
-  assert.equal(result.dishes[2].variants[0].pricePaise, 28500);
+  const chai = result.dishes.find((dish) => dish.name === "Masala Chai");
+  const plainDosa = result.dishes.find((dish) => dish.name === "Plain Dosa");
+  assert.equal(chai?.diet, "EGGETARIAN");
+  assert.equal(chai?.variants[0].pricePaise, 4500);
+  assert.equal(plainDosa?.variants[0].pricePaise, 28500);
 });
 
 test("Excel parser reads the downloadable template through the production importer", async () => {
@@ -245,21 +247,48 @@ test("Google Sheets retrieval follows a bounded legitimate Google export redirec
 
 test("Google Sheets retrieval rejects malicious redirects before making a second request", async () => {
   const originalFetch = globalThis.fetch;
+  try {
+    for (const destination of [
+      "http://127.0.0.1:8080/internal",
+      "https://evil.googleusercontent.com/export/private",
+    ]) {
+      let fetchCount = 0;
+      globalThis.fetch = (async () => {
+        fetchCount += 1;
+        return new Response(null, {
+          status: 302,
+          headers: { location: destination },
+        });
+      }) as typeof fetch;
+      const result = await parsePublicGoogleSheet(
+        "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit",
+      );
+      assert.equal(fetchCount, 1);
+      assert.deepEqual(result.issues.map((issue) => issue.code), ["SHEET_REDIRECT_REJECTED"]);
+      assert.doesNotMatch(result.issues.map((issue) => issue.message).join(" "), /spreadsheet is empty/i);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Google Sheets retrieval enforces the redirect hop limit", async () => {
+  const originalFetch = globalThis.fetch;
   let fetchCount = 0;
   globalThis.fetch = (async () => {
     fetchCount += 1;
+    const next = fetchCount;
     return new Response(null, {
-      status: 302,
-      headers: { location: "http://127.0.0.1:8080/internal" },
+      status: 307,
+      headers: { location: `https://doc-node-${next}-sheets.googleusercontent.com/export/test` },
     });
   }) as typeof fetch;
   try {
     const result = await parsePublicGoogleSheet(
       "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit",
     );
-    assert.equal(fetchCount, 1);
+    assert.equal(fetchCount, 4); // initial request plus the three permitted redirect hops
     assert.deepEqual(result.issues.map((issue) => issue.code), ["SHEET_REDIRECT_REJECTED"]);
-    assert.doesNotMatch(result.issues.map((issue) => issue.message).join(" "), /spreadsheet is empty/i);
   } finally {
     globalThis.fetch = originalFetch;
   }
