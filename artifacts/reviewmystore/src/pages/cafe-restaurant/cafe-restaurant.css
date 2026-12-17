@@ -145,3 +145,25 @@
   .guest-module, .guest-menu-hero { transition: transform 120ms ease; }
   .guest-module:active, .guest-menu-hero:active { transform: scale(.985); }
 }
+
+/* Discovery, arcade and offer treatments share the public shell, not manager styles. */
+.guest-surprise-intro { position: relative; isolation: isolate; overflow: hidden; margin: 8px 0 16px; padding: 22px 17px; border-radius: 18px; background: #e8e5dc; }
+.guest-surprise-intro::after { content: "✦"; position: absolute; right: -8px; top: -40px; font-size: 160px; color: #2223200e; line-height: 1; z-index: -1; }
+.guest-surprise-title { margin: 8px 0; font-size: 36px; font-weight: 780; line-height: 1.05; letter-spacing: -.045em; }
+.guest-surprise-intro p { max-width: 36ch; font-size: 14px; line-height: 1.5; color: var(--guest-muted); }
+.guest-surprise-form { padding: 16px; background: #fff; border: 1px solid var(--guest-line); border-radius: 16px; }
+.guest-surprise-form legend { font-size: 14px; color: var(--guest-ink); }
+.guest-surprise-form button, .guest-surprise-result button { min-height: 44px; }
+.guest-surprise-form [data-testid="button-party-increment"], .guest-surprise-form [data-testid="button-party-decrement"] { min-width: 44px; }
+.guest-surprise-form input[type="number"], .guest-surprise-form textarea { font-size: 16px; min-height: 44px; }
+.guest-surprise-submit { background: #242724; color: #fff; }
+.guest-surprise-result { border: 1px solid var(--guest-line); border-radius: 16px; background: #fff; }
+.guest-game { padding: 16px; background: #fff; border: 1px solid var(--guest-line); border-radius: 18px; }
+.guest-game h2 { font-family: inherit !important; font-weight: 750; font-size: 22px; letter-spacing: -.03em; color: var(--guest-ink); }
+.guest-game--tic [data-testid^="button-tic-tac-toe-square-"] { border-radius: 10px; background: #eeece6; color: #242724; }
+.guest-game--memory [data-testid^="button-memory-card-"] { border-radius: 10px; background: #242724; color: white; }
+.guest-game--memory [data-testid^="button-memory-card-"][aria-pressed="true"] { background: #e9e5da; color: #242724; }
+.guest-offer-ticket { position: relative; overflow: hidden; background: #fff; border: 1px solid var(--guest-line); border-radius: 16px; padding: 18px 16px; }
+.guest-offer-ticket::after { content: ""; display: block; margin: 16px -16px -10px; border-top: 1px dashed #aaa9a2; }
+.guest-offer-ticket [data-testid^="panel-cafe-offer-details-"] { overflow-wrap: anywhere; }
+@media (max-width: 350px) { .guest-surprise-form { padding: 11px; } .guest-game { padding: 10px; } }

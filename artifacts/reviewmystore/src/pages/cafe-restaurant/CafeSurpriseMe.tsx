@@ -278,14 +278,14 @@ export default function CafeSurpriseMe() {
     if (value === "NON_VEG") return <Drumstick className="h-4 w-4 text-[#a34d39]" />;
     return <UtensilsCrossed className="h-4 w-4 text-[#36564e]" />;
   };
-  return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 pb-10 pt-4 sm:px-6 sm:pt-7">
+  return <main className="cafe-page guest-v2 guest-surprise min-h-[100dvh] px-4 pb-10 pt-4 sm:px-6 sm:pt-7">
     <div className="mx-auto max-w-xl">
-      <Link href={`/cafe/${slug}`} className="inline-flex items-center gap-2 text-xs font-semibold text-[#60756d] hover:text-[#36564e]" data-testid="link-surprise-back-cafe">← {settings.cafeName}</Link>
-      <header className="cafe-enter mb-4 mt-4">
+      <Link href={`/cafe/${slug}`} className="guest-back" data-testid="link-surprise-back-cafe">← {settings.cafeName}</Link>
+      <header className="guest-surprise-intro">
         <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]"><Sparkles className="h-3.5 w-3.5" /> {settings.cafeName}</div>
-        <h1 className="cafe-display mt-1 text-3xl font-medium text-[#263b3a] sm:text-4xl">Surprise Me</h1>
+        <h1 className="guest-surprise-title">Surprise Me</h1><p>Tell us what you feel like. We’ll suggest a spread from the restaurant’s published menu.</p>
       </header>
-      <form onSubmit={submit} className={`${panel} space-y-4 p-4 sm:p-5`} data-testid="form-surprise-me">
+      <form onSubmit={submit} className="guest-surprise-form space-y-4" data-testid="form-surprise-me">
         <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e3e8e0] bg-[#f7f8f2] px-3.5 py-2.5">
           <div>
             <label htmlFor="surprise-party-size" className="text-xs font-semibold text-[#304842]">Guests</label>
@@ -356,12 +356,12 @@ export default function CafeSurpriseMe() {
           <p className="pb-2.5 text-[11px] leading-5 text-[#8a7a68]">Not an allergen safety guarantee. Please confirm with staff.</p>
         </details>}
         <div className="rounded-lg bg-[#f4f6ef] px-3 py-2 text-[11px] leading-4 text-[#75857b]">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</div>
-        <button type="submit" className={`${button} w-full`} disabled={!formValid || create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Find a spread</button>
+        <button type="submit" className={`${button} guest-surprise-submit w-full`} disabled={!formValid || create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Find a spread</button>
         {message && <p className={`text-sm leading-5 ${message.toLowerCase().includes("could not") || message.toLowerCase().includes("changed") ? "text-[#9b5b47]" : "text-[#527a70]"}`} role="status" data-testid="status-surprise-message">{message}</p>}
       </form>
       {create.isError && <p className="mt-3 text-sm text-[#9b5b47]" role="alert">Your request did not go through. Adjust your choices or try again.</p>}
 
-      {result && <section className={`${panel} mt-5 overflow-hidden`} aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
+      {result && <section className="guest-surprise-result mt-5 overflow-hidden" aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
         <div className="border-b border-[#e6e9e1] bg-[#f5f6ef] p-4 sm:p-5">
           <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#829389]">{result.status === "RECOMMENDED" ? "From the published menu" : "A quick menu check"}</p>
           <h2 id="surprise-result-heading" className="cafe-display mt-1 text-2xl font-medium">{result.status === "RECOMMENDED" ? "A spread for your table" : "Let’s adjust the plan"}</h2>

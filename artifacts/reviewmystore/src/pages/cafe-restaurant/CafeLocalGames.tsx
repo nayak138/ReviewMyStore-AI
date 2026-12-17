@@ -54,7 +54,7 @@ function TicTacToe({
     setTurn("X");
   };
   return (
-    <section className="rounded-2xl border border-[#dce2d9] bg-[#f7f7f0] p-5 sm:p-6" aria-labelledby="tic-tac-toe-heading">
+    <section className="guest-game guest-game--tic" aria-labelledby="tic-tac-toe-heading">
       <div className="flex items-start justify-between gap-3"><div><h2 id="tic-tac-toe-heading" className="cafe-display text-2xl text-[#36564e]">Tic-tac-toe</h2><p className="mt-1 text-xs text-[#71827b]">A quick, local two-player game.</p></div><button type="button" onClick={reset} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-[#527a70] hover:bg-[#e5ece2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-reset-tic-tac-toe"><RotateCcw className="h-3.5 w-3.5" /> Reset</button></div>
       <p className="my-4 text-center text-sm font-semibold text-[#36564e]" aria-live="polite" data-testid="status-tic-tac-toe">{winner ? `${winner} wins` : board.every(Boolean) ? "It’s a draw" : `${turn} to play`}</p>
       <div className="mx-auto grid max-w-[260px] grid-cols-3 gap-2">{board.map((cell, i) => <button key={i} type="button" disabled={!!cell || !!winner} onClick={() => play(i)} aria-label={`Square ${i + 1}${cell ? `, ${cell}` : ", empty"}`} className="aspect-square rounded-xl border border-[#d6ded4] bg-[#fbfaf5] text-3xl font-semibold text-[#36564e] hover:bg-[#edf3e9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70] disabled:cursor-default" data-testid={`button-tic-tac-toe-square-${i}`}>{cell}</button>)}</div>
@@ -123,10 +123,10 @@ function MemoryMatch({
     setMatched([]);
   };
   return (
-    <section className="rounded-2xl border border-[#dce2d9] bg-[#f7f7f0] p-5 sm:p-6" aria-labelledby="memory-match-heading">
+    <section className="guest-game guest-game--memory" aria-labelledby="memory-match-heading">
       <div className="flex items-start justify-between gap-3"><div><h2 id="memory-match-heading" className="cafe-display text-2xl text-[#36564e]">Memory Match</h2><p className="mt-1 text-xs text-[#71827b]">Find all eight pairs in this 4 × 4 grid.</p></div><button type="button" onClick={reset} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-[#527a70] hover:bg-[#e5ece2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-reset-memory-match"><RotateCcw className="h-3.5 w-3.5" /> Reset</button></div>
       <p className="my-4 text-center text-sm font-semibold text-[#36564e]" aria-live="polite" data-testid="status-memory-match">{matched.length === 16 ? "All pairs found" : `${matched.length / 2} of 8 pairs found`}</p>
-      <div className="mx-auto grid max-w-[320px] grid-cols-4 gap-2">{deck.map((value, i) => { const shown = open.includes(i) || matched.includes(i); return <button key={i} type="button" aria-label={`Card ${i + 1}${shown ? `, ${value}` : ", hidden"}`} aria-pressed={shown} onClick={() => reveal(i)} className={`aspect-square rounded-xl border text-xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70] ${shown ? "border-[#b8cbb8] bg-[#e5ece2] text-[#36564e]" : "border-[#d6ded4] bg-[#fbfaf5] text-[#789185] hover:bg-[#edf3e9]"}`} data-testid={`button-memory-card-${i}`}>{shown ? value : "Card"}</button>; })}</div>
+      <div className="mx-auto grid max-w-[320px] grid-cols-4 gap-2">{deck.map((value, i) => { const shown = open.includes(i) || matched.includes(i); return <button key={i} type="button" aria-label={`Card ${i + 1}${shown ? `, ${value}` : ", hidden"}`} aria-pressed={shown} onClick={() => reveal(i)} className={`aspect-square rounded-xl border text-xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70] ${shown ? "border-[#b8cbb8] bg-[#e5ece2] text-[#36564e]" : "border-[#d6ded4] bg-[#fbfaf5] text-[#789185] hover:bg-[#edf3e9]"}`} data-testid={`button-memory-card-${i}`}>{shown ? value : "✦"}</button>; })}</div>
     </section>
   );
 }
