@@ -89,6 +89,15 @@ describe("PublicCafe cafe_open instrumentation", () => {
     expect(cafeOpenCalls()).toHaveLength(1);
   });
 
+  it("keeps the lower menu action in document flow after the contact region", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());
+    const {container}=render(<PublicCafe/>);
+    const body=container.querySelector(".gv-body");
+    const dock=screen.getByRole("navigation",{name:"Guest navigation"});
+    expect(body).toContainElement(dock);
+    expect(dock.querySelector("a")).toHaveAttribute("href","/cafe/saffron-courtyard/menu");
+  });
+
   it("uses only uploaded covers and does not invent ratings", () => {
     mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({...cafeData(),businessContact:{address:null,placeImageUrl:"/place.jpg"}} as unknown as ReturnType<typeof cafeData>));
     const {container}=render(<PublicCafe/>);

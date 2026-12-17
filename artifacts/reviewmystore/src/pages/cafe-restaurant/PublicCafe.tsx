@@ -117,10 +117,10 @@ export default function PublicCafe() {
         <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>visibleFeatures.some(f=>f.key===key)).map(key=>{const m=modules[key];const Icon=m.icon;return <Link key={key} href={`/cafe/${slug}/${m.path}`} className={`gv-tile gv-${m.tone}`} data-testid={`tile-public-cafe-feature-${key}`}><Icon size={30} strokeWidth={2} aria-hidden="true"/><strong>{key==="offers"?"Offers":features.find(f=>f.key===key)?.label}</strong><small>{m.description}</small></Link>})}</div>
         {review && <Link href={`/cafe/${slug}/reviews`} className="gv-review" data-testid="tile-public-cafe-feature-googleReviews"><span className="gv-google" aria-hidden="true">G</span><div><strong>How was your experience?</strong><small>Share a quick review on Google</small><span className="gv-review-cta">Write a review ↗</span></div></Link>}
         <CafePublicActions name={cafe.displayName} contact={cafe.businessContact} xUrl={cafe.xUrl} youtubeUrl={cafe.youtubeUrl}/>
+        {hasMenu && <nav className="gv-dock" aria-label="Guest navigation"><Link href={`/cafe/${slug}/menu`}><Utensils size={22} aria-hidden="true"/> View full menu</Link></nav>}
         {(cafe.description || cafe.businessContact.address) && <details className="gv-about"><summary>About this place</summary>{cafe.description && <p data-testid="text-public-cafe-description">{cafe.description}</p>}{cafe.businessContact.address && <p data-testid="text-public-cafe-address"><MapPin size={16} aria-hidden="true"/>{cafe.businessContact.address}</p>}</details>}
         <footer className="gv-footer"><a href="https://5-star.ai" target="_blank" rel="noreferrer" data-testid="link-powered-by-5star">Powered by 5-STAR.AI</a></footer>
       </div>
     </div>
-    {hasMenu && <nav className="gv-dock" aria-label="Guest navigation"><Link href={`/cafe/${slug}/menu`}><Utensils size={22} aria-hidden="true"/> View full menu</Link></nav>}
   </main>;
 }

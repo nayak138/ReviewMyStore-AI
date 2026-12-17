@@ -14,7 +14,7 @@
 .gv-identity p{font-size:14px;margin:12px 0;line-height:1.45}
 .gv-rating{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid #ffffff80;border-radius:30px;padding:8px 12px;font-size:13px;margin-top:10px;background:#0004}
 .gv-rating-count{border-left:1px solid #ffffff80;padding-left:7px}
-.gv-body{position:relative;margin-top:-30px;padding:0 14px 100px;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:14px}
+.gv-body{position:relative;margin-top:-30px;padding:0 14px calc(16px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:14px}
 .gv-body > *{min-width:0;max-width:100%}
 .gv-menu-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;border:2px solid #fff;border-radius:22px;background:radial-gradient(ellipse at 100% 120%,color-mix(in srgb,var(--gv-accent) 22%,white) 0%,transparent 55%),color-mix(in srgb,var(--gv-accent) 12%,#fff);color:#171d19;box-shadow:0 8px 20px #0002;text-decoration:none}
 .gv-menu-banner small{font-size:10px;letter-spacing:.16em;font-weight:800}
@@ -38,8 +38,11 @@
 .gv-home .cafe-action-scroll>a>span:first-child,.gv-home .cafe-action-scroll>button>span:first-child{background:none;border:0;color:#17221c;width:30px;height:28px}
 .gv-about{border-top:1px solid currentColor;font-size:13px}.gv-about summary{padding:12px 0;cursor:pointer;font-weight:650;min-height:44px}.gv-about p{display:flex;align-items:flex-start;gap:6px;line-height:1.5;margin-bottom:8px}
 .gv-footer{text-align:center;font-size:11px}.gv-footer a{display:inline-flex;align-items:center;min-height:44px}
-.gv-dock{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,680px);padding:10px 24px calc(12px + env(safe-area-inset-bottom,0px));z-index:20;background:linear-gradient(175deg,transparent 0%,var(--gv-bg) 25%);isolation:isolate}
-.gv-dock a{display:flex;justify-content:center;align-items:center;gap:10px;min-height:50px;padding:10px;border-radius:99px;background:var(--gv-primary);color:var(--gv-on-primary);font-size:17px;font-weight:750;box-shadow:0 5px 13px #0003;text-decoration:none}
+.gv-dock{position:relative;width:100%;min-width:0;padding:12px clamp(10px,5vw,28px) 14px;isolation:isolate}
+.gv-dock::before,.gv-dock::after{content:"";position:absolute;z-index:-1;pointer-events:none;bottom:0;width:44%;height:62px;background:color-mix(in srgb,var(--gv-secondary) 54%,transparent)}
+.gv-dock::before{left:0;border-radius:0 100% 0 0}.gv-dock::after{right:0;border-radius:100% 0 0 0;background:color-mix(in srgb,var(--gv-secondary) 35%,transparent)}
+.gv-dock a{position:relative}
+.gv-dock a{display:flex;justify-content:center;align-items:center;gap:10px;min-height:50px;padding:10px;border-radius:99px;background:var(--gv-primary);color:var(--gv-on-primary);font-size:17px;font-weight:750;box-shadow:0 5px 13px #0003;text-decoration:none;border:2px solid #fff}
 .gv-home :focus-visible{outline:3px solid #2563eb;outline-offset:3px}
 .gv-preview{background:var(--gv-bg);color:var(--gv-ink);border:1px solid #9995;border-radius:15px;overflow:hidden}
 .gv-preview .gv-hero{min-height:150px;padding:22px 14px 28px}
