@@ -6,7 +6,8 @@
 .ga-memory-preview{background:color-mix(in srgb,var(--gv-secondary) 23%,#f4ecfa)}
 .ga-game-copy{min-width:0;z-index:1}
 .ga-game-copy h2{font-size:clamp(20px,5.7vw,30px);letter-spacing:-.045em;line-height:1.1;font-weight:800;color:color-mix(in srgb,var(--gm-on-card,#14201b) 40%,#14201b);margin:0 0 7px}
-.ga-game-copy p{font-size:clamp(13px,3.6vw,16px);line-height:1.4;color:#414b45;margin:0 0 12px}
+/* Keep body copy readable even when the custom secondary is pure black. */
+.ga-game-copy p{font-size:clamp(13px,3.6vw,16px);line-height:1.4;color:#303a33;margin:0 0 12px}
 .ga-game-copy .gu-primary{min-height:46px;padding:8px 12px;font-size:14px;width:max-content;max-width:100%;white-space:normal}
 .ga-game-art{display:block;width:100%;height:auto;min-width:0;overflow:visible;pointer-events:none}
 .ga-family{display:flex;align-items:center;gap:12px;padding:15px 12px;border-radius:18px;border:1px solid #e6e4db;background:color-mix(in srgb,var(--gv-accent) 8%,#fffdf6);color:#14201b;min-width:0;box-shadow:0 4px 10px #00000009}
@@ -22,7 +23,7 @@
 .ga-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:15px}
 .ga-player{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;border:2px solid transparent;border-radius:12px;background:#f6f5ef;padding:8px;color:#14201b;font-size:13px;font-weight:650}
 .ga-player strong{font-size:26px;line-height:1;font-weight:850}.ga-player span{color:#14201b}.ga-vs{font-size:11px;font-weight:700;color:#414b45}
-.ga-player.ga-active{border-color:currentColor;background:color-mix(in srgb,var(--gv-secondary) 23%,white)}
+.ga-player.ga-active{border-color:currentColor;background:color-mix(in srgb,var(--gv-secondary) 10%,white)}
 .ga-x{color:#176238}.ga-o{color:#91550a}
 .ga-status{font-size:16px;font-weight:750;color:#14201b;text-align:center;margin:14px 0}
 .ga-tic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:340px;margin:auto;padding:7px;border-radius:19px;background:color-mix(in srgb,var(--gv-secondary) 32%,#f3f1e8)}
