@@ -154,7 +154,8 @@ export function providerPaymentValidationChecks(
     : emptyOrderChecks;
   const nativeOffer = getRazorpayAffordabilityOffer(order);
   const expectedOfferIds = nativeOffer?.offerIds ?? (nativeOffer?.offerId ? [nativeOffer.offerId] : []);
-  const appliedOfferIdsWellFormed = appliedOfferIds.every(id => /^offer_[A-Za-z0-9]{1,64}$/.test(id));
+  const appliedOfferIdsWellFormed = safeOfferIds(appliedOfferIds).length === appliedOfferIds.length;
+  const externalOffer = appliedOfferIds.some(id => !expectedOfferIds.includes(id));
   // Order offers are the configured eligible offers, whereas payment.offers
   // reports only the offers Razorpay applied to this payment. For an
   // Already-Discounted order the merchant has already supplied the net amount;
@@ -165,10 +166,11 @@ export function providerPaymentValidationChecks(
     (!appliedOfferIds.length ||
       (isRazorpayAffordabilityOrder(order) &&
         appliedOfferIdsWellFormed &&
-        new Set(appliedOfferIds).size === appliedOfferIds.length &&
-        (isAlreadyDiscountedAffordabilityOrder(order) ||
-          appliedOfferIds.every(id => expectedOfferIds.includes(id)) &&
-          expectedOfferIds.every(id => appliedOfferIds.includes(id)))));
+        (isAlreadyDiscountedAffordabilityOrder(order)
+          ? !externalOffer || (orderChecks.eligibleOfferEvidence === "provider_order" &&
+              orderChecks.eligibleOfferIdsMatch && orderChecks.shippingFeeMatches &&
+              orderChecks.quotedAmountMatches && !!order.razorpayOrderId)
+          : !externalOffer && expectedOfferIds.every(id => appliedOfferIds.includes(id)))));
   const discount = remote ? couponDiscount(order, remote) : null;
   const expectedPaymentAmount = remote && discount !== null && (!appliedOfferIds.length || nativeOffer)
     ? isAlreadyDiscountedAffordabilityOrder(order)
@@ -186,8 +188,8 @@ export function providerPaymentValidationChecks(
     (!order.razorpayOrderId || remote.id === order.razorpayOrderId);
   const paymentOrderIdMatches = remote !== null && payment.order_id === remote.id;
 
-  // Keep this predicate aligned with the established payment acceptance rules.
-  const matches = Boolean(remote) && orderChecks.matches && appliedOfferIdsValid &&
+  const matches = providerOrderIdMatches && paymentOrderIdMatches && paymentIdMatches &&
+    orderChecks.matches && appliedOfferIdsValid &&
     paymentAmountMatches && paymentCurrencyMatches;
   const appliedOfferCountMatches = !offers || offers.count === offers.items.length;
   const sanitizedEligibleOfferIds = safeOfferIds(expectedOfferIds);

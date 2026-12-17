@@ -77,6 +77,7 @@ const inputs: ProductOrderInput[] = [];
 const localIds: string[] = [];
 const extraBusinessIds: string[] = [];
 const eventIds: string[] = [];
+const expandedOfferReads = new Set<string>();
 const emailEventIds: string[] = [];
 const recoveryChallengeIds: string[] = [];
 let adminId: string, staffId: string, ownerId: string, orgId: string;
@@ -198,7 +199,7 @@ before(async () => {
         const { offers: _offers, ...unexpandedPayment } = currentPayment;
         result = unexpandedPayment;
       } else {
-        if (currentPayment?.offers) assert.equal(parsed.searchParams.get("expand[]"), "offers");
+        if (currentPayment?.offers) expandedOfferReads.add(paymentId);
         result = currentPayment;
       }
       if (captureOnSecondPaymentRead?.id === paymentId) {
@@ -1116,6 +1117,7 @@ test("Already Discounted offers set both checkout orders to the net price", asyn
       });
       const response = await verify(checkout, data.accessToken, payment);
       assert.equal(response.status, 200);
+      assert.ok(expandedOfferReads.has(payment.id));
       const status = await response.json() as ProductOrderStatus;
       assert.equal(status.paymentStatus, "PAID");
       assert.equal(status.provisioningStatus, "READY");
@@ -1158,6 +1160,7 @@ test("failed payment webhooks with external offer metadata settle safely and can
     const failed = await sendWebhook("payment.failed", failedPayment.id);
     assert.equal(failed.response.status, 200, await failed.response.clone().text());
     eventIds.push(createHash("sha256").update(failed.payload).digest("hex"));
+    assert.ok(expandedOfferReads.has(failedPayment.id));
     const [failedOrder] = await db.select().from(productOrdersTable)
       .where(eq(productOrdersTable.id, checkout.order.id));
     assert.equal(failedOrder.paymentStatus, "FAILED");
@@ -1168,18 +1171,21 @@ test("failed payment webhooks with external offer metadata settle safely and can
     assert.equal((await db.select().from(productEntitlementsTable)
       .where(eq(productEntitlementsTable.orderId, checkout.order.id))).length, 0);
 
-    payments.set(failedPayment.id, {
-      ...externalOfferPayment, status: "captured", captured: true,
-    });
-    const remoteOrder = orders.get(checkout.razorpayOrderId)!;
-    orders.set(remoteOrder.id, { ...remoteOrder, status: "paid" });
-    const captured = await sendWebhook("payment.captured", failedPayment.id);
+    assert.equal(await sendProductOrderConfirmationEmail(checkout.order.id, async () => {
+      throw new Error("Unexpected email for failed payment");
+    }), false);
+    assert.equal((await sendWebhook("payment.failed", failedPayment.id)).response.status, 200);
+    const retry = makePayment(checkout);
+    payments.set(retry.id, { ...retry, offers: externalOfferPayment.offers });
+    const captured = await sendWebhook("payment.captured", retry.id);
     assert.equal(captured.response.status, 200, await captured.response.clone().text());
     eventIds.push(createHash("sha256").update(captured.payload).digest("hex"));
+    assert.ok(expandedOfferReads.has(retry.id));
     const [paidOrder] = await db.select().from(productOrdersTable)
       .where(eq(productOrdersTable.id, checkout.order.id));
     assert.equal(paidOrder.paymentStatus, "PAID");
-    assert.equal(paidOrder.paymentId, failedPayment.id);
+    assert.equal(paidOrder.paymentId, retry.id);
+    assert.equal((await sendWebhook("payment.captured", retry.id)).response.status, 200);
     assert.equal(paidOrder.provisioningStatus, "READY");
     assert.equal((await db.select().from(productEntitlementsTable)
       .where(eq(productEntitlementsTable.orderId, checkout.order.id))).length, 1);
@@ -1198,7 +1204,11 @@ test("failed payment webhooks with external offer metadata settle safely and can
     const [stillPaid] = await db.select().from(productOrdersTable)
       .where(eq(productOrdersTable.id, checkout.order.id));
     assert.equal(stillPaid.paymentStatus, "PAID");
-    assert.equal(stillPaid.paymentId, failedPayment.id);
+    assert.equal(stillPaid.paymentId, retry.id);
+    assert.deepEqual(stillPaid, paidOrder);
+    const hashes = [failed, captured, delayed].map(({ payload }) => createHash("sha256").update(payload).digest("hex"));
+    assert.equal((await db.select().from(productPaymentEventsTable)
+      .where(inArray(productPaymentEventsTable.id, hashes))).length, 3);
     assert.equal(stillPaid.provisioningStatus, "READY");
     assert.equal(stillPaid.emailAttempts, 0);
     assert.equal((await db.select().from(productEntitlementsTable)
@@ -1206,6 +1216,42 @@ test("failed payment webhooks with external offer metadata settle safely and can
   } finally {
     if (oldTestOfferId === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
     else process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = oldTestOfferId;
+  }
+});
+
+test("reconciliation selects a later capture over failed and authorized attempts with external offers", async () => {
+  const previous = process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
+  process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_testfixture";
+  try {
+    const data = input("QR_PDF", false);
+    const checkout = await create(data);
+    const reconcile = async () => {
+      const response = await req(`/product-orders/${checkout.order.id}/reconcile`, { accessToken: data.accessToken });
+      assert.equal(response.status, 200);
+      return await response.json() as ProductOrderStatus;
+    };
+    const offers = { count: 1, items: [{ id: "offer_externalaccount" }] };
+    for (const status of ["failed", "authorized"]) {
+      const attempt = makePayment(checkout, status);
+      payments.set(attempt.id, { ...attempt, offers });
+      const pending = await reconcile();
+      assert.equal(pending.paymentStatus, status.toUpperCase());
+      assert.equal(pending.provisioningStatus, "PENDING");
+      assert.equal(await hasLifetimeReviewEntitlement(checkout.order.id), false);
+      assert.equal(await sendProductOrderConfirmationEmail(checkout.order.id, async () => {
+        throw new Error("Unexpected confirmation for uncaptured payment");
+      }), false);
+    }
+    const retry = makePayment(checkout);
+    payments.set(retry.id, { ...retry, offers });
+    const paid = await reconcile();
+    assert.equal(paid.paymentStatus, "PAID");
+    assert.equal(paid.provisioningStatus, "READY");
+    assert.ok(expandedOfferReads.has(retry.id));
+    assert.equal(await hasLifetimeReviewEntitlement(checkout.order.id), true);
+  } finally {
+    if (previous === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
+    else process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = previous;
   }
 });
 

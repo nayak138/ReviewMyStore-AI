@@ -760,24 +760,27 @@ export async function applyVerifiedPayment(
     await alertCapturedPaymentValidationBlocked(order, payment, "SHIPPING_TOTAL_MISMATCH", alertNow);
     throw new PlatformBusinessError(400, "SHIPPING_TOTAL_MISMATCH", "The Razorpay total does not match this order. Contact the team; do not pay again.");
   }
-  const capturedPayment = payment.status === "captured" && payment.captured === true;
+  const captured = payment.status === "captured" && payment.captured === true;
   const providerShipping = order.productId === "NFC_STANDEE" ? shippingFromRazorpay(providerOrder) : null;
-  let shouldProvision = false;
-  await db.transaction(async tx => {
+  const shouldProvision = await db.transaction(async tx => {
     const [current] = await tx.select().from(productOrdersTable).where(eq(productOrdersTable.id, orderId)).for("update");
     if (current.paymentId && current.paymentId !== paymentId && ["PAID", "REFUNDED", "REVIEW_REQUIRED"].includes(current.paymentStatus)) return;
     // A delayed failed-attempt webhook must not mutate a paid order or trigger
     // provisioning for it. The webhook event itself is recorded after this
     // verified no-op, so duplicate delivery remains idempotent.
-    if (current.paymentStatus === "PAID" && payment.status === "failed") return;
+    if (payment.status === "failed" && !disputed) {
+      if (current.paymentStatus === "PENDING") {
+        await tx.update(productOrdersTable).set({ paymentStatus: "FAILED", updatedAt: new Date() })
+          .where(eq(productOrdersTable.id, orderId));
+      }
+      return false;
+    }
     const reversed = payment.status === "refunded" || Number(payment.amount_refunded) > 0;
-    const captured = payment.status === "captured" && payment.captured === true;
     const protectedStatus = ["REFUNDED", "REVIEW_REQUIRED"].includes(current.paymentStatus);
     const status = disputed ? "REVIEW_REQUIRED" : reversed ? "REFUNDED"
       : protectedStatus ? current.paymentStatus : captured ? "PAID"
         : current.paymentStatus === "PAID" ? "PAID"
-          : payment.status === "authorized" ? "AUTHORIZED"
-            : payment.status === "failed" ? "FAILED" : current.paymentStatus;
+          : payment.status === "authorized" ? "AUTHORIZED" : current.paymentStatus;
     await tx.update(productOrdersTable).set({
       paymentStatus: status,
       amount: captured || payment.status === "authorized" ? payment.amount : current.amount,
@@ -797,7 +800,7 @@ export async function applyVerifiedPayment(
         : order.productId === "NFC_STANDEE" && providerOrder && !providerShipping ? "SHIPPING_ADDRESS_MISSING" : current.issue,
       updatedAt: new Date(),
     }).where(eq(productOrdersTable.id, orderId));
-    shouldProvision = capturedPayment && status === "PAID";
+    return captured && status === "PAID";
   });
   if (shouldProvision) await provisionProductOrder(orderId);
   return loadProductOrder(orderId);

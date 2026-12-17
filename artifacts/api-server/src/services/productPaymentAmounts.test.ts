@@ -46,7 +46,7 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
     assert.ok(providerPaymentAmountMatches(order, remote, payment));
   });
 
-test(`${productId}: rejects unexpected discounts and mismatched payment details`, () => {
+  test(`${productId}: rejects unexpected discounts and mismatched payment details`, () => {
     const { order, remote, payment } = fixture(productId);
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: payment.amount - 1 }), false);
     assert.equal(providerPaymentAmountMatches(order, {
@@ -269,7 +269,7 @@ test("payment diagnostics isolate identity, amount, currency, shipping, line ite
   assert.deepEqual(wrongOffers.offers.providerOrderOfferIds, ["offer_unknown"]);
   assert.deepEqual(wrongOffers.offers.appliedOfferIds, ["offer_unknown"]);
   assert.equal(wrongOffers.offers.eligibleOfferIdsMatch, false);
-  assert.equal(wrongOffers.offers.appliedOfferIdsValid, true);
+  assert.equal(wrongOffers.offers.appliedOfferIdsValid, false);
   assert.equal(wrongOffers.matches, false, "the configured merchant offer is still required on the provider order");
 });
 
@@ -319,6 +319,12 @@ test("Already-Discounted orders accept external payment offer metadata only with
     };
 
     assert.ok(providerPaymentAmountMatches(order, remote, payment));
+    assert.equal(providerPaymentValidationChecks(order, remote, payment, "pay_other").matches, false);
+    assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, order_id: "order_other" }), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, id: "order_other" },
+      { ...payment, order_id: "order_other" }), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, receipt: "other" }, payment), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: [] }, payment), false);
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: order.amount - 1 }), false);
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: order.amount + 1 }), false);
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, currency: "USD" }), false);
