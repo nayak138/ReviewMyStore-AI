@@ -6,7 +6,8 @@ describe("guest editor hydration",()=>{
     const before=cafeFormSignature("1",cafeEditableForm(profile));
     const removed={...profile,coverUrl:null,logoUrl:null};
     expect(cafeFormSignature("1",cafeEditableForm(removed))).toBe(before);
-    expect(cafeFormSignature("1",cafeEditableForm({...profile,coverUrl:"/new.jpg"}))).toBe(before);
+    const replaced = {...profile,coverUrl:"/new.jpg"};
+    expect(cafeFormSignature("1",cafeEditableForm(replaced))).toBe(before);
   });
   it("hydrates new saved editable fields and never reuses a different restaurant",()=>{
     const before=cafeFormSignature("1",cafeEditableForm(profile));
