@@ -191,7 +191,8 @@ describe("public Cafe menu image layouts", () => {
       </Router>,
     );
     expect(await withoutPhoto.findByText("Dish text-1")).toBeInTheDocument();
-    expect(withoutPhoto.container.querySelectorAll("img")).toHaveLength(0);
+    expect(withoutPhoto.container.querySelectorAll("img[data-testid^=\"img-menu-item-photo-\"]")).toHaveLength(0);
+    expect(screen.getByTestId("text-public-menu-item-detail-information-text-1")).toHaveTextContent("Vegetarian");
   });
 
   it("supports drag-and-drop category reordering and cross-category dish movement", () => {

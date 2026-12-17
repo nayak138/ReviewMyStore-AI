@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams } from "wouter";
 import { ArrowUpRight, Coffee, MapPin, Sparkles, Utensils, Wifi, Gamepad2, Gift, Star } from "lucide-react";
 import { getGetPublicCafeRestaurantQueryKey, getGetPublicCafeSurpriseMeSettingsQueryKey, getGetPublicCafeEngagementQueryKey, useGetPublicCafeRestaurant, useGetPublicCafeSurpriseMeSettings, useGetPublicCafeEngagement } from "@workspace/api-client-react";
@@ -38,16 +38,19 @@ export default function PublicCafe() {
       trackCafeAnalyticsEvent(slug, "cafe_open");
     }
   }, [cafe, slug]);
-  const heroImage = cafe?.coverUrl || cafe?.businessContact.placeImageUrl;
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const heroImage = [cafe?.coverUrl, cafe?.businessContact.placeImageUrl].find((url): url is string => Boolean(url && !failedImages.includes(url)));
+  const markImageFailed = (url: string) => setFailedImages((previous) => previous.includes(url) ? previous : [...previous, url]);
+  const accent = cafe?.brandColor && /^#[0-9a-f]{6}$/i.test(cafe.brandColor) ? cafe.brandColor : "#242724";
 
   if (query.isLoading) {
     return (
-      <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 py-10" role="status" aria-label="Loading Cafe page">
+      <main className="cafe-page guest-v2 guest-state min-h-[100dvh] bg-[#faf9f6] px-4 py-10" role="status" aria-label="Loading Cafe page">
         <div className="mx-auto max-w-4xl animate-pulse">
-          <div className="h-72 rounded-[2rem] bg-[#e2e8df]" />
-          <div className="mx-auto mt-8 h-8 w-56 rounded bg-[#e2e8df]" />
-          <div className="mx-auto mt-3 h-4 w-80 max-w-full rounded bg-[#e2e8df]" />
-          <div className="mt-8 h-20 rounded-2xl bg-[#e2e8df]" />
+          <div className="h-36 rounded-[2rem] bg-[#e6e5df]" />
+          <div className="mx-auto mt-8 h-8 w-56 rounded bg-[#e6e5df]" />
+          <div className="mx-auto mt-3 h-4 w-80 max-w-full rounded bg-[#e6e5df]" />
+          <div className="mt-8 h-20 rounded-2xl bg-[#e6e5df]" />
         </div>
       </main>
     );
@@ -55,12 +58,12 @@ export default function PublicCafe() {
 
   if (query.isError || !cafe) {
     return (
-      <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] px-5">
-        <section className="max-w-md rounded-[1.5rem] border border-[#dce2d9] bg-[#fbfaf5] px-7 py-10 text-center shadow-sm" role="alert">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#e5ece2] text-[#527a70]"><Coffee className="h-5 w-5" /></div>
+      <main className="cafe-page guest-v2 guest-state flex min-h-[100dvh] items-center justify-center bg-[#faf9f6] px-5">
+        <section className="max-w-md rounded-[1.5rem] border border-[#dce2d9] bg-[#ffffff] px-7 py-10 text-center shadow-sm" role="alert">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#eeece6] text-[#4b514b]"><Coffee className="h-5 w-5" /></div>
           <h1 className="cafe-display mt-5 text-3xl font-medium text-[#263b3a]">This page isn’t available</h1>
-          <p className="mt-3 text-sm leading-6 text-[#71827b]">The Cafe may have changed its page address or is not currently published.</p>
-          <button type="button" onClick={() => query.refetch()} className="mt-6 rounded-lg border border-[#cbd8cd] px-4 py-2 text-sm font-semibold text-[#36564e] hover:bg-[#f0f3ec] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-retry-public-cafe">Try again</button>
+          <p className="mt-3 text-sm leading-6 text-[#535650]">The Cafe may have changed its page address or is not currently published.</p>
+          <button type="button" onClick={() => query.refetch()} className="mt-6 rounded-lg border border-[#cbd8cd] px-4 py-2 text-sm font-semibold text-[#242724] hover:bg-[#f0f3ec] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b]" data-testid="button-retry-public-cafe">Try again</button>
         </section>
       </main>
     );
@@ -88,7 +91,7 @@ export default function PublicCafe() {
   } as const;
 
   return (
-    <main className="cafe-page guest-v2 guest-lobby min-h-[100dvh]">
+    <main className="cafe-page guest-v2 guest-lobby min-h-[100dvh]" style={{ "--guest-venue-accent": accent } as CSSProperties}>
       <div className="guest-shell">
         <header className="guest-topline">
           <span className="guest-eyebrow">Your visit</span>
@@ -97,9 +100,9 @@ export default function PublicCafe() {
           </a>
         </header>
         <section className="guest-venue" aria-label="Restaurant">
-          {heroImage && <div className="guest-cover"><img key={heroImage} src={heroImage} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /></div>}
+          {heroImage && <div className="guest-cover"><img key={heroImage} src={heroImage} alt="" onError={() => markImageFailed(heroImage)} /></div>}
           <div className="guest-venue-identity">
-            {cafe.logoUrl && <img src={cafe.logoUrl} alt="" className="guest-venue-logo" data-testid="img-public-cafe-logo" onError={(event) => { event.currentTarget.style.display = "none"; }} />}
+            {cafe.logoUrl && !failedImages.includes(cafe.logoUrl) && <img src={cafe.logoUrl} alt="" className="guest-venue-logo" data-testid="img-public-cafe-logo" onError={() => markImageFailed(cafe.logoUrl!)} />}
             <div className="min-w-0">
               <h1 className="guest-venue-title" data-testid="text-public-cafe-name">{cafe.displayName}</h1>
               {cafe.welcomeMessage && <p className="guest-welcome" data-testid="text-public-cafe-welcome">{cafe.welcomeMessage}</p>}
@@ -108,7 +111,7 @@ export default function PublicCafe() {
         </section>
         {hasMenu && <Link href={`/cafe/${slug}/menu`} className="guest-menu-hero" data-testid="tile-public-cafe-feature-menu">
           <span className="guest-menu-copy">
-            <span className="guest-eyebrow">01 / The menu</span>
+            <span className="guest-eyebrow">Food &amp; drinks</span>
             <strong>What looks good?</strong>
             <span className="guest-menu-link">Explore the menu <ArrowUpRight size={17} aria-hidden="true" /></span>
           </span>
@@ -122,7 +125,7 @@ export default function PublicCafe() {
               const module = modules[key];
               const Icon = module.icon;
               return <Link key={key} href={`/cafe/${slug}/${module.path}`} className={`guest-module guest-module--${module.tone}`} data-testid={`tile-public-cafe-feature-${key}`}>
-                <span className="guest-module-top"><Icon size={25} strokeWidth={1.7} aria-hidden="true" /><ArrowUpRight size={15} aria-hidden="true" /></span>
+                <span className="guest-module-top"><span className="guest-module-icon"><Icon size={25} strokeWidth={1.7} aria-hidden="true" /></span><ArrowUpRight size={17} aria-hidden="true" /></span>
                 <span><strong>{label}</strong><small>{module.description}</small></span>
               </Link>;
             })}

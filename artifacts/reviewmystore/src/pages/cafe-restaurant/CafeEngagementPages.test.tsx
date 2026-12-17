@@ -15,7 +15,7 @@ const mocked = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("wouter", () => ({ useParams: () => ({ slug: "willow-room" }) }));
+vi.mock("wouter", () => ({ useParams: () => ({ slug: "willow-room" }), Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocked.toast }) }));
 vi.mock("@workspace/api-client-react", () => ({
   CafeEngagementKeywordCategory: { PRODUCT_SERVICE: "PRODUCT_SERVICE", EXPERIENCE: "EXPERIENCE" },

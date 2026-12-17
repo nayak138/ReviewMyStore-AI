@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import PublicCafe from "./PublicCafe";
 
 const mocked = vi.hoisted(() => ({
@@ -75,6 +75,17 @@ describe("PublicCafe cafe_open instrumentation", () => {
       mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded(cafeData()));
       view.rerender(<PublicCafe />);
     }
+    expect(cafeOpenCalls()).toHaveLength(1);
+  });
+
+  it("removes the cover container when the image fails", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({ ...cafeData(), coverUrl: "/broken.jpg" } as unknown as ReturnType<typeof cafeData>));
+    const { container } = render(<PublicCafe />);
+    const image = container.querySelector(".guest-cover img");
+    expect(image).not.toBeNull();
+    fireEvent.error(image!);
+    expect(container.querySelector(".guest-cover")).toBeNull();
+    expect(screen.getByTestId("tile-public-cafe-feature-menu")).toBeInTheDocument();
     expect(cafeOpenCalls()).toHaveLength(1);
   });
 

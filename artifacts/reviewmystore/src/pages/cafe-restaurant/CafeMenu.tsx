@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
+import { BRAND_LOGO_LIGHT } from "@/components/brand-logo";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -496,7 +497,7 @@ const guestDietLabels = { VEG: "Vegetarian", VEGAN: "Vegan", NON_VEG: "Non-veget
 function PublicMenuItem({ slug, item, menu }: { slug: string; item: CafeMenuItem; menu: PublicCafeMenu }) {
   return <Link href={`/cafe/${slug}/menu/${item.id}`} aria-label={`View ${item.name} on ${menu.displayName} menu`} className="guest-dish group" data-testid={`link-public-menu-item-${item.id}`}>
     <MenuPhoto publicSlug={slug} item={item} context="public-list" />
-    <span className="min-w-0 flex-1">{item.diet && <span className="guest-diet-label">{guestDietLabels[item.diet]}</span>}<span className="flex flex-wrap items-center gap-2 font-semibold text-[#304842] group-hover:text-[#527a70]" data-testid={`text-public-menu-item-name-${item.id}`}>{item.name}{item.badge && <span className="rounded-full bg-[#f3ead5] px-2 py-0.5 text-[10px] font-semibold text-[#8a7048]" data-testid={`text-public-menu-item-badge-${item.id}`}>{item.badge}</span>}{!item.available && <span className="text-xs font-medium text-[#9b6a52]" data-testid={`status-public-menu-item-unavailable-${item.id}`}>Currently unavailable</span>}</span><span className="mt-1 block text-sm leading-5 text-[#75847b]" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</span>{item.portionLabel && <span className="mt-1 block text-xs text-[#89958d]" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</span>}</span><span className="guest-price" data-testid={`text-public-menu-item-price-${item.id}`}>{item.variants.length > 1 ? <small>From </small> : null}{item.variants.length ? guestMoney(Math.min(...item.variants.map((variant) => variant.pricePaise))) : ""}</span>
+    <span className="min-w-0 flex-1">{item.diet && <span className="guest-diet-label">{guestDietLabels[item.diet]}</span>}<span className="flex flex-wrap items-center gap-2 font-semibold text-[#304842] group-hover:text-[#4b514b]" data-testid={`text-public-menu-item-name-${item.id}`}>{item.name}{item.badge && <span className="rounded-full bg-[#f3ead5] px-2 py-0.5 text-[10px] font-semibold text-[#67502e]" data-testid={`text-public-menu-item-badge-${item.id}`}>{item.badge}</span>}{!item.available && <span className="text-xs font-medium text-[#754a34]" data-testid={`status-public-menu-item-unavailable-${item.id}`}>Currently unavailable</span>}</span><span className="mt-1 block text-sm leading-5 text-[#75847b]" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</span>{item.portionLabel && <span className="mt-1 block text-xs text-[#535650]" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</span>}</span><span className="guest-price" data-testid={`text-public-menu-item-price-${item.id}`}>{item.variants.length > 1 ? <small>From </small> : null}{item.variants.length ? guestMoney(Math.min(...item.variants.map((variant) => variant.pricePaise))) : ""}</span>
   </Link>;
 }
 
@@ -531,15 +532,15 @@ export function PublicCafeMenu({ detail = false }: { detail?: boolean }) {
     }
   }, [slug, menu, detail, selected]);
   const special = menu?.chefSpecials.find((entry) => entry.enabled && now >= new Date(entry.startsAt).getTime() && now <= new Date(entry.endsAt).getTime());
-  if (query.isLoading) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] p-5" role="status" aria-label="Loading published menu" data-testid="status-public-menu-loading"><div className="mx-auto max-w-3xl animate-pulse"><div className="h-36 rounded-2xl bg-[#e2e8df]" /><div className="mt-6 h-8 w-1/2 rounded bg-[#e2e8df]" /><div className="mt-4 h-52 rounded-2xl bg-[#e2e8df]" /></div></main>;
+  if (query.isLoading) return <main className="cafe-page guest-v2 guest-state min-h-[100dvh] bg-[#faf9f6] p-5" role="status" aria-label="Loading published menu" data-testid="status-public-menu-loading"><div className="mx-auto max-w-3xl animate-pulse"><div className="h-36 rounded-2xl bg-[#e6e5df]" /><div className="mt-6 h-8 w-1/2 rounded bg-[#e6e5df]" /><div className="mt-4 h-52 rounded-2xl bg-[#e6e5df]" /></div></main>;
   if (query.isError || !menu) {
     const err = query.error as { status?: number; data?: { code?: string; message?: string } } | null;
     const isUnavailable = err?.status === 404 || err?.data?.code === "NOT_FOUND";
     return (
-      <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] p-5">
+      <main className="cafe-page guest-v2 guest-state flex min-h-[100dvh] items-center justify-center bg-[#faf9f6] p-5">
         <section className={`${panel} max-w-md p-8 text-center`} role={isUnavailable ? "status" : "alert"} data-testid="status-public-menu-error">
           <h1 className="cafe-display text-3xl">Menu not available</h1>
-          <p className="mt-2 text-sm text-[#71827b]">
+          <p className="mt-2 text-sm text-[#535650]">
             {isUnavailable
               ? err?.data?.message || "This menu is currently unavailable at this Cafe."
               : "This menu could not be loaded right now."}
@@ -558,8 +559,24 @@ export function PublicCafeMenu({ detail = false }: { detail?: boolean }) {
       </main>
     );
   }
-  if (detail && !selected) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] p-5"><div className="mx-auto max-w-2xl"><Link href={`/cafe/${slug}/menu`} className={secondary} data-testid="link-back-to-public-menu"><ArrowLeft className="h-4 w-4" />Back to menu</Link><section className={`${panel} mt-5 p-7`} role="status" data-testid={`status-public-menu-item-not-found-${itemId}`}>This dish is not available.</section></div></main>;
-  if (detail && selected) return <main className="cafe-page guest-v2 guest-detail min-h-[100dvh] px-4 py-6 sm:py-10"><article className={`${panel} mx-auto max-w-2xl p-6 sm:p-9`} data-testid={`article-public-menu-item-${selected.id}`}><Link href={`/cafe/${slug}/menu`} className="inline-flex items-center gap-2 text-sm font-semibold text-[#567268]" data-testid={`link-back-to-public-menu-item-${selected.id}`}><ArrowLeft className="h-4 w-4" />Back to {menu.displayName} menu</Link><h1 className="guest-detail-title" data-testid={`text-public-menu-item-detail-name-${selected.id}`}>{selected.name}</h1><MenuPhoto publicSlug={slug} item={selected} context="public-detail" /><p className="mt-4 text-base leading-7 text-[#687a72]" data-testid={`text-public-menu-item-detail-description-${selected.id}`}>{selected.description}</p><p className="mt-3 text-sm text-[#77877e]" data-testid={`text-public-menu-item-detail-information-${selected.id}`}>{selected.portionLabel}{selected.diet ? ` · ${selected.diet.replace("_", " ")}` : ""}{selected.available ? "" : " · Currently unavailable"}</p><div className="mt-6 divide-y divide-[#e7ebe3] border-y border-[#e7ebe3]" data-testid={`list-public-menu-item-variants-${selected.id}`}>{selected.variants.map((variant) => <div key={variant.id} className="flex justify-between py-3 text-sm" data-testid={`row-public-menu-item-variant-${variant.id}`}><span>{variant.label}</span><strong className="text-[#36564e]">{guestMoney(variant.pricePaise)}</strong></div>)}</div>{selected.allergens.length > 0 && <p className="mt-5 text-xs leading-5 text-[#8a7562]" data-testid={`text-public-menu-item-allergens-${selected.id}`}>Contains: {selected.allergens.join(", ")}</p>}</article></main>;
+  if (detail && !selected) return <main className="cafe-page guest-v2 guest-state min-h-[100dvh] bg-[#faf9f6] p-5"><div className="mx-auto max-w-2xl"><Link href={`/cafe/${slug}/menu`} className={secondary} data-testid="link-back-to-public-menu"><ArrowLeft className="h-4 w-4" />Back to menu</Link><section className={`${panel} mt-5 p-7`} role="status" data-testid={`status-public-menu-item-not-found-${itemId}`}>This dish is not available.</section></div></main>;
+  if (detail && selected) return <main className="cafe-page guest-v2 guest-detail min-h-[100dvh]">
+    <div className="guest-shell">
+      <header className="guest-topline"><Link href={`/cafe/${slug}/menu`} className="guest-back" data-testid={`link-back-to-public-menu-item-${selected.id}`}><ArrowLeft size={20} aria-hidden="true" /> Back to menu</Link><a href="/" aria-label="5-STAR.AI home"><img src={BRAND_LOGO_LIGHT} alt="5-STAR.AI" width={800} height={200} className="guest-brand" /></a></header>
+      <article className="guest-detail-content" data-testid={`article-public-menu-item-${selected.id}`}>
+        <p className="guest-eyebrow">{menu.displayName}</p>
+        <h1 className="guest-detail-title" data-testid={`text-public-menu-item-detail-name-${selected.id}`}>{selected.name}</h1>
+        <MenuPhoto publicSlug={slug} item={selected} context="public-detail" />
+        {selected.description && <p className="guest-detail-description" data-testid={`text-public-menu-item-detail-description-${selected.id}`}>{selected.description}</p>}
+        <div className="guest-detail-meta" data-testid={`text-public-menu-item-detail-information-${selected.id}`}>
+          {selected.portionLabel && <span>{selected.portionLabel}</span>}{selected.diet && <span>{guestDietLabels[selected.diet]}</span>}{selected.badge && <span>{selected.badge}</span>}{!selected.available && <span>Currently unavailable</span>}
+        </div>
+        <section className="guest-detail-prices"><h2>Sizes &amp; prices</h2><div data-testid={`list-public-menu-item-variants-${selected.id}`}>{selected.variants.map((variant) => <div key={variant.id} className="guest-variant-row" data-testid={`row-public-menu-item-variant-${variant.id}`}><span>{variant.label}</span><strong>{guestMoney(variant.pricePaise)}</strong></div>)}</div></section>
+        {selected.allergens.length > 0 && <p className="guest-allergen-note" data-testid={`text-public-menu-item-allergens-${selected.id}`}>Contains: {selected.allergens.join(", ")}</p>}
+      </article>
+      <Link href={`/cafe/${slug}/menu`} className="guest-detail-return"><ArrowLeft size={18} aria-hidden="true" /> Continue browsing menu</Link>
+    </div>
+  </main>;
   const filtered = menu.categories
     .filter((entry) => category === "ALL" || entry.id === category)
     .map((entry) => ({ ...entry, items: entry.items.filter((item) =>
@@ -581,11 +598,8 @@ export function PublicCafeMenu({ detail = false }: { detail?: boolean }) {
     <div className="guest-menu-inner">
       <div className="guest-menu-toolbar">
         <div className="guest-search-line">
-          <label className="guest-search"><Search size={19} aria-hidden="true" /><input placeholder="Search dishes" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search published menu" data-testid="input-search-public-menu" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={18} /></button>}</label>
-        </div>
-        <div className="guest-filter-line">
-          <select aria-label="Filter by diet" value={diet} onChange={(event) => setDiet(event.target.value)} data-testid="select-filter-public-menu-diet"><option value="ALL">All diets</option><option value="VEG">Vegetarian</option><option value="VEGAN">Vegan</option><option value="NON_VEG">Non-vegetarian</option><option value="EGGETARIAN">Eggetarian</option></select>
-          <select aria-label="Choose menu section" value={category} onChange={(event) => setCategory(event.target.value)} data-testid="select-public-menu-section"><option value="ALL">All sections</option>{menu.categories.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select>
+          <div className="guest-search"><Search size={19} aria-hidden="true" /><input placeholder="Search dishes" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search published menu" data-testid="input-search-public-menu" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={18} /></button>}</div>
+          <select className="guest-diet-select" aria-label="Filter by diet" value={diet} onChange={(event) => setDiet(event.target.value)} data-testid="select-filter-public-menu-diet"><option value="ALL">All diets</option><option value="VEG">Vegetarian</option><option value="VEGAN">Vegan</option><option value="NON_VEG">Non-vegetarian</option><option value="EGGETARIAN">Eggetarian</option></select>
         </div>
         <div className="guest-category-scroll" aria-label="Menu sections">
           <button type="button" aria-pressed={category === "ALL"} onClick={() => setCategory("ALL")} data-testid="button-filter-public-menu-all-categories">All</button>
@@ -594,10 +608,10 @@ export function PublicCafeMenu({ detail = false }: { detail?: boolean }) {
       </div>
       <p className="guest-results" role="status">{matchCount} {matchCount === 1 ? "dish" : "dishes"}</p>
       {matchCount === 0 && <section className="guest-empty" data-testid="status-public-menu-no-results"><Utensils size={32} aria-hidden="true" /><h2>No dishes found</h2><p>Try a different search or clear your filters.</p><button type="button" onClick={resetFilters} data-testid="button-reset-public-menu-filters">Clear filters</button></section>}
-      {special && search.trim() === "" && diet === "ALL" && category === "ALL" && <section className="mt-6 rounded-2xl border border-[#e8d9b9] bg-[#fbf5e7] p-5 sm:p-6" data-testid={`section-public-active-chef-special-${special.id}`}><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#95784d]"><Clock3 className="h-4 w-4" />Chef’s Special · On now</div>{special.description && <p className="cafe-display mt-2 text-xl text-[#4b5144]" data-testid={`text-public-chef-special-description-${special.id}`}>{special.description}</p>}<div className="mt-2 grid sm:grid-cols-2 sm:gap-x-6">{special.items.map((specialItem) => { const dish = items.find((item) => item.id === specialItem.itemId); return dish ? <div key={specialItem.itemId} className="flex items-center justify-between gap-3 border-t border-[#eadfc9] py-3" data-testid={`row-public-chef-special-item-${specialItem.itemId}`}><Link className="font-semibold text-[#36564e] underline-offset-2 hover:underline" href={`/cafe/${slug}/menu/${dish.id}`} data-testid={`link-public-chef-special-item-${specialItem.itemId}`}>{dish.name}</Link><span className="font-bold text-[#36564e]" data-testid={`text-public-chef-special-price-${specialItem.itemId}`}>{specialItem.specialPricePaise ? guestMoney(specialItem.specialPricePaise) : guestMoney(dish.variants[0]?.pricePaise ?? 0)}</span></div> : null; })}</div></section>}
+      {special && search.trim() === "" && diet === "ALL" && category === "ALL" && <section className="mt-6 rounded-2xl border border-[#e8d9b9] bg-[#fbf5e7] p-5 sm:p-6" data-testid={`section-public-active-chef-special-${special.id}`}><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#67502e]"><Clock3 className="h-4 w-4" />Chef’s Special · On now</div>{special.description && <p className="cafe-display mt-2 text-xl text-[#4b5144]" data-testid={`text-public-chef-special-description-${special.id}`}>{special.description}</p>}<div className="mt-2 grid sm:grid-cols-2 sm:gap-x-6">{special.items.map((specialItem) => { const dish = items.find((item) => item.id === specialItem.itemId); return dish ? <div key={specialItem.itemId} className="flex items-center justify-between gap-3 border-t border-[#eadfc9] py-3" data-testid={`row-public-chef-special-item-${specialItem.itemId}`}><Link className="font-semibold text-[#242724] underline-offset-2 hover:underline" href={`/cafe/${slug}/menu/${dish.id}`} data-testid={`link-public-chef-special-item-${specialItem.itemId}`}>{dish.name}</Link><span className="font-bold text-[#242724]" data-testid={`text-public-chef-special-price-${specialItem.itemId}`}>{specialItem.specialPricePaise ? guestMoney(specialItem.specialPricePaise) : guestMoney(dish.variants[0]?.pricePaise ?? 0)}</span></div> : null; })}</div></section>}
       <div className="pb-8">{filtered.map((entry) => {
         const visible = entry.items;
-        return visible.length ? <section key={entry.id} className="guest-menu-section" data-testid={`section-public-menu-category-${entry.id}`}><div className="guest-section-heading"><h2 data-testid={`text-public-menu-category-name-${entry.id}`}>{entry.name}</h2><span className="text-xs text-[#8b9a90]" data-testid={`status-public-menu-category-count-${entry.id}`}>{visible.length} dishes</span></div><div>{visible.map((item) => <PublicMenuItem key={item.id} slug={slug} item={item} menu={menu} />)}</div></section> : null;
+        return visible.length ? <section key={entry.id} className="guest-menu-section" data-testid={`section-public-menu-category-${entry.id}`}><div className="guest-section-heading"><h2 data-testid={`text-public-menu-category-name-${entry.id}`}>{entry.name}</h2><span className="text-xs text-[#535650]" data-testid={`status-public-menu-category-count-${entry.id}`}>{visible.length} dishes</span></div><div>{visible.map((item) => <PublicMenuItem key={item.id} slug={slug} item={item} menu={menu} />)}</div></section> : null;
       })}</div>
     </div>
   </main>;
