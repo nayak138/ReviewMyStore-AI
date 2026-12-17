@@ -61,6 +61,7 @@ let manager: User;
 let viewer: User;
 
 const memoryCache = new Map<string, string>();
+const requestCacheReads: Array<{ key: string; hit: boolean }> = [];
 let aiCalls: SurpriseMeAiRequest[] = [];
 let aiHandler: SurpriseMeAiClient["complete"] = async () => ({
   content: JSON.stringify({
@@ -127,7 +128,9 @@ before(async () => {
   setSurpriseMePlatformScopeNamespaceForTests(platformNamespace);
   setSurpriseMeCacheAdapterForTests({
     async get(key) {
-      return memoryCache.get(key) ?? null;
+      const value = memoryCache.get(key) ?? null;
+      if (key.startsWith("cafe-surprise-me:request:")) requestCacheReads.push({ key, hit: value !== null });
+      return value;
     },
     async set(key, value) {
       memoryCache.set(key, value);
@@ -371,6 +374,8 @@ after(async () => {
   testPlatformScopeKeys.add(surpriseMePlatformScopeKey(new Date().toISOString().slice(0, 10)));
   setSurpriseMePlatformScopeNamespaceForTests(undefined);
   for (const scopeKey of testPlatformScopeKeys) {
+    // Never delete the genuine shared allowance, even if setup failed or the test override was lost.
+    if (!scopeKey.startsWith(`PLATFORM-TEST:${platformNamespace}:`)) continue;
     await db
       .delete(cafeRestaurantSurpriseMeUsagePeriodsTable)
       .where(eq(cafeRestaurantSurpriseMeUsagePeriodsTable.scopeKey, scopeKey));
@@ -585,6 +590,7 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
 
 test("public recommendation enforces cache isolation, deterministic fallback, try-another diversity, and staff revalidation staleness", async () => {
   memoryCache.clear();
+  requestCacheReads.length = 0;
   aiCalls = [];
   aiHandler = async () => {
     throw new SurpriseMeAiCallError(
@@ -635,6 +641,10 @@ test("public recommendation enforces cache isolation, deterministic fallback, tr
   assert.ok(firstBody.subtotalPaise <= 100_000);
   const callsAfterFirst = aiCalls.length;
   assert.ok(callsAfterFirst <= 2, "at most 2 AI calls per recommendation");
+  assert.equal(requestCacheReads.length, 1);
+  const firstCacheKey = requestCacheReads[0]!.key;
+  assert.equal(requestCacheReads[0]!.hit, false);
+  assert.ok(memoryCache.has(firstCacheKey), "successful recommendation must be cached");
 
   // Repeat identical request hits cache with 0 additional AI calls
   const cached = await fetch(
@@ -647,24 +657,54 @@ test("public recommendation enforces cache isolation, deterministic fallback, tr
   );
   assert.equal(cached.status, 200);
   assert.equal(aiCalls.length, callsAfterFirst, "identical request must hit cache");
+  assert.deepEqual(requestCacheReads.slice(1), [{ key: firstCacheKey, hit: true }]);
+  const cachedBody = await readJson<typeof firstBody>(cached);
+  assert.equal(cachedBody.status, "RECOMMENDED");
+  assert.deepEqual(cachedBody.items, firstBody.items);
+  assert.equal(cachedBody.subtotalPaise, firstBody.subtotalPaise);
 
-  // Different custom request does NOT hit the prior cache entry
+  // A distinct request must miss the original cache even when the quota or
+  // deterministic path avoids another provider call.
+  const changedRequest = { ...reqBody, customRequest: "No rice; include one mocktail" };
   const differentCustom = await fetch(
     `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
     {
       method: "POST",
       headers: { "content-type": "application/json", cookie: sessionCookie },
-      body: JSON.stringify({
-        ...reqBody,
-        customRequest: "No rice; include one mocktail",
-      }),
+      body: JSON.stringify(changedRequest),
     },
   );
   assert.equal(differentCustom.status, 200);
-  assert.ok(
-    aiCalls.length > callsAfterFirst,
-    "different custom request must be isolated in cache",
+  assert.equal(requestCacheReads.length, 3);
+  const changedRead = requestCacheReads[2]!;
+  assert.notEqual(changedRead.key, firstCacheKey, "changed custom request must use a distinct cache key");
+  assert.equal(changedRead.hit, false, "new request must miss the cache");
+  assert.ok(aiCalls.length - callsAfterFirst <= 2, "provider calls must remain bounded");
+  const changedBody = await readJson<typeof firstBody>(differentCustom);
+  if (changedBody.status === "RECOMMENDED") {
+    assert.ok(changedBody.recommendationToken);
+    assert.ok(memoryCache.has(changedRead.key));
+    assert.equal(changedBody.items.filter(item => item.itemId === mocktailItemId).reduce((sum, item) => sum + item.quantity, 0), 1, "changed request must honor its own beverage count");
+    assert.ok(changedBody.subtotalPaise <= reqBody.budgetPaise);
+  } else {
+    assert.equal(changedBody.status, "ADJUSTMENT_REQUIRED");
+    assert.equal(changedBody.items.length, 0);
+    assert.equal(changedBody.recommendationToken, null);
+  }
+
+  // A token from the first request is not reusable with different preferences.
+  const mismatchedToken = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/revalidate`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionCookie },
+      body: JSON.stringify({ recommendationToken: firstBody.recommendationToken, request: changedRequest }),
+    },
   );
+  assert.equal(mismatchedToken.status, 200);
+  const mismatchedBody = await readJson<{status: string; items: unknown[]}>(mismatchedToken);
+  assert.equal(mismatchedBody.status, "STALE");
+  assert.equal(mismatchedBody.items.length, 0);
 
   // Staff revalidation succeeds while menu & settings are unchanged
   const revalOk = await fetch(

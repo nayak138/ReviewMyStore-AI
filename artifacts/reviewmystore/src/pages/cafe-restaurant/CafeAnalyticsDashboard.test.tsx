@@ -231,7 +231,7 @@ describe("CafeAnalyticsDashboard and event instrumentation", () => {
     );
 
     fireEvent.click(screen.getByTestId("button-copy-wifi-primary"));
-    await waitFor(() => expect(screen.getByTestId("status-wifi-copy").textContent).toBe("Password copied"));
+    await waitFor(() => expect(screen.getByTestId("status-wifi-copy").textContent).toBe("Password copied!"));
     expect(mocked.recordPublicCafeAnalyticsEvent).toHaveBeenCalledWith(
       "saffron-courtyard",
       { eventType: "wifi_copy" },
