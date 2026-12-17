@@ -181,6 +181,8 @@ describe("Cafe guest engagement", () => {
     expect(container.querySelector(".gp-page")).toHaveStyle({"--gv-primary":"#253c68"});
     expect(screen.getByTestId("card-cafe-offer-ongoing")).not.toHaveTextContent("Valid until");
     expect(screen.getByTestId("card-cafe-offer-limited")).toHaveTextContent("Valid until");
+    expect(screen.getByTestId("card-cafe-offer-limited").querySelector("time")).toHaveAttribute("datetime","2027-01-02T12:00:00.000Z");
+    expect(screen.getByTestId("card-cafe-offer-limited")).toHaveTextContent(/5:30\s*pm/i);
     fireEvent.click(screen.getByTestId("button-offer-filter-limited"));
     expect(screen.queryByTestId("card-cafe-offer-ongoing")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("button-cafe-offer-details-limited"));

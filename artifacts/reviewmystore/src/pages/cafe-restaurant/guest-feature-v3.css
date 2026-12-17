@@ -108,3 +108,27 @@ fieldset.gu-block{padding-top:8px}
 @media(max-width:350px){.gu-shell{padding-inline:9px}.gu-form{padding:8px}.gu-block{padding:9px}.gu-hero-copy h1{font-size:29px}.gu-credential-row{gap:7px;padding:10px 8px}.gu-stepper{gap:4px}.gu-diets{gap:5px}}
 @media(min-width:600px){.gu-shell{padding-inline:22px}.gu-hero{min-height:200px}.gu-form{padding:15px}.gu-block{padding:15px}.gu-totals{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.gu-spinner{animation:gu-spin 1s linear infinite}@keyframes gu-spin{to{transform:rotate(360deg)}}.gu-page button{transition:background-color 140ms,transform 140ms}.gu-page button:active:not(:disabled){transform:scale(.99)}}
+
+/* 6B: compact guest form; the 44px hit areas and natural wrapping remain intact. */
+.cafe-page.gu-page{color:var(--gv-ink)}
+.gu-surprise .gu-hero{min-height:132px;padding-block:6px 11px}
+.gu-surprise .gu-form{gap:7px;padding:9px}
+.gu-surprise .gu-block{padding:9px}
+.gu-surprise fieldset.gu-block{padding-top:5px}
+.gu-surprise .gu-diets{margin-top:4px;gap:5px}
+.gu-surprise .gu-option{min-height:49px;gap:3px;padding:4px 3px}
+.gu-surprise .gu-budget-input{margin-top:6px}
+.gu-surprise .gu-chips{margin-top:5px;gap:4px}
+.gu-surprise .gu-chips button{padding:5px 7px;font-size:12px;min-width:44px;min-height:44px}
+.gu-surprise .gu-budget-shortcuts,.gu-surprise .gu-meals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.gu-surprise :is(.gu-budget-shortcuts,.gu-meals) button{min-width:0;overflow-wrap:anywhere;padding-inline:2px}
+.gu-surprise .gu-request-chips button{padding-inline:6px}
+.gu-surprise .gu-block textarea{margin-top:5px;min-height:70px}
+.gu-surprise .gu-note{padding:8px}
+.gu-surprise .gu-action-wrap{padding-block:3px}
+.gu-connect .gu-icon-box{background:color-mix(in srgb,var(--gv-secondary) 20%,white);border:1px solid color-mix(in srgb,var(--gv-secondary) 25%,#e0e3dc);color:#14201b;border-radius:12px}
+.gu-page .gu-waves{height:44px;overflow:hidden;background:radial-gradient(ellipse at 11% 132%,color-mix(in srgb,var(--gv-secondary) 60%,transparent) 0 54%,transparent 55%),radial-gradient(ellipse at 91% 140%,color-mix(in srgb,var(--gv-secondary) 55%,transparent) 0 55%,transparent 56%)}
+.gu-page .gu-waves::before{width:69%;height:28px;background:color-mix(in srgb,var(--gv-secondary) 35%,transparent);border-radius:0 100% 0 0}
+.gu-page .gu-waves::after{width:65%;height:22px;background:color-mix(in srgb,var(--gv-secondary) 30%,transparent);border-radius:100% 0 0 0}
+@media(max-width:359px){.gu-surprise .gu-budget-shortcuts,.gu-surprise .gu-meals{grid-template-columns:repeat(2,minmax(44px,1fr))}}
+@media(min-width:600px){.gu-surprise .gu-block{padding:13px}.gu-surprise .gu-form{padding:13px}}

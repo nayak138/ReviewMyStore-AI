@@ -98,3 +98,13 @@
 @media(max-width:350px){.gm-shell{padding-inline:10px}.gm-photo{flex-basis:68px;width:68px;height:80px}.gm-dish{gap:7px}.gm-dish-open{width:22px}.gm-dish-title,.gm-price{font-size:15px}.gm-filter-row{gap:6px}.gm-select{padding-inline:6px}.gm-select>svg{display:none}}
 @media(min-width:600px){.gm-shell{padding-inline:22px}.gm-dish{padding:11px;gap:14px}.gm-dish-title,.gm-price{font-size:18px}.gm-description{font-size:14px}.gm-categories button{flex-basis:90px}.gm-dish-open{width:34px}}
 @media(prefers-reduced-motion:no-preference){.gm-dish,.gm-categories button,.gm-primary{transition:box-shadow 150ms ease,transform 150ms ease}.gm-dish:active,.gm-categories button:active,.gm-primary:active{transform:scale(.99)}}
+
+/* 6B: shared cafe-page foreground must not override the published guest theme. */
+.cafe-page.gm-page{color:var(--gv-ink)}
+.gm-page .gm-section-heading h2,.gm-page .gm-detail-header p{color:var(--gv-ink)}
+.gm-categories button{min-height:62px;padding-block:7px;gap:4px;border-radius:13px}
+.gm-categories button[aria-pressed=true]{background:color-mix(in srgb,var(--gv-secondary) 18%,white);border-color:var(--gm-on-card,#14201b)}
+.gm-categories button[aria-pressed=true] .gm-category-icon{color:var(--gm-on-card,#14201b)}
+.gm-dish-list{gap:8px}
+.gm-sections{gap:11px}
+.gm-directory-trigger{background:color-mix(in srgb,var(--gv-secondary) 12%,white)}

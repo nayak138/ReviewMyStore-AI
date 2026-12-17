@@ -224,6 +224,8 @@ describe("CafeSurpriseMe UI", () => {
       "input-surprise-budget",
     ) as HTMLInputElement;
     expect(budgetInput.value).toBe("1000");
+    expect(screen.getByTestId("button-budget-chip-1500")).toHaveTextContent("₹1,500");
+    expect(screen.getByTestId("button-budget-chip-1500")).not.toHaveTextContent(".00");
     fireEvent.click(screen.getByTestId("button-budget-chip-1500"));
     expect(budgetInput.value).toBe("1500");
     fireEvent.click(screen.getByTestId("button-budget-mode-per_person"));

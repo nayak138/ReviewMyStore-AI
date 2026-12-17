@@ -60,3 +60,27 @@
 .gp-review-status,.gp-review-guidance{font-size:13px;line-height:1.5;text-align:center;color:var(--gv-ink);margin:1px 3px 0}
 @media(max-width:350px){.gp-page .gu-shell{padding-inline:9px}.gp-hero h1{font-size:28px}.gp-hero{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.gp-review-card{padding:11px}.gp-stars{gap:2px}.gp-offer-body{padding:10px 5px 10px 9px}.gp-offer-filters button{padding-inline:9px}.gp-review-actions .gu-primary{font-size:14px;padding-inline:10px}}
 @media(min-width:600px){.gp-hero{min-height:200px}.gp-hero>.gp-gift-art,.gp-hero>.gp-review-art{max-width:230px;justify-self:end}.gp-offer-body{padding:19px 12px 19px 19px;min-height:185px}.gp-offer-body>.gp-gift-art{max-width:190px;justify-self:center}.gp-review-card{padding:22px}}
+
+/* 6B: compact promotional headers and review form; never hide available keywords. */
+.gp-kind-offer .gp-hero{grid-template-columns:minmax(0,2.25fr) minmax(0,1fr);padding-block:4px 10px}
+.gp-kind-offer .gp-hero h1{font-size:clamp(23px,6.1vw,39px);letter-spacing:-.045em}
+.gp-kind-offer .gp-hero-copy>svg{margin-bottom:3px}
+.gp-kind-offer .gp-hero-copy p{margin-block:3px}
+.gp-offer-filters{gap:5px;margin-bottom:9px}
+.gp-offer-filters button{padding-inline:9px}
+.gp-offers{gap:10px}
+.gp-offer-body{padding-block:10px}
+.gp-offer-copy h2{font-size:clamp(21px,5.6vw,32px)}
+.gp-offer-copy p{margin-top:5px}
+.gp-kind-review .gp-hero{padding-block:5px 9px}
+.gp-kind-review .gp-review-card{padding:11px}
+.gp-kind-review .gp-review-section{margin-top:8px;padding-top:8px}
+.gp-kind-review .gp-chips{gap:4px;margin-top:5px}
+.gp-kind-review .gp-chips button{min-height:44px;min-width:44px;padding:5px 7px;font-size:12px}
+.gp-kind-review .gp-stars{margin-top:5px}
+.gp-kind-review .gp-review-card textarea:not(.gp-draft textarea){min-height:76px;margin-top:6px}
+.gp-kind-review .gp-ai-panel{gap:6px;padding:8px}
+.gp-kind-review .gp-review-actions{margin-top:10px;gap:7px}
+.gp-kind-review .gp-direct-top{margin-bottom:3px}
+.gp-hero-google{display:block;width:32px;height:32px;padding:3px;border-radius:8px;background:#fff;margin-bottom:5px}
+@media(min-width:600px){.gp-kind-review .gp-review-card{padding:20px}.gp-kind-review .gp-chips button{padding-inline:12px}.gp-kind-offer .gp-hero{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
