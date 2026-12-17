@@ -154,18 +154,20 @@ export function providerPaymentValidationChecks(
     : emptyOrderChecks;
   const nativeOffer = getRazorpayAffordabilityOffer(order);
   const expectedOfferIds = nativeOffer?.offerIds ?? (nativeOffer?.offerId ? [nativeOffer.offerId] : []);
+  const appliedOfferIdsWellFormed = appliedOfferIds.every(id => /^offer_[A-Za-z0-9]{1,64}$/.test(id));
   // Order offers are the configured eligible offers, whereas payment.offers
   // reports only the offers Razorpay applied to this payment. For an
   // Already-Discounted order the merchant has already supplied the net amount;
-  // requiring every eligible offer here rejects genuine captured payments.
-  // providerOrderAmountMatches above still requires the complete configured
-  // set on the fetched order (or the complete set on the fetched payment).
+  // account-level payment metadata may include other offers without changing
+  // the amount charged. The provider-order check still requires our configured
+  // offer, and the exact server-stored net amount is checked below.
   const appliedOfferIdsValid = (!offers || offers.count === offers.items.length) &&
     (!appliedOfferIds.length ||
       (isRazorpayAffordabilityOrder(order) &&
+        appliedOfferIdsWellFormed &&
         new Set(appliedOfferIds).size === appliedOfferIds.length &&
-        appliedOfferIds.every(id => expectedOfferIds.includes(id)) &&
         (isAlreadyDiscountedAffordabilityOrder(order) ||
+          appliedOfferIds.every(id => expectedOfferIds.includes(id)) &&
           expectedOfferIds.every(id => appliedOfferIds.includes(id)))));
   const discount = remote ? couponDiscount(order, remote) : null;
   const expectedPaymentAmount = remote && discount !== null && (!appliedOfferIds.length || nativeOffer)

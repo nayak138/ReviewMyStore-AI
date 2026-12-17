@@ -46,7 +46,7 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
     assert.ok(providerPaymentAmountMatches(order, remote, payment));
   });
 
-  test(`${productId}: rejects unexpected discounts, offers, and mismatched payment details`, () => {
+test(`${productId}: rejects unexpected discounts and mismatched payment details`, () => {
     const { order, remote, payment } = fixture(productId);
     assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: payment.amount - 1 }), false);
     assert.equal(providerPaymentAmountMatches(order, {
@@ -55,9 +55,13 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
         ? { line_items_total: order.amount + RAZORPAY_AFFORDABILITY_OFFER.discountAmount }
         : {}),
     }, payment), false);
-    assert.equal(providerPaymentAmountMatches(order, remote, {
+    assert.ok(providerPaymentAmountMatches(order, remote, {
       ...payment, offers: { count: 1, items: [{ id: "offer_unexpected" }] },
-    }), false);
+    }), "external payment metadata is accepted only when the Already-Discounted net amount stays exact");
+    assert.equal(providerPaymentAmountMatches(order, remote, {
+      ...payment, amount: payment.amount - 5_000,
+      offers: { count: 1, items: [{ id: "offer_unexpected" }] },
+    }), false, "an external offer that changes the charged amount remains rejected");
     assert.equal(providerPaymentAmountMatches(order, remote, {
       ...payment, offers: { count: 2, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
     }), false);
@@ -117,6 +121,9 @@ test("orders issued with the previous Instant-offer terms keep their original pa
     offers: { count: 1, items: [{ id: RAZORPAY_AFFORDABILITY_OFFER.offerId }] },
   };
   assert.ok(providerPaymentAmountMatches(order, remote, payment));
+  assert.equal(providerPaymentAmountMatches(order, remote, {
+    ...payment, offers: { count: 1, items: [{ id: "offer_externalaccount" }] },
+  }), false, "legacy Instant-discount orders still reject unconfigured applied offers");
 });
 
 test("new standee orders use ₹1,499 while pending old-price orders retain ₹1,999", () => {
@@ -262,7 +269,8 @@ test("payment diagnostics isolate identity, amount, currency, shipping, line ite
   assert.deepEqual(wrongOffers.offers.providerOrderOfferIds, ["offer_unknown"]);
   assert.deepEqual(wrongOffers.offers.appliedOfferIds, ["offer_unknown"]);
   assert.equal(wrongOffers.offers.eligibleOfferIdsMatch, false);
-  assert.equal(wrongOffers.offers.appliedOfferIdsValid, false);
+  assert.equal(wrongOffers.offers.appliedOfferIdsValid, true);
+  assert.equal(wrongOffers.matches, false, "the configured merchant offer is still required on the provider order");
 });
 
 test("extra Razorpay account offers on the order do not block a correct captured payment", () => {
@@ -286,6 +294,46 @@ test("extra Razorpay account offers on the order do not block a correct captured
     }), false);
     // Our own configured offer must still be present on the order.
     assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: extra }, payment), false);
+  }
+});
+
+test("Already-Discounted orders accept external payment offer metadata only with exact verified totals", () => {
+  for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
+    const { order: baseOrder, remote: baseRemote, payment: basePayment } = fixture(productId);
+    const order = {
+      ...baseOrder,
+      amount: originalOrderTotal({ ...baseOrder, termsVersion: SINGLE_AFFORDABILITY_TERMS_VERSION }) -
+        RAZORPAY_SINGLE_AFFORDABILITY_OFFER.discountAmount,
+      termsVersion: SINGLE_AFFORDABILITY_TERMS_VERSION,
+    };
+    const remote: RazorpayOrder = {
+      ...baseRemote,
+      amount: order.amount,
+      ...(productId === "NFC_STANDEE" ? { line_items_total: order.amount } : {}),
+      offers: [RAZORPAY_SINGLE_AFFORDABILITY_OFFER.offerId],
+    };
+    const payment: RazorpayPayment = {
+      ...basePayment,
+      amount: order.amount,
+      offers: { count: 1, items: [{ id: "offer_externalaccount" }] },
+    };
+
+    assert.ok(providerPaymentAmountMatches(order, remote, payment));
+    assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: order.amount - 1 }), false);
+    assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, amount: order.amount + 1 }), false);
+    assert.equal(providerPaymentAmountMatches(order, remote, { ...payment, currency: "USD" }), false);
+    assert.equal(providerPaymentAmountMatches(order, { ...remote, shipping_fee: 1 }, payment), false);
+    assert.equal(providerPaymentAmountMatches(order, {
+      ...remote, offers: ["offer_externalaccount"],
+    }, payment), false, "our configured merchant offer must remain on the provider order");
+    assert.equal(providerPaymentAmountMatches(order, remote, {
+      ...payment, offers: { count: 2, items: [{ id: "offer_externalaccount" }] },
+    }), false);
+    assert.equal(providerPaymentAmountMatches(order, remote, {
+      ...payment, offers: { count: 2, items: [
+        { id: "offer_externalaccount" }, { id: "offer_externalaccount" },
+      ] },
+    }), false, "duplicate external IDs must not pass validation");
   }
 });
 
@@ -344,9 +392,13 @@ for (const productId of ["QR_PDF", "NFC_STANDEE"] as const) {
     const singleApplied = { ...payment, offers: { count: 1, items: [{ id: ids[2] }] } };
     assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: [] }, singleApplied), false);
     assert.equal(providerPaymentAmountMatches(order, { ...remote, offers: ids.slice(1) }, singleApplied), false);
-    assert.equal(providerPaymentAmountMatches(order, remote, {
+    assert.ok(providerPaymentAmountMatches(order, remote, {
       ...singleApplied, offers: { count: 1, items: [{ id: "offer_unapproved" }] },
-    }), false);
+    }), "an external payment offer ID is acceptable at the exact stored net total");
+    assert.equal(providerPaymentAmountMatches(order, remote, {
+      ...singleApplied, amount: payment.amount - 100,
+      offers: { count: 1, items: [{ id: "offer_unapproved" }] },
+    }), false, "external offer metadata cannot justify a changed net amount");
     assert.equal(providerPaymentAmountMatches(order, remote, {
       ...singleApplied, offers: { count: 2, items: [{ id: ids[2] }, { id: ids[2] }] },
     }), false);

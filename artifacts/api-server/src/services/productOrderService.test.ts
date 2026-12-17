@@ -194,8 +194,13 @@ before(async () => {
     else if (path.startsWith("payments/")) {
       const paymentId = path.split("/")[1];
       const currentPayment = payments.get(paymentId);
-      if (currentPayment?.offers) assert.equal(parsed.searchParams.get("expand[]"), "offers");
-      result = currentPayment;
+      if (currentPayment?.offers && parsed.searchParams.get("expand[]") !== "offers") {
+        const { offers: _offers, ...unexpandedPayment } = currentPayment;
+        result = unexpandedPayment;
+      } else {
+        if (currentPayment?.offers) assert.equal(parsed.searchParams.get("expand[]"), "offers");
+        result = currentPayment;
+      }
       if (captureOnSecondPaymentRead?.id === paymentId) {
         captureOnSecondPaymentRead.reads += 1;
         if (captureOnSecondPaymentRead.reads === 2 && currentPayment) {
@@ -1117,6 +1122,87 @@ test("Already Discounted offers set both checkout orders to the net price", asyn
       assert.equal(status.amount, discountedPrice);
       assert.equal(status.shippingAmount, 0);
     }
+  } finally {
+    if (oldTestOfferId === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
+    else process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = oldTestOfferId;
+  }
+});
+
+test("failed payment webhooks with external offer metadata settle safely and cannot downgrade PAID orders", async () => {
+  const oldTestOfferId = process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
+  process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_testfixture";
+  try {
+    const data = input("NFC_STANDEE", false);
+    const checkout = await create(data);
+    const failedPayment = makePayment(checkout, "failed");
+    const externalOfferPayment = {
+      ...failedPayment,
+      offers: { count: 1, items: [{ id: "offer_externalaccount" }] },
+    };
+    payments.set(failedPayment.id, externalOfferPayment);
+
+    const sendWebhook = async (event: string, paymentId: string) => {
+      const payload = JSON.stringify({
+        event,
+        payload: { payment: { entity: { id: paymentId } } },
+      });
+      const signature = createHmac("sha256", "fixture-webhook-secret").update(payload).digest("hex");
+      const response = await originalFetch(`${base}/webhook`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-razorpay-signature": signature },
+        body: payload,
+      });
+      return { response, payload };
+    };
+
+    const failed = await sendWebhook("payment.failed", failedPayment.id);
+    assert.equal(failed.response.status, 200, await failed.response.clone().text());
+    eventIds.push(createHash("sha256").update(failed.payload).digest("hex"));
+    const [failedOrder] = await db.select().from(productOrdersTable)
+      .where(eq(productOrdersTable.id, checkout.order.id));
+    assert.equal(failedOrder.paymentStatus, "FAILED");
+    assert.equal(failedOrder.paymentId, null);
+    assert.equal(failedOrder.businessId, null);
+    assert.equal(failedOrder.provisioningStatus, "PENDING");
+    assert.equal(failedOrder.emailAttempts, 0);
+    assert.equal((await db.select().from(productEntitlementsTable)
+      .where(eq(productEntitlementsTable.orderId, checkout.order.id))).length, 0);
+
+    payments.set(failedPayment.id, {
+      ...externalOfferPayment, status: "captured", captured: true,
+    });
+    const remoteOrder = orders.get(checkout.razorpayOrderId)!;
+    orders.set(remoteOrder.id, { ...remoteOrder, status: "paid" });
+    const captured = await sendWebhook("payment.captured", failedPayment.id);
+    assert.equal(captured.response.status, 200, await captured.response.clone().text());
+    eventIds.push(createHash("sha256").update(captured.payload).digest("hex"));
+    const [paidOrder] = await db.select().from(productOrdersTable)
+      .where(eq(productOrdersTable.id, checkout.order.id));
+    assert.equal(paidOrder.paymentStatus, "PAID");
+    assert.equal(paidOrder.paymentId, failedPayment.id);
+    assert.equal(paidOrder.provisioningStatus, "READY");
+    assert.equal((await db.select().from(productEntitlementsTable)
+      .where(eq(productEntitlementsTable.orderId, checkout.order.id))).length, 1);
+
+    const delayedFailure = makePayment(checkout, "failed");
+    payments.set(delayedFailure.id, {
+      ...delayedFailure,
+      offers: { count: 1, items: [{ id: "offer_externalaccount" }] },
+    });
+    const latestRemoteOrder = orders.get(checkout.razorpayOrderId)!;
+    orders.set(latestRemoteOrder.id, { ...latestRemoteOrder, status: "paid" });
+    const delayed = await sendWebhook("payment.failed", delayedFailure.id);
+    assert.equal(delayed.response.status, 200, await delayed.response.clone().text());
+    eventIds.push(createHash("sha256").update(delayed.payload).digest("hex"));
+    assert.equal((await sendWebhook("payment.failed", delayedFailure.id)).response.status, 200);
+    const [stillPaid] = await db.select().from(productOrdersTable)
+      .where(eq(productOrdersTable.id, checkout.order.id));
+    assert.equal(stillPaid.paymentStatus, "PAID");
+    assert.equal(stillPaid.paymentId, failedPayment.id);
+    assert.equal(stillPaid.provisioningStatus, "READY");
+    assert.equal(stillPaid.emailAttempts, 0);
+    assert.equal((await db.select().from(productEntitlementsTable)
+      .where(eq(productEntitlementsTable.orderId, checkout.order.id))).length, 1);
   } finally {
     if (oldTestOfferId === undefined) delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
     else process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = oldTestOfferId;

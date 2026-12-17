@@ -762,9 +762,14 @@ export async function applyVerifiedPayment(
   }
   const capturedPayment = payment.status === "captured" && payment.captured === true;
   const providerShipping = order.productId === "NFC_STANDEE" ? shippingFromRazorpay(providerOrder) : null;
+  let shouldProvision = false;
   await db.transaction(async tx => {
     const [current] = await tx.select().from(productOrdersTable).where(eq(productOrdersTable.id, orderId)).for("update");
     if (current.paymentId && current.paymentId !== paymentId && ["PAID", "REFUNDED", "REVIEW_REQUIRED"].includes(current.paymentStatus)) return;
+    // A delayed failed-attempt webhook must not mutate a paid order or trigger
+    // provisioning for it. The webhook event itself is recorded after this
+    // verified no-op, so duplicate delivery remains idempotent.
+    if (current.paymentStatus === "PAID" && payment.status === "failed") return;
     const reversed = payment.status === "refunded" || Number(payment.amount_refunded) > 0;
     const captured = payment.status === "captured" && payment.captured === true;
     const protectedStatus = ["REFUNDED", "REVIEW_REQUIRED"].includes(current.paymentStatus);
@@ -792,8 +797,9 @@ export async function applyVerifiedPayment(
         : order.productId === "NFC_STANDEE" && providerOrder && !providerShipping ? "SHIPPING_ADDRESS_MISSING" : current.issue,
       updatedAt: new Date(),
     }).where(eq(productOrdersTable.id, orderId));
+    shouldProvision = capturedPayment && status === "PAID";
   });
-  if ((await loadProductOrder(orderId)).paymentStatus === "PAID") await provisionProductOrder(orderId);
+  if (shouldProvision) await provisionProductOrder(orderId);
   return loadProductOrder(orderId);
 }
 
