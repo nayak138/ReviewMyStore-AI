@@ -222,7 +222,7 @@ function SurpriseGuest({slug}:{slug:string}) {
   }, onError: (error) => { setStaffCurrent(false); setMessage(error.message || "This recommendation could not be checked. Please request a new one."); } } });
   const formValid = useMemo(() => !!form && form.partySize >= (settings?.minPartySize ?? 1) && form.partySize <= (settings?.maxPartySize ?? 12) && form.budgetPaise >= (settings?.minBudgetPaise ?? 1) && form.budgetPaise <= (settings?.maxBudgetPaise ?? 100000000), [form, settings]);
 
-  if (settingsQuery.isLoading) return <main className="cafe-page gu-page px-4 py-8" style={themeStyle} role="status" aria-label="Loading Surprise Me"><div className="mx-auto max-w-xl animate-pulse"><div className="h-8 w-56 rounded bg-[#e6e5df]" /><div className="mt-5 h-72 rounded-2xl bg-[#e6e5df]" /></div></main>;
+  if (settingsQuery.isLoading) return <main className="cafe-page gu-page px-4 py-8" style={themeStyle} role="status" aria-label="Loading Surprise Me"><div className="gu-shell"><div className="gu-card gu-loading"><div/><div/><span>Loading Surprise Me…</span></div></div></main>;
   if (settingsQuery.isError || !settings) {
     const err = settingsQuery.error as { status?: number; data?: { code?: string; message?: string } } | null;
     const isUnavailable = err?.status === 404 || err?.data?.code === "NOT_FOUND";
@@ -325,7 +325,7 @@ function SurpriseGuest({slug}:{slug:string}) {
           <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#535650]">{result.status === "RECOMMENDED" ? "From the published menu" : "A quick menu check"}</p>
           <h2 id="surprise-result-heading" className="gu-result-title">{result.status === "RECOMMENDED" ? "A spread for your table" : "Let’s adjust the plan"}</h2>
           <p className="mt-1 text-sm leading-6 text-[#535650]">{result.message}</p>
-          {!!result.unresolvedRequirements.length && <p className="mt-2 rounded-lg bg-[#f7ead9] px-3 py-2 text-xs leading-5 text-[#654422]">Not reflected in this spread: {result.unresolvedRequirements.join(", ")}</p>}
+          {!!result.unresolvedRequirements.length && <p className="gu-unresolved mt-2 rounded-lg bg-[#f7ead9] px-3 py-2 text-xs leading-5 text-[#654422]">Not reflected in this spread: {result.unresolvedRequirements.join(", ")}</p>}
         </div>
         {result.status === "RECOMMENDED" && result.items.length > 0 && <div className="divide-y divide-[#edf0e9] px-4 sm:px-5">
           {result.items.map((item, index) => <article key={`${item.itemId}-${item.variantId}-${index}`} className="gu-result-item" data-testid={`row-surprise-item-${item.itemId}-${index}`}>

@@ -57,11 +57,13 @@ fieldset.gu-block{padding-top:8px}
 .gu-primary,.gu-secondary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;min-width:44px;max-width:100%;border-radius:99px;padding:10px 14px;background:var(--gv-primary);color:var(--gv-on-primary);text-decoration:none;text-align:center;font-size:16px;font-weight:750;line-height:1.3;border:1px solid transparent}
 .gu-primary svg,.gu-secondary svg{flex-shrink:0}
 .gu-secondary{background:#fff;color:var(--gu-ink);border-color:#c8cec6;font-size:14px}
-.gu-action-wrap{padding:3px 0}
+.gu-action-wrap{position:relative;isolation:isolate;padding:8px 0}
+.gu-action-wrap::before,.gu-action-wrap::after{content:"";position:absolute;bottom:0;z-index:-1;width:42%;height:40px;background:color-mix(in srgb,var(--gv-secondary) 45%,transparent);pointer-events:none}.gu-action-wrap::before{left:0;border-radius:0 100% 0 0}.gu-action-wrap::after{right:0;border-radius:100% 0 0 0}
 .gu-action-wrap .gu-primary,.gu-wifi-card .gu-primary{width:100%}
 .gu-message{font-size:14px;line-height:1.5;color:var(--gu-ink);padding:8px 10px;background:var(--gu-tint);border-radius:10px;margin:0}
 .gu-result{margin-top:16px;overflow:hidden}
 .gu-result-header{padding:17px;background:var(--gu-tint);border-bottom:1px solid var(--gu-line)}
+.gu-result-header>p:not(.gu-unresolved){color:var(--gu-ink)}
 .gu-result-title{font-size:25px;font-weight:800;line-height:1.2;color:var(--gu-ink);margin:5px 0}
 .gu-result-item{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:13px 0;min-width:0}
 .gu-result-item img{max-width:64px}
