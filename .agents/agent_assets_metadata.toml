@@ -1040,3 +1040,17 @@ mtime_ms = 1797540988100
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9db98a1b-60d2-4da4-9dae-65243e266057/5cb4e4f3-05f5-477f-9686-20872465f752"
 storage_version_token = "1797543273804491"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "igTmHBMKd9TEOU0EJ9dMw"
+uri = "file://generated-artifacts/Marathon-6A-Visual-Audit-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6A Visual Audit Evidence (ZIP)"
+description = "Read-only Marathon 6A visual fidelity audit report, 77 screenshots (including 8 side-by-side reference comparisons, states, responsive widths, and themes), raw measurements, manifest, and before/after Git snapshots."
+logical_id = "7e63aff7-10b1-42f1-a772-2cb469f0e82a"
+content_hash = "sha256:f6ae08418fff1455be84a8861eaecd6ac2fdf622faff1431ed0cf47cb2049509"
+size = 10667767
+mtime_ms = 1797545668567
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/7e63aff7-10b1-42f1-a772-2cb469f0e82a/d30dca71-c8ed-488d-a63b-428c273df62a"
+storage_version_token = "1797545683955372"
+content_type = "application/octet-stream"
