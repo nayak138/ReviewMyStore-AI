@@ -11,6 +11,7 @@ const apiMocks = vi.hoisted(() => ({
   getImage: vi.fn(),
   getPrivateImage: vi.fn(),
   reorderMutate: vi.fn(),
+  updateItem: vi.fn(),
 }));
 
 vi.mock("@workspace/api-client-react", async (importOriginal) => {
@@ -29,7 +30,7 @@ vi.mock("@workspace/api-client-react", async (importOriginal) => {
     useUpdateCafeMenuCategory: noopMutation,
     useDeleteCafeMenuCategory: noopMutation,
     useCreateCafeMenuItem: noopMutation,
-    useUpdateCafeMenuItem: noopMutation,
+    useUpdateCafeMenuItem: () => ({ mutate: apiMocks.updateItem, isPending: false }),
     useDeleteCafeMenuItem: noopMutation,
     useDuplicateCafeMenuItem: noopMutation,
     useRequestCafeMenuImageUpload: noopMutation,
@@ -241,6 +242,42 @@ describe("public Cafe menu image layouts", () => {
         ],
       },
     });
+  });
+
+  it("lets managers edit an imported dish description in the normal menu editor", () => {
+    const importedDish = dish("imported", null);
+    importedDish.description = "First non-empty spreadsheet description.";
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1",
+        timeZone: "Asia/Kolkata",
+        categories: [{ id: "category-1", name: "Mains", sortOrder: 0, items: [importedDish] }],
+        chefSpecials: [],
+        publication: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId("button-edit-menu-item-imported"));
+    const description = screen.getByTestId("input-menu-item-description") as HTMLTextAreaElement;
+    expect(description.value).toBe("First non-empty spreadsheet description.");
+    fireEvent.change(description, { target: { value: "Updated from the menu editor." } });
+    fireEvent.click(screen.getByTestId("button-save-menu-item"));
+
+    expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
+      profileId: "profile-1",
+      itemId: "imported",
+      data: expect.objectContaining({ description: "Updated from the menu editor." }),
+    }));
   });
 });
 

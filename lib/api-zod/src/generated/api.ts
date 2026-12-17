@@ -7844,15 +7844,6 @@ export const parseCafeMenuSpreadsheetFileResponseIssuesItemCodeMax = 80;
 
 export const parseCafeMenuSpreadsheetFileResponseIssuesItemMessageMax = 300;
 
-
-export const parseCafeMenuSpreadsheetFileResponseWarningsItemCodeMax = 80;
-
-export const parseCafeMenuSpreadsheetFileResponseWarningsItemMessageMax = 300;
-
-export const parseCafeMenuSpreadsheetFileResponseWarningsItemVariantDescriptionsItemVariantLabelMax = 80;
-
-export const parseCafeMenuSpreadsheetFileResponseWarningsItemVariantDescriptionsItemDescriptionMax = 500;
-
 export const parseCafeMenuSpreadsheetFileResponseRowsReadMin = 0;
 
 
@@ -7874,17 +7865,6 @@ export const ParseCafeMenuSpreadsheetFileResponse = zod.object({
   "message": zod.string().max(parseCafeMenuSpreadsheetFileResponseIssuesItemMessageMax),
   "category": zod.string().optional(),
   "dish": zod.string().optional()
-})),
-  "warnings": zod.array(zod.object({
-  "rowNumber": zod.int().min(1),
-  "code": zod.string().max(parseCafeMenuSpreadsheetFileResponseWarningsItemCodeMax),
-  "message": zod.string().max(parseCafeMenuSpreadsheetFileResponseWarningsItemMessageMax),
-  "category": zod.string(),
-  "dish": zod.string(),
-  "variantDescriptions": zod.array(zod.object({
-  "variantLabel": zod.string().min(1).max(parseCafeMenuSpreadsheetFileResponseWarningsItemVariantDescriptionsItemVariantLabelMax),
-  "description": zod.string().max(parseCafeMenuSpreadsheetFileResponseWarningsItemVariantDescriptionsItemDescriptionMax)
-}))
 })),
   "rowsRead": zod.int().min(parseCafeMenuSpreadsheetFileResponseRowsReadMin)
 })
@@ -7924,15 +7904,6 @@ export const parseCafeMenuGoogleSheetResponseIssuesItemCodeMax = 80;
 
 export const parseCafeMenuGoogleSheetResponseIssuesItemMessageMax = 300;
 
-
-export const parseCafeMenuGoogleSheetResponseWarningsItemCodeMax = 80;
-
-export const parseCafeMenuGoogleSheetResponseWarningsItemMessageMax = 300;
-
-export const parseCafeMenuGoogleSheetResponseWarningsItemVariantDescriptionsItemVariantLabelMax = 80;
-
-export const parseCafeMenuGoogleSheetResponseWarningsItemVariantDescriptionsItemDescriptionMax = 500;
-
 export const parseCafeMenuGoogleSheetResponseRowsReadMin = 0;
 
 
@@ -7954,17 +7925,6 @@ export const ParseCafeMenuGoogleSheetResponse = zod.object({
   "message": zod.string().max(parseCafeMenuGoogleSheetResponseIssuesItemMessageMax),
   "category": zod.string().optional(),
   "dish": zod.string().optional()
-})),
-  "warnings": zod.array(zod.object({
-  "rowNumber": zod.int().min(1),
-  "code": zod.string().max(parseCafeMenuGoogleSheetResponseWarningsItemCodeMax),
-  "message": zod.string().max(parseCafeMenuGoogleSheetResponseWarningsItemMessageMax),
-  "category": zod.string(),
-  "dish": zod.string(),
-  "variantDescriptions": zod.array(zod.object({
-  "variantLabel": zod.string().min(1).max(parseCafeMenuGoogleSheetResponseWarningsItemVariantDescriptionsItemVariantLabelMax),
-  "description": zod.string().max(parseCafeMenuGoogleSheetResponseWarningsItemVariantDescriptionsItemDescriptionMax)
-}))
 })),
   "rowsRead": zod.int().min(parseCafeMenuGoogleSheetResponseRowsReadMin)
 })

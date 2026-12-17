@@ -166,10 +166,84 @@ test("Excel parser reads the downloadable template through the production import
   );
   const template = await readFile(templatePath);
   const result = await parseSpreadsheetBuffer(template, "xlsx");
+  const instructionWorkbook = new ExcelJS.Workbook();
+  await instructionWorkbook.xlsx.load(
+    template as unknown as Parameters<ExcelJS.Workbook["xlsx"]["load"]>[0],
+  );
+  const instructionSheet = instructionWorkbook.getWorksheet("Instructions");
+  assert.ok(instructionSheet);
+  const descriptionRule =
+    "For repeated dish rows, the first non-empty description in worksheet row order becomes the shared dish description.";
+  const descriptionInstructions = String(instructionSheet.getCell("C8").value ?? "");
+  assert.equal(descriptionInstructions.split(descriptionRule).length - 1, 1);
   assert.equal(result.issues.length, 0);
   assert.ok(result.dishes.length >= 8);
   assert.ok(result.dishes.find((dish) => dish.name === "Masala Dosa")?.variants.some((variant) => variant.label === "Ghee"));
   assert.ok(result.dishes.find((dish) => dish.name === "Cold Coffee")?.variants.some((variant) => variant.label === "Large"));
+});
+
+test("200 spreadsheet rows retain every variant and paise price across supported sources", async () => {
+  const rows: Array<Array<string>> = [
+    ["Category", "Dish Name", "Price", "Variant", "Diet", "Description"],
+  ];
+  const expected = new Map<string, Array<{ label: string; pricePaise: number }>>();
+  const expectedDescriptions = new Map<string, string>();
+  for (let dishIndex = 0; dishIndex < 190; dishIndex += 1) {
+    const name = `Dish ${dishIndex + 1}`;
+    const variantCount = dishIndex < 10 ? 2 : 1;
+    expected.set(name, []);
+    for (let variantIndex = 0; variantIndex < variantCount; variantIndex += 1) {
+      const pricePaise = 10_000 + dishIndex * 100 + variantIndex * 25;
+      const whole = Math.floor(pricePaise / 100);
+      const fraction = String(pricePaise % 100).padStart(2, "0");
+      const label = `Portion ${variantIndex + 1}`;
+      const description = variantIndex === 0 && variantCount > 1
+        ? ""
+        : `Dish description ${dishIndex + 1}, row ${variantIndex + 1}`;
+      rows.push([
+        `Category ${Math.floor(dishIndex / 50) + 1}`,
+        name,
+        `${whole}.${fraction}`,
+        label,
+        "Veg",
+        description,
+      ]);
+      expected.get(name)!.push({ label, pricePaise });
+      if (description && !expectedDescriptions.has(name)) expectedDescriptions.set(name, description);
+    }
+  }
+  assert.equal(rows.length - 1, 200);
+
+  const csvText = rows.map((row) => row.map((cell) =>
+    /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell,
+  ).join(",")).join("\n");
+  const csvResult = await parseSpreadsheetBuffer(csv(csvText), "csv");
+  const xlsxResult = await parseSpreadsheetBuffer(await workbookBuffer(rows), "xlsx");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(csvText, {
+    status: 200,
+    headers: { "content-type": "text/csv; charset=utf-8" },
+  })) as typeof fetch;
+  let googleResult;
+  try {
+    googleResult = await parsePublicGoogleSheet("https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  for (const result of [csvResult, xlsxResult, googleResult]) {
+    assert.equal(result.rowsRead, 200);
+    assert.equal(result.dishes.length, 190);
+    assert.equal(result.dishes.reduce((total, dish) => total + dish.variants.length, 0), 200);
+    assert.equal("warnings" in result, false);
+    assert.deepEqual(
+      new Map(result.dishes.map((dish) => [dish.name, dish.variants])),
+      expected,
+    );
+    for (const dish of result.dishes) {
+      assert.equal(dish.description, expectedDescriptions.get(dish.name) ?? null);
+    }
+  }
 });
 
 test("parser rejects missing headers and missing required values", async () => {
@@ -210,32 +284,47 @@ test("parser blocks duplicate variants, conflicting prices, and ambiguous repeat
   assert.ok(ambiguous.issues.some((issue) => issue.code === "AMBIGUOUS_VARIANTS"));
 });
 
-test("variant-specific descriptions are warnings while variants and prices remain intact", async () => {
+test("grouped dishes use the first non-empty description without warning or changing variants", async () => {
   const result = await parseSpreadsheetBuffer(csv([
     "Category,Dish Name,Price,Variant,Diet,Description",
-    "Starters,Spring Rolls,180,Regular,Veg,Crisp vegetable rolls.",
+    "Starters,Spring Rolls,180,Regular,Veg,",
     'Starters,Spring Rolls,290,Large,Veg,"Crisp vegetable rolls, 8 pieces."',
+    "Starters,Spring Rolls,350,Family,Veg,Different description for this variant.",
     "Starters,Plain Dosa,100,Regular,Veg,",
     "Starters,Plain Dosa,140,Ghee,Veg,Served with ghee.",
+    "Starters,Empty Description,80,Regular,Veg,",
+    "Starters,Empty Description,100,Large,Veg,",
   ].join("\n")), "csv");
 
-  assert.equal(result.rowsRead, 4);
+  assert.equal(result.rowsRead, 7);
   assert.equal(result.issues.length, 0);
-  assert.equal(result.warnings.length, 1);
-  assert.equal(result.warnings[0].code, "VARIANT_DESCRIPTION_CONFLICT");
-  assert.equal(result.warnings[0].dish, "Spring Rolls");
-  assert.deepEqual(result.warnings[0].variantDescriptions, [
-    { variantLabel: "Regular", description: "Crisp vegetable rolls." },
-    { variantLabel: "Large", description: "Crisp vegetable rolls, 8 pieces." },
-  ]);
+  assert.equal("warnings" in result, false);
+  assert.equal(result.dishes[0].description, "Crisp vegetable rolls, 8 pieces.");
   assert.deepEqual(result.dishes[0].variants, [
     { label: "Regular", pricePaise: 18000 },
     { label: "Large", pricePaise: 29000 },
+    { label: "Family", pricePaise: 35000 },
   ]);
   assert.doesNotThrow(() => ParseCafeMenuSpreadsheetFileResponse.parse(result));
   const plainDosa = result.dishes.find((dish) => dish.name === "Plain Dosa");
   assert.equal(plainDosa?.description, "Served with ghee.");
-  assert.equal(result.warnings.some((warning) => warning.dish === "Plain Dosa"), false);
+  const emptyDescription = result.dishes.find((dish) => dish.name === "Empty Description");
+  assert.equal(emptyDescription?.description, null);
+  assert.deepEqual(emptyDescription?.variants, [
+    { label: "Regular", pricePaise: 8000 },
+    { label: "Large", pricePaise: 10000 },
+  ]);
+});
+
+test("missing required values and invalid prices remain blocking", async () => {
+  const result = await parseSpreadsheetBuffer(csv([
+    "Category,Dish Name,Price",
+    "Main,,25",
+    "Main,Invalid Price,25.123",
+  ].join("\n")), "csv");
+
+  assert.deepEqual(new Set(result.issues.map((issue) => issue.code)), new Set(["MISSING_VALUE", "INVALID_PRICE"]));
+  assert.equal("warnings" in result, false);
 });
 
 test("genuine dietary conflicts remain blocking", async () => {

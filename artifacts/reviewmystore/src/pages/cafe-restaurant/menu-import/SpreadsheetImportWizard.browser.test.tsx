@@ -18,17 +18,6 @@ vi.mock("@workspace/api-client-react", () => ({
 const parsed = {
   rowsRead: 2,
   issues: [],
-  warnings: [{
-    rowNumber: 3,
-    code: "VARIANT_DESCRIPTION_CONFLICT",
-    message: "Variants of Masala Chai have different descriptions.",
-    category: "Beverages",
-    dish: "Masala Chai",
-    variantDescriptions: [
-      { variantLabel: "Cup", description: "Tea with spices." },
-      { variantLabel: "Pot", description: "A larger pot of masala tea." },
-    ],
-  }],
   dishes: [{
     category: "Beverages",
     name: "Masala Chai",
@@ -87,10 +76,9 @@ describe("spreadsheet import responsive preview", () => {
     });
     fireEvent.click(screen.getByTestId("button-parse-spreadsheet"));
     await screen.findByTestId("list-spreadsheet-dishes");
-    fireEvent.change(screen.getByTestId("select-shared-description-3"), {
-      target: { value: "A larger pot of masala tea." },
-    });
-    fireEvent.click(screen.getByTestId("checkbox-review-description-3"));
+    expect(screen.queryByTestId("list-spreadsheet-warnings")).toBeNull();
+    expect(screen.queryByTestId("select-shared-description-3")).toBeNull();
+    expect(screen.queryByTestId("checkbox-review-description-3")).toBeNull();
     fireEvent.click(screen.getByTestId("button-preview-spreadsheet"));
     await screen.findByTestId("panel-spreadsheet-import-preview");
     const previewPanel = screen.getByTestId("panel-spreadsheet-import");
@@ -98,7 +86,8 @@ describe("spreadsheet import responsive preview", () => {
     expect(previewPanel.textContent).toMatch(/₹45\.50/);
     expect(previewPanel.textContent).toMatch(/₹125\.00/);
     expect(previewPanel.textContent).toMatch(/Draft only/);
-    expect(previewPanel.textContent).toMatch(/non-blocking description warning/);
+    expect(screen.getByTestId("checkbox-confirm-spreadsheet-import")).toBeTruthy();
+    expect(previewPanel.textContent).not.toMatch(/description warning|review the variant descriptions/i);
 
     const width = window.innerWidth;
     if (width >= 1000 || width <= 500) {

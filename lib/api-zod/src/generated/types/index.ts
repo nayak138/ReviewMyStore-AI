@@ -232,8 +232,6 @@ export * from './cafeSpreadsheetMenuImportPreviewInput';
 export * from './cafeSpreadsheetMenuImportPreviewInputMode';
 export * from './cafeSpreadsheetMenuImportPreviewMode';
 export * from './cafeSpreadsheetMenuImportVariant';
-export * from './cafeSpreadsheetMenuImportVariantDescription';
-export * from './cafeSpreadsheetMenuImportWarning';
 export * from './cafeSpreadsheetMenuParseResult';
 export * from './cafeSurpriseMeCategoryMetadata';
 export * from './cafeSurpriseMeCategoryMetadataInput';

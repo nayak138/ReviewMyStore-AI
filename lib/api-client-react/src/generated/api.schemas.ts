@@ -856,33 +856,10 @@ export interface CafeSpreadsheetMenuImportIssue {
   dish?: string;
 }
 
-export interface CafeSpreadsheetMenuImportVariantDescription {
-  /**
-     * @minLength 1
-     * @maxLength 80
-     */
-  variantLabel: string;
-  /** @maxLength 500 */
-  description: string;
-}
-
-export interface CafeSpreadsheetMenuImportWarning {
-  /** @minimum 1 */
-  rowNumber: number;
-  /** @maxLength 80 */
-  code: string;
-  /** @maxLength 300 */
-  message: string;
-  category: string;
-  dish: string;
-  variantDescriptions: CafeSpreadsheetMenuImportVariantDescription[];
-}
-
 export interface CafeSpreadsheetMenuParseResult {
   /** @maxItems 500 */
   dishes: CafeSpreadsheetMenuImportDish[];
   issues: CafeSpreadsheetMenuImportIssue[];
-  warnings: CafeSpreadsheetMenuImportWarning[];
   /** @minimum 0 */
   rowsRead: number;
 }

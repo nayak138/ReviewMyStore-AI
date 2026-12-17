@@ -32,18 +32,9 @@ export type SpreadsheetIssue = {
   category?: string;
   dish?: string;
 };
-export type SpreadsheetWarning = {
-  rowNumber: number;
-  code: string;
-  message: string;
-  category: string;
-  dish: string;
-  variantDescriptions: Array<{ variantLabel: string; description: string }>;
-};
 export type SpreadsheetParseResult = {
   dishes: SpreadsheetDish[];
   issues: SpreadsheetIssue[];
-  warnings: SpreadsheetWarning[];
   rowsRead: number;
 };
 
@@ -414,11 +405,10 @@ async function parseXlsx(buffer: Buffer): Promise<{ rows: RawRow[]; issue: Sprea
 
 function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): SpreadsheetParseResult {
   const issues: SpreadsheetIssue[] = initialIssue ? [initialIssue] : [];
-  const warnings: SpreadsheetWarning[] = [];
   const header = rows[0];
   if (!header) {
     issues.push({ rowNumber: 1, code: "EMPTY_FILE", message: "The spreadsheet is empty." });
-    return { dishes: [], issues, warnings, rowsRead: 0 };
+    return { dishes: [], issues, rowsRead: 0 };
   }
   const headerNames = header.values.map((value) => normalized(cleanCell(value)));
   const aliases: Record<string, string> = {
@@ -453,7 +443,7 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     }
   }
   if (issues.some((issue) => issue.code === "MISSING_HEADER" || issue.code === "DUPLICATE_HEADER")) {
-    return { dishes: [], issues, warnings, rowsRead: Math.max(0, rows.length - 1) };
+    return { dishes: [], issues, rowsRead: Math.max(0, rows.length - 1) };
   }
 
   const rawDishes: Array<SpreadsheetDish & { rowNumber: number; variantSpecified: boolean }> = [];
@@ -464,7 +454,7 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
       code: "EMPTY_FILE",
       message: "The spreadsheet has headers but no menu rows.",
     });
-    return { dishes: [], issues, warnings, rowsRead: 0 };
+    return { dishes: [], issues, rowsRead: 0 };
   }
   if (dataRows.length > SPREADSHEET_IMPORT_MAX_ROWS) {
     issues.push({
@@ -555,7 +545,7 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     const first = group[0];
     const seenVariants = new Map<string, { rowNumber: number; pricePaise: number }>();
     const variants: SpreadsheetVariant[] = [];
-    const descriptions = [...new Set(group.map((row) => row.description).filter((value): value is string => !!value))];
+    const description = group.find((row) => row.description)?.description ?? null;
     const diets = [...new Set(group.map((row) => row.diet).filter((value): value is SpreadsheetDiet => !!value))];
     if (diets.length > 1) {
       issues.push({
@@ -566,25 +556,6 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
         dish: first.name,
       });
       continue;
-    }
-    if (descriptions.length > 1) {
-      const describedVariants = group.filter((row) => row.description);
-      const firstDescription = descriptions[0];
-      const firstDifferentRow =
-        describedVariants.find((row) => row.description !== firstDescription)?.rowNumber ??
-        group[1]?.rowNumber ??
-        first.rowNumber;
-      warnings.push({
-        rowNumber: firstDifferentRow,
-        code: "VARIANT_DESCRIPTION_CONFLICT",
-        message: `Variants of "${first.name}" have different descriptions. Choose or edit one shared dish description; variant-specific descriptions are not stored separately.`,
-        category: first.category,
-        dish: first.name,
-        variantDescriptions: describedVariants.map((row) => ({
-          variantLabel: row.variants[0].label || "Regular",
-          description: row.description!,
-        })),
-      });
     }
     if (group.length > 1 && group.some((row) => !row.variantSpecified)) {
       issues.push({
@@ -619,7 +590,7 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     dishes.push({
       category: first.category,
       name: first.name,
-      description: descriptions[0] ?? null,
+      description,
       diet: diets[0] ?? null,
       variants,
     });
@@ -628,7 +599,6 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
   return {
     dishes,
     issues: issues.sort((a, b) => a.rowNumber - b.rowNumber || a.code.localeCompare(b.code)),
-    warnings: warnings.sort((a, b) => a.rowNumber - b.rowNumber || a.dish.localeCompare(b.dish)),
     rowsRead: dataRows.length,
   };
 }
@@ -799,7 +769,7 @@ function isAllowedGoogleExportUrl(url: URL): boolean {
 function failedGoogleSheetResult(issue: SpreadsheetIssue): SpreadsheetParseResult {
   // Retrieval failures must not be passed through validateRows(), which would
   // append EMPTY_FILE and misreport a network/access failure as empty data.
-  return { dishes: [], issues: [issue], warnings: [], rowsRead: 0 };
+  return { dishes: [], issues: [issue], rowsRead: 0 };
 }
 
 async function fetchGoogleSheetExport(url: URL, signal: AbortSignal): Promise<Response> {

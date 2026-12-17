@@ -269,7 +269,7 @@ test("spreadsheet routes enforce Owner/MANAGE/VIEW/cross-tenant RBAC, preserve d
   const parseCsvRes = await fetch(`${sheetBase}/file/csv`, {
     method: "POST",
     headers: { "content-type": "text/csv", "x-test-clerk-id": managerClerkId },
-    body: "Category,Dish Name,Price,Variant,Diet\nBeverages,Masala Chai,55,Cup,Veg\nBeverages,Filter Coffee,70,Cup,Veg",
+    body: "Category,Dish Name,Price,Variant,Diet,Description\nBeverages,Masala Chai,55,Cup,Veg,Imported shared description\nBeverages,Filter Coffee,70,Cup,Veg,",
   });
   assert.equal(parseCsvRes.status, 200);
   const parsedCsv = (await parseCsvRes.json()) as { dishes: unknown[]; issues: unknown[] };
@@ -299,13 +299,14 @@ test("spreadsheet routes enforce Owner/MANAGE/VIEW/cross-tenant RBAC, preserve d
   assert.equal(applyRes.status, 200);
 
   // 4. Verify dish ID, image_object_path, available=false, and Chef's Special link survived MERGE
-  const itemRow = (await pool.query<{ id: string; image_object_path: string | null; available: boolean }>(
-    `SELECT id, image_object_path, available FROM cafe_restaurant_menu_items WHERE id = $1`,
+  const itemRow = (await pool.query<{ id: string; image_object_path: string | null; available: boolean; description: string | null }>(
+    `SELECT id, image_object_path, available, description FROM cafe_restaurant_menu_items WHERE id = $1`,
     [originalItem.id],
   )).rows[0];
   assert.equal(itemRow?.id, originalItem.id);
   assert.equal(itemRow?.image_object_path, "/objects/uploads/private/chai-6e.webp");
   assert.equal(itemRow?.available, false);
+  assert.equal(itemRow?.description, "Imported shared description");
 
   const specialLinks = (await pool.query<{ item_id: string }>(
     `SELECT item_id FROM cafe_restaurant_chef_special_items WHERE profile_id = $1 AND item_id = $2`,

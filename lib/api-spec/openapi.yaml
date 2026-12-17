@@ -5130,26 +5130,6 @@ components:
         dish: { type: string }
       required: [rowNumber, code, message]
 
-    CafeSpreadsheetMenuImportVariantDescription:
-      type: object
-      properties:
-        variantLabel: { type: string, minLength: 1, maxLength: 80 }
-        description: { type: string, maxLength: 500 }
-      required: [variantLabel, description]
-
-    CafeSpreadsheetMenuImportWarning:
-      type: object
-      properties:
-        rowNumber: { type: integer, minimum: 1 }
-        code: { type: string, maxLength: 80 }
-        message: { type: string, maxLength: 300 }
-        category: { type: string }
-        dish: { type: string }
-        variantDescriptions:
-          type: array
-          items: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportVariantDescription" }
-      required: [rowNumber, code, message, category, dish, variantDescriptions]
-
     CafeSpreadsheetMenuParseResult:
       type: object
       properties:
@@ -5160,11 +5140,8 @@ components:
         issues:
           type: array
           items: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportIssue" }
-        warnings:
-          type: array
-          items: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportWarning" }
         rowsRead: { type: integer, minimum: 0 }
-      required: [dishes, issues, warnings, rowsRead]
+      required: [dishes, issues, rowsRead]
 
     CafeGoogleSheetMenuImportInput:
       type: object
