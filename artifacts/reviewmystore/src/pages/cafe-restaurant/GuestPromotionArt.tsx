@@ -49,7 +49,7 @@ function ReviewArt(){
 }
 
 export function PromotionFrame({slug,kind,style,cafeName,children}:{slug:string;kind:"offer"|"review";style:CSSProperties;cafeName?:string;children:ReactNode}){
-  return <main className={`cafe-page gu-page gp-page gp-${kind}`} style={style}><div className="gu-shell">
+  return <main className={`cafe-page gu-page gp-page gp-kind-${kind}`} style={style}><div className="gu-shell">
     <header className="gp-header"><Link href={`/cafe/${slug}`} className="gu-back" data-testid="link-back-cafe"><ArrowLeft size={20} aria-hidden="true"/> Cafe home</Link>
       <div className="gp-hero"><div className="gp-hero-copy">{kind==="offer"?<Tag size={35} strokeWidth={2.1} aria-hidden="true"/>:null}
         <h1 data-testid="text-cafe-utility-name">{kind==="offer"?"Offers & Discounts":"Share Your Experience"}</h1>{cafeName&&<p className="gp-cafe-name">{cafeName}</p>}

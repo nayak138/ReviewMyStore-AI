@@ -163,6 +163,18 @@ describe("Cafe guest engagement", () => {
     expect(screen.getByTestId("button-write-own-google")).toBeEnabled();
   });
 
+  it("keeps dark Offers page theme separate from the white offer card styling", () => {
+    mocked.useGetPublicCafeOffers.mockReturnValue({data:{cafeName:"The Willow Room",brandColor:"#ffffff",guestTheme:{secondary:"#000000",accent:"#d7a64a",background:"#000000"},timeZone:"Asia/Kolkata",offers:[{id:"dark",title:"Tea hour",summary:"Ask staff",terms:"One per table",startsAt:null,endsAt:null}]},isLoading:false,isError:false,refetch:vi.fn()});
+    const {container}=render(<CafeOffersPage/>);
+    const page=container.querySelector("main.gp-page");
+    expect(page).toHaveClass("gp-kind-offer");
+    expect(page).not.toHaveClass("gp-offer");
+    expect(page).toHaveStyle({"--gv-bg":"#000000","--gv-ink":"#ffffff"});
+    const card=screen.getByTestId("card-cafe-offer-dark");
+    expect(card.matches(".gp-offers > article.gp-offer")).toBe(true);
+    expect(card).not.toHaveClass("gp-kind-offer");
+  });
+
   it("filters actual published offers by validity and does not invent expiry dates", () => {
     mocked.useGetPublicCafeOffers.mockReturnValue({data:{cafeName:"The Willow Room",brandColor:"#253c68",guestTheme:{secondary:"#e0e7f5",accent:"#d7a64a",background:"#f5f7fc"},timeZone:"Asia/Kolkata",offers:[{id:"ongoing",title:"Tea hour",summary:"A tea on us",terms:"One per table",startsAt:null,endsAt:null},{id:"limited",title:"Lunch offer",summary:"See staff",terms:"Dine in",startsAt:null,endsAt:"2027-01-02T12:00:00.000Z"}]},isLoading:false,isError:false,refetch:vi.fn()});
     const {container}=render(<CafeOffersPage/>);

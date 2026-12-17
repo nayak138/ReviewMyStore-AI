@@ -13,7 +13,7 @@
 .gp-offer-filters button[aria-pressed=true]{background:var(--gv-primary);color:var(--gv-on-primary);border-color:var(--gv-primary)}
 .gp-offer-filters button svg,.gp-chips button svg{flex-shrink:0}
 .gp-offers{display:grid;gap:13px;min-width:0}
-.gp-offer{min-width:0;border:6px solid #fff;border-radius:22px;background:#fff;color:#14201b;box-shadow:0 6px 18px #00000013;overflow:hidden}
+.gp-offers > article.gp-offer{min-width:0;border:6px solid #fff;border-radius:22px;background:#fff;color:#14201b;box-shadow:0 6px 18px #00000013;overflow:hidden}
 .gp-offer-body{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:center;gap:2px;padding:12px 6px 12px 12px;border-radius:15px 15px 0 0;min-width:0;background:color-mix(in srgb,var(--gv-accent) 10%,#fff3df)}
 .gp-offer-1 .gp-offer-body{background:color-mix(in srgb,var(--gv-secondary) 18%,#eef5e7)}
 .gp-offer-2 .gp-offer-body{background:color-mix(in srgb,var(--gv-secondary) 10%,#f6ecfa)}
