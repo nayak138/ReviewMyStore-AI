@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
-import { ArrowUpRight, Coffee, MapPin, Sparkles, Utensils, Wifi, Gamepad2, Gift, Star } from "lucide-react";
+import { ArrowRight, Share2, Coffee, MapPin, Sparkles, Utensils, Wifi, Gamepad2, Gift, Star } from "lucide-react";
 import { getGetPublicCafeRestaurantQueryKey, getGetPublicCafeSurpriseMeSettingsQueryKey, getGetPublicCafeEngagementQueryKey, useGetPublicCafeRestaurant, useGetPublicCafeSurpriseMeSettings, useGetPublicCafeEngagement } from "@workspace/api-client-react";
-import { BRAND_LOGO_LIGHT } from "@/components/brand-logo";
+import { guestThemeStyle } from "./guestTheme";
+import "./guest-v3.css";
 import { CafePublicActions } from "@/components/cafe-restaurant/CafePublicActions";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
@@ -39,9 +40,16 @@ export default function PublicCafe() {
     }
   }, [cafe, slug]);
   const [failedImages, setFailedImages] = useState<string[]>([]);
-  const heroImage = [cafe?.coverUrl, cafe?.businessContact.placeImageUrl].find((url): url is string => Boolean(url && !failedImages.includes(url)));
+  const heroImage = [cafe?.coverUrl].find((url): url is string => Boolean(url && !failedImages.includes(url)));
   const markImageFailed = (url: string) => setFailedImages((previous) => previous.includes(url) ? previous : [...previous, url]);
-  const accent = cafe?.brandColor && /^#[0-9a-f]{6}$/i.test(cafe.brandColor) ? cafe.brandColor : "#242724";
+  const [shareNotice, setShareNotice] = useState("");
+  const share = async () => {
+    try {
+      if (navigator.share) { await navigator.share({title:cafe?.displayName,url:window.location.href}); return; }
+    } catch (error) { if (error instanceof Error && error.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(window.location.href); setShareNotice("Link copied"); }
+    catch { setShareNotice("Use your browser’s share menu."); }
+  };
 
   if (query.isLoading) {
     return (
@@ -90,63 +98,29 @@ export default function PublicCafe() {
     googleReviews: { icon: Star, description: "Share your experience", path: "reviews", tone: "review" },
   } as const;
 
-  return (
-    <main className="cafe-page guest-v2 guest-lobby min-h-[100dvh]" style={{ "--guest-venue-accent": accent } as CSSProperties}>
-      <div className="guest-shell">
-        <header className="guest-topline">
-          <span className="guest-eyebrow">Your visit</span>
-          <a href="/" aria-label="5-STAR.AI home" data-testid="link-cafe-brand">
-            <img src={BRAND_LOGO_LIGHT} alt="5-STAR.AI" width={800} height={200} className="guest-brand" />
-          </a>
-        </header>
-        <section className="guest-venue" aria-label="Restaurant">
-          {heroImage && <div className="guest-cover"><img key={heroImage} src={heroImage} alt="" onError={() => markImageFailed(heroImage)} /></div>}
-          <div className="guest-venue-identity">
-            {cafe.logoUrl && !failedImages.includes(cafe.logoUrl) && <img src={cafe.logoUrl} alt="" className="guest-venue-logo" data-testid="img-public-cafe-logo" onError={() => markImageFailed(cafe.logoUrl!)} />}
-            <div className="min-w-0">
-              <h1 className="guest-venue-title" data-testid="text-public-cafe-name">{cafe.displayName}</h1>
-              {cafe.welcomeMessage && <p className="guest-welcome" data-testid="text-public-cafe-welcome">{cafe.welcomeMessage}</p>}
-            </div>
-          </div>
-        </section>
-        {hasMenu && <Link href={`/cafe/${slug}/menu`} className="guest-menu-hero" data-testid="tile-public-cafe-feature-menu">
-          <span className="guest-menu-copy">
-            <span className="guest-eyebrow">Food &amp; drinks</span>
-            <strong>What looks good?</strong>
-            <span className="guest-menu-link">Explore the menu <ArrowUpRight size={17} aria-hidden="true" /></span>
-          </span>
-          <span className="guest-menu-art" aria-hidden="true"><span><Utensils size={39} strokeWidth={1.25} /></span></span>
-        </Link>}
-        {visibleFeatures.some(({ key }) => key !== "menu") && <section className="guest-features" aria-labelledby="public-cafe-highlights">
-          <h2 id="public-cafe-highlights">Make it your visit</h2>
-          <div className="guest-feature-grid">
-            {visibleFeatures.map(({ key, label }) => {
-              if (key === "menu") return null;
-              const module = modules[key];
-              const Icon = module.icon;
-              return <Link key={key} href={`/cafe/${slug}/${module.path}`} className={`guest-module guest-module--${module.tone}`} data-testid={`tile-public-cafe-feature-${key}`}>
-                <span className="guest-module-top"><span className="guest-module-icon"><Icon size={25} strokeWidth={1.7} aria-hidden="true" /></span><ArrowUpRight size={17} aria-hidden="true" /></span>
-                <span><strong>{label}</strong><small>{module.description}</small></span>
-              </Link>;
-            })}
-          </div>
-        </section>}
-        <details className="guest-contact" open={visibleFeatures.length === 0 ? true : undefined}>
-          <summary>About &amp; contact <span aria-hidden="true">+</span></summary>
-          <div className="guest-contact-body">
-            {cafe.description && <p data-testid="text-public-cafe-description">{cafe.description}</p>}
-            {cafe.businessContact.address && <div className="flex items-start gap-2 text-sm" data-testid="text-public-cafe-address"><MapPin size={16} className="mt-0.5 shrink-0" />{cafe.businessContact.address}</div>}
-            <CafePublicActions name={cafe.displayName} contact={cafe.businessContact} xUrl={cafe.xUrl} youtubeUrl={cafe.youtubeUrl} />
-          </div>
-        </details>
-        <footer className="guest-footer">
-          <a href="https://5-star.ai" target="_blank" rel="noreferrer" data-testid="link-powered-by-5star">Powered by <img src={BRAND_LOGO_LIGHT} alt="5-STAR.AI" width={800} height={200} /></a>
-        </footer>
+  const review = visibleFeatures.some(({key}) => key === "googleReviews");
+  return <main className="cafe-page gv-home" style={guestThemeStyle(cafe.brandColor,cafe.guestTheme)}>
+    <div className="gv-wrap">
+      <section className="gv-hero" aria-label="Restaurant" data-testid="cafe-guest-hero">
+        {heroImage && <div className="guest-cover gv-cover"><img key={heroImage} src={heroImage} alt="" onError={() => markImageFailed(heroImage)} /></div>}
+        <button type="button" className="gv-share" onClick={share} aria-label="Share restaurant"><Share2 size={22} aria-hidden="true"/></button>
+        <div className="gv-identity">
+          {cafe.logoUrl && !failedImages.includes(cafe.logoUrl) && <img src={cafe.logoUrl} alt="" className="gv-logo" data-testid="img-public-cafe-logo" onError={() => markImageFailed(cafe.logoUrl!)} />}
+          <h1 data-testid="text-public-cafe-name">{cafe.displayName}</h1>
+          {cafe.welcomeMessage && <p data-testid="text-public-cafe-welcome">{cafe.welcomeMessage}</p>}
+          {typeof cafe.googleRating === "number" && <div className="gv-rating" data-testid="text-cafe-google-rating"><span aria-label="Google">G</span> <strong>{cafe.googleRating.toFixed(1)}</strong> <Star size={16} fill="#ffc342" color="#ffc342" aria-hidden="true"/>{typeof cafe.googleReviewCount === "number" && <span className="gv-rating-count">{cafe.googleReviewCount.toLocaleString("en-IN")} reviews</span>}</div>}
+          {shareNotice && <p role="status">{shareNotice}</p>}
+        </div>
+      </section>
+      <div className="gv-body">
+        {hasMenu && <Link href={`/cafe/${slug}/menu`} className="gv-menu-banner" data-testid="tile-public-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div><span><ArrowRight size={27} aria-hidden="true"/></span></Link>}
+        <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>visibleFeatures.some(f=>f.key===key)).map(key=>{const m=modules[key];const Icon=m.icon;return <Link key={key} href={`/cafe/${slug}/${m.path}`} className={`gv-tile gv-${m.tone}`} data-testid={`tile-public-cafe-feature-${key}`}><Icon size={30} strokeWidth={2} aria-hidden="true"/><strong>{key==="offers"?"Offers":features.find(f=>f.key===key)?.label}</strong><small>{m.description}</small></Link>})}</div>
+        {review && <Link href={`/cafe/${slug}/reviews`} className="gv-review" data-testid="tile-public-cafe-feature-googleReviews"><span className="gv-google" aria-hidden="true">G</span><div><strong>How was your experience?</strong><small>Share a quick review on Google</small><span className="gv-review-cta">Write a review ↗</span></div></Link>}
+        <CafePublicActions name={cafe.displayName} contact={cafe.businessContact} xUrl={cafe.xUrl} youtubeUrl={cafe.youtubeUrl}/>
+        {(cafe.description || cafe.businessContact.address) && <details className="gv-about"><summary>About this place</summary>{cafe.description && <p data-testid="text-public-cafe-description">{cafe.description}</p>}{cafe.businessContact.address && <p data-testid="text-public-cafe-address"><MapPin size={16} aria-hidden="true"/>{cafe.businessContact.address}</p>}</details>}
+        <footer className="gv-footer"><a href="https://5-star.ai" target="_blank" rel="noreferrer" data-testid="link-powered-by-5star">Powered by 5-STAR.AI</a></footer>
       </div>
-      {hasMenu && <nav className="guest-dock" aria-label="Guest navigation">
-        <span className="guest-dock-current" aria-current="page">Your visit</span>
-        <Link href={`/cafe/${slug}/menu`}><Utensils size={18} aria-hidden="true" /> Menu</Link>
-      </nav>}
-    </main>
-  );
+    </div>
+    {hasMenu && <nav className="gv-dock" aria-label="Guest navigation"><Link href={`/cafe/${slug}/menu`}><Utensils size={22} aria-hidden="true"/> View full menu</Link></nav>}
+  </main>;
 }

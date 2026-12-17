@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
-import { BRAND_LOGO_LIGHT } from "@/components/brand-logo";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -562,7 +561,7 @@ export function PublicCafeMenu({ detail = false }: { detail?: boolean }) {
   if (detail && !selected) return <main className="cafe-page guest-v2 guest-state min-h-[100dvh] bg-[#faf9f6] p-5"><div className="mx-auto max-w-2xl"><Link href={`/cafe/${slug}/menu`} className={secondary} data-testid="link-back-to-public-menu"><ArrowLeft className="h-4 w-4" />Back to menu</Link><section className={`${panel} mt-5 p-7`} role="status" data-testid={`status-public-menu-item-not-found-${itemId}`}>This dish is not available.</section></div></main>;
   if (detail && selected) return <main className="cafe-page guest-v2 guest-detail min-h-[100dvh]">
     <div className="guest-shell">
-      <header className="guest-topline"><Link href={`/cafe/${slug}/menu`} className="guest-back" data-testid={`link-back-to-public-menu-item-${selected.id}`}><ArrowLeft size={20} aria-hidden="true" /> Back to menu</Link><a href="/" aria-label="5-STAR.AI home"><img src={BRAND_LOGO_LIGHT} alt="5-STAR.AI" width={800} height={200} className="guest-brand" /></a></header>
+      <header className="guest-topline"><Link href={`/cafe/${slug}/menu`} className="guest-back" data-testid={`link-back-to-public-menu-item-${selected.id}`}><ArrowLeft size={20} aria-hidden="true" /> Back to menu</Link></header>
       <article className="guest-detail-content" data-testid={`article-public-menu-item-${selected.id}`}>
         <p className="guest-eyebrow">{menu.displayName}</p>
         <h1 className="guest-detail-title" data-testid={`text-public-menu-item-detail-name-${selected.id}`}>{selected.name}</h1>

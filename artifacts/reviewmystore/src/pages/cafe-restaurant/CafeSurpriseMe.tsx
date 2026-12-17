@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
-import { BRAND_LOGO_LIGHT } from "@/components/brand-logo";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import { ArrowLeft, Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed } from "lucide-react";
 import {
@@ -281,7 +280,7 @@ export default function CafeSurpriseMe() {
   };
   return <main className="cafe-page guest-v2 guest-surprise min-h-[100dvh] px-4 pb-10 pt-4 sm:px-6 sm:pt-7">
     <div className="mx-auto max-w-xl">
-      <header className="guest-topline"><Link href={`/cafe/${slug}`} className="guest-back" data-testid="link-surprise-back-cafe"><ArrowLeft size={20} aria-hidden="true" /> Cafe home</Link><a href="/" aria-label="5-STAR.AI home"><img src={BRAND_LOGO_LIGHT} alt="5-STAR.AI" width={800} height={200} className="guest-brand" /></a></header>
+      <header className="guest-topline"><Link href={`/cafe/${slug}`} className="guest-back" data-testid="link-surprise-back-cafe"><ArrowLeft size={20} aria-hidden="true" /> Cafe home</Link></header>
       <header className="guest-surprise-intro">
         <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#535650]"><Sparkles className="h-3.5 w-3.5" /> {settings.cafeName}</div>
         <h1 className="guest-surprise-title">Surprise Me</h1><p>Tell us what you feel like. We’ll suggest a spread from the restaurant’s published menu.</p>

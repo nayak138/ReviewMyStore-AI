@@ -22,7 +22,6 @@ import {
   type CafeEngagementManagementInput,
   type CafeEngagementManagement,
 } from "@workspace/api-client-react";
-import { BRAND_LOGO_LIGHT } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -37,7 +36,7 @@ function CafePublicFrame({ name, kicker, children }: { name: string; kicker: str
       <div className="guest-shell">
         <header className="guest-topline">
           <Link href={`/cafe/${slug}`} className="guest-back" data-testid="link-back-cafe"><ArrowLeft size={20} aria-hidden="true" /> Cafe home</Link>
-          <a href="/" aria-label="5-STAR.AI home" data-testid="link-cafe-brand"><img src={BRAND_LOGO_LIGHT} alt="5-STAR.AI" width={800} height={200} className="guest-brand" /></a>
+          
         </header>
         <article className="guest-utility-article">
           <p className="guest-eyebrow">{kicker}</p>

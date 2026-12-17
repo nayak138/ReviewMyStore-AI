@@ -89,6 +89,14 @@ describe("PublicCafe cafe_open instrumentation", () => {
     expect(cafeOpenCalls()).toHaveLength(1);
   });
 
+  it("uses only uploaded covers and does not invent ratings", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({...cafeData(),businessContact:{address:null,placeImageUrl:"/place.jpg"}} as unknown as ReturnType<typeof cafeData>));
+    const {container}=render(<PublicCafe/>);
+    expect(container.querySelector(".guest-cover")).toBeNull();
+    expect(screen.queryByTestId("text-cafe-google-rating")).toBeNull();
+    expect(screen.getByTestId("cafe-guest-hero")).toBeInTheDocument();
+  });
+
   it("counts a new open when the guest navigates to a different Cafe", () => {
     mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());
     const view = render(<PublicCafe />);

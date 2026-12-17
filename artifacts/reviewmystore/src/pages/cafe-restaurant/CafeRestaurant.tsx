@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { defaultGuestTheme, guestPresets, guestThemeStyle } from "./guestTheme";
+import "./guest-v3.css";
 import { Link, useParams, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -185,7 +187,8 @@ export default function CafeRestaurant() {
     slug: "",
     description: "",
     welcomeMessage: "",
-    brandColor: "#527a70",
+    brandColor: "#06452f",
+    guestTheme: { ...defaultGuestTheme },
     xUrl: "",
     youtubeUrl: "",
     features: initialFeatures,
@@ -320,7 +323,8 @@ export default function CafeRestaurant() {
       slug: profile.slug,
       description: profile.description ?? "",
       welcomeMessage: profile.welcomeMessage ?? "",
-      brandColor: profile.brandColor || "#527a70",
+      brandColor: profile.brandColor || "#06452f",
+      guestTheme: { ...defaultGuestTheme, ...profile.guestTheme },
       xUrl: profile.xUrl ?? "",
       youtubeUrl: profile.youtubeUrl ?? "",
       features: profile.features,
@@ -337,6 +341,7 @@ export default function CafeRestaurant() {
         description: form.description.trim() || null,
         welcomeMessage: form.welcomeMessage.trim() || null,
         brandColor: form.brandColor,
+        guestTheme: form.guestTheme,
         xUrl: form.xUrl.trim() || null,
         youtubeUrl: form.youtubeUrl.trim() || null,
         features: form.features,
@@ -535,6 +540,7 @@ export default function CafeRestaurant() {
                     View public page <ArrowUpRight className="h-4 w-4" />
                   </a>
                 )}
+                {canManage && profile.status === "PUBLISHED" && <Button variant="outline" disabled={publishProfile.isPending || updateProfile.isPending} onClick={()=>publishProfile.mutate({profileId})} data-testid="button-republish-cafe">Publish saved changes</Button>}
                 {canManage && (
                   <Button
                     onClick={() => profile.status === "PUBLISHED" ? unpublishProfile.mutate({ profileId }) : publishProfile.mutate({ profileId })}
@@ -586,13 +592,14 @@ export default function CafeRestaurant() {
                         <Input id="cafe-welcome" value={form.welcomeMessage} onChange={(event) => setForm((prev) => ({ ...prev, welcomeMessage: event.target.value }))} maxLength={300} placeholder="A little note for your guests…" data-testid="input-cafe-welcome-message" />
                       </Field>
                     </div>
-                    <Field label="Brand colour" id="cafe-brand-color">
-                      <div className="flex h-10 items-center gap-3 rounded-lg border border-input bg-background px-3">
-                        <input id="cafe-brand-color" type="color" value={form.brandColor} onChange={(event) => setForm((prev) => ({ ...prev, brandColor: event.target.value }))} className="h-7 w-8 cursor-pointer rounded border-0 bg-transparent p-0" aria-label="Choose brand colour" data-testid="input-cafe-brand-color" />
-                        <span className="font-mono text-xs uppercase text-muted-foreground">{form.brandColor}</span>
-                      </div>
-                    </Field>
-                    <div />
+                    <section className="sm:col-span-2 space-y-4 rounded-xl border border-input p-4" aria-labelledby="cafe-appearance-heading">
+                      <h3 id="cafe-appearance-heading" className="text-base font-semibold">Appearance &amp; Theme</h3>
+                      <p className="text-sm text-muted-foreground">Choose a preset or make it your own. Save changes, then publish the draft to update your guest page.</p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{guestPresets.map(({name,primary,secondary,accent,background})=><button type="button" key={name} onClick={()=>setForm(prev=>({...prev,brandColor:primary,guestTheme:{...prev.guestTheme,secondary,accent,background}}))} className="min-h-14 rounded-lg border border-input p-2 text-left text-xs font-medium"><span className="mb-1 flex h-5 overflow-hidden rounded">{[primary,secondary,accent,background].map((color,index)=><span key={index} className="flex-1" style={{background:color}}/>)}</span>{name}</button>)}</div>
+                      <div className="grid grid-cols-2 gap-3">{([{key:"primary",label:"Primary",value:form.brandColor},{key:"secondary",label:"Secondary",value:form.guestTheme.secondary},{key:"accent",label:"Accent",value:form.guestTheme.accent},{key:"background",label:"Background",value:form.guestTheme.background}] as const).map(({key,label,value})=><label key={key} className="space-y-1 text-sm font-medium">{label}<span className="flex min-h-11 items-center gap-2 rounded border border-input px-2"><input type="color" value={value} data-testid={key==="primary"?"input-cafe-brand-color":`input-cafe-theme-${key}`} onChange={event=>{const color=event.target.value;setForm(prev=>key==="primary"?{...prev,brandColor:color}:{...prev,guestTheme:{...prev.guestTheme,[key]:color}})}}/><span className="font-mono text-xs">{value}</span></span></label>)}</div>
+                      <label className="block text-sm font-medium">Header image vertical position: {form.guestTheme.coverPosition ?? 50}%<input className="block w-full" type="range" min={0} max={100} value={form.guestTheme.coverPosition ?? 50} onChange={e=>{const position=Number(e.target.value);setForm(prev=>({...prev,guestTheme:{...prev.guestTheme,coverPosition:position}}))}} data-testid="input-cafe-cover-position"/></label>
+                      <button type="button" className="min-h-11 text-sm underline" onClick={()=>setForm(prev=>({...prev,brandColor:"#06452f",guestTheme:{...defaultGuestTheme}}))}>Reset appearance</button>
+                    </section>
                     <Field label="X / Twitter URL" id="cafe-x-url">
                       <Input id="cafe-x-url" type="url" value={form.xUrl} onChange={(event) => setForm((prev) => ({ ...prev, xUrl: event.target.value }))} placeholder="https://x.com/yourcafe" data-testid="input-cafe-x-url" />
                     </Field>
@@ -631,11 +638,13 @@ export default function CafeRestaurant() {
                   <div className="mb-5">
                     <p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">A recognizable first impression</p>
                     <h2 id="cafe-images-heading" className="cafe-display text-2xl font-medium">Cafe imagery</h2>
-                    <p className="mt-2 text-sm text-[#73837b]">JPG, PNG or WebP. Your saved business imagery appears when available.</p>
+                    <p className="mt-2 text-sm text-[#73837b]">JPG, PNG or WebP. Upload your own header photograph. Without one, the guest page uses a themed background.</p>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <AssetUpload label="Logo" imageUrl={profile.logoUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "logo")} testId="cafe-logo" />
-                    <AssetUpload label="Cover image" imageUrl={profile.coverUrl ?? profile.businessContact.placeImageUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "cover")} testId="cafe-cover" wide />
+                    <AssetUpload label="Header image" imageUrl={profile.coverUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "cover")} testId="cafe-cover" wide />
+                    {profile.coverUrl && <Button variant="outline" disabled={updateProfile.isPending} onClick={()=>updateProfile.mutate({profileId,data:{clearCover:true}})}>Remove header image</Button>}
+                    {profile.logoUrl && <Button variant="outline" disabled={updateProfile.isPending} onClick={()=>updateProfile.mutate({profileId,data:{clearLogo:true}})}>Remove logo</Button>}
                   </div>
                 </section>
               </div>
@@ -646,17 +655,9 @@ export default function CafeRestaurant() {
                     <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">Guest view</p><h2 id="cafe-preview-heading" className="cafe-display text-xl">Page preview</h2></div>
                     <Eye className="h-4 w-4 text-[#8b9d91]" />
                   </div>
-                  <div className="overflow-hidden rounded-xl border border-[#dce2d9] bg-[#f6f5ef]">
-                    <div className="relative h-28 bg-[#dfe7de]">{profile.coverUrl ? <img src={profile.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="cafe-soft-grid h-full" />}</div>
-                    <div className="px-4 pb-4">
-                      <div className="-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#f6f5ef] bg-[#fbfaf5] text-[#527a70]">{profile.logoUrl ? <img src={profile.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-6 w-6" />}</div>
-                      <h3 className="cafe-display mt-3 text-xl font-medium" data-testid="text-preview-cafe-name">{form.displayName || "Your Cafe name"}</h3>
-                      <p className="mt-1 text-xs text-[#778780]">{profile.businessName}</p>
-                      <p className="mt-3 line-clamp-3 text-sm leading-5 text-[#657771]">{form.welcomeMessage || form.description || "A welcoming note for guests will appear here."}</p>
-                      <div className="mt-4 flex flex-wrap gap-1.5">
-                        {FEATURE_TILES.filter(({ key }) => form.features[key]).map(({ key, label }) => <span key={key} className="rounded-full bg-[#e5ece2] px-2.5 py-1 text-[10px] font-medium text-[#557168]" data-testid={`status-preview-cafe-feature-${key}`}>{label} · {key === "menu" ? "Configured" : key === "surpriseMe" ? "Active" : "Guest feature"}</span>)}
-                      </div>
-                    </div>
+                  <div className="gv-preview" style={guestThemeStyle(form.brandColor,form.guestTheme)} data-testid="cafe-theme-preview">
+                    <div className="gv-hero">{profile.coverUrl && <div className="guest-cover gv-cover"><img src={profile.coverUrl} alt=""/></div>}<div className="gv-identity">{profile.logoUrl && <img src={profile.logoUrl} alt="" className="gv-logo"/>}<h3 className="text-2xl font-bold" data-testid="text-preview-cafe-name">{form.displayName || "Your Cafe name"}</h3><p>{form.welcomeMessage || form.description}</p></div></div>
+                    <div className="gv-body">{form.features.menu && <div className="gv-menu-banner" data-testid="status-preview-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div></div>}<div className="gv-grid">{FEATURE_TILES.filter(({key})=>key!=="menu"&&key!=="googleReviews"&&form.features[key]).map(({key,label,icon:Icon})=><div key={key} className={`gv-tile gv-${key==="wifi"?"utility":key==="surpriseMe"?"discover":key==="games"?"play":"offer"}`} data-testid={`status-preview-cafe-feature-${key}`}><Icon size={20}/>{label}</div>)}</div>{form.features.googleReviews && <div className="gv-review" data-testid="status-preview-cafe-feature-googleReviews">Share your experience</div>}</div>
                   </div>
                 </section>
 
