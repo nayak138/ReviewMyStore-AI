@@ -18,10 +18,21 @@ vi.mock("@workspace/api-client-react", () => ({
 const parsed = {
   rowsRead: 2,
   issues: [],
+  warnings: [{
+    rowNumber: 3,
+    code: "VARIANT_DESCRIPTION_CONFLICT",
+    message: "Variants of Masala Chai have different descriptions.",
+    category: "Beverages",
+    dish: "Masala Chai",
+    variantDescriptions: [
+      { variantLabel: "Cup", description: "Tea with spices." },
+      { variantLabel: "Pot", description: "A larger pot of masala tea." },
+    ],
+  }],
   dishes: [{
     category: "Beverages",
     name: "Masala Chai",
-    description: "Tea with warming spices.",
+    description: "Tea with spices.",
     diet: "VEG",
     variants: [
       { label: "Cup", pricePaise: 4550 },
@@ -76,6 +87,10 @@ describe("spreadsheet import responsive preview", () => {
     });
     fireEvent.click(screen.getByTestId("button-parse-spreadsheet"));
     await screen.findByTestId("list-spreadsheet-dishes");
+    fireEvent.change(screen.getByTestId("select-shared-description-3"), {
+      target: { value: "A larger pot of masala tea." },
+    });
+    fireEvent.click(screen.getByTestId("checkbox-review-description-3"));
     fireEvent.click(screen.getByTestId("button-preview-spreadsheet"));
     await screen.findByTestId("panel-spreadsheet-import-preview");
     const previewPanel = screen.getByTestId("panel-spreadsheet-import");
@@ -83,6 +98,7 @@ describe("spreadsheet import responsive preview", () => {
     expect(previewPanel.textContent).toMatch(/₹45\.50/);
     expect(previewPanel.textContent).toMatch(/₹125\.00/);
     expect(previewPanel.textContent).toMatch(/Draft only/);
+    expect(previewPanel.textContent).toMatch(/non-blocking description warning/);
 
     const width = window.innerWidth;
     if (width >= 1000 || width <= 500) {

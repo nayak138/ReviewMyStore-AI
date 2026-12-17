@@ -93,6 +93,10 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
           ),
         }
       : current);
+    setReviewedDescriptions((current) => ({
+      ...current,
+      [warningKey(category, dishName)]: false,
+    }));
     setPreview(null);
     setConfirmed(false);
   }
@@ -306,6 +310,9 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
                     data-testid={`select-shared-description-${warning.rowNumber}`}
                   >
                     <option value="" disabled>Choose a description</option>
+                    {dish.description && !warning.variantDescriptions.some((option) => option.description === dish.description) && (
+                      <option value={dish.description}>Custom shared description</option>
+                    )}
                     {warning.variantDescriptions.map((option, index) => (
                       <option key={`${option.variantLabel}-${index}`} value={option.description}>
                         {option.variantLabel}: {option.description}

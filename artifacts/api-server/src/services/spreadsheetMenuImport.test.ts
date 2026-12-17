@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { deflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
+import { ParseCafeMenuSpreadsheetFileResponse } from "@workspace/api-zod";
 import {
   parsePublicGoogleSheet,
   parseSpreadsheetBuffer,
@@ -148,7 +149,7 @@ test("variant-specific descriptions are warnings while variants and prices remai
   const result = await parseSpreadsheetBuffer(csv([
     "Category,Dish Name,Price,Variant,Diet,Description",
     "Starters,Spring Rolls,180,Regular,Veg,Crisp vegetable rolls.",
-    "Starters,Spring Rolls,290,Large,Veg,Crisp vegetable rolls, 8 pieces.",
+    'Starters,Spring Rolls,290,Large,Veg,"Crisp vegetable rolls, 8 pieces."',
     "Starters,Plain Dosa,100,Regular,Veg,",
     "Starters,Plain Dosa,140,Ghee,Veg,Served with ghee.",
   ].join("\n")), "csv");
@@ -166,6 +167,7 @@ test("variant-specific descriptions are warnings while variants and prices remai
     { label: "Regular", pricePaise: 18000 },
     { label: "Large", pricePaise: 29000 },
   ]);
+  assert.doesNotThrow(() => ParseCafeMenuSpreadsheetFileResponse.parse(result));
   const plainDosa = result.dishes.find((dish) => dish.name === "Plain Dosa");
   assert.equal(plainDosa?.description, "Served with ghee.");
   assert.equal(result.warnings.some((warning) => warning.dish === "Plain Dosa"), false);

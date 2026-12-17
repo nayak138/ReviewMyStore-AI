@@ -7,11 +7,13 @@
  */
 import type { CafeSpreadsheetMenuImportDish } from './cafeSpreadsheetMenuImportDish';
 import type { CafeSpreadsheetMenuImportIssue } from './cafeSpreadsheetMenuImportIssue';
+import type { CafeSpreadsheetMenuImportWarning } from './cafeSpreadsheetMenuImportWarning';
 
 export interface CafeSpreadsheetMenuParseResult {
   /** @maxItems 500 */
   dishes: CafeSpreadsheetMenuImportDish[];
   issues: CafeSpreadsheetMenuImportIssue[];
+  warnings: CafeSpreadsheetMenuImportWarning[];
   /** @minimum 0 */
   rowsRead: number;
 }

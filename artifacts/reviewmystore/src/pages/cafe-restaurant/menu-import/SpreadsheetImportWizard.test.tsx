@@ -19,6 +19,7 @@ import { SpreadsheetImportWizard } from "./SpreadsheetImportWizard";
 const parsed = {
   rowsRead: 2,
   issues: [],
+  warnings: [],
   dishes: [{
     category: "Beverages",
     name: "Masala Chai",
@@ -126,6 +127,61 @@ describe("structured spreadsheet menu import", () => {
     expect(screen.getByTestId("list-spreadsheet-issues").textContent).toMatch(/Row 4.*conflicting prices/);
     expect(screen.queryByTestId("button-preview-spreadsheet")).toBeNull();
     expect(api.preview).not.toHaveBeenCalled();
+  });
+
+  it("lets the owner select and edit one shared description before preview", async () => {
+    const variantDescriptionWarning = {
+      rowNumber: 3,
+      code: "VARIANT_DESCRIPTION_CONFLICT",
+      message: "Variants of Masala Chai have different descriptions.",
+      category: "Beverages",
+      dish: "Masala Chai",
+      variantDescriptions: [
+        { variantLabel: "Cup", description: "Tea with spices." },
+        { variantLabel: "Pot", description: "A larger pot of masala tea." },
+      ],
+    };
+    const withWarning = {
+      ...parsed,
+      warnings: [variantDescriptionWarning],
+      dishes: [{
+        ...parsed.dishes[0],
+        variants: [
+          { label: "Cup", pricePaise: 4550 },
+          { label: "Pot", pricePaise: 12500 },
+        ],
+      }],
+    };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => withWarning });
+    vi.stubGlobal("fetch", fetchMock);
+    mountSpreadsheet();
+    const file = new File(["Category,Dish Name,Price"], "menu.csv", { type: "text/csv" });
+    fireEvent.change(screen.getByTestId("input-spreadsheet-file"), { target: { files: [file] } });
+    fireEvent.click(screen.getByTestId("button-parse-spreadsheet"));
+    await screen.findByTestId("list-spreadsheet-warnings");
+
+    expect(screen.queryByTestId("list-spreadsheet-issues")).toBeNull();
+    expect(screen.queryByTestId("button-preview-spreadsheet")).toBeNull();
+    expect(screen.getByTestId("panel-description-warning-3").textContent).toMatch(
+      /variant-specific descriptions will not be stored separately/i,
+    );
+
+    fireEvent.change(screen.getByTestId("select-shared-description-3"), {
+      target: { value: "A larger pot of masala tea." },
+    });
+    const descriptionInput = screen.getByTestId("input-shared-description-3") as HTMLTextAreaElement;
+    expect(descriptionInput.value).toBe("A larger pot of masala tea.");
+    fireEvent.change(descriptionInput, { target: { value: "Shared tea description edited by owner." } });
+    fireEvent.click(screen.getByTestId("checkbox-review-description-3"));
+    fireEvent.click(await screen.findByTestId("button-preview-spreadsheet"));
+    await screen.findByTestId("panel-spreadsheet-import-preview");
+
+    const previewDishes = api.preview.mock.calls[0][0].data.dishes;
+    expect(previewDishes[0].description).toBe("Shared tea description edited by owner.");
+    expect(previewDishes[0].variants).toEqual([
+      { label: "Cup", pricePaise: 4550 },
+      { label: "Pot", pricePaise: 12500 },
+    ]);
   });
 
   it("shows public-access guidance returned by the Google Sheets endpoint", async () => {
