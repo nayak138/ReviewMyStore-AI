@@ -146,6 +146,14 @@ describe("public Cafe menu image layouts", () => {
     expect(container.querySelectorAll('[data-testid^="link-public-menu-item-"]')).toHaveLength(2);
   });
 
+  it("uses singular and plural category counts correctly", () => {
+    renderPublicMenu([dish("one",null),dish("two",null)],[]);
+    const count=screen.getByTestId("status-public-menu-category-count-category-1");
+    expect(count).toHaveTextContent(/^2 dishes$/);
+    fireEvent.change(screen.getByTestId("input-search-public-menu"),{target:{value:"Dish one"}});
+    expect(count).toHaveTextContent(/^1 dish$/);
+  });
+
   it("provides a clear no-results state and restores dishes when filters are cleared", async () => {
     renderPublicMenu([dish("text-1", null)], []);
     fireEvent.change(screen.getByTestId("input-search-public-menu"), { target: { value: "not a dish" } });
