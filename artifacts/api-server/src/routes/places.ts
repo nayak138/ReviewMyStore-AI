@@ -1,4 +1,4 @@
-import { Router, type IRouter, type Response } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import {
   AutocompletePlacesResponse,
   GetPlaceDetailsResponse,
@@ -19,10 +19,10 @@ const router: IRouter = Router();
  * marketing/registration flow, before any account or auth token exists. The
  * Google Maps API key stays server-side in googleBusinessService.ts.
  *
- * Because these routes are unauthenticated and proxy to the paid Google
- * Places API, they're rate-limited per IP to block scripted/bot abuse while
- * staying invisible to normal typing (the client already debounces input
- * and requires 3+ characters before calling autocomplete). */
+ * These unauthenticated paid-API proxies use per-IP limits and shared
+ * aggregate ceilings to block abuse while staying invisible to normal typing
+ * (the client already debounces input and requires 3+ characters for
+ * autocomplete). */
 const placesAutocompleteRateLimit = rateLimit({
   category: "places:autocomplete",
   windowMs: 60 * 1000,
@@ -38,6 +38,38 @@ const placesPhotoRateLimit = rateLimit({
   windowMs: 60 * 1000,
   max: 30,
 });
+// Shared ceilings bound provider use even when callers distribute requests
+// across many source IPs. The hourly limit controls bursts; the daily limit
+// provides a hard aggregate cap on public Places operations.
+const placesAggregateHourlyRateLimit = rateLimit({
+  category: "places:aggregate:hourly",
+  windowMs: 60 * 60 * 1000,
+  max: 1_000,
+  identity: () => "all-public-places",
+});
+const placesAggregateDailyRateLimit = rateLimit({
+  category: "places:aggregate:daily",
+  windowMs: 24 * 60 * 60 * 1000,
+  max: 10_000,
+  identity: () => "all-public-places",
+});
+
+async function consumePlacesAggregateBudget(
+  req: Request,
+  res: Response,
+): Promise<boolean> {
+  for (const limiter of [
+    placesAggregateHourlyRateLimit,
+    placesAggregateDailyRateLimit,
+  ]) {
+    let allowed = false;
+    await limiter(req, res, () => {
+      allowed = true;
+    });
+    if (!allowed) return false;
+  }
+  return true;
+}
 
 function sendUnavailable(res: Response, operation: string, error: unknown) {
   logger.error(
@@ -76,6 +108,7 @@ router.get(
       sendInvalidQuery(res, "Input must contain 3 to 120 characters.");
       return;
     }
+    if (!(await consumePlacesAggregateBudget(req, res))) return;
 
     try {
       const suggestions = await autocompletePlaces(input);
@@ -100,6 +133,7 @@ router.get(
       sendInvalidQuery(res, "Invalid place ID.");
       return;
     }
+    if (!(await consumePlacesAggregateBudget(req, res))) return;
 
     try {
       const details = await getPlaceDetails(placeId);
@@ -128,6 +162,8 @@ router.get("/places/photo", placesPhotoRateLimit, async (req, res) => {
     sendInvalidQuery(res, "Invalid photo reference.");
     return;
   }
+  if (!(await consumePlacesAggregateBudget(req, res))) return;
+
   try {
     const { contentType, data } = await fetchPlacePhoto(name, maxWidthPx);
     res.setHeader("Cache-Control", "public, max-age=86400");

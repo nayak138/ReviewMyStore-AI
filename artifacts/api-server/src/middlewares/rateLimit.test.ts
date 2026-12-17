@@ -124,6 +124,29 @@ test("separate categories and client IPs have independent fixed-window buckets",
   );
 });
 
+test("an aggregate identity applies one shared limit across distributed IPs", async () => {
+  const store = new InMemoryRateLimitCounterStore();
+  const aggregateLimiter = rateLimit({
+    category: "places:aggregate:test",
+    windowMs: 60_000,
+    max: 2,
+    identity: () => "all-public-places",
+    store,
+  });
+
+  assert.equal(
+    (await run(aggregateLimiter, makeReq("203.0.113.10"))).nextCalled,
+    true,
+  );
+  assert.equal(
+    (await run(aggregateLimiter, makeReq("203.0.113.11"))).nextCalled,
+    true,
+  );
+  const blocked = await run(aggregateLimiter, makeReq("203.0.113.12"));
+  assert.equal(blocked.nextCalled, false);
+  assert.equal(blocked.out.statusCode, 429);
+});
+
 test("separate middleware instances share the same atomic counter under concurrency", async () => {
   const store = new InMemoryRateLimitCounterStore();
   const first = createLimiter(store, { max: 7 });

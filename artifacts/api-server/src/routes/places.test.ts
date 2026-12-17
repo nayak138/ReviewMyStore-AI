@@ -552,6 +552,64 @@ test("photo refresh and retry each use a timeout-bound server request", async ()
   for (const call of upstreamCalls) assertTimedServerRequest(call);
 });
 
+test("valid Places operations share aggregate budgets across source IPs", async () => {
+  const photoName = "places/ChIJaggregatePlace789/photos/Photo_aggregate";
+  mockUpstream(async (url) => {
+    if (url.endsWith("/places:autocomplete")) {
+      return new Response(JSON.stringify({ suggestions: [] }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (url.endsWith("/places/ChIJaggregatePlace789")) {
+      return detailsResponse("ChIJaggregatePlace789", photoName);
+    }
+    if (url.includes("/photos/Photo_aggregate/media")) {
+      return new Response(new Uint8Array([1]), {
+        headers: { "Content-Type": "image/jpeg" },
+      });
+    }
+    throw new Error(`Unexpected upstream URL: ${url}`);
+  });
+  sharedCounterStore.reset();
+
+  const invalid = await getAutocomplete("ab", "10.50.1.1");
+  assert.equal(invalid.status, 400);
+  assert.equal(
+    sharedCounterStore.calls.some((key) => key.includes("places:aggregate:")),
+    false,
+    "invalid input must not consume the shared provider budget",
+  );
+
+  assert.equal(
+    (await getAutocomplete("aggregate cafe one", "10.50.1.1")).status,
+    200,
+  );
+  assert.equal(
+    (await getAutocomplete("aggregate cafe two", "10.50.1.2")).status,
+    200,
+  );
+  assert.equal(
+    (await getDetails("ChIJaggregatePlace789", "10.50.1.3")).status,
+    200,
+  );
+  assert.equal((await getPhoto(photoName, "10.50.1.4")).status, 200);
+
+  for (const category of [
+    "places:aggregate:hourly:",
+    "places:aggregate:daily:",
+  ]) {
+    const keys = sharedCounterStore.calls.filter((key) =>
+      key.includes(category),
+    );
+    assert.equal(keys.length, 4, `${category} should count every valid route`);
+    assert.equal(
+      new Set(keys).size,
+      1,
+      `${category} should use one shared identity across different IPs`,
+    );
+  }
+});
+
 test("autocomplete, details, and photo have independent per-IP limits", async () => {
   mockUpstream(async (url) => {
     if (url.endsWith("/places:autocomplete")) {
@@ -598,11 +656,16 @@ test("autocomplete, details, and photo have independent per-IP limits", async ()
   const photoBlocked = await getPhoto(photoName, ip);
   assert.equal(photoBlocked.status, 429);
 
-  assert.equal(sharedCounterStore.calls.length, 31 + 21 + 31);
+  assert.equal(
+    sharedCounterStore.calls.length,
+    31 + 21 + 31 + (30 + 20 + 30) * 2,
+  );
   for (const [category, expected] of [
     ["places:autocomplete:", 31],
     ["places:details:", 21],
     ["places:photos:", 31],
+    ["places:aggregate:hourly:", 80],
+    ["places:aggregate:daily:", 80],
   ] as const) {
     assert.equal(
       sharedCounterStore.calls.filter((key) => key.includes(category)).length,
