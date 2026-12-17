@@ -770,3 +770,17 @@ mtime_ms = 1797455625354
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/13d40d69-a102-49e1-8afa-6dc5c88eef5e/5b17ba4d-1c3d-4c19-9b84-10cb0369d2eb"
 storage_version_token = "1797457192314578"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "IiVkB-DCxIiesaSKsP5SW"
+uri = "file://generated-artifacts/marathon-6e-closure-evidence.zip"
+type = "unspecified"
+title = "Marathon 6E Closure Evidence Package"
+description = "Final Development release candidate report, production readiness runbook, and 16 authenticated Clerk Owner spreadsheet-import browser screenshots (desktop & mobile)."
+logical_id = "81ce6b43-683f-4a38-848a-4943eaa02806"
+content_hash = "sha256:d633d9982d874fee77783e53de6eae0548994b901f3aefb70e721358f1864321"
+size = 922968
+mtime_ms = 1797484195970
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/81ce6b43-683f-4a38-848a-4943eaa02806/457a1a95-2e15-4a05-a7b3-1ff3ced76fd0"
+storage_version_token = "1797484207211460"
+content_type = "application/octet-stream"
