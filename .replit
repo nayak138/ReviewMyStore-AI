@@ -29,6 +29,7 @@ VITE_SITE_URL = "https://5-star.ai"
 
 [userenv.production]
 RAZORPAY_CHECKOUT_ENABLED = "true"
+CAFE_MENU_IMPORT_ENABLED = "false"
 
 [userenv.development]
 RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_U1PN5hWVzgWzfM"
