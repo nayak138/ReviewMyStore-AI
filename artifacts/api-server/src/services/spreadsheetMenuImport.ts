@@ -69,7 +69,7 @@ function normalized(value: string): string {
 
 function parsePrice(value: string): number | null {
   const cleaned = value.replace(/[₹\s]/g, "");
-  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(cleaned)) return null;
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?$/.test(cleaned)) return null;
   const [wholeText, fractionText = ""] = cleaned.replace(/,/g, "").split(".");
   const whole = Number(wholeText);
   if (!Number.isSafeInteger(whole)) return null;
@@ -441,6 +441,14 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
 
   const rawDishes: Array<SpreadsheetDish & { rowNumber: number; variantSpecified: boolean }> = [];
   const dataRows = rows.slice(1);
+  if (dataRows.length === 0) {
+    issues.push({
+      rowNumber: header.rowNumber,
+      code: "EMPTY_FILE",
+      message: "The spreadsheet has headers but no menu rows.",
+    });
+    return { dishes: [], issues, rowsRead: 0 };
+  }
   if (dataRows.length > SPREADSHEET_IMPORT_MAX_ROWS) {
     issues.push({
       rowNumber: dataRows[SPREADSHEET_IMPORT_MAX_ROWS]?.rowNumber ?? header.rowNumber + SPREADSHEET_IMPORT_MAX_ROWS + 1,
@@ -648,21 +656,30 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8_000);
   try {
-    const response = await fetch(fetchUrl, {
-      method: "GET",
-      redirect: "error",
-      signal: controller.signal,
-      headers: { Accept: "text/csv" },
-    });
+    const response = await fetchGoogleSheetExport(fetchUrl, controller.signal);
     if (gid && (response.status === 400 || response.status === 404)) {
-      return validateRows([], {
+      return failedGoogleSheetResult({
         rowNumber: 1,
         code: "WORKSHEET_NOT_FOUND",
         message: "The selected worksheet tab could not be found or is unavailable. Open the menu tab in Google Sheets and copy its link again.",
       });
     }
-    if (!response.ok || !response.headers.get("content-type")?.toLowerCase().includes("text/csv")) {
-      return validateRows([], {
+    if (response.status === 401 || response.status === 403) {
+      return failedGoogleSheetResult({
+        rowNumber: 1,
+        code: "SHEET_NOT_PUBLIC",
+        message: "This sheet could not be read as public CSV. In Google Sheets, use Share → General access → Anyone with the link → Viewer, then retry.",
+      });
+    }
+    if (!response.ok) {
+      return failedGoogleSheetResult({
+        rowNumber: 1,
+        code: "SHEET_UNAVAILABLE",
+        message: `Google Sheets returned HTTP ${response.status}. Try again later.`,
+      });
+    }
+    if (!response.headers.get("content-type")?.toLowerCase().includes("text/csv")) {
+      return failedGoogleSheetResult({
         rowNumber: 1,
         code: "SHEET_NOT_PUBLIC",
         message: "This sheet could not be read as public CSV. In Google Sheets, use Share → General access → Anyone with the link → Viewer, then retry.",
@@ -670,7 +687,11 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
     }
     const reader = response.body?.getReader();
     if (!reader) {
-      return validateRows([], { rowNumber: 1, code: "SHEET_UNAVAILABLE", message: "Google Sheets returned no readable data." });
+      return failedGoogleSheetResult({
+        rowNumber: 1,
+        code: "SHEET_UNAVAILABLE",
+        message: "Google Sheets returned no readable response body.",
+      });
     }
     const chunks: Uint8Array[] = [];
     let total = 0;
@@ -689,14 +710,85 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
       chunks.push(value);
     }
     return await parseSpreadsheetBuffer(Buffer.concat(chunks), "csv");
-  } catch {
-    return validateRows([], {
+  } catch (error) {
+    if (error instanceof GoogleSheetRedirectError) {
+      return failedGoogleSheetResult({
+        rowNumber: 1,
+        code: "SHEET_REDIRECT_REJECTED",
+        message: "Google Sheets redirected to an unsupported destination. The import was blocked for security.",
+      });
+    }
+    return failedGoogleSheetResult({
       rowNumber: 1,
       code: "SHEET_UNAVAILABLE",
       message: "Google Sheets could not be reached. Check that the sheet is public and try again.",
     });
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+const GOOGLE_EXPORT_MAX_REDIRECTS = 3;
+const GOOGLE_SHEETS_EXPORT_HOST = /^doc-[a-z0-9-]+-sheets\.googleusercontent\.com$/;
+
+class GoogleSheetRedirectError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GoogleSheetRedirectError";
+  }
+}
+
+function isAllowedGoogleExportUrl(url: URL): boolean {
+  if (
+    url.protocol !== "https:" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== ""
+  ) {
+    return false;
+  }
+  if (
+    url.hostname === "docs.google.com" &&
+    /^\/spreadsheets\/d\/[A-Za-z0-9_-]{10,200}\/export\/?$/.test(url.pathname)
+  ) {
+    return true;
+  }
+  return GOOGLE_SHEETS_EXPORT_HOST.test(url.hostname) && url.pathname.startsWith("/export/");
+}
+
+function failedGoogleSheetResult(issue: SpreadsheetIssue): SpreadsheetParseResult {
+  // Retrieval failures must not be passed through validateRows(), which would
+  // append EMPTY_FILE and misreport a network/access failure as empty data.
+  return { dishes: [], issues: [issue], rowsRead: 0 };
+}
+
+async function fetchGoogleSheetExport(url: URL, signal: AbortSignal): Promise<Response> {
+  let currentUrl = url;
+  let redirectCount = 0;
+  while (true) {
+    const response = await fetch(currentUrl, {
+      method: "GET",
+      redirect: "manual",
+      signal,
+      headers: { Accept: "text/csv" },
+    });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+
+    const location = response.headers.get("location");
+    if (!location || redirectCount >= GOOGLE_EXPORT_MAX_REDIRECTS) {
+      throw new GoogleSheetRedirectError("Missing redirect destination or redirect limit exceeded");
+    }
+    let nextUrl: URL;
+    try {
+      nextUrl = new URL(location, currentUrl);
+    } catch {
+      throw new GoogleSheetRedirectError("Invalid redirect destination");
+    }
+    if (!isAllowedGoogleExportUrl(nextUrl)) {
+      throw new GoogleSheetRedirectError("Redirect destination is not an approved Google export host");
+    }
+    currentUrl = nextUrl;
+    redirectCount += 1;
   }
 }
 

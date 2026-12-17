@@ -75,18 +75,20 @@ test("CSV parser groups named variants and converts INR decimals to integer pais
     "Category,Dish Name,Price,Variant,Diet,Description",
     "Main Course,Masala Dosa,120.50,Regular,Veg,Crisp rice crepe",
     "Main Course,Masala Dosa,160.00,Ghee,Veg,Crisp rice crepe",
+    "Main Course,Plain Dosa,285.,Regular,Veg,Google Sheets integer export format",
     "Beverages,Masala Chai,45,Cup,Egg,Tea with spices",
   ].join("\n")), "csv");
 
   assert.equal(result.issues.length, 0);
-  assert.equal(result.rowsRead, 3);
-  assert.equal(result.dishes.length, 2);
+  assert.equal(result.rowsRead, 4);
+  assert.equal(result.dishes.length, 3);
   assert.deepEqual(result.dishes[0].variants, [
     { label: "Regular", pricePaise: 12050 },
     { label: "Ghee", pricePaise: 16000 },
   ]);
   assert.equal(result.dishes[1].diet, "EGGETARIAN");
   assert.equal(result.dishes[1].variants[0].pricePaise, 4500);
+  assert.equal(result.dishes[2].variants[0].pricePaise, 28500);
 });
 
 test("Excel parser reads the downloadable template through the production importer", async () => {
@@ -181,7 +183,7 @@ test("Google Sheets retrieval rejects unapproved hosts without making a request"
   }
 });
 
-test("Google Sheets retrieval uses only the fixed approved export host and gives sharing guidance", async () => {
+test("Google Sheets retrieval starts from the fixed approved export host and requests manual redirects", async () => {
   const originalFetch = globalThis.fetch;
   let requestedUrl = "";
   let redirectMode = "";
@@ -197,8 +199,100 @@ test("Google Sheets retrieval uses only the fixed approved export host and gives
     const result = await parsePublicGoogleSheet("https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit?gid=12");
     assert.ok(requestedUrl.startsWith("https://docs.google.com/spreadsheets/d/abcdefghijk123456789/export?"));
     assert.equal(new URL(requestedUrl).searchParams.get("gid"), "12");
-    assert.equal(redirectMode, "error");
+    assert.equal(redirectMode, "manual");
     assert.ok(result.issues.some((issue) => issue.code === "SHEET_NOT_PUBLIC" && /Anyone with the link/.test(issue.message)));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Google Sheets retrieval follows a bounded legitimate Google export redirect and preserves gid", async () => {
+  const originalFetch = globalThis.fetch;
+  const requested: string[] = [];
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const requestUrl = new URL(String(input));
+    requested.push(requestUrl.href);
+    assert.equal(init?.redirect, "manual");
+    assert.equal(init?.method, "GET");
+    if (requestUrl.hostname === "docs.google.com") {
+      return new Response(null, {
+        status: 307,
+        headers: {
+          location: "https://doc-0o-3s-sheets.googleusercontent.com/export/test/file/123/456/*/abcdefghijk123456789?format=csv&gid=456",
+        },
+      });
+    }
+    return new Response("Category,Dish Name,Price\nBeverages,Tea,25.", {
+      status: 200,
+      headers: { "content-type": "text/csv; charset=utf-8" },
+    });
+  }) as typeof fetch;
+  try {
+    const result = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit?gid=12#gid=456",
+    );
+    assert.equal(requested.length, 2);
+    assert.equal(new URL(requested[0]).searchParams.get("gid"), "456");
+    assert.equal(new URL(requested[1]).hostname, "doc-0o-3s-sheets.googleusercontent.com");
+    assert.equal(new URL(requested[1]).searchParams.get("gid"), "456");
+    assert.equal(result.issues.length, 0);
+    assert.equal(result.rowsRead, 1);
+    assert.equal(result.dishes[0].variants[0].pricePaise, 2500);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Google Sheets retrieval rejects malicious redirects before making a second request", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+  globalThis.fetch = (async () => {
+    fetchCount += 1;
+    return new Response(null, {
+      status: 302,
+      headers: { location: "http://127.0.0.1:8080/internal" },
+    });
+  }) as typeof fetch;
+  try {
+    const result = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit",
+    );
+    assert.equal(fetchCount, 1);
+    assert.deepEqual(result.issues.map((issue) => issue.code), ["SHEET_REDIRECT_REJECTED"]);
+    assert.doesNotMatch(result.issues.map((issue) => issue.message).join(" "), /spreadsheet is empty/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Google Sheets network and access failures are not reported as empty spreadsheets", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () => {
+      throw new TypeError("network failure");
+    }) as typeof fetch;
+    const networkFailure = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit",
+    );
+    assert.deepEqual(networkFailure.issues.map((issue) => issue.code), ["SHEET_UNAVAILABLE"]);
+
+    globalThis.fetch = (async () => new Response("Forbidden", {
+      status: 403,
+      headers: { "content-type": "text/html" },
+    })) as typeof fetch;
+    const accessFailure = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit",
+    );
+    assert.deepEqual(accessFailure.issues.map((issue) => issue.code), ["SHEET_NOT_PUBLIC"]);
+
+    globalThis.fetch = (async () => new Response("Category,Dish Name,Price\n", {
+      status: 200,
+      headers: { "content-type": "text/csv" },
+    })) as typeof fetch;
+    const emptySheet = await parsePublicGoogleSheet(
+      "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit",
+    );
+    assert.deepEqual(emptySheet.issues.map((issue) => issue.code), ["EMPTY_FILE"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
