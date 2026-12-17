@@ -8,6 +8,7 @@ import {
   db,
   pool,
   businessesTable,
+  businessMembershipsTable,
   campaignsTable,
   organizationsTable,
   privateFeedbackTable,
@@ -43,6 +44,8 @@ const restoreSuperAdminAllowlist = allowlistSuperAdminEmailsForTest(`pf-route-no
 const clerkOwnerA = `user_pf_route_a_${runId}`;
 const clerkOwnerB = `user_pf_route_b_${runId}`;
 const clerkNoOrg = `user_pf_route_noorg_${runId}`;
+const clerkTeamNoFeedback = `user_pf_route_team_none_${runId}`;
+const clerkTeamViewFeedback = `user_pf_route_team_view_${runId}`;
 
 let orgAId: string;
 let orgBId: string;
@@ -161,6 +164,44 @@ before(async () => {
       email: `pf-route-b-${runId}@example.com`,
       role: "OWNER",
       status: "ACTIVE",
+    },
+  ]);
+  const [teamNoFeedback] = await db
+    .insert(usersTable)
+    .values({
+      organizationId: orgAId,
+      clerkUserId: clerkTeamNoFeedback,
+      name: "PF Route Team Without Feedback",
+      email: `pf-route-team-none-${runId}@example.com`,
+      role: "TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+  const [teamViewFeedback] = await db
+    .insert(usersTable)
+    .values({
+      organizationId: orgAId,
+      clerkUserId: clerkTeamViewFeedback,
+      name: "PF Route Team With Feedback",
+      email: `pf-route-team-view-${runId}@example.com`,
+      role: "TEAM_MEMBER",
+      status: "ACTIVE",
+    })
+    .returning();
+  await db.insert(businessMembershipsTable).values([
+    {
+      organizationId: orgAId,
+      businessId: businessA.id,
+      userId: teamNoFeedback.id,
+      campaignsPermission: "MANAGE",
+      feedbackPermission: "NONE",
+    },
+    {
+      organizationId: orgAId,
+      businessId: businessA.id,
+      userId: teamViewFeedback.id,
+      campaignsPermission: "MANAGE",
+      feedbackPermission: "VIEW",
     },
   ]);
   const [noOrgUser] = await db
@@ -465,6 +506,33 @@ test("an owner only sees their own organization's feedback", async () => {
   assert.ok(
     !idsB.includes(feedbackAId),
     "owner B must not see org A's feedback",
+  );
+});
+
+test("team members only see feedback for businesses with an explicit feedback grant", async () => {
+  const denied = await request("GET", "/feedback", {
+    user: clerkTeamNoFeedback,
+  });
+  assert.equal(denied.status, 200);
+  const deniedJson = (await denied.json()) as {
+    feedback: Array<{ id: string; message: string; contact: string | null }>;
+  };
+  assert.deepEqual(
+    deniedJson.feedback,
+    [],
+    "campaign access must not reveal private feedback without a feedback grant",
+  );
+
+  const allowed = await request("GET", "/feedback", {
+    user: clerkTeamViewFeedback,
+  });
+  assert.equal(allowed.status, 200);
+  const allowedJson = (await allowed.json()) as {
+    feedback: Array<{ id: string }>;
+  };
+  assert.ok(
+    allowedJson.feedback.some((feedback) => feedback.id === feedbackAId),
+    "a VIEW feedback grant should preserve read access",
   );
 });
 

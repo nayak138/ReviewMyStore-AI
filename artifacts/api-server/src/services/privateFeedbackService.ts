@@ -184,8 +184,10 @@ export async function listPrivateFeedbackForUser(
         eq(businessMembershipsTable.userId, user.id),
         eq(businessMembershipsTable.organizationId, user.organizationId),
         isNull(businessMembershipsTable.removedAt),
+        inArray(businessMembershipsTable.feedbackPermission, ["VIEW", "MANAGE"]),
       ),
     );
+  if (memberships.length === 0) return [];
   return listPrivateFeedback(
     user.organizationId,
     filters,
