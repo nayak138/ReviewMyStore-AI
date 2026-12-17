@@ -12,7 +12,9 @@ import {
   loadAttempt,
   isNetworkError,
   missingFromPlace,
+  normalizeCheckoutEmail,
   saveAttempt,
+  validateBusinessStep,
   validateDraft,
   type CheckoutDraft,
 } from "./offer-model";
@@ -136,6 +138,99 @@ describe("validateDraft", () => {
     const draft = filled();
     draft.buyerEmail = "void@razorpay.com";
     expect(validateDraft(draft).errors.buyerEmail).toBe("Enter a valid email address");
+  });
+
+  it("normalizes Indian mobile formats and mobile autofill Unicode characters for buyer phone, business phone, and WhatsApp", () => {
+    const indianInputs = [
+      "9876543210",
+      "09876543210",
+      "919876543210",
+      "+91 98765 43210",
+      "(+91) 98765–43210",
+      "\u202A+91\u00A098765\u202F43210\u202C",
+      "\u200B0\u00A098765\u201443210\uFEFF",
+      "+91 09876543210",
+      "0091 98765 43210",
+    ];
+    for (const raw of indianInputs) {
+      const draft = filled();
+      draft.buyerPhone = raw;
+      draft.business.phone = raw;
+      draft.business.whatsappNumber = raw;
+      const result = validateDraft(draft);
+      expect(result.errors, `failed for ${JSON.stringify(raw)}`).toEqual({});
+      expect(result.buyerPhone).toBe("+919876543210");
+      expect(result.business?.phone).toBe("+919876543210");
+      expect(result.business?.whatsappNumber).toBe("+919876543210");
+    }
+  });
+
+  it("accepts international + WhatsApp numbers and rejects non-Indian numbers without +", () => {
+    const intl = filled();
+    intl.business.whatsappNumber = "+1 (415) 555–0123";
+    const ok = validateDraft(intl);
+    expect(ok.errors).toEqual({});
+    expect(ok.business?.whatsappNumber).toBe("+14155550123");
+
+    const nonIndianNoPlus = filled();
+    nonIndianNoPlus.business.whatsappNumber = "4155550123";
+    expect(validateDraft(nonIndianNoPlus).errors.whatsappNumber).toMatch(/10-digit Indian mobile/i);
+  });
+
+  it("strips harmless autofill chars from email without silently rewriting malformed addresses", () => {
+    expect(normalizeCheckoutEmail("\u200B\u00A0Owner@SharmaSweets.IN\u202F\uFEFF")).toBe("owner@sharmasweets.in");
+    for (const malformed of [
+      "owner @sharmasweets.in",
+      "a..b@example.com",
+      "a@b.c",
+      ".a@example.com",
+      "owner.@example.com",
+      "owner@-example.com",
+      "void@razorpay.com",
+      "not-an-email",
+    ]) {
+      expect(normalizeCheckoutEmail(malformed), malformed).toBeNull();
+      const draft = filled();
+      draft.buyerEmail = malformed;
+      expect(validateDraft(draft).errors.buyerEmail).toBe("Enter a valid email address");
+    }
+  });
+
+  it("treats empty or invisible-only optional business fields as null and flags populated invalid ones on Step 1", () => {
+    const emptyOpts = filled();
+    emptyOpts.business.phone = " \u00A0\u200B ";
+    emptyOpts.business.website = "\uFEFF";
+    emptyOpts.business.whatsappNumber = "   ";
+    emptyOpts.business.instagramUrl = "";
+    emptyOpts.business.facebookUrl = "";
+    emptyOpts.business.name = "";
+    const ok = validateBusinessStep(emptyOpts.business);
+    expect(ok.errors).toEqual({});
+    expect(ok.business).toMatchObject({
+      name: "Google Maps business",
+      phone: null,
+      website: null,
+      whatsappNumber: null,
+      instagramUrl: null,
+      facebookUrl: null,
+    });
+
+    const badOpts = filled();
+    badOpts.business.phone = "abc";
+    badOpts.business.website = "http://";
+    badOpts.business.whatsappNumber = "12345";
+    badOpts.business.instagramUrl = "https://not-instagram.example/shop";
+    badOpts.business.facebookUrl = "https://not-facebook.example/shop";
+    badOpts.business.name = "A".repeat(201);
+    const bad = validateBusinessStep(badOpts.business);
+    expect(Object.keys(bad.errors).sort()).toEqual([
+      "facebookUrl",
+      "instagramUrl",
+      "name",
+      "phone",
+      "website",
+      "whatsappNumber",
+    ]);
   });
 });
 

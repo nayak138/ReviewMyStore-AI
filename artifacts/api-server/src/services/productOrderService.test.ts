@@ -1365,3 +1365,57 @@ test("captured-payment alert attempts are capped across orders within one hour",
     ));
   assert.equal(recentAlerts.value, CAPTURED_PAYMENT_ALERTS_PER_HOUR);
 });
+
+test("POST /product-orders normalizes autofill Unicode chars, Indian phones/WhatsApp, empty optional fields, and rejects malformed emails without mutating them", async () => {
+  const payload = input("QR_PDF");
+  const response = await req("/product-orders", {
+    ...payload,
+    buyerEmail: `\u200B\u00A0Buyer-${run}@Example.COM\u202F`,
+    buyerPhone: "\u202A(+91)\u00A098765–43210\u202C",
+    business: {
+      ...payload.business,
+      phone: "098765 43210",
+      whatsappNumber: "98290 12345",
+      website: " \u00A0 ",
+      instagramUrl: "",
+      facebookUrl: "\u200B",
+    },
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  const created = await response.json() as ProductCheckout;
+  localIds.push(created.order.id);
+  const [saved] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, created.order.id));
+  assert.equal(saved.buyerEmail, `buyer-${run}@example.com`);
+  assert.equal(saved.buyerPhone, "+919876543210");
+  assert.equal((saved.businessDetails as Record<string, unknown>).phone, "+919876543210");
+  assert.equal((saved.businessDetails as Record<string, unknown>).whatsappNumber, "+919829012345");
+  assert.equal((saved.businessDetails as Record<string, unknown>).website, null);
+  assert.equal((saved.businessDetails as Record<string, unknown>).instagramUrl, null);
+  assert.equal((saved.businessDetails as Record<string, unknown>).facebookUrl, null);
+
+  // Malformed email returns field-specific INVALID_BUYER_EMAIL without silently mutating.
+  for (const badEmail of ["alice @example.com", "a..b@example.com", "a@b.c", "void@razorpay.com"]) {
+    const badRes = await req("/product-orders", { ...input("QR_PDF", false), buyerEmail: badEmail });
+    assert.equal(badRes.status, 400, badEmail);
+    const body = await badRes.json() as { code?: string };
+    assert.equal(body.code, "INVALID_BUYER_EMAIL", badEmail);
+  }
+
+  // Discounted QR PDF (₹999 -> ₹799) and NFC Standee (₹1,499 -> ₹1,299) create with exact net amounts.
+  process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID = "offer_Test200";
+  try {
+    const qrDiscountRes = await req("/product-orders", { ...input("QR_PDF"), buyerPhone: "9876543210" });
+    assert.equal(qrDiscountRes.status, 200, await qrDiscountRes.clone().text());
+    const qrDiscount = await qrDiscountRes.json() as ProductCheckout;
+    localIds.push(qrDiscount.order.id);
+    assert.equal(qrDiscount.order.amount, 79_900);
+
+    const nfcDiscountRes = await req("/product-orders", { ...input("NFC_STANDEE"), buyerPhone: "919876543210" });
+    assert.equal(nfcDiscountRes.status, 200, await nfcDiscountRes.clone().text());
+    const nfcDiscount = await nfcDiscountRes.json() as ProductCheckout;
+    localIds.push(nfcDiscount.order.id);
+    assert.equal(nfcDiscount.order.amount, 129_900);
+  } finally {
+    delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
+  }
+});

@@ -348,6 +348,83 @@ describe("cancelled payment recovery", () => {
     expect(m.open).not.toHaveBeenCalled();
     expect(m.verify).not.toHaveBeenCalled();
     expect(m.trackEvent).not.toHaveBeenCalled();
+    const layer = (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
+    expect(layer.filter((item) => item.event === "purchase")).toHaveLength(0);
+    // Retrying the same attempt (same requestId) emits begin_checkout only once.
+    expect(layer.filter((item) => item.event === "begin_checkout")).toHaveLength(1);
+  });
+
+  it("does not emit begin_checkout on invalid taps, guards rapid Pay Now taps, and emits discounted values for QR PDF (₹799) and NFC Standee (₹1,299)", async () => {
+    clearAttempt();
+    let resolveCreate!: (value: unknown) => void;
+    m.create.mockImplementation(() => new Promise((resolve) => { resolveCreate = resolve; }));
+    m.catalog.mockReturnValue({
+      data: {
+        checkoutEnabled: true,
+        affordabilityOffer: { offerId: "offer_200", discountAmount: 20_000 },
+        products: [
+          { id: "QR_PDF", name: "QR Code PDF", price: 99900, shipping: 0, total: 99900 },
+          { id: "NFC_STANDEE", name: "NFC Standee", price: 149900, shipping: 0, total: 149900 },
+        ],
+      },
+      isError: false,
+    });
+
+    const { rerender } = render(<OfferIsland {...props} view="offer" productId="QR_PDF" checkoutOpen />);
+
+    // Submitting with empty invalid fields must not call API or emit begin_checkout.
+    await userEvent.click(screen.getByText("Submit fixture checkout"));
+    await userEvent.click(screen.getByText("Submit fixture checkout"));
+    expect(m.create).not.toHaveBeenCalled();
     expect((window as Window & { dataLayer?: unknown[] }).dataLayer).toEqual([]);
+
+    // Fill valid details and fire rapid double-tap; only 1 order creation & 1 begin_checkout fire.
+    await userEvent.click(screen.getByText("Fill fixture details"));
+    const submitBtn = screen.getByText("Submit fixture checkout");
+    act(() => {
+      submitBtn.click();
+      submitBtn.click();
+    });
+    await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
+
+    const layerAfterQr = (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
+    expect(layerAfterQr.filter((e) => e.event === "begin_checkout")).toHaveLength(1);
+    expect(layerAfterQr[0]).toMatchObject({
+      event: "begin_checkout",
+      eventModel: {
+        value: 799,
+        currency: "INR",
+        items: [{ item_id: "QR_PDF", item_name: "QR Code PDF", price: 799, quantity: 1 }],
+      },
+    });
+    expect(JSON.stringify(layerAfterQr)).not.toMatch(/buyer@example|911112222|accessToken/i);
+
+    await act(async () => {
+      resolveCreate({ order: order("PENDING", "LIVE"), keyId: "rzp_live_key", razorpayOrderId: "order_QR" });
+    });
+    await waitFor(() => expect(m.open).toHaveBeenCalledTimes(1), { timeout: 2000 });
+
+    // Start a fresh NFC Standee checkout session: confirming the new order emits its own begin_checkout (₹1,299).
+    m.create.mockResolvedValueOnce({
+      order: { ...order("PENDING", "LIVE", "PENDING", "po_standee"), productId: "NFC_STANDEE", productName: "NFC Standee", amount: 129900 },
+      keyId: "rzp_live_key",
+      razorpayOrderId: "order_NFC",
+    });
+    rerender(<OfferIsland {...props} view="offer" productId="NFC_STANDEE" checkoutOpen />);
+    await userEvent.click(screen.getByText("Submit fixture checkout"));
+    await userEvent.click(await screen.findByTestId("button-confirm-new-order"));
+    await waitFor(() => expect(m.create).toHaveBeenCalledTimes(2));
+
+    const layerAfterNfc = (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
+    const beginEvents = layerAfterNfc.filter((e) => e.event === "begin_checkout");
+    expect(beginEvents).toHaveLength(2);
+    expect(beginEvents[1]).toMatchObject({
+      event: "begin_checkout",
+      eventModel: {
+        value: 1299,
+        currency: "INR",
+        items: [{ item_id: "NFC_STANDEE", item_name: "NFC Standee", price: 1299, quantity: 1 }],
+      },
+    });
   });
 });

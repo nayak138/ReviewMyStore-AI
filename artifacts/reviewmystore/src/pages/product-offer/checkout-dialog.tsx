@@ -24,7 +24,9 @@ import {
   applyPlace,
   formatInr,
   missingFromPlace,
-  reviewProfileErrors,
+  STEP_1_ERROR_FIELDS,
+  STEP_2_ERROR_FIELDS,
+  validateBusinessStep,
   type CheckoutDraft,
   type FieldErrors,
 } from "./offer-model";
@@ -39,6 +41,8 @@ interface CheckoutDialogProps {
   draft: CheckoutDraft;
   setDraft: (updater: (d: CheckoutDraft) => CheckoutDraft) => void;
   errors: FieldErrors;
+  onClearError?: (field: string) => void;
+  validationSeq?: number;
   submitting: boolean;
   submitLabel: string;
   submitError: string | null;
@@ -66,14 +70,14 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="scroll-mt-4 space-y-1.5" data-field-error={error ? "true" : undefined}>
       <Label htmlFor={id} className="flex items-baseline justify-between gap-2 text-xs font-semibold text-foreground">
         <span>{label}{required && <span className="ml-1 text-destructive" aria-hidden="true">*</span>}</span>
         {optional && <span className="font-normal text-muted-foreground">Optional</span>}
       </Label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-xs font-medium text-destructive" data-testid={`error-${id}`}>{error}</p>
+        <p id={`${id}-error`} className="text-xs font-medium text-destructive" role="alert" data-testid={`error-${id}`}>{error}</p>
       ) : hint ? (
         <p className="text-xs text-muted-foreground">{hint}</p>
       ) : null}
@@ -89,6 +93,8 @@ export function CheckoutDialog({
   draft,
   setDraft,
   errors,
+  onClearError,
+  validationSeq = 0,
   submitting,
   submitLabel,
   submitError,
@@ -100,9 +106,11 @@ export function CheckoutDialog({
   const [query, setQuery] = useState("");
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
-  const [profileErrors, setProfileErrors] = useState<FieldErrors>({});
+  const [step1Errors, setStep1Errors] = useState<FieldErrors>({});
   const [accepted, setAccepted] = useState(false);
   const appliedRef = useRef<string | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const pendingFocusRef = useRef<string | null>(null);
   const placeFallbacksRef = useRef({ name: draft.business.name, category: draft.business.category });
   const discountAmount = affordabilityOffer?.discountAmount ?? 0;
   const hasCheckoutDiscount = discountAmount > 0;
@@ -114,6 +122,45 @@ export function CheckoutDialog({
     query: { enabled: !!placeId, queryKey: getGetPlaceDetailsQueryKey(placeId ?? ""), retry: false },
   });
 
+  const focusFieldByKey = (fieldKey: string) => {
+    const container = scrollContainerRef.current;
+    const findTarget = (): HTMLElement | null => {
+      if (fieldKey === "address") {
+        return (
+          container?.querySelector<HTMLElement>('[data-testid="button-change-place"]') ??
+          container?.querySelector<HTMLElement>('[data-testid="error-google-address"]') ??
+          null
+        );
+      }
+      if (fieldKey === "acceptedTerms") {
+        return container?.querySelector<HTMLElement>('[data-testid="checkbox-accept-terms"]') ?? null;
+      }
+      if (fieldKey === "productKeywords") {
+        return container?.querySelector<HTMLElement>('[data-testid="error-profile-keywords"]') ?? null;
+      }
+      return document.getElementById(`${uid}-${fieldKey}`);
+    };
+    const applyFocus = () => {
+      const target = findTarget();
+      if (!target) return;
+      if (typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      if (typeof target.focus === "function") {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          target.focus();
+        }
+      }
+    };
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => applyFocus());
+    } else {
+      applyFocus();
+    }
+  };
+
   useEffect(() => {
     if (place.data && placeId && appliedRef.current !== placeId) {
       appliedRef.current = placeId;
@@ -124,18 +171,70 @@ export function CheckoutDialog({
       };
       setDraft((d) => ({ ...d, business: applyPlace(d.business, data) }));
       setMissing(missingFromPlace(data));
-      setProfileErrors({});
+      setStep1Errors({});
       setStep("business");
     }
   }, [place.data, placeId, setDraft]);
+
+  // Safeguard: if Step 2 submit encounters any Step 1 error, return to Step 1
+  // (or lookup) while preserving all entered business and buyer details, then
+  // scroll to and focus the first invalid field.
+  useEffect(() => {
+    if (validationSeq === 0) return;
+    const firstStep1 = STEP_1_ERROR_FIELDS.find((key) => Boolean(errors[key]));
+    if (firstStep1) {
+      if (firstStep1 === "googlePlaceId") {
+        setStep("lookup");
+        return;
+      }
+      const nextStep1: FieldErrors = {};
+      for (const key of STEP_1_ERROR_FIELDS) {
+        if (errors[key]) nextStep1[key] = errors[key];
+      }
+      setStep1Errors((prev) => ({ ...prev, ...nextStep1 }));
+      pendingFocusRef.current = firstStep1;
+      if (step !== "business") {
+        setStep("business");
+      } else {
+        pendingFocusRef.current = null;
+        focusFieldByKey(firstStep1);
+      }
+      return;
+    }
+    const firstStep2 = STEP_2_ERROR_FIELDS.find((key) => Boolean(errors[key]));
+    if (firstStep2 && step === "buyer") {
+      focusFieldByKey(firstStep2);
+    }
+  }, [validationSeq]);
+
+  // Run deferred focus after transitioning back to Step 1 from a Step 2 error.
+  useEffect(() => {
+    if (step === "business" && pendingFocusRef.current) {
+      const targetKey = pendingFocusRef.current;
+      pendingFocusRef.current = null;
+      focusFieldByKey(targetKey);
+    }
+  }, [step]);
 
   const onSelect = (s: PlaceAutocompleteSuggestion) => {
     appliedRef.current = null;
     setPlaceId(s.placeId);
   };
 
-  const setBiz = (key: keyof CheckoutDraft["business"], value: string) =>
+  const clearStep1Error = (key: string) => {
+    setStep1Errors((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    onClearError?.(key);
+  };
+
+  const setBiz = (key: keyof CheckoutDraft["business"], value: string) => {
     setDraft((d) => ({ ...d, business: { ...d.business, [key]: value } }));
+    clearStep1Error(key);
+  };
 
   const chooseBusinessCategory = (businessCategory: string) => {
     setDraft((d) => ({
@@ -148,7 +247,9 @@ export function CheckoutDialog({
         experienceKeywords: [],
       },
     }));
-    setProfileErrors({});
+    clearStep1Error("businessCategory");
+    clearStep1Error("businessSubcategory");
+    clearStep1Error("productKeywords");
   };
 
   const chooseBusinessSubcategory = (businessSubcategory: string) => {
@@ -163,7 +264,8 @@ export function CheckoutDialog({
         experienceKeywords: [...preset.experience],
       },
     }));
-    setProfileErrors({});
+    clearStep1Error("businessSubcategory");
+    clearStep1Error("productKeywords");
   };
 
   const continueToBuyerDetails = () => {
@@ -171,14 +273,14 @@ export function CheckoutDialog({
       setStep("lookup");
       return;
     }
-    const nextProfileErrors = reviewProfileErrors(draft.business);
-    if (!draft.business.address.trim()) {
-      nextProfileErrors.address = "Choose a Google listing that includes its formatted address";
-    }
-    if (Object.keys(nextProfileErrors).length) {
-      setProfileErrors(nextProfileErrors);
+    const { errors: nextStep1Errors } = validateBusinessStep(draft.business);
+    if (Object.keys(nextStep1Errors).length) {
+      setStep1Errors(nextStep1Errors);
+      const firstInvalid = STEP_1_ERROR_FIELDS.find((key) => Boolean(nextStep1Errors[key]));
+      if (firstInvalid) focusFieldByKey(firstInvalid);
       return;
     }
+    setStep1Errors({});
 
     // Keep Google-derived values tied to the selected listing. The API verifies
     // that listing again and never trusts a submitted address.
@@ -196,23 +298,28 @@ export function CheckoutDialog({
     setStep("buyer");
   };
 
+  const fieldError = (id: string) => step1Errors[id] ?? errors[id];
+
   const input = (
     id: string,
     value: string,
     onChange: (v: string) => void,
     props: Partial<React.ComponentProps<typeof Input>> = {},
-  ) => (
-    <Input
-      id={`${uid}-${id}`}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      aria-invalid={!!errors[id]}
-      aria-describedby={errors[id] ? `${uid}-${id}-error` : undefined}
-      className={cn("h-11 bg-card", errors[id] && "border-destructive")}
-      data-testid={`input-${id.replace(".", "-")}`}
-      {...props}
-    />
-  );
+  ) => {
+    const err = fieldError(id);
+    return (
+      <Input
+        id={`${uid}-${id}`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={!!err}
+        aria-describedby={err ? `${uid}-${id}-error` : undefined}
+        className={cn("h-11 bg-card", err && "border-destructive focus-visible:ring-destructive")}
+        data-testid={`input-${id.replace(".", "-")}`}
+        {...props}
+      />
+    );
+  };
   const f = (id: string) => `${uid}-${id}`;
 
   return (
@@ -225,7 +332,7 @@ export function CheckoutDialog({
         }}
         data-testid="dialog-checkout"
       >
-        <DialogHeader className="border-b border-border bg-card px-5 pb-4 pt-5 text-left sm:px-7">
+        <DialogHeader className="shrink-0 border-b border-border bg-card px-4 pb-3 pt-4 text-left sm:px-7 sm:pb-4 sm:pt-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
             {step === "buyer"
               ? "Step 2 of 2 · Buyer details and payment"
@@ -233,7 +340,7 @@ export function CheckoutDialog({
                 ? "Step 1 of 2 · Business details"
                 : "Step 1 of 2 · Find your business"}
           </p>
-          <DialogTitle className="font-display text-2xl font-semibold tracking-tight">
+          <DialogTitle className="font-display text-xl font-semibold tracking-tight sm:text-2xl">
             {step === "lookup"
               ? "Which shop is this for?"
               : step === "business"
@@ -246,7 +353,11 @@ export function CheckoutDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+        <div
+          ref={scrollContainerRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5"
+          data-testid="checkout-scroll-body"
+        >
           {step === "lookup" ? (
             <div className="space-y-5" data-testid="step-lookup">
               <p className="text-sm text-muted-foreground">
@@ -295,13 +406,13 @@ export function CheckoutDialog({
               data-testid="step-business"
             >
               {draft.business.googlePlaceId ? (
-                <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/20 bg-primary/[0.06] p-3.5">
+                <div className="flex flex-col gap-2.5 rounded-xl border border-primary/20 bg-primary/[0.06] p-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                   <p className="flex min-w-0 items-start gap-2 text-sm">
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-foreground">{draft.business.name || "Selected place"}</span>
                       <span className="mt-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Business address from Google</span>
-                      <span className="block text-xs text-muted-foreground" data-testid="text-google-address">
+                      <span className="block break-words text-xs text-muted-foreground" data-testid="text-google-address">
                         {draft.business.address || "Google did not provide an address for this listing."}
                       </span>
                       {!draft.business.address && (
@@ -309,14 +420,14 @@ export function CheckoutDialog({
                           Choose a different Google listing with a formatted address to continue.
                         </span>
                       )}
-                      {profileErrors.address && (
+                      {fieldError("address") && (
                         <span className="mt-1 block text-xs font-medium text-destructive" role="alert" data-testid="error-google-address">
-                          {profileErrors.address}
+                          {fieldError("address")}
                         </span>
                       )}
                     </span>
                   </p>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setStep("lookup")} data-testid="button-change-place">
+                  <Button type="button" variant="ghost" size="sm" className="self-start sm:shrink-0" onClick={() => setStep("lookup")} data-testid="button-change-place">
                     Choose a different listing
                   </Button>
                 </div>
@@ -330,8 +441,8 @@ export function CheckoutDialog({
               <section className="space-y-4">
                 <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Business details</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field id={f("name")} label="Business name" optional error={errors.name}>{input("name", draft.business.name, (v) => setBiz("name", v), { autoComplete: "organization" })}</Field>
-                  <Field id={f("phone")} label="Business phone" optional error={errors.phone} hint="Filled from Google when available; otherwise you can leave it blank.">{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
+                  <Field id={f("name")} label="Business name" optional error={fieldError("name")}>{input("name", draft.business.name, (v) => setBiz("name", v), { autoComplete: "organization" })}</Field>
+                  <Field id={f("phone")} label="Business phone" optional error={fieldError("phone")} hint="Filled from Google when available; otherwise you can leave it blank.">{input("phone", draft.business.phone, (v) => setBiz("phone", v), { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
                 </div>
               </section>
 
@@ -341,12 +452,13 @@ export function CheckoutDialog({
                   <p className="mt-1 text-xs text-muted-foreground">Choose the closest match for this business.</p>
                 </div>
                 <div className={cn("grid gap-4", draft.business.businessCategory === "Other" ? "sm:grid-cols-1" : "sm:grid-cols-2")}>
-                  <Field id={f("businessCategory")} label="Category" required error={profileErrors.businessCategory ?? errors.businessCategory}>
+                  <Field id={f("businessCategory")} label="Category" required error={fieldError("businessCategory")}>
                     <Select value={draft.business.businessCategory} onValueChange={chooseBusinessCategory}>
                       <SelectTrigger
                         id={f("businessCategory")}
-                        aria-invalid={!!(profileErrors.businessCategory ?? errors.businessCategory)}
-                        aria-describedby={(profileErrors.businessCategory ?? errors.businessCategory) ? `${f("businessCategory")}-error` : undefined}
+                        aria-invalid={!!fieldError("businessCategory")}
+                        aria-describedby={fieldError("businessCategory") ? `${f("businessCategory")}-error` : undefined}
+                        className={cn(fieldError("businessCategory") && "border-destructive")}
                         data-testid="select-business-category"
                       >
                         <SelectValue placeholder="Choose a category" />
@@ -357,7 +469,7 @@ export function CheckoutDialog({
                     </Select>
                   </Field>
                   {draft.business.businessCategory !== "Other" && (
-                    <Field id={f("businessSubcategory")} label="Subcategory" required error={profileErrors.businessSubcategory ?? errors.businessSubcategory}>
+                    <Field id={f("businessSubcategory")} label="Subcategory" required error={fieldError("businessSubcategory")}>
                       <Select
                         value={draft.business.businessSubcategory}
                         onValueChange={chooseBusinessSubcategory}
@@ -365,8 +477,9 @@ export function CheckoutDialog({
                       >
                         <SelectTrigger
                           id={f("businessSubcategory")}
-                          aria-invalid={!!(profileErrors.businessSubcategory ?? errors.businessSubcategory)}
-                          aria-describedby={(profileErrors.businessSubcategory ?? errors.businessSubcategory) ? `${f("businessSubcategory")}-error` : undefined}
+                          aria-invalid={!!fieldError("businessSubcategory")}
+                          aria-describedby={fieldError("businessSubcategory") ? `${f("businessSubcategory")}-error` : undefined}
+                          className={cn(fieldError("businessSubcategory") && "border-destructive")}
                           data-testid="select-business-subcategory"
                         >
                           <SelectValue placeholder={draft.business.businessCategory ? "Choose a subcategory" : "Choose a category first"} />
@@ -380,9 +493,9 @@ export function CheckoutDialog({
                     </Field>
                   )}
                 </div>
-                {(profileErrors.productKeywords ?? errors.productKeywords) && (
+                {fieldError("productKeywords") && (
                   <p className="text-xs font-medium text-destructive" role="alert" data-testid="error-profile-keywords">
-                    {profileErrors.productKeywords ?? errors.productKeywords}
+                    {fieldError("productKeywords")}
                   </p>
                 )}
               </section>
@@ -392,10 +505,10 @@ export function CheckoutDialog({
                   <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Links for your digital card</h3>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field id={f("website")} label="Website" optional error={errors.website}>{input("website", draft.business.website, (v) => setBiz("website", v), { inputMode: "url", placeholder: "https://" })}</Field>
-                  <Field id={f("whatsappNumber")} label="WhatsApp" optional error={errors.whatsappNumber}>{input("whatsappNumber", draft.business.whatsappNumber, (v) => setBiz("whatsappNumber", v), { type: "tel", inputMode: "tel", placeholder: "+91 98290 12345" })}</Field>
-                  <Field id={f("instagramUrl")} label="Instagram" optional error={errors.instagramUrl}>{input("instagramUrl", draft.business.instagramUrl, (v) => setBiz("instagramUrl", v), { inputMode: "url", placeholder: "instagram.com/yourshop" })}</Field>
-                  <Field id={f("facebookUrl")} label="Facebook" optional error={errors.facebookUrl}>{input("facebookUrl", draft.business.facebookUrl, (v) => setBiz("facebookUrl", v), { inputMode: "url", placeholder: "facebook.com/yourshop" })}</Field>
+                  <Field id={f("website")} label="Website" optional error={fieldError("website")}>{input("website", draft.business.website, (v) => setBiz("website", v), { inputMode: "url", placeholder: "https://" })}</Field>
+                  <Field id={f("whatsappNumber")} label="WhatsApp" optional error={fieldError("whatsappNumber")}>{input("whatsappNumber", draft.business.whatsappNumber, (v) => setBiz("whatsappNumber", v), { type: "tel", inputMode: "tel", placeholder: "+91 98290 12345" })}</Field>
+                  <Field id={f("instagramUrl")} label="Instagram" optional error={fieldError("instagramUrl")}>{input("instagramUrl", draft.business.instagramUrl, (v) => setBiz("instagramUrl", v), { inputMode: "url", placeholder: "instagram.com/yourshop" })}</Field>
+                  <Field id={f("facebookUrl")} label="Facebook" optional error={fieldError("facebookUrl")}>{input("facebookUrl", draft.business.facebookUrl, (v) => setBiz("facebookUrl", v), { inputMode: "url", placeholder: "facebook.com/yourshop" })}</Field>
                 </div>
               </section>
 
@@ -403,7 +516,7 @@ export function CheckoutDialog({
           ) : (
             <form
               id={`${uid}-form`}
-              className="space-y-7"
+              className="space-y-6"
               noValidate
               onSubmit={(e) => {
                 e.preventDefault();
@@ -417,10 +530,14 @@ export function CheckoutDialog({
               <Field
                 id={f("buyerEmail")}
                 label="Buyer email for receipts and QR PDF"
+                required
                 error={errors.buyerEmail}
                 hint="Required. We’ll send the order confirmation and QR PDF here, and pass this email to Razorpay."
               >
-                {input("buyerEmail", draft.buyerEmail, (value) => setDraft((d) => ({ ...d, buyerEmail: value })), {
+                {input("buyerEmail", draft.buyerEmail, (value) => {
+                  setDraft((d) => ({ ...d, buyerEmail: value }));
+                  onClearError?.("buyerEmail");
+                }, {
                   type: "email",
                   inputMode: "email",
                   autoComplete: "email",
@@ -431,10 +548,14 @@ export function CheckoutDialog({
               <Field
                 id={f("buyerPhone")}
                 label="Buyer phone number"
+                required
                 error={errors.buyerPhone}
                 hint="Required. We’ll pass this number to Razorpay with your email."
               >
-                {input("buyerPhone", draft.buyerPhone, (value) => setDraft((d) => ({ ...d, buyerPhone: value })), {
+                {input("buyerPhone", draft.buyerPhone, (value) => {
+                  setDraft((d) => ({ ...d, buyerPhone: value }));
+                  onClearError?.("buyerPhone");
+                }, {
                   type: "tel",
                   inputMode: "tel",
                   autoComplete: "tel",
@@ -465,12 +586,22 @@ export function CheckoutDialog({
                   )}
                 </dl>
                 <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
-                  <Checkbox checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" aria-invalid={!!errors.acceptedTerms} data-testid="checkbox-accept-terms" />
+                  <Checkbox
+                    checked={accepted}
+                    onCheckedChange={(v) => {
+                      const next = v === true;
+                      setAccepted(next);
+                      if (next) onClearError?.("acceptedTerms");
+                    }}
+                    className="mt-0.5"
+                    aria-invalid={!!errors.acceptedTerms}
+                    data-testid="checkbox-accept-terms"
+                  />
                   <span>
                     I agree to <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">Terms of Service</a>
                   </span>
                 </label>
-                {errors.acceptedTerms && <p className="mt-1 text-xs font-medium text-destructive" data-testid="error-acceptedTerms">{errors.acceptedTerms}</p>}
+                {errors.acceptedTerms && <p className="mt-1 text-xs font-medium text-destructive" role="alert" data-testid="error-acceptedTerms">{errors.acceptedTerms}</p>}
               </section>
 
               {submitError && (
@@ -483,7 +614,7 @@ export function CheckoutDialog({
         </div>
 
         {step !== "lookup" && (
-          <div className="border-t border-border bg-card px-5 py-4 sm:px-7">
+          <div className="shrink-0 border-t border-border bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4">
             {step === "business" ? (
               <Button
                 type="submit"

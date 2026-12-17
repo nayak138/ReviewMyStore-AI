@@ -2175,8 +2175,8 @@ export interface ProductOrderInput {
   /**
      * Required for new orders and passed to Razorpay Checkout as the buyer contact; omitted only when resuming a legacy order.
      * @minLength 7
-     * @maxLength 32
-     * @pattern ^\+?[0-9 ().-]+$
+     * @maxLength 40
+     * @pattern ^(?:\(\s*\+\d{1,4}\s*\)|\+)?[0-9 ().-]+$
      */
   buyerPhone?: string;
   business: ProductOrderBusinessDetails;

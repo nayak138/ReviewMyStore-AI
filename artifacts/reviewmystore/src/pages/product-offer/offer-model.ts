@@ -4,10 +4,11 @@ import type {
   ProductOrderInput,
 } from "@workspace/api-client-react";
 import {
+  cleanAutofillText,
+  safeCheckoutPhoneNumber,
+  safeCheckoutWhatsappNumber,
   safeWebsiteUrl,
-  safePhoneNumber,
   safeSocialUrl,
-  safeWhatsappNumber,
 } from "@/lib/urlValidation";
 
 export type { ProductId } from "@workspace/product-catalog";
@@ -111,8 +112,54 @@ export function missingFromPlace(place: PlaceDetails): string[] {
 
 export type FieldErrors = Record<string, string>;
 
-const opt = (v: string) => (v.trim() ? v.trim() : null);
-const withScheme = (v: string) => (/^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim()}`);
+export const STEP_1_ERROR_FIELDS = [
+  "address",
+  "name",
+  "phone",
+  "businessCategory",
+  "businessSubcategory",
+  "productKeywords",
+  "website",
+  "whatsappNumber",
+  "instagramUrl",
+  "facebookUrl",
+  "googlePlaceId",
+  "category",
+] as const;
+
+export const STEP_2_ERROR_FIELDS = [
+  "buyerEmail",
+  "buyerPhone",
+  "acceptedTerms",
+] as const;
+
+// Matches Zod v4's z.email() (z.regexes.email) and backend productOrderEmailAddress.ts
+// so frontend and backend agree on every address without silently mutating typos.
+const CHECKOUT_EMAIL_PATTERN =
+  /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+const RAZORPAY_EMPTY_EMAIL = "void@razorpay.com";
+
+export function normalizeCheckoutEmail(value: string): string | null {
+  const cleaned = cleanAutofillText(value).toLowerCase();
+  if (
+    !cleaned ||
+    cleaned.length > 254 ||
+    !CHECKOUT_EMAIL_PATTERN.test(cleaned) ||
+    cleaned === RAZORPAY_EMPTY_EMAIL
+  ) {
+    return null;
+  }
+  return cleaned;
+}
+
+const opt = (v: string) => {
+  const cleaned = cleanAutofillText(v);
+  return cleaned ? cleaned : null;
+};
+const withScheme = (v: string) => {
+  const cleaned = cleanAutofillText(v);
+  return /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+};
 
 export function reviewProfileErrors(b: BusinessDraft): FieldErrors {
   const errors: FieldErrors = {};
@@ -143,24 +190,24 @@ export function reviewProfileErrors(b: BusinessDraft): FieldErrors {
   return errors;
 }
 
-export function validateDraft(
-  draft: CheckoutDraft,
-): { errors: FieldErrors; buyerEmail?: string; buyerPhone?: string; business?: ProductOrderInput["business"] } {
+/**
+ * Validate all Step 1 business fields. Empty optional fields (name, phone,
+ * website, WhatsApp, Instagram, Facebook) always pass as null; populated
+ * invalid fields return clear, field-specific errors on Step 1.
+ */
+export function validateBusinessStep(
+  b: BusinessDraft,
+): { errors: FieldErrors; business?: ProductOrderInput["business"] } {
   const errors: FieldErrors = {};
-  const buyerEmail = draft.buyerEmail.trim().toLowerCase();
-  const buyerPhone = safePhoneNumber(draft.buyerPhone);
-  const b = draft.business;
+  const cleanedName = cleanAutofillText(b.name);
+  const cleanedCategory = cleanAutofillText(b.category);
+  const cleanedAddress = cleanAutofillText(b.address);
+  const cleanedPlaceId = cleanAutofillText(b.googlePlaceId);
 
-  if (!buyerEmail) errors.buyerEmail = "Email address is required for your order confirmation and QR PDF";
-  else if (buyerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail) ||
-      buyerEmail === "void@razorpay.com") {
-    errors.buyerEmail = "Enter a valid email address";
-  }
-  if (!buyerPhone) errors.buyerPhone = "Enter a valid phone number with 7 to 15 digits";
-  if (!b.googlePlaceId) errors.googlePlaceId = "Select your business from Google Places";
-  if (!b.address.trim()) errors.address = "Choose a Google listing that includes its formatted address";
-  if (b.name.trim().length > 200) errors.name = "Keep it under 200 characters";
-  if (b.category.trim().length > 120) errors.category = "Keep it under 120 characters";
+  if (!cleanedPlaceId) errors.googlePlaceId = "Select your business from Google Places";
+  if (!cleanedAddress) errors.address = "Choose a Google listing that includes its formatted address";
+  if (cleanedName.length > 200) errors.name = "Keep it under 200 characters";
+  if (cleanedCategory.length > 120) errors.category = "Keep it under 120 characters";
   Object.assign(errors, reviewProfileErrors(b));
   const profile = validateReviewKeywordSelection({
     category: b.businessCategory,
@@ -168,30 +215,35 @@ export function validateDraft(
     productKeywords: b.productKeywords,
     experienceKeywords: b.experienceKeywords,
   });
-  const phone = safePhoneNumber(b.phone);
-  if (b.phone.trim() && !phone) errors.phone = "Enter a real phone number, 7 to 15 digits";
 
-  const website = b.website.trim() ? safeWebsiteUrl(withScheme(b.website)) : null;
-  if (b.website.trim() && !website) errors.website = "Use a full http:// or https:// address";
-  const instagramUrl = b.instagramUrl.trim() ? safeSocialUrl(withScheme(b.instagramUrl), "instagram") : null;
-  if (b.instagramUrl.trim() && !instagramUrl) errors.instagramUrl = "Use an instagram.com link";
-  const facebookUrl = b.facebookUrl.trim() ? safeSocialUrl(withScheme(b.facebookUrl), "facebook") : null;
-  if (b.facebookUrl.trim() && !facebookUrl) errors.facebookUrl = "Use a facebook.com link";
-  let whatsappNumber: string | null = null;
-  if (b.whatsappNumber.trim()) {
-    const digits = safeWhatsappNumber(b.whatsappNumber);
-    if (!digits) errors.whatsappNumber = "Use international format, such as +91 98290 12345";
-    else whatsappNumber = `+${digits}`;
+  const cleanedPhone = cleanAutofillText(b.phone);
+  const phone = cleanedPhone ? safeCheckoutPhoneNumber(cleanedPhone) : null;
+  if (cleanedPhone && !phone) errors.phone = "Enter a valid phone number with 7 to 15 digits";
+
+  const cleanedWebsite = cleanAutofillText(b.website);
+  const website = cleanedWebsite ? safeWebsiteUrl(withScheme(cleanedWebsite)) : null;
+  if (cleanedWebsite && !website) errors.website = "Use a full http:// or https:// address";
+
+  const cleanedInstagram = cleanAutofillText(b.instagramUrl);
+  const instagramUrl = cleanedInstagram ? safeSocialUrl(withScheme(cleanedInstagram), "instagram") : null;
+  if (cleanedInstagram && !instagramUrl) errors.instagramUrl = "Use an instagram.com link";
+
+  const cleanedFacebook = cleanAutofillText(b.facebookUrl);
+  const facebookUrl = cleanedFacebook ? safeSocialUrl(withScheme(cleanedFacebook), "facebook") : null;
+  if (cleanedFacebook && !facebookUrl) errors.facebookUrl = "Use a facebook.com link";
+
+  const cleanedWhatsapp = cleanAutofillText(b.whatsappNumber);
+  const whatsappNumber = cleanedWhatsapp ? safeCheckoutWhatsappNumber(cleanedWhatsapp) : null;
+  if (cleanedWhatsapp && !whatsappNumber) {
+    errors.whatsappNumber = "Enter a 10-digit Indian mobile number or international format like +91 98290 12345";
   }
 
   if (Object.keys(errors).length) return { errors };
   return {
     errors,
-    buyerEmail,
-    buyerPhone: buyerPhone!,
     business: {
-      name: b.name.trim() || "Google Maps business",
-      category: b.category.trim() || b.businessSubcategory || b.businessCategory,
+      name: cleanedName || "Google Maps business",
+      category: cleanedCategory || b.businessSubcategory || b.businessCategory,
       phone,
       googlePlaceId: opt(b.googlePlaceId),
       address: opt(b.address),
@@ -208,6 +260,34 @@ export function validateDraft(
       googleRating: b.googleRating,
       googleReviewCount: b.googleReviewCount,
     },
+  };
+}
+
+export function validateDraft(
+  draft: CheckoutDraft,
+): { errors: FieldErrors; buyerEmail?: string; buyerPhone?: string; business?: ProductOrderInput["business"] } {
+  const businessResult = validateBusinessStep(draft.business);
+  const errors: FieldErrors = { ...businessResult.errors };
+
+  const cleanedEmail = cleanAutofillText(draft.buyerEmail);
+  const buyerEmail = cleanedEmail ? normalizeCheckoutEmail(cleanedEmail) : null;
+  if (!cleanedEmail) {
+    errors.buyerEmail = "Email address is required for your order confirmation and QR PDF";
+  } else if (!buyerEmail) {
+    errors.buyerEmail = "Enter a valid email address";
+  }
+
+  const buyerPhone = safeCheckoutPhoneNumber(draft.buyerPhone);
+  if (!buyerPhone) {
+    errors.buyerPhone = "Enter a valid phone number with 7 to 15 digits";
+  }
+
+  if (Object.keys(errors).length || !businessResult.business) return { errors };
+  return {
+    errors,
+    buyerEmail: buyerEmail!,
+    buyerPhone: buyerPhone!,
+    business: businessResult.business,
   };
 }
 

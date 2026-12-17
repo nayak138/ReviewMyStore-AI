@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProductAffordabilityOffer, ProductOfferItem } from "@workspace/api-client-react";
 import { CheckoutDialog } from "./checkout-dialog";
-import { emptyDraft, FALLBACK_PRODUCTS } from "./offer-model";
+import { emptyDraft, FALLBACK_PRODUCTS, validateDraft, type FieldErrors } from "./offer-model";
 
 const mocks = vi.hoisted(() => ({
   place: {
@@ -44,11 +44,51 @@ const products = FALLBACK_PRODUCTS as ProductOfferItem[];
 function Harness({
   product,
   affordabilityOffer,
+  externalErrors,
+  externalValidationSeq,
+  onClearError,
+  onSubmit,
 }: {
   product: ProductOfferItem;
   affordabilityOffer?: ProductAffordabilityOffer | null;
+  externalErrors?: FieldErrors;
+  externalValidationSeq?: number;
+  onClearError?: (field: string) => void;
+  onSubmit?: (accepted: boolean) => void;
 }) {
   const [draft, setDraft] = useState(emptyDraft());
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [validationSeq, setValidationSeq] = useState(0);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const handleClearError = (field: string) => {
+    onClearError?.(field);
+    setErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      if (Object.keys(next).length === 0) setSubmitError(null);
+      return next;
+    });
+  };
+
+  const handleSubmit = (accepted: boolean) => {
+    if (onSubmit) {
+      onSubmit(accepted);
+      return;
+    }
+    const result = validateDraft(draft);
+    const nextErrors = { ...result.errors };
+    if (!accepted) nextErrors.acceptedTerms = "Please accept the terms to continue";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      setValidationSeq((s) => s + 1);
+      setSubmitError("Please fix the highlighted fields.");
+    } else {
+      setSubmitError(null);
+    }
+  };
+
   return (
     <>
       <CheckoutDialog
@@ -58,12 +98,14 @@ function Harness({
         affordabilityOffer={affordabilityOffer}
         draft={draft}
         setDraft={setDraft}
-        errors={{}}
+        errors={externalErrors ?? errors}
+        onClearError={handleClearError}
+        validationSeq={externalValidationSeq ?? validationSeq}
         submitting={false}
         submitLabel="Pay Now"
-        submitError={null}
+        submitError={submitError}
         checkoutEnabled
-        onSubmit={vi.fn()}
+        onSubmit={handleSubmit}
       />
       <output data-testid="draft-profile" hidden>
         {JSON.stringify({
@@ -270,5 +312,118 @@ describe("product offer checkout steps", () => {
     });
     await user.click(screen.getByTestId("button-next"));
     await screen.findByTestId("step-buyer");
+  });
+
+  it("catches populated invalid optional fields on Step 1, focuses and scrolls to the first error, and clears errors live on edit", async () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    const user = userEvent.setup();
+    render(<Harness product={products.find((p) => p.id === "QR_PDF")!} />);
+    await loadGoogleBusiness(user);
+    await chooseProfile(user, "Food and Beverage", "Cafe");
+
+    await user.type(screen.getByTestId("input-whatsappNumber"), "12345");
+    await user.type(screen.getByTestId("input-instagramUrl"), "https://evil.example/shop");
+    await user.click(screen.getByTestId("button-next"));
+
+    expect(screen.getByTestId("step-business")).toBeInTheDocument();
+    expect(screen.queryByTestId("step-buyer")).not.toBeInTheDocument();
+    expect(screen.getByTestId(/error-.*whatsappNumber/)).toHaveTextContent(/10-digit Indian mobile/i);
+    expect(screen.getByTestId(/error-.*instagramUrl/)).toHaveTextContent(/instagram\.com/i);
+    await waitFor(() => {
+      expect(screen.getByTestId("input-whatsappNumber")).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalled();
+    });
+
+    // Fixing WhatsApp with a 10-digit Indian number clears its error immediately.
+    await user.clear(screen.getByTestId("input-whatsappNumber"));
+    await user.type(screen.getByTestId("input-whatsappNumber"), "98290 12345");
+    expect(screen.queryByTestId(/error-.*whatsappNumber/)).not.toBeInTheDocument();
+
+    // Clearing optional Instagram also clears its error and allows advancing.
+    await user.clear(screen.getByTestId("input-instagramUrl"));
+    expect(screen.queryByTestId(/error-.*instagramUrl/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("button-next"));
+    await screen.findByTestId("step-buyer");
+  });
+
+  it("returns from Step 2 to Step 1 on a Step 1 error while preserving entered buyer and business details", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <Harness product={products.find((p) => p.id === "NFC_STANDEE")!} />,
+    );
+    await loadGoogleBusiness(user);
+    await chooseProfile(user, "Food and Beverage", "Cafe");
+    await user.type(screen.getByTestId("input-whatsappNumber"), "9829012345");
+    await user.click(screen.getByTestId("button-next"));
+    await screen.findByTestId("step-buyer");
+
+    await user.type(screen.getByTestId("input-buyerEmail"), "buyer@example.com");
+    await user.type(screen.getByTestId("input-buyerPhone"), "9876543210");
+
+    // Simulate a Step 2 submit surfacing a Step 1 error (defensive safeguard).
+    rerender(
+      <Harness
+        product={products.find((p) => p.id === "NFC_STANDEE")!}
+        externalErrors={{ whatsappNumber: "Enter a 10-digit Indian mobile number or international format like +91 98290 12345" }}
+        externalValidationSeq={1}
+      />,
+    );
+
+    await screen.findByTestId("step-business");
+    expect(screen.getByTestId("input-whatsappNumber")).toHaveValue("9829012345");
+    expect(screen.getByTestId(/error-.*whatsappNumber/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("input-whatsappNumber")).toHaveFocus());
+
+    // Return to Step 2 and verify buyer email/phone were preserved.
+    rerender(
+      <Harness
+        product={products.find((p) => p.id === "NFC_STANDEE")!}
+        externalErrors={{}}
+        externalValidationSeq={1}
+      />,
+    );
+    await user.click(screen.getByTestId("button-next"));
+    await screen.findByTestId("step-buyer");
+    expect(screen.getByTestId("input-buyerEmail")).toHaveValue("buyer@example.com");
+    expect(screen.getByTestId("input-buyerPhone")).toHaveValue("9876543210");
+  });
+
+  it("shows field-specific Step 2 email/phone errors, focuses first invalid field, and clears live on edit", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const user = userEvent.setup();
+    render(
+      <Harness
+        product={products.find((p) => p.id === "QR_PDF")!}
+        affordabilityOffer={{ offerId: "offer_test", discountAmount: 20_000 }}
+      />,
+    );
+    await loadGoogleBusiness(user);
+    await chooseProfile(user, "Food and Beverage", "Cafe");
+    await user.click(screen.getByTestId("button-next"));
+    await screen.findByTestId("step-buyer");
+
+    expect(screen.getByTestId("button-pay")).toHaveTextContent("Pay Now — ₹799");
+    await user.type(screen.getByTestId("input-buyerEmail"), "bad..email@example.com");
+    await user.type(screen.getByTestId("input-buyerPhone"), "123");
+    await user.click(screen.getByTestId("button-pay"));
+
+    expect(screen.getByTestId(/error-.*buyerEmail/)).toHaveTextContent("Enter a valid email address");
+    expect(screen.getByTestId(/error-.*buyerPhone/)).toHaveTextContent("7 to 15 digits");
+    expect(screen.getByTestId("error-acceptedTerms")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("input-buyerEmail")).toHaveFocus());
+
+    await user.clear(screen.getByTestId("input-buyerEmail"));
+    await user.type(screen.getByTestId("input-buyerEmail"), "owner@sharmasweets.in");
+    expect(screen.queryByTestId(/error-.*buyerEmail/)).not.toBeInTheDocument();
+
+    await user.clear(screen.getByTestId("input-buyerPhone"));
+    await user.type(screen.getByTestId("input-buyerPhone"), "(+91) 98765–43210");
+    expect(screen.queryByTestId(/error-.*buyerPhone/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("checkbox-accept-terms"));
+    expect(screen.queryByTestId("error-acceptedTerms")).not.toBeInTheDocument();
   });
 });

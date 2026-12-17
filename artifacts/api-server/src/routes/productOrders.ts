@@ -26,7 +26,7 @@ import {
   createProductOrder, authorizeGuestOrder, productOrderStatus, verifyProductPayment,
   reconcileProductOrder, requestProductOrderRecovery, verifyProductOrderRecovery,
   resumeRecoveredProductOrder, listProductOrders, updateProductFulfilment, retryProductOrder,
-  resendProductOrderEmail,
+  resendProductOrderEmail, sanitizeRawProductOrderInput,
 } from "../services/productOrderService";
 import { applyProductOrderPromotion, listProductOrderPromotions } from "../services/productOrderPromotions";
 import { getProductOrderShippingInfo, type MagicShippingRequest } from "../services/productOrderShipping";
@@ -119,7 +119,7 @@ router.get("/product-offer/shipping-info", shippingInfoLimit, async (req, res): 
 router.use("/product-orders", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 // Repeat purchases are allowed per client IP; the aggregate abuse ceiling remains in place.
 router.post("/product-orders", createGlobalLimit, async (req, res) => {
-  res.json(CreateProductOrderResponse.parse(await createProductOrder(CreateProductOrderBody.parse(req.body))));
+  res.json(CreateProductOrderResponse.parse(await createProductOrder(CreateProductOrderBody.parse(sanitizeRawProductOrderInput(req.body)))));
 });
 router.post("/product-orders/recovery/challenges", recoveryChallengeLimit, async (req, res): Promise<void> => {
   const response = await requestProductOrderRecovery(RequestProductOrderRecoveryBody.parse(req.body).email);
@@ -175,7 +175,23 @@ const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
     }
     res.status(error instanceof PlatformBusinessError ? error.status : 400).json({ code: error instanceof PlatformBusinessError ? error.code : "INVALID_CONTACT", message: error.message });
   } else if (error?.name === "ZodError") {
-    res.status(400).json({ code: "INVALID_DETAILS", message: "Check the required buyer contact, business, and shipping fields." });
+    const issues = Array.isArray((error as { issues?: unknown[] }).issues)
+      ? (error as { issues: Array<{ path?: unknown[] }> }).issues
+      : [];
+    const firstField = issues[0]?.path?.[0];
+    if (firstField === "buyerEmail") {
+      res.status(400).json({
+        code: "INVALID_BUYER_EMAIL",
+        message: "Enter a valid email address for your order confirmation and QR PDF.",
+      });
+    } else if (firstField === "buyerPhone") {
+      res.status(400).json({
+        code: "INVALID_BUYER_PHONE",
+        message: "Enter a valid buyer phone number with 7 to 15 digits.",
+      });
+    } else {
+      res.status(400).json({ code: "INVALID_DETAILS", message: "Check the required buyer contact, business, and shipping fields." });
+    }
   } else next(error);
 };
 router.use(errorHandler);

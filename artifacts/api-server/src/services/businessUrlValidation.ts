@@ -6,6 +6,80 @@ const SOCIAL_HOSTS = {
 const PHONE_PATTERN = /^\+?[0-9 ().-]+$/;
 const MIN_PHONE_DIGITS = 7;
 const MAX_PHONE_DIGITS = 15;
+const INVISIBLE_AUTOFILL_CHARS = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
+const UNICODE_SPACES = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
+const UNICODE_DASHES = /[\u2010-\u2015\u2212]/g;
+
+/** Strip harmless invisible/autofill Unicode marks and normalize Unicode spaces. */
+export function cleanAutofillText(value: string): string {
+  return value
+    .replace(INVISIBLE_AUTOFILL_CHARS, "")
+    .replace(UNICODE_SPACES, " ")
+    .trim();
+}
+
+function sanitizePhoneInput(value: string): string {
+  return cleanAutofillText(value)
+    .replace(UNICODE_DASHES, "-")
+    .replace(/^\(\s*(\+\d{1,4})\s*\)/, "$1 ")
+    .trim();
+}
+
+function normalizeIndianMobileDigits(digits: string, hasPlus: boolean): string | null {
+  if (!hasPlus) {
+    if (/^[6-9]\d{9}$/.test(digits)) return `+91${digits}`;
+    if (/^0([6-9]\d{9})$/.test(digits)) return `+91${digits.slice(1)}`;
+    if (/^91([6-9]\d{9})$/.test(digits)) return `+${digits}`;
+    if (/^0091([6-9]\d{9})$/.test(digits)) return `+91${digits.slice(4)}`;
+    return null;
+  }
+  if (/^91([6-9]\d{9})$/.test(digits)) return `+${digits}`;
+  if (/^910([6-9]\d{9})$/.test(digits)) return `+91${digits.slice(3)}`;
+  return null;
+}
+
+export function normalizeCheckoutPhoneNumber(
+  value: string | null | undefined,
+): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  const trimmed = sanitizePhoneInput(value);
+  if (!trimmed) return null;
+  if (!PHONE_PATTERN.test(trimmed)) return null;
+
+  const hasPlus = trimmed.startsWith("+");
+  const digits = trimmed.replace(/\D/g, "");
+  const indian = normalizeIndianMobileDigits(digits, hasPlus);
+  if (indian) return indian;
+
+  if (digits.length < MIN_PHONE_DIGITS || digits.length > MAX_PHONE_DIGITS) {
+    return null;
+  }
+  return `${hasPlus ? "+" : ""}${digits}`;
+}
+
+export function normalizeCheckoutWhatsappNumber(
+  value: string | null | undefined,
+): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  const trimmed = sanitizePhoneInput(value);
+  if (!trimmed) return null;
+  if (!PHONE_PATTERN.test(trimmed)) return null;
+
+  const hasPlus = trimmed.startsWith("+");
+  const digits = trimmed.replace(/\D/g, "");
+  const indian = normalizeIndianMobileDigits(digits, hasPlus);
+  if (indian) return indian;
+
+  if (
+    !hasPlus ||
+    digits.length < MIN_PHONE_DIGITS ||
+    digits.length > MAX_PHONE_DIGITS ||
+    digits.startsWith("0")
+  ) {
+    return null;
+  }
+  return `+${digits}`;
+}
 
 export class InvalidBusinessContactError extends Error {
   readonly status = 400;
@@ -24,7 +98,7 @@ function normalizeUrl(
   protocolDescription: string,
 ): string | null | undefined {
   if (value === undefined || value === null) return value;
-  const trimmed = value.trim();
+  const trimmed = cleanAutofillText(value);
   if (!trimmed) return null;
 
   let parsed: URL;
@@ -70,7 +144,7 @@ function normalizePhoneNumber(
   requireInternational = false,
 ): string | null | undefined {
   if (value === undefined || value === null) return value;
-  const trimmed = value.trim();
+  const trimmed = sanitizePhoneInput(value);
   if (!trimmed) return null;
 
   const digits = trimmed.replace(/\D/g, "");

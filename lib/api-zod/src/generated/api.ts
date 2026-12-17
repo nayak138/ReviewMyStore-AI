@@ -170,10 +170,10 @@ export const createProductOrderBodyAccessTokenRegExp = new RegExp('^[a-f0-9]{64}
 export const createProductOrderBodyBuyerEmailMax = 254;
 
 export const createProductOrderBodyBuyerPhoneMin = 7;
-export const createProductOrderBodyBuyerPhoneMax = 32;
+export const createProductOrderBodyBuyerPhoneMax = 40;
 
 
-export const createProductOrderBodyBuyerPhoneRegExp = new RegExp('^\\+?[0-9 ().-]+$');
+export const createProductOrderBodyBuyerPhoneRegExp = new RegExp('^(?:\\(\\s*\\+\\d{1,4}\\s*\\)|\\+)?[0-9 ().-]+$');
 export const createProductOrderBodyBusinessOneNameMax = 200;
 
 export const createProductOrderBodyBusinessOneCategoryMax = 120;

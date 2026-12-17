@@ -6,7 +6,12 @@ import {
   platformBusinessAuditTable, productPaymentValidationAlertsTable, redirectLinksTable, type ProductOrder,
 } from "@workspace/db";
 import { CreateProductOrderBody, type ProductCheckout, type ProductOrderInput, type ProductPaymentInput, type ProductFulfilmentInput } from "@workspace/api-zod";
-import { normalizeBusinessUrls } from "./businessUrlValidation";
+import {
+  cleanAutofillText,
+  normalizeBusinessUrls,
+  normalizeCheckoutPhoneNumber,
+  normalizeCheckoutWhatsappNumber,
+} from "./businessUrlValidation";
 import { PlatformBusinessError, requirePlatformBusinessAccess } from "./platformBusinessAccess";
 import { createPlatformBusinessInTransaction } from "./platformBusinessService";
 import { getPlaceDetails } from "./googleBusinessService";
@@ -29,7 +34,7 @@ import {
   sendProductOrderRecoveryCode,
   type ProductOrderEmailSender,
 } from "./productOrderEmailService";
-import { normalizeProductOrderEmail } from "./productOrderEmailAddress";
+import { normalizeProductOrderEmail, sanitizeProductOrderEmailInput } from "./productOrderEmailAddress";
 import { ensureCampaignQrLinkInTransaction, redirectPathForCode } from "./redirectService";
 import {
   sendCapturedPaymentValidationAlert,
@@ -496,9 +501,47 @@ async function adminView(order: ProductOrder) {
   };
 }
 
+/**
+ * Strip harmless autofill Unicode marks and normalize Indian mobile/WhatsApp
+ * formats before OpenAPI/Zod schema validation so mobile autofill never causes
+ * false rejections, while leaving genuinely malformed values to fail clearly.
+ */
+export function sanitizeRawProductOrderInput(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const copy: Record<string, unknown> = { ...(raw as Record<string, unknown>) };
+
+  if (typeof copy.buyerEmail === "string") {
+    copy.buyerEmail = sanitizeProductOrderEmailInput(copy.buyerEmail);
+  }
+  if (typeof copy.buyerPhone === "string") {
+    const cleaned = cleanAutofillText(copy.buyerPhone);
+    const normalized = normalizeCheckoutPhoneNumber(cleaned);
+    copy.buyerPhone = normalized ?? cleaned;
+  }
+  if (copy.business && typeof copy.business === "object" && !Array.isArray(copy.business)) {
+    const biz: Record<string, unknown> = { ...(copy.business as Record<string, unknown>) };
+    if (typeof biz.phone === "string") {
+      const cleaned = cleanAutofillText(biz.phone);
+      biz.phone = cleaned ? (normalizeCheckoutPhoneNumber(cleaned) ?? cleaned) : null;
+    }
+    if (typeof biz.whatsappNumber === "string") {
+      const cleaned = cleanAutofillText(biz.whatsappNumber);
+      biz.whatsappNumber = cleaned ? (normalizeCheckoutWhatsappNumber(cleaned) ?? cleaned) : null;
+    }
+    for (const key of ["website", "instagramUrl", "facebookUrl"] as const) {
+      if (typeof biz[key] === "string") {
+        const cleaned = cleanAutofillText(biz[key]);
+        biz[key] = cleaned || null;
+      }
+    }
+    copy.business = biz;
+  }
+  return copy;
+}
+
 export async function createProductOrder(raw: ProductOrderInput) {
   const mode = requireCheckout();
-  const input = CreateProductOrderBody.parse(raw);
+  const input = CreateProductOrderBody.parse(sanitizeRawProductOrderInput(raw));
   let business = normalizeBusinessUrls({
     ...input.business, name: input.business.name.trim(), category: input.business.category.trim(),
     googlePlaceId: input.business.googlePlaceId?.trim() || null,
@@ -512,7 +555,7 @@ export async function createProductOrder(raw: ProductOrderInput) {
   }
   const buyerPhone = input.buyerPhone === undefined
     ? null
-    : normalizeBusinessUrls({ phone: input.buyerPhone }).phone ?? null;
+    : normalizeCheckoutPhoneNumber(input.buyerPhone) ?? null;
   if (input.buyerPhone !== undefined && !buyerPhone) {
     throw new PlatformBusinessError(400, "INVALID_BUYER_PHONE", "Enter a valid buyer phone number with 7 to 15 digits.");
   }

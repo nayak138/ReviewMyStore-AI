@@ -26,6 +26,7 @@ import {
 import { CheckoutDialog } from "./checkout-dialog";
 import { OrderStatusPanel } from "./order-status";
 import { trackEvent } from "@/lib/analytics";
+import { emitCheckoutInitiated } from "./checkout-analytics";
 import { emitVerifiedMetaPurchase } from "./meta-purchase";
 import {
   apiErrorMessage,
@@ -97,6 +98,7 @@ function Island({
 
   const [draft, setDraftState] = useState<CheckoutDraft>(emptyDraft);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [validationSeq, setValidationSeq] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<ProductOrderStatus | null>(null);
@@ -118,6 +120,18 @@ function Island({
   }, [catalog.data, catalog.isError]);
 
   const setDraft = useCallback((updater: (d: CheckoutDraft) => CheckoutDraft) => setDraftState(updater), []);
+
+  const clearFieldError = useCallback((field: string) => {
+    setErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      if (Object.keys(next).length === 0) {
+        setSubmitError((current) => (current === "Please fix the highlighted fields." ? null : current));
+      }
+      return next;
+    });
+  }, []);
 
   const persist = (patch: Partial<StoredAttempt>) => {
     if (!attemptRef.current) return;
@@ -300,6 +314,19 @@ function Island({
       return;
     }
     attemptRef.current = attempt;
+    const selectedProduct = catalog.data?.products.find((p) => p.id === attempt.input.productId);
+    if (selectedProduct) {
+      const discountAmount = catalog.data?.affordabilityOffer?.discountAmount ?? 0;
+      const netAmountPaise = discountAmount > 0
+        ? Math.max(0, selectedProduct.total - discountAmount)
+        : selectedProduct.total;
+      emitCheckoutInitiated({
+        requestId: attempt.requestId,
+        productId: selectedProduct.id,
+        productName: selectedProduct.name,
+        amountPaise: netAmountPaise,
+      });
+    }
     try {
       const checkout = await create.mutateAsync({
         data: {
@@ -327,14 +354,17 @@ function Island({
   };
 
   const submit = (acceptedTerms: boolean) => {
+    if (busyRef.current) return;
     const result = validateDraft(draft);
     const nextErrors = { ...result.errors };
     if (!acceptedTerms) nextErrors.acceptedTerms = "Please accept the terms to continue";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length || !result.business) {
+      setValidationSeq((seq) => seq + 1);
       setSubmitError("Please fix the highlighted fields.");
       return;
     }
+    setSubmitError(null);
     const input: StoredAttempt["input"] = {
       productId,
       buyerEmail: result.buyerEmail!,
@@ -525,6 +555,8 @@ function Island({
           draft={draft}
           setDraft={setDraft}
           errors={errors}
+          onClearError={clearFieldError}
+          validationSeq={validationSeq}
           submitting={submitting}
           submitLabel="Pay Now"
           submitError={submitError}

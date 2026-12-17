@@ -5,6 +5,8 @@ import {
   InvalidBusinessContactError,
   invalidLegacyBusinessUrls,
   normalizeBusinessUrls,
+  normalizeCheckoutPhoneNumber,
+  normalizeCheckoutWhatsappNumber,
   safePublicHttpUrl,
   safePublicPhoneNumber,
   safePublicSocialUrl,
@@ -229,4 +231,26 @@ test("legacy URL cleanup only nulls invalid website and social fields", () => {
   assert.equal(cleaned.website, null);
   assert.equal(cleaned.instagramUrl, null);
   assert.equal(cleaned.facebookUrl, null);
+});
+
+test("checkout phone and WhatsApp normalizers handle autofill Unicode chars and Indian mobile formats", () => {
+  const variants = [
+    "9876543210",
+    "09876543210",
+    "919876543210",
+    "+91 98765 43210",
+    "(+91) 98765–43210",
+    "\u202A+91\u00A098765\u202F43210\u202C",
+    "\u200B0\u00A098765\u201443210\uFEFF",
+    "+91 09876543210",
+    "0091 98765 43210",
+  ];
+  for (const raw of variants) {
+    assert.equal(normalizeCheckoutPhoneNumber(raw), "+919876543210", raw);
+    assert.equal(normalizeCheckoutWhatsappNumber(raw), "+919876543210", raw);
+  }
+  assert.equal(normalizeCheckoutWhatsappNumber("+1 (415) 555–0123"), "+14155550123");
+  assert.equal(normalizeCheckoutWhatsappNumber("4155550123"), null);
+  assert.equal(normalizeCheckoutPhoneNumber(" \u00A0\u200B "), null);
+  assert.equal(normalizeCheckoutWhatsappNumber("\uFEFF"), null);
 });
