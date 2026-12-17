@@ -115,7 +115,7 @@ export function CafeWifiPage() {
   const { toast } = useToast();
   const wifi = useGetPublicCafeWifiCredential(slug, { query: { queryKey: getGetPublicCafeWifiCredentialQueryKey(slug), enabled: !!slug, staleTime: 0, gcTime: 0 }, request: { cache: "no-store" } });
   const [visible, setVisible] = useState(false);
-  const [copyStatus, setCopyStatus] = useState<"idle" | "password" | "network" | "manual">("idle");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "password" | "manual">("idle");
   const copyTimerRef = useRef<number | null>(null);
   const trackedOpenRef = useRef<string | null>(null);
   useEffect(() => {
@@ -128,20 +128,20 @@ export function CafeWifiPage() {
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
   }, []);
   const copyPassword = async () => {
+    if (wifi.data?.networkType !== "SECURED" || !wifi.data.password) return;
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = null;
     }
     setCopyStatus("idle");
-    const isOpenNetwork = wifi.data?.networkType === "OPEN";
-    const value = isOpenNetwork ? wifi.data?.ssid ?? "" : wifi.data?.password ?? "";
+    const value = wifi.data.password;
     try {
       if (typeof navigator.clipboard?.writeText !== "function") throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(value);
       trackCafeAnalyticsEvent(slug, "wifi_copy");
-      setCopyStatus(isOpenNetwork ? "network" : "password");
+      setCopyStatus("password");
       toast({
-        title: isOpenNetwork ? "Network name copied" : "Wi-Fi password copied",
+        title: "Wi-Fi password copied",
         description: "Paste it into your device Wi-Fi settings.",
       });
       copyTimerRef.current = window.setTimeout(() => {
@@ -150,33 +150,27 @@ export function CafeWifiPage() {
       }, 3500);
     } catch {
       setCopyStatus("manual");
-      if (isOpenNetwork) {
-        window.setTimeout(() => {
-          const networkName = document.getElementById("wifi-network-name-manual") as HTMLInputElement | null;
-          networkName?.focus();
-          networkName?.select();
-        }, 0);
-      } else {
-        setVisible(true);
-        window.setTimeout(() => {
-          const password = document.getElementById("wifi-password-manual") as HTMLInputElement | null;
-          password?.focus();
-          password?.select();
-        }, 0);
-      }
+      setVisible(true);
+      window.setTimeout(() => {
+        const password = document.getElementById("wifi-password-manual") as HTMLInputElement | null;
+        password?.focus();
+        password?.select();
+      }, 0);
     }
   };
-  const copied = copyStatus === "password" || copyStatus === "network";
   return <CafePublicFrame name="Guest Wi-Fi" kicker="A little more connected"><section className="mx-auto max-w-lg">
-    <div className="guest-wifi-intro"><span><Wifi size={26} aria-hidden="true" /></span><div><h2>Connect to the guest network</h2><p>Copy the details, then join in your phone settings.</p></div></div>
+    <div className="guest-wifi-intro"><span><Wifi size={26} aria-hidden="true" /></span><div><h2>Connect to the guest network</h2><p>Select the network in your phone’s Wi-Fi settings.</p></div></div>
     {wifi.isLoading ? <div className="mt-6 space-y-3" role="status" aria-label="Loading Wi-Fi details"><div className="h-12 animate-pulse rounded-xl bg-[#eeece6]" /><div className="h-12 animate-pulse rounded-xl bg-[#eeece6]" /></div> :
       wifi.isError || !wifi.data ? <div className="mt-6"><PublicQueryError error={wifi.error} slug={slug} featureName="Guest Wi-Fi" retry={() => wifi.refetch()} /></div> :
       <div className="mt-4 space-y-3" data-testid="panel-wifi-details">
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f1f0eb] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#535650]">Network name</span><input id="wifi-network-name-manual" type="text" readOnly value={wifi.data.ssid} onClick={copyPassword} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full cursor-pointer bg-transparent text-left font-semibold text-[#242724] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b]" data-testid="button-copy-password-from-ssid" aria-label={wifi.data.networkType === "OPEN" ? "Network name, tap to copy" : "Network name, tap to copy Wi-Fi password"} /><span className="guest-wifi-hint">{wifi.data.networkType === "OPEN" ? "Tap to copy network name" : "Tap to copy password"}</span></div><button type="button" aria-label={wifi.data.networkType === "OPEN" ? "Copy network name" : "Copy Wi-Fi password"} onClick={copyPassword} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b] ${copied ? "bg-[#eeece6] text-[#242724]" : "text-[#4b514b] hover:bg-[#eeece6]"}`} data-testid="button-copy-wifi-password-from-ssid">{copied ? <><Check className="h-4 w-4" />Copied</> : <Copy className="h-4 w-4" />}</button></div>
-        {wifi.data.networkType === "SECURED" && <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f1f0eb] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#535650]">Password</span><div className="mt-1 flex gap-2"><input id="wifi-password-manual" type={visible ? "text" : "password"} readOnly value={wifi.data.password ?? ""} aria-label="Wi-Fi password, select to copy manually" onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[#242724] focus-visible:outline-none" data-testid="input-wifi-password-manual" /><button type="button" onClick={() => setVisible((v) => !v)} className="rounded-lg p-2 text-[#4b514b] hover:bg-[#eeece6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b]" aria-label={visible ? "Hide Wi-Fi password" : "Reveal Wi-Fi password"} data-testid="button-toggle-wifi-password">{visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div></div>}
-        <button type="button" onClick={copyPassword} className="guest-copy-primary" data-testid="button-copy-wifi-primary"><Copy size={18} aria-hidden="true" />{wifi.data.networkType === "OPEN" ? "Copy network name" : "Copy Wi-Fi password"}</button>
+        <div className="rounded-xl border border-[#dce2d9] bg-[#f1f0eb] p-4">
+          <span className="block text-[10px] font-bold uppercase tracking-widest text-[#535650]">Network name</span>
+          <p className="mt-1 select-text break-words font-semibold text-[#242724]" data-testid="text-wifi-network-name">{wifi.data.ssid}</p>
+        </div>
+        {wifi.data.networkType === "SECURED" && <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f1f0eb] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#535650]">Password</span><div className="mt-1 flex gap-2"><input id="wifi-password-manual" type={visible ? "text" : "password"} readOnly value={wifi.data.password ?? ""} aria-label="Wi-Fi password, select to copy manually" onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[#242724] focus-visible:outline-none" data-testid="input-wifi-password-manual" /><button type="button" onClick={() => setVisible((v) => !v)} className="min-w-11 shrink-0 rounded-lg p-2 text-[#4b514b] hover:bg-[#eeece6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4b514b]" aria-label={visible ? "Hide Wi-Fi password" : "Reveal Wi-Fi password"} data-testid="button-toggle-wifi-password">{visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div></div>}
+        {wifi.data.networkType === "SECURED" ? <button type="button" onClick={copyPassword} className="guest-copy-primary" data-testid="button-copy-wifi-primary" disabled={!wifi.data.password}>{copyStatus === "password" ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}{copyStatus === "password" ? "Password copied" : "Copy Wi-Fi password"}</button> : <p className="text-sm font-semibold text-[#242724]" data-testid="text-wifi-open-network">No password required.</p>}
         <p className="guest-wifi-instructions">Open your device’s Wi-Fi settings, select the network shown above{wifi.data.networkType === "SECURED" ? ", and paste the password" : ""}.</p>
-        <p className={`min-h-5 text-center text-xs font-medium ${copyStatus === "manual" ? "text-[#68483a]" : "text-[#242724]"}`} aria-live="polite" data-testid="status-wifi-copy">{copyStatus === "password" ? "Password copied" : copyStatus === "network" ? "Network name copied" : copyStatus === "manual" ? wifi.data.networkType === "OPEN" ? "Could not copy automatically. The open network has no password; copy the network name manually." : "Could not copy automatically. The password is revealed and selected above so you can copy it manually." : ""}</p>
+        <p className={`min-h-5 text-center text-xs font-medium ${copyStatus === "manual" ? "text-[#68483a]" : "text-[#242724]"}`} aria-live="polite" data-testid="status-wifi-copy">{copyStatus === "password" ? "Password copied" : copyStatus === "manual" ? "Could not copy automatically. The password is revealed and selected above so you can copy it manually." : ""}</p>
       </div>}
   </section></CafePublicFrame>;
 }

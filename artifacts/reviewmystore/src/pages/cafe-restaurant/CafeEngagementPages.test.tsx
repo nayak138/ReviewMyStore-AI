@@ -73,7 +73,7 @@ describe("Cafe guest engagement", () => {
 
   afterEach(() => cleanup());
 
-  it("shows the SSID on entry and copies the password when the SSID is tapped", async () => {
+  it("shows a selectable SSID without copying and copies only through the primary button", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<CafeWifiPage />);
@@ -82,8 +82,13 @@ describe("Cafe guest engagement", () => {
       request: { cache: "no-store" },
     }));
     expect(screen.queryByTestId("button-open-wifi-details")).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
-    expect(screen.getByTestId("button-copy-password-from-ssid")).toHaveValue("Willow Guest");
+    const network = screen.getByTestId("text-wifi-network-name");
+    expect(network).toHaveTextContent("Willow Guest");
+    await userEvent.click(network);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("button-copy-wifi-password-from-ssid")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("button-copy-password-from-ssid")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("button-copy-wifi-primary"));
     expect(screen.getByTestId("input-wifi-password-manual")).toHaveAttribute("type", "password");
     expect(writeText).toHaveBeenCalledWith("tea-table-42");
     expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent("Password copied");
@@ -92,21 +97,25 @@ describe("Cafe guest engagement", () => {
   it("uses an explicit manual-copy fallback when clipboard access fails", async () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
     render(<CafeWifiPage />);
-    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
+    await userEvent.click(await screen.findByTestId("button-copy-wifi-primary"));
     expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent(/password is revealed and selected above so you can copy it manually/i);
     expect(screen.getByTestId("button-toggle-wifi-password")).toBeEnabled();
     expect(screen.getByTestId("input-wifi-password-manual")).toHaveAttribute("type", "text");
     expect(screen.getByTestId("status-wifi-copy")).not.toHaveTextContent("Password copied");
   });
 
-  it("copies only the SSID for an open network without claiming a password was copied", async () => {
+  it("shows open network instructions without a password or copy control", async () => {
     mocked.useGetPublicCafeWifiCredential.mockReturnValue({ data: { ssid: "Willow Open", networkType: "OPEN", password: null }, isLoading: false, isError: false, refetch: vi.fn() });
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<CafeWifiPage />);
-    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
-    expect(writeText).toHaveBeenCalledWith("Willow Open");
-    expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent("Network name copied");
+    const network = screen.getByTestId("text-wifi-network-name");
+    expect(network).toHaveTextContent("Willow Open");
+    await userEvent.click(network);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.getByTestId("text-wifi-open-network")).toHaveTextContent("No password required.");
+    expect(screen.queryByTestId("button-copy-wifi-primary")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("input-wifi-password-manual")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-toggle-wifi-password")).not.toBeInTheDocument();
   });
 
