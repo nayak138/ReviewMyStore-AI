@@ -5,7 +5,7 @@ import { guestThemeStyle } from "./guestTheme";
 import { GuestFeatureHeader } from "./GuestFeatureArt";
 import "./guest-feature-v3.css";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
-import { ArrowLeft, Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed, Users, Coins, ConciergeBell, PenLine } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed, Users, Coins, ConciergeBell, PenLine } from "lucide-react";
 import {
   getGetCafeSurpriseMeSettingsQueryKey,
   getGetPublicCafeSurpriseMeSettingsQueryKey,
@@ -258,6 +258,7 @@ function SurpriseGuest({slug}:{slug:string}) {
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (create.isPending || revalidate.isPending) return;
     if (!formValid) { setMessage("Choose a party size and budget within this cafe's published range."); return; }
     setMessage("");
     create.mutate({ slug, data: requestFromForm(result?.recommendationToken ?? null) });
@@ -314,7 +315,7 @@ function SurpriseGuest({slug}:{slug:string}) {
         </div>}
         {settings.allergenOptions.length>0&&<details className="gu-block gu-ingredients"><summary><Leaf size={22} aria-hidden="true"/><span>Ingredients to avoid</span><ChevronDown size={20} aria-hidden="true"/></summary><div className="gu-allergen-options">{settings.allergenOptions.map(allergen=><label key={allergen}><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={event=>update({allergenExclusions:event.target.checked?[...form.allergenExclusions,allergen]:form.allergenExclusions.filter(entry=>entry!==allergen)})}/>{allergen}</label>)}</div><p>Not an allergen safety guarantee. Please confirm with staff.</p></details>}
         <p className="gu-note">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</p>
-        <div className="gu-action-wrap"><button type="submit" className="gu-primary" disabled={!formValid||create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending?<LoaderCircle className="gu-spinner" size={20}/>:<Sparkles size={21} aria-hidden="true"/>}{create.isPending?"Finding your spread…":"Find a spread"}</button></div>
+        <div className="gu-action-wrap"><button type="submit" className="gu-primary" disabled={!formValid||create.isPending||revalidate.isPending} data-testid="button-get-surprise-recommendation">{create.isPending?<LoaderCircle className="gu-spinner" size={20}/>:<Sparkles size={21} aria-hidden="true"/>}{create.isPending?"Finding your spread…":"Find a spread"}</button></div>
         {message&&<p className="gu-message" role="status" data-testid="status-surprise-message">{message}</p>}
       </form>
       {create.isError && <p className="mt-3 text-sm text-[#9b5b47]" role="alert">Your request did not go through. Adjust your choices or try again.</p>}
@@ -342,8 +343,8 @@ function SurpriseGuest({slug}:{slug:string}) {
         <div className="flex flex-col gap-3 border-t border-[#e6e9e1] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <p className="max-w-sm text-[11px] leading-5 text-[#535650]">{result.taxInclusiveConfirmed ? "Prices are marked tax-inclusive by the cafe." : "Tax inclusion has not been confirmed by the cafe."} Quantities are suggestions; confirm portions and ingredient details with staff.</p>
           <div className="gu-result-actions">
-            <button className="gu-secondary" type="button" disabled={create.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
-            <button className="gu-primary" type="button" disabled={!result.recommendationToken || revalidate.isPending} onClick={showStaff} data-testid="button-show-staff">{revalidate.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : staffCurrent ? <Check className="h-4 w-4" /> : null}{staffCurrent ? "Current" : "Show staff"}</button>
+            <button className="gu-secondary" type="button" disabled={!formValid || create.isPending || revalidate.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
+            <button className="gu-primary" type="button" disabled={!result.recommendationToken || revalidate.isPending || create.isPending} onClick={showStaff} data-testid="button-show-staff">{revalidate.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : staffCurrent ? <Check className="h-4 w-4" /> : null}{staffCurrent ? "Current" : "Show staff"}</button>
           </div>
         </div>
         {!staffCurrent && result.status === "RECOMMENDED" && <p className="px-4 pb-4 text-[10px] text-[#535650] sm:px-5">Show staff checks this suggestion against the current published menu before you share it.</p>}

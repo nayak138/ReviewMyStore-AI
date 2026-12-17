@@ -270,6 +270,8 @@ before(async () => {
     { organizationId, profileId, userId: viewer.id, permission: "VIEW" },
   ]);
 
+  const { updateCafeRestaurantProfile } = await import("../services/cafeRestaurantService.ts");
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#253c68", guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" } }, owner);
   const pubProfile = await fetch(
     `${base}/cafe-restaurant/profiles/${profileId}/publish`,
     { method: "POST", headers: authHeaders(ownerClerkId) },
@@ -570,6 +572,15 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
     `${base}/public/cafes/${profileSlug}/surprise-me/settings`,
   );
   assert.equal(afterPublic.status, 200);
+  const theme = { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" };
+  const publicSettings = await readJson<{ brandColor: string; guestTheme: typeof theme }>(afterPublic);
+  assert.equal(publicSettings.brandColor, "#253c68");
+  assert.deepEqual(publicSettings.guestTheme, theme);
+  const { updateCafeRestaurantProfile } = await import("../services/cafeRestaurantService.ts");
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#80365f", guestTheme: { ...theme, accent: "#bf6c90" } }, owner);
+  const afterDraft = await readJson<{ brandColor: string; guestTheme: typeof theme }>(await fetch(`${base}/public/cafes/${profileSlug}/surprise-me/settings`));
+  assert.equal(afterDraft.brandColor, "#253c68");
+  assert.deepEqual(afterDraft.guestTheme, theme);
 });
 
 test("public recommendation enforces cache isolation, deterministic fallback, try-another diversity, and staff revalidation staleness", async () => {

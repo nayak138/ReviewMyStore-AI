@@ -101,6 +101,7 @@ fieldset.gu-block{padding-top:8px}
 .gu-waves::after{right:0;border-radius:100% 0 0 0}
 .gu-loading{padding:15px;display:grid;gap:12px;color:var(--gu-ink)}
 .gu-loading div{height:52px;border-radius:12px;background:var(--gu-tint)}
+.gu-page [data-testid="error-cafe-utility"],.gu-page [data-testid="status-cafe-utility-unavailable"]{color:var(--gu-ink);background:white;border-color:var(--gu-line)}
 .gu-page [data-testid="button-back-to-cafe"],.gu-page [data-testid="button-retry-cafe-utility"]{min-height:44px}
 @media(max-width:350px){.gu-shell{padding-inline:9px}.gu-form{padding:8px}.gu-block{padding:9px}.gu-hero-copy h1{font-size:29px}.gu-credential-row{gap:7px;padding:10px 8px}.gu-stepper{gap:4px}.gu-diets{gap:5px}}
 @media(min-width:600px){.gu-shell{padding-inline:22px}.gu-hero{min-height:200px}.gu-form{padding:15px}.gu-block{padding:15px}.gu-totals{grid-template-columns:repeat(4,minmax(0,1fr))}}
