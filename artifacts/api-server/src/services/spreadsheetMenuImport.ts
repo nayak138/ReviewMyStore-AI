@@ -77,9 +77,16 @@ function normalized(value: string): string {
 }
 
 function parsePrice(value: string): number | null {
-  const cleaned = value.replace(/[₹\s]/g, "");
-  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?$/.test(cleaned)) return null;
-  const [wholeText, fractionText = ""] = cleaned.replace(/,/g, "").split(".");
+  let amount = value.trim();
+  if (amount.startsWith("₹")) {
+    amount = amount.slice(1).trimStart();
+  } else if (/^INR\s+/i.test(amount)) {
+    amount = amount.replace(/^INR\s+/i, "");
+  }
+
+  const groupedDigits = String.raw`(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})`;
+  if (!new RegExp(`^${groupedDigits}(?:\\.\\d{0,2})?$`).test(amount)) return null;
+  const [wholeText, fractionText = ""] = amount.replace(/,/g, "").split(".");
   const whole = Number(wholeText);
   if (!Number.isSafeInteger(whole)) return null;
   const paise = whole * 100 + Number(fractionText.padEnd(2, "0"));
@@ -650,7 +657,7 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
   try {
     url = new URL(rawUrl);
   } catch {
-    return validateRows([], { rowNumber: 1, code: "INVALID_SHEETS_URL", message: "Enter a valid Google Sheets URL." });
+    return failedGoogleSheetResult({ rowNumber: 1, code: "INVALID_SHEETS_URL", message: "Enter a valid Google Sheets URL." });
   }
   const match = url.pathname.match(/^\/spreadsheets\/d\/([A-Za-z0-9_-]{10,200})(?:\/(?:edit|view|htmlview))?\/?$/);
   if (
@@ -661,7 +668,7 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
     url.password !== "" ||
     !match
   ) {
-    return validateRows([], {
+    return failedGoogleSheetResult({
       rowNumber: 1,
       code: "INVALID_SHEETS_URL",
       message: "Use a public Google Sheets link from docs.google.com/spreadsheets/d/…",
@@ -675,10 +682,10 @@ export async function parsePublicGoogleSheet(rawUrl: string): Promise<Spreadshee
     (queryGid && queryGid.length > 0 ? queryGid : null) ??
     undefined;
   if ((hashGid !== null && hashGid === "") || (queryGid !== null && queryGid === "" && !hashGid)) {
-    return validateRows([], { rowNumber: 1, code: "INVALID_SHEETS_URL", message: "The sheet tab identifier is invalid." });
+    return failedGoogleSheetResult({ rowNumber: 1, code: "INVALID_SHEETS_URL", message: "The sheet tab identifier is invalid." });
   }
   if (gid && !/^\d{1,12}$/.test(gid)) {
-    return validateRows([], { rowNumber: 1, code: "INVALID_SHEETS_URL", message: "The sheet tab identifier is invalid." });
+    return failedGoogleSheetResult({ rowNumber: 1, code: "INVALID_SHEETS_URL", message: "The sheet tab identifier is invalid." });
   }
   const fetchUrl = new URL(`https://docs.google.com/spreadsheets/d/${match[1]}/export`);
   fetchUrl.searchParams.set("format", "csv");

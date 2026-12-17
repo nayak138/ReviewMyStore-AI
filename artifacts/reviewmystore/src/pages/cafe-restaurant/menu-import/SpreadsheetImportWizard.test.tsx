@@ -162,9 +162,16 @@ describe("structured spreadsheet menu import", () => {
 
     expect(screen.queryByTestId("list-spreadsheet-issues")).toBeNull();
     expect(screen.queryByTestId("button-preview-spreadsheet")).toBeNull();
-    expect(screen.getByTestId("panel-description-warning-3").textContent).toMatch(
+    const warningPanel = screen.getByTestId("panel-description-warning-3");
+    expect(warningPanel.textContent).toMatch(
       /variant-specific descriptions will not be stored separately/i,
     );
+    expect(warningPanel.textContent).toContain("Cup: Tea with spices.");
+    expect(warningPanel.textContent).toContain("Pot: A larger pot of masala tea.");
+    expect(screen.getByText("Cup: ₹45.50")).toBeTruthy();
+    expect(screen.getByText("Pot: ₹125.00")).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Cup: Tea with spices." })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Pot: A larger pot of masala tea." })).toBeTruthy();
 
     fireEvent.change(screen.getByTestId("select-shared-description-3"), {
       target: { value: "A larger pot of masala tea." },
@@ -182,6 +189,8 @@ describe("structured spreadsheet menu import", () => {
       { label: "Cup", pricePaise: 4550 },
       { label: "Pot", pricePaise: 12500 },
     ]);
+    expect(screen.getByText("Cup: ₹45.50")).toBeTruthy();
+    expect(screen.getByText("Pot: ₹125.00")).toBeTruthy();
   });
 
   it("shows public-access guidance returned by the Google Sheets endpoint", async () => {

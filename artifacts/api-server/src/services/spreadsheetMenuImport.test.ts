@@ -94,6 +94,71 @@ test("CSV parser groups named variants and converts INR decimals to integer pais
   assert.equal(plainDosa?.variants[0].pricePaise, 28500);
 });
 
+test("INR prices normalize exactly and consistently across CSV, XLSX, and Google Sheets", async () => {
+  const valid = [
+    ["Plain", "285", 28500],
+    ["Trailing decimal", "285.", 28500],
+    ["Two zero decimals", "285.00", 28500],
+    ["Paise", "285.50", 28550],
+    ["Rupee prefix", "₹285", 28500],
+    ["Western grouping", "₹1,250.00", 125000],
+    ["INR prefix", "INR 285", 28500],
+    ["Indian grouping", "1,23,456.78", 12345678],
+    ["Western grouped decimals", "1,234.56", 123456],
+  ] as const;
+  const invalid = [
+    ["Negative", "-285"],
+    ["Zero", "0"],
+    ["Ambiguous range", "285-300"],
+    ["Unsupported currency", "USD 285"],
+    ["Excess decimals", "285.123"],
+    ["Malformed grouping", "12,34,56"],
+    ["Malformed Western grouping", "1234,567"],
+    ["Internal whitespace", "1 000"],
+    ["Duplicate currency tokens", "INR ₹285"],
+    ["Duplicate INR tokens", "INR INR 285"],
+    ["Trailing currency token", "285 ₹"],
+    ["Missing INR boundary", "INR285"],
+    ["Invalid text", "two hundred eighty-five"],
+  ] as const;
+  const rows = [
+    ["Category", "Dish Name", "Price"],
+    ...valid.map(([name, price]) => ["Mains", name, price]),
+    ...invalid.map(([name, price]) => ["Mains", name, price]),
+  ];
+  const csvText = rows.map((row) => row.map((cell) =>
+    /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell,
+  ).join(",")).join("\n");
+  const expectedPaise = new Map(valid.map(([name, _price, paise]) => [name, paise]));
+  const rejectedNames = new Set(invalid.map(([name]) => name));
+
+  const csvResult = await parseSpreadsheetBuffer(csv(csvText), "csv");
+  const xlsxResult = await parseSpreadsheetBuffer(await workbookBuffer(rows), "xlsx");
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(csvText, {
+    status: 200,
+    headers: { "content-type": "text/csv; charset=utf-8" },
+  })) as typeof fetch;
+  let googleResult;
+  try {
+    googleResult = await parsePublicGoogleSheet("https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  for (const result of [csvResult, xlsxResult, googleResult]) {
+    assert.equal(result.rowsRead, rows.length - 1);
+    assert.deepEqual(
+      new Map(result.dishes.map((dish) => [dish.name, dish.variants[0].pricePaise])),
+      expectedPaise,
+    );
+    assert.equal(result.issues.length, invalid.length);
+    assert.ok(result.issues.every((issue) => issue.code === "INVALID_PRICE"));
+    assert.deepEqual(new Set(result.issues.map((issue) => issue.dish)), rejectedNames);
+  }
+});
+
 test("Excel parser reads the downloadable template through the production importer", async () => {
   const templatePath = path.resolve(
     import.meta.dirname,
@@ -217,8 +282,13 @@ test("Google Sheets retrieval rejects unapproved hosts without making a request"
     throw new Error("unexpected request");
   }) as typeof fetch;
   try {
+    const malformed = await parsePublicGoogleSheet("not a URL");
+    assert.deepEqual(malformed.issues.map((issue) => issue.code), ["INVALID_SHEETS_URL"]);
+    assert.doesNotMatch(malformed.issues.map((issue) => issue.message).join(" "), /spreadsheet is empty/i);
+
     const result = await parsePublicGoogleSheet("https://docs.google.com.evil.example/spreadsheets/d/abcdefghijk/edit");
     assert.ok(result.issues.some((issue) => issue.code === "INVALID_SHEETS_URL"));
+    assert.deepEqual(result.issues.map((issue) => issue.code), ["INVALID_SHEETS_URL"]);
     assert.equal(fetchCount, 0);
   } finally {
     globalThis.fetch = originalFetch;
@@ -421,7 +491,7 @@ test("Google Sheets selected-worksheet handling prefers active hash gid and repo
     const missingTab = await parsePublicGoogleSheet(
       "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit#gid=999999",
     );
-    assert.ok(missingTab.issues.some((issue) => issue.code === "WORKSHEET_NOT_FOUND"));
+    assert.deepEqual(missingTab.issues.map((issue) => issue.code), ["WORKSHEET_NOT_FOUND"]);
 
     const emptyTab = await parsePublicGoogleSheet(
       "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit#gid=777",
@@ -431,12 +501,12 @@ test("Google Sheets selected-worksheet handling prefers active hash gid and repo
     const emptyGid = await parsePublicGoogleSheet(
       "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit?gid=",
     );
-    assert.ok(emptyGid.issues.some((issue) => issue.code === "INVALID_SHEETS_URL"));
+    assert.deepEqual(emptyGid.issues.map((issue) => issue.code), ["INVALID_SHEETS_URL"]);
 
     const badGid = await parsePublicGoogleSheet(
       "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit#gid=sheet1",
     );
-    assert.ok(badGid.issues.some((issue) => issue.code === "INVALID_SHEETS_URL"));
+    assert.deepEqual(badGid.issues.map((issue) => issue.code), ["INVALID_SHEETS_URL"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
