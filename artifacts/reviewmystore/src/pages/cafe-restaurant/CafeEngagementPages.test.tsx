@@ -216,6 +216,10 @@ describe("Cafe guest engagement", () => {
     }
     await screen.findByTestId("textarea-review-draft");
     expect(mutate.mock.calls[0][0].data).not.toHaveProperty("note");
+    fireEvent.change(screen.getByTestId("textarea-review-draft"), { target: { value: "" } });
+    expect(screen.getByTestId("textarea-review-draft")).toHaveValue("");
+    expect(screen.getByTestId("button-copy-review-text")).toBeDisabled();
+    expect(screen.getByTestId("button-copy-and-open-google")).toBeDisabled();
     fireEvent.change(screen.getByTestId("textarea-review-draft"), { target: { value: "My edited words" } });
     expect(screen.getByTestId("textarea-review-draft")).toHaveValue("My edited words");
     const writeText = vi.fn().mockResolvedValue(undefined);

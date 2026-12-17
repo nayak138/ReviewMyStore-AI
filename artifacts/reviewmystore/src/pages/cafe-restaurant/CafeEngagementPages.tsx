@@ -211,11 +211,12 @@ function ReviewGuest({slug}:{slug:string}) {
   const [experiences, setExperiences] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState("");
+  const [hasDraft, setHasDraft] = useState(false);
   const [draftCopyStatus, setDraftCopyStatus] = useState<"idle" | "copied" | "manual">("idle");
   const [session] = useState(() => {
     try { const key = `cafe_review_${slug}`; const existing = sessionStorage.getItem(key); if (existing) return existing; const id = crypto.randomUUID(); sessionStorage.setItem(key, id); return id; } catch { return crypto.randomUUID(); }
   });
-  const generate = useGeneratePublicCafeReviewDraft({ mutation: { onSuccess: (result) => { setDraft(result.reviewText); setDraftCopyStatus("idle"); } } });
+  const generate = useGeneratePublicCafeReviewDraft({ mutation: { onSuccess: (result) => { setDraft(result.reviewText); setHasDraft(true); setDraftCopyStatus("idle"); } } });
   const reviewTextRef = useRef<HTMLTextAreaElement>(null);
   const ratingRefs = useRef<Array<HTMLButtonElement|null>>([]);
   const trackedOpenRef = useRef<string | null>(null);
@@ -326,15 +327,15 @@ function ReviewGuest({slug}:{slug:string}) {
       <div className="gp-review-section" data-testid="section-review-experience-keywords">{keywords("What would you like to mention?",settings.experienceKeywords,experiences,setExperiences,"button-review-experience-keyword")}</div>
       <section className="gp-review-section" data-testid="section-review-note"><label htmlFor="cafe-review-note">Your experience <span>(Optional)</span></label><textarea id="cafe-review-note" value={note} maxLength={500} onChange={e=>setNote(e.target.value)} placeholder="Share a few words about your visit…" data-testid="textarea-review-note"/><p className="gp-counter">{note.length}/500</p></section>
       <section className="gp-review-section" data-testid="section-generate-review-draft">
-        <div className="gp-ai-panel"><Sparkles size={25} aria-hidden="true"/><div><h2>Write with AI</h2><p>Create an editable draft from your own experience.</p></div><button type="button" className="gp-generate" onClick={handleDraft} disabled={!rating||generate.isPending} data-testid="button-generate-cafe-review">{generate.isPending?"Preparing…":draft?"Generate another":"Generate"}</button></div>
+        <div className="gp-ai-panel"><Sparkles size={25} aria-hidden="true"/><div><h2>Write with AI</h2><p>Create an editable draft from your own experience.</p></div><button type="button" className="gp-generate" onClick={handleDraft} disabled={!rating||generate.isPending} data-testid="button-generate-cafe-review">{generate.isPending?"Preparing…":hasDraft?"Generate another":"Generate"}</button></div>
         {!rating&&<p className="gp-help" role="status">Choose a rating to generate a draft. You can write directly on Google at any time.</p>}
         {generate.isError&&<p className="gp-error" role="alert" data-testid="error-generate-cafe-review">{generateErrorMessage}</p>}
-        {draft&&<div className="gp-draft"><label htmlFor="cafe-review-draft">Your editable draft</label><textarea ref={reviewTextRef} id="cafe-review-draft" value={draft} onChange={e=>{setDraft(e.target.value);setDraftCopyStatus("idle")}} data-testid="textarea-review-draft"/><button type="button" className="gu-secondary" onClick={copyAndOpen} disabled={!draft.trim()} data-testid="button-copy-and-open-google"><Copy size={18} aria-hidden="true"/> Copy draft and open Google</button></div>}
+        {hasDraft&&<div className="gp-draft"><label htmlFor="cafe-review-draft">Your editable draft</label><textarea ref={reviewTextRef} id="cafe-review-draft" value={draft} onChange={e=>{setDraft(e.target.value);setDraftCopyStatus("idle")}} data-testid="textarea-review-draft"/><button type="button" className="gu-secondary" onClick={copyAndOpen} disabled={!draft.trim()} data-testid="button-copy-and-open-google"><Copy size={18} aria-hidden="true"/> Copy draft and open Google</button></div>}
       </section>
     </div>
     <section className="gp-review-actions" data-testid="section-write-own-review">
       <button type="button" className="gu-primary" onClick={openGoogle} data-testid="button-write-own-google"><span className="gp-google-disc"><GoogleMark/></span> Review on Google <ExternalLink size={20} aria-hidden="true"/></button>
-      {draft&&<button type="button" className="gu-secondary gp-copy" disabled={!draft.trim()} onClick={copyOnly} data-testid="button-copy-review-text"><Copy size={20} aria-hidden="true"/> Copy Review Text</button>}
+      {hasDraft&&<button type="button" className="gu-secondary gp-copy" disabled={!draft.trim()} onClick={copyOnly} data-testid="button-copy-review-text"><Copy size={20} aria-hidden="true"/> Copy Review Text</button>}
       <p className="gp-review-status" role="status" aria-live="polite" data-testid="status-review-draft-copy">{draftCopyStatus==="copied"?"Draft copied. Paste it into Google to submit.":draftCopyStatus==="manual"?"Copy could not be completed. Select the draft above and copy it manually, then paste it into Google.":"You'll write or submit your review directly on Google."}</p>
       <p className="gp-review-guidance">Share your genuine experience, positive or negative. AI drafts are optional; review and edit any draft before submitting.</p>
     </section>
