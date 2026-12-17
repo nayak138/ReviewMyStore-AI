@@ -50,10 +50,9 @@
 .gm-dish{position:relative;min-width:0;display:flex;align-items:flex-start;gap:10px;min-height:100px;padding:8px;border-radius:17px;border:1px solid #eaeae4;background:#fff;color:var(--gm-card-ink);text-decoration:none;box-shadow:0 5px 13px #0000000a}
 .gm-photo{display:block;flex:0 0 clamp(74px,24vw,112px);width:clamp(74px,24vw,112px);height:clamp(82px,24vw,112px);object-fit:cover;border-radius:12px}
 .gm-dish-copy{min-width:0;flex:1;padding:2px 2px 4px}
-/* The whole card is the link; the chevron is decorative and sits below the price. */
-.gm-dish-copy>.gm-description,.gm-dish-copy>.gm-portion,.gm-dish-copy>.gm-badges{padding-inline-end:31px}
-.gm-dish-copy{min-height:64px;padding-bottom:34px}
-.gm-dish-copy:has(>.gm-description),.gm-dish-copy:has(>.gm-portion){padding-bottom:4px}
+/* A separate lower grid track prevents a decorative chevron overlapping prices or text. */
+.gm-dish-meta-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:5px;min-width:0}
+.gm-dish-meta-copy{min-width:0}
 .gm-dish-title{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;font-size:16px;font-weight:800;line-height:1.18;letter-spacing:-.015em}
 .gm-dish-title>span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
 .gm-price{display:grid;justify-items:end;flex:0 1 auto;max-width:46%;font-size:16px;line-height:1.25;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
@@ -69,7 +68,7 @@
 .gm-unavailable{background:#fce8e3;color:#882e24}
 .gm-description{font-size:13px;line-height:1.4;color:var(--gm-card-muted);margin:5px 0 0}
 .gm-portion{font-size:12px;color:var(--gm-card-muted);margin:5px 0 0}
-.gm-dish-open{position:absolute;right:8px;bottom:10px;width:26px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--gm-tint);color:var(--gm-card-ink)}
+.gm-dish-open{width:26px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--gm-tint);color:var(--gm-card-ink)}
 .gm-special{padding:15px;border:1px solid #d9c6a0;border-radius:17px;background:var(--gm-accent-tint);color:var(--gm-card-ink);margin-bottom:16px;min-width:0}
 .gm-special-title{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px}
 .gm-special>p{margin:8px 0;font-size:14px;line-height:1.45}
@@ -96,6 +95,6 @@
 .gm-variant:last-child{border-bottom:0;padding-bottom:0}.gm-variant strong{flex-shrink:0;font-weight:800}
 .gm-allergen p{font-size:14px;line-height:1.45;margin:5px 0;color:var(--gm-card-muted)}
 .gm-return{margin-top:17px}
-@media(max-width:350px){.gm-shell{padding-inline:10px}.gm-photo{flex-basis:68px;width:68px;height:80px}.gm-dish{gap:7px}.gm-dish-open{width:22px}.gm-dish-copy>.gm-description,.gm-dish-copy>.gm-portion,.gm-dish-copy>.gm-badges{padding-inline-end:26px}.gm-dish-title,.gm-price{font-size:15px}.gm-filter-row{gap:6px}.gm-select{padding-inline:6px}.gm-select>svg{display:none}}
-@media(min-width:600px){.gm-shell{padding-inline:22px}.gm-dish{padding:11px;gap:14px}.gm-dish-title,.gm-price{font-size:18px}.gm-description{font-size:14px}.gm-categories button{flex-basis:90px}.gm-dish-open{width:34px}.gm-dish-copy>.gm-description,.gm-dish-copy>.gm-portion,.gm-dish-copy>.gm-badges{padding-inline-end:40px}}
+@media(max-width:350px){.gm-shell{padding-inline:10px}.gm-photo{flex-basis:68px;width:68px;height:80px}.gm-dish{gap:7px}.gm-dish-open{width:22px}.gm-dish-title,.gm-price{font-size:15px}.gm-filter-row{gap:6px}.gm-select{padding-inline:6px}.gm-select>svg{display:none}}
+@media(min-width:600px){.gm-shell{padding-inline:22px}.gm-dish{padding:11px;gap:14px}.gm-dish-title,.gm-price{font-size:18px}.gm-description{font-size:14px}.gm-categories button{flex-basis:90px}.gm-dish-open{width:34px}}
 @media(prefers-reduced-motion:no-preference){.gm-dish,.gm-categories button,.gm-primary{transition:box-shadow 150ms ease,transform 150ms ease}.gm-dish:active,.gm-categories button:active,.gm-primary:active{transform:scale(.99)}}

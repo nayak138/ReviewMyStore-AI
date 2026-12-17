@@ -511,14 +511,18 @@ function PublicMenuItem({slug,item,menu,onOpen}:{slug:string;item:CafeMenuItem;m
         <span data-testid={`text-public-menu-item-name-${item.id}`}>{item.name}</span>
         <span className="gm-price" data-testid={`text-public-menu-item-price-${item.id}`}>{item.variants.length>1&&<small>From</small>}{item.variants.length?guestMoney(Math.min(...item.variants.map(v=>v.pricePaise))):""}</span>
       </div>
-      <div className="gm-badges">{item.diet&&<DietMark diet={item.diet}/>}
-        {item.badge&&<span className="gm-badge" data-testid={`text-public-menu-item-badge-${item.id}`}>{item.badge}</span>}
-        {!item.available&&<span className="gm-unavailable" data-testid={`status-public-menu-item-unavailable-${item.id}`}>Currently unavailable</span>}
+      <div className="gm-dish-meta-row">
+        <div className="gm-dish-meta-copy">
+          <div className="gm-badges">{item.diet&&<DietMark diet={item.diet}/>}
+            {item.badge&&<span className="gm-badge" data-testid={`text-public-menu-item-badge-${item.id}`}>{item.badge}</span>}
+            {!item.available&&<span className="gm-unavailable" data-testid={`status-public-menu-item-unavailable-${item.id}`}>Currently unavailable</span>}
+          </div>
+          {item.description&&<p className="gm-description" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</p>}
+          {item.portionLabel&&<p className="gm-portion" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</p>}
+        </div>
+        <span className="gm-dish-open" aria-hidden="true"><ChevronRight size={20}/></span>
       </div>
-      {item.description&&<p className="gm-description" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</p>}
-      {item.portionLabel&&<p className="gm-portion" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</p>}
     </div>
-    <span className="gm-dish-open" aria-hidden="true"><ChevronRight size={20}/></span>
   </Link>;
 }
 
