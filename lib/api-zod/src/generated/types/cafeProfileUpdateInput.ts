@@ -30,6 +30,8 @@ export interface CafeProfileUpdateInput {
      */
   brandColor?: string | null;
   guestTheme?: CafeGuestTheme | null;
+  clearCover?: boolean;
+  clearLogo?: boolean;
   /**
      * @maxLength 300
      * @nullable

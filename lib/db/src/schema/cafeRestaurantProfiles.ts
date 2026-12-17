@@ -52,7 +52,7 @@ export const cafeRestaurantProfilesTable = pgTable(
     displayName: text("display_name").notNull(),
     description: text("description"),
     brandColor: text("brand_color"),
-    guestTheme: jsonb("guest_theme").$type<{ secondary: string; accent: string; background: string }>(),
+    guestTheme: jsonb("guest_theme").$type<{ secondary: string; accent: string; background: string; coverPosition?: number }>(),
     welcomeMessage: text("welcome_message"),
     logoObjectPath: text("logo_object_path"),
     coverObjectPath: text("cover_object_path"),

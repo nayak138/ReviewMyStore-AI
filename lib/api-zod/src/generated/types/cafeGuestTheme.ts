@@ -9,4 +9,5 @@ export interface CafeGuestTheme {
   secondary: string;
   accent: string;
   background: string;
+  coverPosition?: number;
 }

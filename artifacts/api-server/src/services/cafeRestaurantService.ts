@@ -140,10 +140,12 @@ function normalizeGuestTheme(value: unknown): CafeGuestTheme | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== "object" || Array.isArray(value)) throw new CafeInvalidInputError("Choose valid guest theme colours.");
   const theme = value as Record<string, unknown>;
-  if (Object.keys(theme).length !== 3 || !["secondary", "accent", "background"].every((key) => typeof theme[key] === "string" && /^#[0-9a-f]{6}$/i.test(theme[key] as string))) {
+  if (Object.keys(theme).some(key => !["secondary", "accent", "background", "coverPosition"].includes(key)) || !["secondary", "accent", "background"].every((key) => typeof theme[key] === "string" && /^#[0-9a-f]{6}$/i.test(theme[key] as string))) {
     throw new CafeInvalidInputError("Choose valid six-digit secondary, accent and background colours.");
   }
-  return { secondary: (theme.secondary as string).toLowerCase(), accent: (theme.accent as string).toLowerCase(), background: (theme.background as string).toLowerCase() };
+  const pos = theme.coverPosition;
+  if (pos !== undefined && (typeof pos !== "number" || !Number.isInteger(pos) || pos < 0 || pos > 100)) throw new CafeInvalidInputError("Choose a cover position from 0 to 100.");
+  return { secondary: (theme.secondary as string).toLowerCase(), accent: (theme.accent as string).toLowerCase(), background: (theme.background as string).toLowerCase(), ...(typeof pos === "number" ? { coverPosition: pos } : {}) };
 }
 
 function readGuestTheme(value: unknown): CafeGuestTheme | null {
@@ -472,6 +474,9 @@ export async function updateCafeRestaurantProfile(
     update.brandColor = validateBrandColor(input.brandColor);
   }
   if (input.guestTheme !== undefined) update.guestTheme = normalizeGuestTheme(input.guestTheme);
+  // Clear draft references only; published asset visibility changes on republish.
+  if (input.clearCover === true) update.coverObjectPath = null;
+  if (input.clearLogo === true) update.logoObjectPath = null;
   if (input.welcomeMessage !== undefined) {
     update.welcomeMessage = input.welcomeMessage?.trim() || null;
   }

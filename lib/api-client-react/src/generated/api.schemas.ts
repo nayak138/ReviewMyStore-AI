@@ -3738,6 +3738,7 @@ export interface CafeGuestTheme {
   secondary: string;
   accent: string;
   background: string;
+  coverPosition?: number;
 }
 
 export interface CafeProfileUpdateInput {
@@ -3762,6 +3763,8 @@ export interface CafeProfileUpdateInput {
      */
   brandColor?: string | null;
   guestTheme?: CafeGuestTheme | null;
+  clearCover?: boolean;
+  clearLogo?: boolean;
   /**
      * @maxLength 300
      * @nullable

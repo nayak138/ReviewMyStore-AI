@@ -396,9 +396,10 @@ test("Cafe invitation acceptance creates an isolated membership", async () => {
 });
 
 test("published Cafe pages expose a snapshot and unpublish hides it", async () => {
-  const theme = { secondary: "#e8efdd", accent: "#f6a500", background: "#faf9f5" };
+  const theme = { secondary: "#e8efdd", accent: "#f6a500", background: "#faf9f5", coverPosition: 75 };
   await updateCafeRestaurantProfile(firstProfileId, { guestTheme: theme }, owner);
   await assert.rejects(() => updateCafeRestaurantProfile(firstProfileId, { guestTheme: { ...theme, accent: "not-a-colour" } }, owner));
+  await assert.rejects(() => updateCafeRestaurantProfile(firstProfileId, { guestTheme: { ...theme, coverPosition: 101 } }, owner));
   const profile = await publishCafeRestaurantProfile(firstProfileId, owner);
   assert.equal(profile.status, "PUBLISHED");
   const publicCafe = await getPublicCafeRestaurant(profile.slug);
