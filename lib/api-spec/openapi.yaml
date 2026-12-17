@@ -4713,6 +4713,10 @@ components:
       properties:
         cafeName: { type: string }
         brandColor: { type: ["string", "null"] }
+        guestTheme:
+          anyOf:
+            - { $ref: "#/components/schemas/CafeGuestTheme" }
+            - { type: "null" }
         wifiEnabled: { type: boolean }
         games:
           type: object

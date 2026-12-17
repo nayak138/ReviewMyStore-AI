@@ -2079,6 +2079,7 @@ export const GetPublicCafeEngagementParams = zod.object({
 export const GetPublicCafeEngagementResponse = zod.object({
   "cafeName": zod.string(),
   "brandColor": zod.string().nullable(),
+  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
   "wifiEnabled": zod.boolean(),
   "games": zod.object({
   "ticTacToe": zod.boolean(),

@@ -243,6 +243,9 @@ describe("CafeAnalyticsDashboard and event instrumentation", () => {
     const onStart = vi.fn();
     const onComplete = vi.fn();
     render(<CafeLocalGames ticTacToe memoryMatch={false} onGameStart={onStart} onGameComplete={onComplete} />);
+    fireEvent.click(screen.getByTestId("button-play-tic-tac-toe"));
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId("button-tic-tac-toe-square-0")); // X
     expect(onStart).toHaveBeenCalledTimes(1);

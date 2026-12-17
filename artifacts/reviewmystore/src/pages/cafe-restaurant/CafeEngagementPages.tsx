@@ -191,21 +191,30 @@ function WifiGuest({slug}:{slug:string}) {
 
 export function CafeGamesPage() {
   const { slug = "" } = useParams<{ slug: string }>();
+  return <ArcadeGuest key={slug} slug={slug}/>;
+}
+function ArcadeGuest({slug}:{slug:string}) {
   const query = useGetPublicCafeEngagement(slug, { query: { queryKey: getGetPublicCafeEngagementQueryKey(slug), enabled: !!slug } });
   const trackedOpenRef = useRef<string | null>(null);
+  const games = query.data?.games;
+  const available = Boolean(games?.ticTacToe || games?.memoryMatch);
   useEffect(() => {
-    if (query.data && slug && (query.data.games.ticTacToe || query.data.games.memoryMatch) && trackedOpenRef.current !== slug) {
+    if (query.data && slug && available && trackedOpenRef.current !== slug) {
       trackedOpenRef.current = slug;
       trackCafeAnalyticsEvent(slug, "feature_open", "games");
     }
-  }, [query.data, slug]);
-  if (query.isLoading) return <CafePublicFrame name="Games" kicker="Take a little break"><div className="space-y-4" role="status"><div className="h-48 animate-pulse rounded-2xl bg-[#eeece6]" /><div className="h-48 animate-pulse rounded-2xl bg-[#eeece6]" /></div></CafePublicFrame>;
-  if (query.isError || !query.data) return <CafePublicFrame name="Games" kicker="Take a little break"><PublicQueryError error={query.error} slug={slug} featureName="Games" retry={() => query.refetch()} /></CafePublicFrame>;
-  const games = query.data.games;
-  if (!games.ticTacToe && !games.memoryMatch) {
-    return <CafePublicFrame name={query.data.cafeName} kicker="A little play between sips"><PublicQueryError error={{ status: 404, data: { code: "NOT_FOUND", message: "Games are currently unavailable at this Cafe." } }} slug={slug} featureName="Games" retry={() => query.refetch()} /></CafePublicFrame>;
-  }
-  return <CafePublicFrame name="Table arcade" kicker={query.data.cafeName}><Suspense fallback={<div className="space-y-4" role="status" aria-label="Loading local games"><div className="h-48 animate-pulse rounded-2xl bg-[#eeece6]" /></div>}><LocalGames ticTacToe={games.ticTacToe} memoryMatch={games.memoryMatch} onGameStart={(game) => trackCafeAnalyticsEvent(slug, "game_start", game)} onGameComplete={(game) => trackCafeAnalyticsEvent(slug, "game_complete", game)} /></Suspense></CafePublicFrame>;
+  }, [query.data, slug, available]);
+  const loading = <div className="gu-card gu-loading" role="status" aria-label="Loading local games"><div/><div/><span>Loading games…</span></div>;
+  return <main className="cafe-page gu-page ga-page" style={guestThemeStyle(query.data?.brandColor,query.data?.guestTheme)}>
+    <div className="gu-shell">
+      <GuestFeatureHeader slug={slug} title="Table Arcade" description="Play quick games while you wait for your order." kind="coffee" icon={<Gamepad2 size={36} strokeWidth={2.2} aria-hidden="true"/>}/>
+      {query.isLoading ? loading : query.isError || !query.data ?
+        <PublicQueryError error={query.error} slug={slug} featureName="Games" retry={()=>query.refetch()}/> :
+        !available ? <PublicQueryError error={{status:404,data:{code:"NOT_FOUND",message:"Games are currently unavailable at this Cafe."}}} slug={slug} featureName="Games" retry={()=>query.refetch()}/> :
+        <Suspense fallback={loading}><LocalGames ticTacToe={query.data.games.ticTacToe} memoryMatch={query.data.games.memoryMatch} onGameStart={game=>trackCafeAnalyticsEvent(slug,"game_start",game)} onGameComplete={game=>trackCafeAnalyticsEvent(slug,"game_complete",game)}/></Suspense>}
+      <div className="gu-waves" aria-hidden="true"/>
+    </div>
+  </main>;
 }
 
 export function CafeReviewsPage() {

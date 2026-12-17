@@ -1,0 +1,48 @@
+/* Scoped arcade styles; card tints adapt to the published restaurant theme. */
+.ga-page .gu-shell{max-width:680px}
+.ga-selection,.ga-game-view{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.ga-game-card{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center;gap:2px;min-width:0;border:7px solid #fff;border-radius:23px;padding:12px 9px 12px 14px;color:#14201b;box-shadow:0 7px 17px #00000012}
+.ga-tic-preview{background:color-mix(in srgb,var(--gv-secondary) 30%,#eaf3eb)}
+.ga-memory-preview{background:color-mix(in srgb,var(--gv-secondary) 23%,#f4ecfa)}
+.ga-game-copy{min-width:0;z-index:1}
+.ga-game-copy h2{font-size:clamp(20px,5.7vw,30px);letter-spacing:-.045em;line-height:1.1;font-weight:800;color:var(--gm-on-card,#14201b);margin:0 0 7px}
+.ga-game-copy p{font-size:clamp(13px,3.6vw,16px);line-height:1.4;color:#414b45;margin:0 0 12px}
+.ga-game-copy .gu-primary{min-height:46px;padding:8px 12px;font-size:14px;width:max-content;max-width:100%;white-space:normal}
+.ga-game-art{display:block;width:100%;height:auto;min-width:0;overflow:visible;pointer-events:none}
+.ga-family{display:flex;align-items:center;gap:12px;padding:15px 12px;border-radius:18px;border:1px solid #e6e4db;background:color-mix(in srgb,var(--gv-accent) 8%,#fffdf6);color:#14201b;min-width:0;box-shadow:0 4px 10px #00000009}
+.ga-family>svg{flex-shrink:0;color:#14201b}
+.ga-family>div{border-left:1px solid #bfc2b8;padding-left:12px;min-width:0}
+.ga-family strong{font-size:14px;line-height:1.3}.ga-family p{font-size:13px;line-height:1.4;color:#414b45;margin:4px 0 0}
+.ga-return{display:flex;align-items:center;gap:8px;min-height:44px;justify-self:start;font-size:14px;font-weight:700;color:var(--gv-ink)}
+.ga-play{background:#fff;color:#14201b;border:1px solid #e0e3dc;box-shadow:0 7px 19px #0000000b;border-radius:22px;min-width:0;padding:15px}
+.ga-play-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.ga-play-head>div{flex:1 1 150px;min-width:0}.ga-play-head h2{font-size:25px;font-weight:800;letter-spacing:-.035em;line-height:1.15;margin:0;color:var(--gm-on-card,#14201b)}
+.ga-play-head p,.ga-hint{font-size:13px;line-height:1.45;color:#414b45;margin:5px 0}
+.ga-reset{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:44px;padding:7px 10px;border:1px solid #deded9;border-radius:12px;font-size:13px;font-weight:700;background:#fff;color:#14201b}
+.ga-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:15px}
+.ga-player{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;border:2px solid transparent;border-radius:12px;background:#f6f5ef;padding:8px;color:#14201b;font-size:13px;font-weight:650}
+.ga-player strong{font-size:26px;line-height:1;font-weight:850}.ga-player span{color:#14201b}.ga-vs{font-size:11px;font-weight:700;color:#414b45}
+.ga-player.ga-active{border-color:currentColor;background:color-mix(in srgb,var(--gv-secondary) 23%,white)}
+.ga-x{color:#176238}.ga-o{color:#91550a}
+.ga-status{font-size:16px;font-weight:750;color:#14201b;text-align:center;margin:14px 0}
+.ga-tic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:340px;margin:auto;padding:7px;border-radius:19px;background:color-mix(in srgb,var(--gv-secondary) 32%,#f3f1e8)}
+.ga-square{display:grid;place-items:center;aspect-ratio:1;min-height:44px;min-width:44px;border:1px solid #dddcd2;background:linear-gradient(145deg,#fffdf7,#f2f0e6);border-radius:13px;font-size:clamp(28px,12vw,60px);font-weight:850;line-height:1;box-shadow:0 3px 0 #d9d6ca}
+.ga-page .ga-square:disabled{opacity:1;cursor:default}.ga-square.ga-winning{border:2px solid currentColor;background:#e5f1da}
+.ga-memory-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:15px}
+.ga-memory-stats>div{display:grid;gap:3px;text-align:center;background:color-mix(in srgb,var(--gv-secondary) 25%,white);border-radius:12px;padding:10px}
+.ga-memory-stats strong{font-size:23px;color:#14201b;line-height:1.1}.ga-memory-stats span{font-size:12px;color:#414b45}
+.ga-progress{width:100%;height:9px;display:block;margin-top:12px;accent-color:var(--gv-primary);border:0;background:#e4e4df;border-radius:10px;overflow:hidden}
+.ga-progress::-webkit-progress-bar{background:#e4e4df}.ga-progress::-webkit-progress-value{background:var(--gv-primary)}.ga-progress::-moz-progress-bar{background:var(--gv-primary)}
+.ga-memory-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;width:100%;max-width:390px;margin:auto}
+.ga-memory-card{position:relative;display:grid;place-items:center;aspect-ratio:1;min-width:44px;min-height:44px;border:2px solid #9473b8;border-radius:11px;background:linear-gradient(140deg,#8056a8,#4d356e);color:white;box-shadow:0 3px 0 #46305f}
+.ga-memory-card.ga-revealed{background:#fffaf0;color:#14201b;box-shadow:0 3px 0 #d5cec1}
+.ga-memory-card.ga-matched{border-color:#287a46;background:#edf6e9}
+.ga-food{display:block;width:86%;height:86%;max-width:65px;pointer-events:none}
+.ga-game-art .ga-food{width:100%;height:100%;max-width:none}
+.ga-match-check{position:absolute;right:2px;top:2px;color:#176238}
+.ga-hint{text-align:center;margin:16px 0 4px}
+.ga-finish{display:grid;justify-items:center;gap:9px;margin-top:15px;padding:14px;border-radius:15px;background:color-mix(in srgb,var(--gv-secondary) 28%,white);color:#14201b;text-align:center}
+.ga-finish .gu-primary{width:100%}.ga-empty{padding:16px}
+@media(max-width:350px){.ga-game-card{padding:9px 6px 9px 10px;border-width:5px;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}.ga-game-copy .gu-primary{padding:8px;font-size:13px}.ga-play{padding:10px}.ga-memory-grid{gap:5px}}
+@media(min-width:600px){.ga-game-card{padding:18px 24px;min-height:210px}.ga-game-art{max-width:220px;justify-self:center}.ga-game-copy .gu-primary{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){.ga-square,.ga-memory-card{transition:background-color 150ms,transform 150ms}.ga-square:active:not(:disabled),.ga-memory-card:active{transform:scale(.96)}.ga-winning{animation:ga-win .35s ease-out}@keyframes ga-win{50%{transform:scale(1.05)}}}

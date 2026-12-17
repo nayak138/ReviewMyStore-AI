@@ -229,14 +229,22 @@ describe("Cafe guest engagement", () => {
 
   it("offers only the two local games and keeps Memory Match on a 4 by 4 board", async () => {
     render(<CafeGamesPage />);
+    const play = await screen.findByTestId("button-play-memory-match");
+    expect(screen.getByTestId("button-play-tic-tac-toe")).toBeInTheDocument();
+    expect(screen.queryByTestId("button-tic-tac-toe-square-0")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("button-memory-card-0")).not.toBeInTheDocument();
+    fireEvent.click(play);
     const cards = await screen.findAllByTestId(/^button-memory-card-/);
     expect(cards).toHaveLength(16);
-    expect(screen.getByTestId("button-tic-tac-toe-square-0")).toBeInTheDocument();
+    expect(screen.queryByTestId("button-tic-tac-toe-square-0")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-back-to-arcade"));
+    expect(screen.getByTestId("button-play-memory-match")).toHaveFocus();
     expect(screen.queryByText(/surprise/i)).not.toBeInTheDocument();
   });
 
   it("wires Tic-tac-toe play and reset locally", async () => {
     render(<CafeGamesPage />);
+    fireEvent.click(await screen.findByTestId("button-play-tic-tac-toe"));
     const square = await screen.findByTestId("button-tic-tac-toe-square-0");
     await userEvent.click(square);
     expect(square).toHaveTextContent("X");
@@ -246,8 +254,9 @@ describe("Cafe guest engagement", () => {
     expect(screen.getByTestId("status-tic-tac-toe")).toHaveTextContent("X to play");
   });
 
-  it("alternates Tic-tac-toe turns even when two moves arrive in one render batch", () => {
+  it("alternates Tic-tac-toe turns even when two moves arrive in one render batch", async () => {
     render(<CafeGamesPage />);
+    fireEvent.click(await screen.findByTestId("button-play-tic-tac-toe"));
     const square0 = screen.getByTestId("button-tic-tac-toe-square-0");
     const square1 = screen.getByTestId("button-tic-tac-toe-square-1");
     act(() => {
@@ -260,6 +269,7 @@ describe("Cafe guest engagement", () => {
 
   it("blocks a rapid third Memory Match reveal until the pair resolves", async () => {
     render(<CafeGamesPage />);
+    fireEvent.click(await screen.findByTestId("button-play-memory-match"));
     await screen.findByTestId("button-memory-card-0");
     const card0 = screen.getByTestId("button-memory-card-0");
     const card1 = screen.getByTestId("button-memory-card-1");
@@ -268,6 +278,15 @@ describe("Cafe guest engagement", () => {
     fireEvent.click(card1);
     fireEvent.click(card2);
     expect(card2).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows only enabled games and applies the published guest theme", async () => {
+    mocked.useGetPublicCafeEngagement.mockReturnValue({data:{cafeName:"The Willow Room",brandColor:"#253c68",guestTheme:{secondary:"#e0e7f5",accent:"#d7a64a",background:"#f5f7fc"},games:{ticTacToe:false,memoryMatch:true}},isLoading:false,isError:false,refetch:vi.fn()});
+    const {container}=render(<CafeGamesPage/>);
+    expect(await screen.findByTestId("button-play-memory-match")).toBeInTheDocument();
+    expect(screen.queryByTestId("button-play-tic-tac-toe")).not.toBeInTheDocument();
+    expect(container.querySelector(".ga-page")).toHaveStyle({"--gv-primary":"#253c68","--gv-bg":"#f5f7fc"});
+    expect(container.querySelector(".gu-header img")).toBeNull();
   });
 
   it("keeps management fields disabled for VIEW and lets OWNER/MANAGE choose password actions", async () => {

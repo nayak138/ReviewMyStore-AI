@@ -213,6 +213,7 @@ export interface PublicCafeEngagement {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   wifiEnabled: boolean;
   games: PublicCafeEngagementGames;
   reviewsEnabled: boolean;

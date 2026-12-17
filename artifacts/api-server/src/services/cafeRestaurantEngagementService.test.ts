@@ -289,6 +289,8 @@ test("review settings, Cafe keywords, and offers stay scoped and honor one-time 
 
   const availability = await getPublicCafeEngagement(`test-cafe-${runId}`);
   assert.equal(availability.wifiEnabled, true);
+  assert.equal(availability.brandColor, "#253c68");
+  assert.deepEqual(availability.guestTheme, { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" });
   assert.equal(availability.games.ticTacToe, true);
   assert.equal(availability.games.memoryMatch, true);
   assert.equal(availability.reviewsEnabled, true);
