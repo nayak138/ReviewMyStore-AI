@@ -5,7 +5,7 @@
 .ga-tic-preview{background:color-mix(in srgb,var(--gv-secondary) 30%,#eaf3eb)}
 .ga-memory-preview{background:color-mix(in srgb,var(--gv-secondary) 23%,#f4ecfa)}
 .ga-game-copy{min-width:0;z-index:1}
-.ga-game-copy h2{font-size:clamp(20px,5.7vw,30px);letter-spacing:-.045em;line-height:1.1;font-weight:800;color:var(--gm-on-card,#14201b);margin:0 0 7px}
+.ga-game-copy h2{font-size:clamp(20px,5.7vw,30px);letter-spacing:-.045em;line-height:1.1;font-weight:800;color:color-mix(in srgb,var(--gm-on-card,#14201b) 40%,#14201b);margin:0 0 7px}
 .ga-game-copy p{font-size:clamp(13px,3.6vw,16px);line-height:1.4;color:#414b45;margin:0 0 12px}
 .ga-game-copy .gu-primary{min-height:46px;padding:8px 12px;font-size:14px;width:max-content;max-width:100%;white-space:normal}
 .ga-game-art{display:block;width:100%;height:auto;min-width:0;overflow:visible;pointer-events:none}
@@ -46,3 +46,9 @@
 @media(max-width:350px){.ga-game-card{padding:9px 6px 9px 10px;border-width:5px;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}.ga-game-copy .gu-primary{padding:8px;font-size:13px}.ga-play{padding:10px}.ga-memory-grid{gap:5px}}
 @media(min-width:600px){.ga-game-card{padding:18px 24px;min-height:210px}.ga-game-art{max-width:220px;justify-self:center}.ga-game-copy .gu-primary{font-size:16px}}
 @media(prefers-reduced-motion:no-preference){.ga-square,.ga-memory-card{transition:background-color 150ms,transform 150ms}.ga-square:active:not(:disabled),.ga-memory-card:active{transform:scale(.96)}.ga-winning{animation:ga-win .35s ease-out}@keyframes ga-win{50%{transform:scale(1.05)}}}
+
+/* Keep the gameplay view focused on its board rather than the promotional hero. */
+.ga-page:has(.ga-game-view) .gu-hero{min-height:0;padding:5px 4px 8px}
+.ga-page:has(.ga-game-view) .gu-hero-copy{padding:0}
+.ga-page:has(.ga-game-view) .gu-hero-copy h1{font-size:23px;margin:0}
+.ga-page:has(.ga-game-view) .gu-hero-copy p,.ga-page:has(.ga-game-view) .gu-hero-icon,.ga-page:has(.ga-game-view) .gu-art{display:none}
