@@ -45,8 +45,12 @@ vi.mock("@workspace/api-client-react", () => ({
   ApiError: class ApiError extends Error {},
   getGetCurrentUserQueryKey: () => ["current-user"],
   getGetPublicAgencyInvitationQueryKey: () => ["agency-invitation"],
+  getGetPublicCafeRestaurantInvitationQueryKey: () => ["cafe-invitation"],
+  getGetPublicTeamInvitationQueryKey: () => ["team-invitation"],
   useGetCurrentUser: () => ({ data: undefined, isLoading: false, isError: false }),
   useGetPublicAgencyInvitation: () => ({ data: undefined, isLoading: false }),
+  useGetPublicCafeRestaurantInvitation: () => ({ data: undefined, isLoading: false }),
+  useGetPublicTeamInvitation: () => ({ data: undefined, isLoading: false }),
 }));
 
 vi.mock("@/components/book-demo-dialog-lazy", () => ({

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cafeEditableForm, cafeFormSignature } from "./guestProfileForm";
 import { defaultGuestTheme, guestPresets, guestThemeStyle } from "./guestTheme";
 import "./guest-v3.css";
 import { Link, useParams, useLocation } from "wouter";
@@ -316,19 +317,16 @@ export default function CafeRestaurant() {
     mutation: { onSuccess: invalidateProfiles, onError: (error) => toast({ title: "Image could not be attached", description: error.message, variant: "destructive" }) },
   });
 
+  const lastLoadedForm = useRef<string | null>(null);
   useEffect(() => {
     if (!profile) return;
-    setForm({
-      displayName: profile.displayName,
-      slug: profile.slug,
-      description: profile.description ?? "",
-      welcomeMessage: profile.welcomeMessage ?? "",
-      brandColor: profile.brandColor || "#06452f",
-      guestTheme: { ...defaultGuestTheme, ...profile.guestTheme },
-      xUrl: profile.xUrl ?? "",
-      youtubeUrl: profile.youtubeUrl ?? "",
-      features: profile.features,
-    });
+    const next = cafeEditableForm(profile);
+    const signature = cafeFormSignature(profile.id, next);
+    // Asset changes and publishing refetch the profile without changing editable fields.
+    // Keep unsaved colours, text, crop and feature edits in that case.
+    if (lastLoadedForm.current === signature) return;
+    lastLoadedForm.current = signature;
+    setForm(next);
   }, [profile]);
 
   const saveProfile = () => {

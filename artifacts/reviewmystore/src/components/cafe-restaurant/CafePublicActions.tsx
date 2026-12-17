@@ -90,7 +90,7 @@ export function CafePublicActions({
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0 max-w-full">
       <div
         className="cafe-action-scroll flex min-w-0 items-start gap-1 overflow-x-auto px-1 pb-3 pt-1"
         role="group"

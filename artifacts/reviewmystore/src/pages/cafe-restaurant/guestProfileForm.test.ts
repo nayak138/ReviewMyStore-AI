@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import { cafeEditableForm, cafeFormSignature } from "./guestProfileForm";
+const profile = { displayName: "Cafe", slug: "cafe", description: null, welcomeMessage: null, brandColor: "#06452f", guestTheme: {secondary:"#eeeeee",accent:"#ffaa00",background:"#ffffff",coverPosition:50}, xUrl:null, youtubeUrl:null, features:{menu:true,surpriseMe:true,wifi:true,games:true,googleReviews:true,offers:true}, coverUrl:"/cover.jpg",logoUrl:"/logo.jpg" };
+describe("guest editor hydration",()=>{
+  it("keeps the same editable signature after removing or replacing an asset",()=>{
+    const before=cafeFormSignature("1",cafeEditableForm(profile));
+    const removed={...profile,coverUrl:null,logoUrl:null};
+    expect(cafeFormSignature("1",cafeEditableForm(removed))).toBe(before);
+    expect(cafeFormSignature("1",cafeEditableForm({...profile,coverUrl:"/new.jpg"}))).toBe(before);
+  });
+  it("hydrates new saved editable fields and never reuses a different restaurant",()=>{
+    const before=cafeFormSignature("1",cafeEditableForm(profile));
+    expect(cafeFormSignature("1",cafeEditableForm({...profile,brandColor:"#ff0000"}))).not.toBe(before);
+    expect(cafeFormSignature("2",cafeEditableForm(profile))).not.toBe(before);
+  });
+});

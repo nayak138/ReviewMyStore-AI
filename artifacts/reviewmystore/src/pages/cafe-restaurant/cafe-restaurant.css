@@ -241,3 +241,8 @@
 .guest-tic-square:focus-visible, .guest-memory-card:focus-visible { outline: 2px solid #2465d6; outline-offset: 2px; }
 @media (min-width: 600px) { .guest-module--discover { grid-column: span 1; } }
 @media (max-width: 350px) { .guest-diet-select { width: 92px; } .guest-module { padding: 10px; } }
+
+/* Accessible hit targets on the existing guest menu. */
+.guest-category-scroll button{min-width:44px}
+.guest-search input{min-height:44px}
+.guest-surprise-form fieldset{min-width:0}

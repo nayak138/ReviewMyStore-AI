@@ -286,12 +286,12 @@ export default function CafeSurpriseMe() {
         <h1 className="guest-surprise-title">Surprise Me</h1><p>Tell us what you feel like. We’ll suggest a spread from the restaurant’s published menu.</p>
       </header>
       <form onSubmit={submit} className="guest-surprise-form space-y-4" data-testid="form-surprise-me">
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e3e8e0] bg-[#f7f8f2] px-3.5 py-2.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3e8e0] bg-[#f7f8f2] px-3.5 py-2.5">
           <div>
             <label htmlFor="surprise-party-size" className="text-xs font-semibold text-[#304842]">Guests</label>
             <p className="text-[10px] text-[#535650]">{settings.minPartySize}–{settings.maxPartySize} people</p>
           </div>
-          <div className="inline-flex items-center gap-1.5">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-1.5">
             <button type="button" aria-label="Decrease guests" disabled={form.partySize <= settings.minPartySize} onClick={() => stepParty(-1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] text-[#242724] transition hover:bg-[#edf1e9] disabled:opacity-40" data-testid="button-party-decrement"><Minus className="h-4 w-4" /></button>
             <input id="surprise-party-size" aria-label="Number of guests" type="number" min={settings.minPartySize} max={settings.maxPartySize} value={form.partySize} onChange={(event) => update({ partySize: Number(event.target.value) })} className="h-9 w-14 rounded-lg border border-[#d5ded5] bg-[#fffefa] text-center text-sm font-semibold text-[#263b3a] outline-none focus:ring-2 focus:ring-[#4b514b]/30" data-testid="input-surprise-party-size" />
             <button type="button" aria-label="Increase guests" disabled={form.partySize >= settings.maxPartySize} onClick={() => stepParty(1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] text-[#242724] transition hover:bg-[#edf1e9] disabled:opacity-40" data-testid="button-party-increment"><Plus className="h-4 w-4" /></button>
@@ -313,16 +313,16 @@ export default function CafeSurpriseMe() {
         </fieldset>
 
         <div>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <label htmlFor="surprise-budget-input" className="text-xs font-semibold text-[#64766d]">Budget (₹)</label>
-            <div className="inline-flex rounded-lg border border-[#d5ded5] bg-[#f2f4ec] p-0.5" role="group" aria-label="Budget mode">
+            <div className="inline-flex max-w-full flex-wrap rounded-lg border border-[#d5ded5] bg-[#f2f4ec] p-0.5" role="group" aria-label="Budget mode">
               {([["TOTAL", "Total table"], ["PER_PERSON", "Per person"]] as const).map(([mode, label]) => {
                 const active = form.budgetMode === mode;
                 return <button type="button" key={mode} aria-pressed={active} onClick={() => setBudgetMode(mode)} className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${active ? "bg-[#242724] text-[#ffffff]" : "text-[#5e726a] hover:text-[#263b3a]"}`} data-testid={`button-budget-mode-${mode.toLowerCase()}`}>{label}</button>;
               })}
             </div>
           </div>
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2">
             <input id="surprise-budget-input" className={`${field} mt-0`} type="number" min={settings.minBudgetPaise / 100} max={settings.maxBudgetPaise / 100} step="1" value={Math.round(form.budgetPaise / 100)} onChange={(event) => update({ budgetPaise: Math.round(Number(event.target.value) * 100) })} data-testid="input-surprise-budget" />
             <span className="shrink-0 text-[10px] text-[#535650]">₹{(settings.minBudgetPaise / 100).toFixed(0)}–₹{(settings.maxBudgetPaise / 100).toFixed(0)}</span>
           </div>
@@ -351,8 +351,8 @@ export default function CafeSurpriseMe() {
           <div className="mt-1.5 flex flex-wrap gap-1.5">{quickRequests.map((chip) => <button type="button" key={chip} className="rounded-full border border-[#dce4d9] bg-[#f4f6ef] px-2.5 py-1 text-[10px] font-medium text-[#60756d] hover:bg-[#e9efe5]" onClick={() => update({ customRequest: joinRequest(form.customRequest, chip) })} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{chip}</button>)}</div>
         </div>}
         {settings.allergenOptions.length > 0 && <details className="rounded-lg border border-[#e5eae2] px-3">
-          <summary className="cursor-pointer py-2.5 text-xs font-semibold text-[#64766d]">Ingredients to avoid</summary>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 pb-2.5">{settings.allergenOptions.map((allergen) => <label key={allergen} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={(event) => update({ allergenExclusions: event.target.checked ? [...form.allergenExclusions, allergen] : form.allergenExclusions.filter((entry) => entry !== allergen) })} className="accent-[#4b514b]" />{allergen}</label>)}</div>
+          <summary className="min-h-11 cursor-pointer py-2.5 text-xs font-semibold text-[#64766d]">Ingredients to avoid</summary>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 pb-2.5">{settings.allergenOptions.map((allergen) => <label key={allergen} className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={(event) => update({ allergenExclusions: event.target.checked ? [...form.allergenExclusions, allergen] : form.allergenExclusions.filter((entry) => entry !== allergen) })} className="accent-[#4b514b]" />{allergen}</label>)}</div>
           <p className="pb-2.5 text-[11px] leading-5 text-[#635244]">Not an allergen safety guarantee. Please confirm with staff.</p>
         </details>}
         <div className="rounded-lg bg-[#f4f6ef] px-3 py-2 text-[11px] leading-4 text-[#535650]">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</div>

@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import {
   businessesTable,
   cafeRestaurantMembershipsTable,
+  cafeRestaurantProfilesTable,
   db,
   type User,
   organizationsTable,
@@ -404,6 +405,10 @@ test("published Cafe pages expose a snapshot and unpublish hides it", async () =
   assert.equal(profile.status, "PUBLISHED");
   const publicCafe = await getPublicCafeRestaurant(profile.slug);
   assert.deepEqual(publicCafe.guestTheme, theme);
+  await db.update(businessesTable).set({ googleRating: 4.6, googleReviewCount: 328 }).where(eq(businessesTable.id, firstBusinessId));
+  const rated = await getPublicCafeRestaurant(profile.slug);
+  assert.equal(rated.googleRating, 4.6);
+  assert.equal(rated.googleReviewCount, 328);
   await updateCafeRestaurantProfile(firstProfileId, { guestTheme: { ...theme, accent: "#aabbcc" } }, owner);
   assert.deepEqual((await getPublicCafeRestaurant(profile.slug)).guestTheme, theme);
   assert.equal(publicCafe.displayName, "Manager Updated Cafe");
@@ -418,6 +423,24 @@ test("published Cafe pages expose a snapshot and unpublish hides it", async () =
     "Manager Updated Cafe",
   );
 
+  const [stored] = await db.select().from(cafeRestaurantProfilesTable).where(eq(cafeRestaurantProfilesTable.id, firstProfileId));
+  assert.ok(stored.publishedSnapshot);
+  try {
+    await db.update(cafeRestaurantProfilesTable).set({
+      coverObjectPath: "/objects/test-draft-cover",
+      logoObjectPath: "/objects/test-draft-logo",
+      publishedSnapshot: { ...stored.publishedSnapshot, coverObjectPath: "/objects/test-published-cover", logoObjectPath: "/objects/test-published-logo" },
+    }).where(eq(cafeRestaurantProfilesTable.id, firstProfileId));
+    await assert.rejects(() => updateCafeRestaurantProfile(firstProfileId, { clearCover: true, clearLogo: true }, viewer));
+    const cleared = await updateCafeRestaurantProfile(firstProfileId, { clearCover: true, clearLogo: true }, owner);
+    assert.equal(cleared.coverUrl, null);
+    assert.equal(cleared.logoUrl, null);
+    const stillPublished = await getPublicCafeRestaurant(profile.slug);
+    assert.ok(stillPublished.coverUrl);
+    assert.ok(stillPublished.logoUrl);
+  } finally {
+    await db.update(cafeRestaurantProfilesTable).set({ coverObjectPath: stored.coverObjectPath, logoObjectPath: stored.logoObjectPath, publishedSnapshot: stored.publishedSnapshot }).where(eq(cafeRestaurantProfilesTable.id, firstProfileId));
+  }
   await unpublishCafeRestaurantProfile(firstProfileId, owner);
   await assert.rejects(
     () => getPublicCafeRestaurant(profile.slug),
