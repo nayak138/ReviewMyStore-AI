@@ -142,6 +142,16 @@ describe("public Cafe menu image layouts", () => {
     expect(container.querySelectorAll('[data-testid^="link-public-menu-item-"]')).toHaveLength(2);
   });
 
+  it("provides a clear no-results state and restores dishes when filters are cleared", async () => {
+    renderPublicMenu([dish("text-1", null)], []);
+    fireEvent.change(screen.getByTestId("input-search-public-menu"), { target: { value: "not a dish" } });
+    expect(screen.getByTestId("status-public-menu-no-results")).toBeInTheDocument();
+    expect(screen.queryByText("Dish text-1")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-reset-public-menu-filters"));
+    expect(await screen.findByText("Dish text-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("status-public-menu-no-results")).not.toBeInTheDocument();
+  });
+
   it("removes a failed photo rather than reserving empty image space", async () => {
     const { container } = renderPublicMenu([dish("photo-1", "/images/one")], ["photo-1"]);
     const image = await screen.findByRole("img", { name: "Dish photo-1" });

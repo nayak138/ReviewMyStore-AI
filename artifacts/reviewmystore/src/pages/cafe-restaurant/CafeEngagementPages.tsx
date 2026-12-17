@@ -22,6 +22,7 @@ import {
   type CafeEngagementManagementInput,
   type CafeEngagementManagement,
 } from "@workspace/api-client-react";
+import { BRAND_LOGO_LIGHT } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -30,27 +31,19 @@ import "@/pages/cafe-restaurant/cafe-restaurant.css";
 const LocalGames = lazy(() => import("./CafeLocalGames"));
 
 function CafePublicFrame({ name, kicker, children }: { name: string; kicker: string; children: React.ReactNode }) {
+  const { slug = "" } = useParams<{ slug: string }>();
   return (
-    <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 py-5 sm:px-7 sm:py-8">
-      <div className="mx-auto max-w-3xl">
-        <header className="mb-6 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-2 text-sm font-bold text-[#304c45]" data-testid="link-cafe-brand">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#36564e] text-[#f4f3ec]">5</span>
-            <span>5-STAR<span className="text-[#789185]">.AI</span></span>
-          </a>
-          <span className="text-[10px] font-semibold uppercase tracking-[.17em] text-[#8b9a90]">Cafe & Restaurant</span>
+    <main className="cafe-page guest-v2 guest-utility min-h-[100dvh]">
+      <div className="guest-shell">
+        <header className="guest-topline">
+          <a href={`/cafe/${slug}`} className="guest-back" data-testid="link-back-cafe"><ArrowLeft size={20} aria-hidden="true" /> Cafe home</a>
+          <a href="/" aria-label="5-STAR.AI home" data-testid="link-cafe-brand"><img src={BRAND_LOGO_LIGHT} alt="5-STAR.AI" width={800} height={200} className="guest-brand" /></a>
         </header>
-        <article className="cafe-enter overflow-hidden rounded-[1.8rem] border border-[#d6ded4] bg-[#fbfaf5] shadow-[0_28px_70px_-45px_rgba(38,59,58,.48)]">
-          <div className="cafe-soft-grid border-b border-[#e4e8df] px-6 py-7 sm:px-10 sm:py-9">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#7b9085]">{kicker}</p>
-            <h1 className="cafe-display text-4xl font-medium leading-tight text-[#263b3a] sm:text-5xl" data-testid="text-cafe-utility-name">{name}</h1>
-          </div>
-          <div className="p-5 sm:p-9">{children}</div>
+        <article className="guest-utility-article">
+          <p className="guest-eyebrow">{kicker}</p>
+          <h1 data-testid="text-cafe-utility-name">{name}</h1>
+          <div className="guest-utility-body">{children}</div>
         </article>
-        <footer className="flex items-center justify-between px-2 pt-5 text-[11px] text-[#8b9a90]">
-          <a href={`/cafe/${useParams<{ slug: string }>().slug}`} className="inline-flex items-center gap-1.5 hover:text-[#36564e]" data-testid="link-back-cafe"><ArrowLeft className="h-3.5 w-3.5" /> Cafe home</a>
-          <span>Made for good neighborhood places.</span>
-        </footer>
       </div>
     </main>
   );
@@ -176,13 +169,14 @@ export function CafeWifiPage() {
   const copied = copyStatus === "password" || copyStatus === "network";
   return <CafePublicFrame name="Guest Wi-Fi" kicker="A little more connected"><section className="mx-auto max-w-lg">
     <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e5ece2] text-[#527a70]"><Wifi className="h-5 w-5" /></div>
-    <h2 className="cafe-display text-2xl text-[#36564e]">Stay a while. Stay connected.</h2>
-    <p className="mt-2 text-sm leading-6 text-[#71827b]">Connect to the guest network while you enjoy your visit.</p>
+    <h2 className="text-lg font-semibold">Connect to the guest network</h2>
     {wifi.isLoading ? <div className="mt-6 space-y-3" role="status" aria-label="Loading Wi-Fi details"><div className="h-12 animate-pulse rounded-xl bg-[#e5ece2]" /><div className="h-12 animate-pulse rounded-xl bg-[#e5ece2]" /></div> :
       wifi.isError || !wifi.data ? <div className="mt-6"><PublicQueryError error={wifi.error} slug={slug} featureName="Guest Wi-Fi" retry={() => wifi.refetch()} /></div> :
       <div className="mt-6 space-y-3" data-testid="panel-wifi-details">
         <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f5f6ef] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#87968d]">Network name</span><input id="wifi-network-name-manual" type="text" readOnly value={wifi.data.ssid} onClick={copyPassword} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full cursor-pointer bg-transparent text-left font-semibold text-[#36564e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="button-copy-password-from-ssid" aria-label={wifi.data.networkType === "OPEN" ? "Network name, tap to copy" : "Network name, tap to copy Wi-Fi password"} /></div><button type="button" aria-label={wifi.data.networkType === "OPEN" ? "Copy network name" : "Copy Wi-Fi password"} onClick={copyPassword} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70] ${copied ? "bg-[#e5ece2] text-[#36564e]" : "text-[#527a70] hover:bg-[#e5ece2]"}`} data-testid="button-copy-wifi-password-from-ssid">{copied ? <><Check className="h-4 w-4" />Copied</> : <Copy className="h-4 w-4" />}</button></div>
         {wifi.data.networkType === "SECURED" && <div className="flex items-center justify-between gap-2 rounded-xl border border-[#dce2d9] bg-[#f5f6ef] p-4"><div className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#87968d]">Password</span><div className="mt-1 flex gap-2"><input id="wifi-password-manual" type={visible ? "text" : "password"} readOnly value={wifi.data.password ?? ""} aria-label="Wi-Fi password, select to copy manually" onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[#36564e] focus-visible:outline-none" data-testid="input-wifi-password-manual" /><button type="button" onClick={() => setVisible((v) => !v)} className="rounded-lg p-2 text-[#527a70] hover:bg-[#e5ece2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" aria-label={visible ? "Hide Wi-Fi password" : "Reveal Wi-Fi password"} data-testid="button-toggle-wifi-password">{visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div></div>}
+        <button type="button" onClick={copyPassword} className="guest-copy-primary" data-testid="button-copy-wifi-primary"><Copy size={18} aria-hidden="true" />{wifi.data.networkType === "OPEN" ? "Copy network name" : "Copy Wi-Fi password"}</button>
+        <p className="guest-wifi-instructions">Open your device’s Wi-Fi settings, select the network shown above{wifi.data.networkType === "SECURED" ? ", and paste the password" : ""}.</p>
         <p className={`min-h-5 text-center text-xs font-medium ${copyStatus === "manual" ? "text-[#8b6d60]" : "text-[#36564e]"}`} aria-live="polite" data-testid="status-wifi-copy">{copyStatus === "password" ? "Password copied" : copyStatus === "network" ? "Network name copied" : copyStatus === "manual" ? wifi.data.networkType === "OPEN" ? "Could not copy automatically. The open network has no password; copy the network name manually." : "Could not copy automatically. The password is revealed and selected above so you can copy it manually." : ""}</p>
       </div>}
   </section></CafePublicFrame>;
