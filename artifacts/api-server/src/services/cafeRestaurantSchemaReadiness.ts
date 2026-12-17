@@ -34,6 +34,7 @@ async function queryReadiness(): Promise<boolean> {
     const result = await pool.query<{ ready: boolean }>(`
       SELECT
         to_regclass('public.cafe_restaurant_profiles') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cafe_restaurant_profiles' AND column_name = 'guest_theme' AND data_type = 'jsonb')
         AND to_regclass('public.cafe_restaurant_memberships') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_invitations') IS NOT NULL
         AND EXISTS (

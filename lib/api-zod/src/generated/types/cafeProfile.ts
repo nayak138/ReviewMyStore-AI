@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CafeBusinessContact } from './cafeBusinessContact';
+import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { CafeFeatureFlags } from './cafeFeatureFlags';
 import type { CafeProfileStatus } from './cafeProfileStatus';
 
@@ -20,6 +21,7 @@ export interface CafeProfile {
   description: string | null;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   /** @nullable */
   welcomeMessage: string | null;
   /** @nullable */

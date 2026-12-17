@@ -3734,6 +3734,12 @@ export interface CafeProfileCreateInput {
   businessId: string;
 }
 
+export interface CafeGuestTheme {
+  secondary: string;
+  accent: string;
+  background: string;
+}
+
 export interface CafeProfileUpdateInput {
   /**
      * @minLength 1
@@ -3755,6 +3761,7 @@ export interface CafeProfileUpdateInput {
      * @nullable
      */
   brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   /**
      * @maxLength 300
      * @nullable
@@ -3792,6 +3799,7 @@ export interface CafeProfile {
   description: string | null;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   /** @nullable */
   welcomeMessage: string | null;
   /** @nullable */
@@ -4499,6 +4507,9 @@ export interface PublicCafe {
   description: string | null;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
+  googleRating?: number | null;
+  googleReviewCount?: number | null;
   /** @nullable */
   welcomeMessage: string | null;
   /** @nullable */

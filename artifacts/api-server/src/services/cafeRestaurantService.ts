@@ -27,6 +27,7 @@ import type {
   CafeInvitationCreateInput,
   CafeProfileCreateInput,
   CafeProfileUpdateInput,
+  CafeGuestTheme,
 } from "@workspace/api-zod";
 import {
   ObjectNotFoundError,
@@ -135,6 +136,20 @@ function validateBrandColor(value: string | null | undefined) {
   return value.toLowerCase();
 }
 
+function normalizeGuestTheme(value: unknown): CafeGuestTheme | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "object" || Array.isArray(value)) throw new CafeInvalidInputError("Choose valid guest theme colours.");
+  const theme = value as Record<string, unknown>;
+  if (Object.keys(theme).length !== 3 || !["secondary", "accent", "background"].every((key) => typeof theme[key] === "string" && /^#[0-9a-f]{6}$/i.test(theme[key] as string))) {
+    throw new CafeInvalidInputError("Choose valid six-digit secondary, accent and background colours.");
+  }
+  return { secondary: (theme.secondary as string).toLowerCase(), accent: (theme.accent as string).toLowerCase(), background: (theme.background as string).toLowerCase() };
+}
+
+function readGuestTheme(value: unknown): CafeGuestTheme | null {
+  try { return normalizeGuestTheme(value); } catch { return null; }
+}
+
 function expiry(days = DEFAULT_INVITATION_DAYS) {
   const safeDays = Math.min(Math.max(Math.floor(days), 1), 90);
   return new Date(Date.now() + safeDays * 24 * 60 * 60 * 1000);
@@ -203,6 +218,7 @@ function profileDto(
     slug: profile.slug,
     description: profile.description,
     brandColor: profile.brandColor,
+    guestTheme: readGuestTheme(profile.guestTheme),
     welcomeMessage: profile.welcomeMessage,
     logoObjectPath: profile.logoObjectPath,
     coverObjectPath: profile.coverObjectPath,
@@ -455,6 +471,7 @@ export async function updateCafeRestaurantProfile(
   if (input.brandColor !== undefined) {
     update.brandColor = validateBrandColor(input.brandColor);
   }
+  if (input.guestTheme !== undefined) update.guestTheme = normalizeGuestTheme(input.guestTheme);
   if (input.welcomeMessage !== undefined) {
     update.welcomeMessage = input.welcomeMessage?.trim() || null;
   }
@@ -520,6 +537,7 @@ export async function publishCafeRestaurantProfile(
     displayName: access.profile.displayName,
     description: access.profile.description,
     brandColor: access.profile.brandColor,
+    guestTheme: readGuestTheme(access.profile.guestTheme),
     welcomeMessage: access.profile.welcomeMessage,
     logoObjectPath: access.profile.logoObjectPath,
     coverObjectPath: access.profile.coverObjectPath,
@@ -591,7 +609,7 @@ export async function unpublishCafeRestaurantProfile(
 export async function getPublicCafeRestaurant(slug: string) {
   await assertCafeRestaurantSchemaReady();
   const [row] = await db
-    .select({ profile: cafeRestaurantProfilesTable })
+    .select({ profile: cafeRestaurantProfilesTable, googleRating: businessesTable.googleRating, googleReviewCount: businessesTable.googleReviewCount })
     .from(cafeRestaurantProfilesTable)
     .innerJoin(
       businessesTable,
@@ -628,6 +646,9 @@ export async function getPublicCafeRestaurant(slug: string) {
       typeof snapshot.description === "string" ? snapshot.description : null,
     brandColor:
       typeof snapshot.brandColor === "string" ? snapshot.brandColor : null,
+    guestTheme: readGuestTheme(snapshot.guestTheme),
+    googleRating: typeof row.googleRating === "number" && Number.isFinite(row.googleRating) && row.googleRating >= 1 && row.googleRating <= 5 ? row.googleRating : null,
+    googleReviewCount: typeof row.googleReviewCount === "number" && Number.isInteger(row.googleReviewCount) && row.googleReviewCount >= 0 ? row.googleReviewCount : null,
     welcomeMessage:
       typeof snapshot.welcomeMessage === "string"
         ? snapshot.welcomeMessage

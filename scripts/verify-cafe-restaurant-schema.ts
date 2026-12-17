@@ -47,7 +47,7 @@ try {
   const requiredColumns: Record<string, string[]> = {
     cafe_restaurant_profiles: [
       "id", "organization_id", "business_id", "slug", "display_name",
-      "description", "brand_color", "welcome_message", "logo_object_path",
+      "description", "brand_color", "guest_theme", "welcome_message", "logo_object_path",
       "cover_object_path", "x_url", "youtube_url", "features", "status",
       "published_snapshot", "published_at", "created_at", "updated_at",
     ],

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { CafeFeatureFlags } from './cafeFeatureFlags';
 
 export interface CafeProfileUpdateInput {
@@ -28,6 +29,7 @@ export interface CafeProfileUpdateInput {
      * @nullable
      */
   brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   /**
      * @maxLength 300
      * @nullable

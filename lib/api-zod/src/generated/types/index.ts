@@ -213,6 +213,7 @@ export * from './cafeMenuVariant';
 export * from './cafeMenuVariantInput';
 export * from './cafePermission';
 export * from './cafePermissionInput';
+export * from './cafeGuestTheme';
 export * from './cafeProfile';
 export * from './cafeProfileCreateInput';
 export * from './cafeProfileList';
