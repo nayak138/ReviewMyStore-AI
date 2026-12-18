@@ -15,7 +15,9 @@ export interface CafeSurpriseMeItemMetadata {
   /** @nullable */
   variantLabel: string | null;
   /** @nullable */
-  servesPeople: number | null;
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
   /** @nullable */
   servingNote: string | null;
   ingredientListComplete: boolean;

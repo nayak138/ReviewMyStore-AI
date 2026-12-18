@@ -3458,8 +3458,13 @@ export const GetCafeRestaurantMenuResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -3468,7 +3473,10 @@ export const GetCafeRestaurantMenuResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 }))
 })),
@@ -3520,8 +3528,13 @@ export const UpdateCafeRestaurantMenuSettingsResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -3530,7 +3543,10 @@ export const UpdateCafeRestaurantMenuSettingsResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 }))
 })),
@@ -3579,8 +3595,13 @@ export const CreateCafeMenuCategoryResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -3589,7 +3610,10 @@ export const CreateCafeMenuCategoryResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 }))
 })
@@ -3621,8 +3645,13 @@ export const UpdateCafeMenuCategoryResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -3631,7 +3660,10 @@ export const UpdateCafeMenuCategoryResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 }))
 })
@@ -3680,8 +3712,13 @@ export const ReorderCafeMenuResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -3690,7 +3727,10 @@ export const ReorderCafeMenuResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 }))
 })),
@@ -3731,11 +3771,23 @@ export const createCafeMenuItemBodyAllergensMax = 20;
 
 export const createCafeMenuItemBodyPortionLabelMax = 60;
 
+export const createCafeMenuItemBodyServesPeopleMinMax = 50;
+
+export const createCafeMenuItemBodyServesPeopleMaxMax = 50;
+
+export const createCafeMenuItemBodyServingNoteMax = 240;
+
 export const createCafeMenuItemBodyBadgeMax = 40;
 
 export const createCafeMenuItemBodyVariantsItemLabelMax = 80;
 
 export const createCafeMenuItemBodyVariantsItemPricePaiseMax = 100000000;
+
+export const createCafeMenuItemBodyVariantsItemServesPeopleMinMax = 50;
+
+export const createCafeMenuItemBodyVariantsItemServesPeopleMaxMax = 50;
+
+export const createCafeMenuItemBodyVariantsItemServingNoteMax = 240;
 
 export const createCafeMenuItemBodyVariantsMax = 12;
 
@@ -3746,13 +3798,23 @@ export const CreateCafeMenuItemBody = zod.object({
   "name": zod.string().min(1).max(createCafeMenuItemBodyNameMax),
   "description": zod.string().max(createCafeMenuItemBodyDescriptionMax).nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean().optional(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullish(),
   "allergens": zod.array(zod.string().min(1).max(createCafeMenuItemBodyAllergensItemMax)).max(createCafeMenuItemBodyAllergensMax),
   "portionLabel": zod.string().max(createCafeMenuItemBodyPortionLabelMax).nullable(),
+  "servesPeopleMin": zod.int().min(1).max(createCafeMenuItemBodyServesPeopleMinMax).nullish(),
+  "servesPeopleMax": zod.int().min(1).max(createCafeMenuItemBodyServesPeopleMaxMax).nullish(),
+  "servingNote": zod.string().max(createCafeMenuItemBodyServingNoteMax).nullish(),
+  "servingConfirmed": zod.boolean().optional(),
   "badge": zod.string().max(createCafeMenuItemBodyBadgeMax).nullable(),
   "available": zod.boolean(),
   "variants": zod.array(zod.object({
   "label": zod.string().min(1).max(createCafeMenuItemBodyVariantsItemLabelMax),
-  "pricePaise": zod.int().min(1).max(createCafeMenuItemBodyVariantsItemPricePaiseMax)
+  "pricePaise": zod.int().min(1).max(createCafeMenuItemBodyVariantsItemPricePaiseMax),
+  "servesPeopleMin": zod.int().min(1).max(createCafeMenuItemBodyVariantsItemServesPeopleMinMax).nullish(),
+  "servesPeopleMax": zod.int().min(1).max(createCafeMenuItemBodyVariantsItemServesPeopleMaxMax).nullish(),
+  "servingNote": zod.string().max(createCafeMenuItemBodyVariantsItemServingNoteMax).nullish(),
+  "servingConfirmed": zod.boolean().optional()
 })).min(1).max(createCafeMenuItemBodyVariantsMax)
 })
 
@@ -3762,8 +3824,13 @@ export const CreateCafeMenuItemResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -3772,7 +3839,10 @@ export const CreateCafeMenuItemResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 })
 
@@ -3795,11 +3865,23 @@ export const updateCafeMenuItemBodyAllergensMax = 20;
 
 export const updateCafeMenuItemBodyPortionLabelMax = 60;
 
+export const updateCafeMenuItemBodyServesPeopleMinMax = 50;
+
+export const updateCafeMenuItemBodyServesPeopleMaxMax = 50;
+
+export const updateCafeMenuItemBodyServingNoteMax = 240;
+
 export const updateCafeMenuItemBodyBadgeMax = 40;
 
 export const updateCafeMenuItemBodyVariantsItemLabelMax = 80;
 
 export const updateCafeMenuItemBodyVariantsItemPricePaiseMax = 100000000;
+
+export const updateCafeMenuItemBodyVariantsItemServesPeopleMinMax = 50;
+
+export const updateCafeMenuItemBodyVariantsItemServesPeopleMaxMax = 50;
+
+export const updateCafeMenuItemBodyVariantsItemServingNoteMax = 240;
 
 export const updateCafeMenuItemBodyVariantsMax = 12;
 
@@ -3810,13 +3892,23 @@ export const UpdateCafeMenuItemBody = zod.object({
   "name": zod.string().min(1).max(updateCafeMenuItemBodyNameMax),
   "description": zod.string().max(updateCafeMenuItemBodyDescriptionMax).nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean().optional(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullish(),
   "allergens": zod.array(zod.string().min(1).max(updateCafeMenuItemBodyAllergensItemMax)).max(updateCafeMenuItemBodyAllergensMax),
   "portionLabel": zod.string().max(updateCafeMenuItemBodyPortionLabelMax).nullable(),
+  "servesPeopleMin": zod.int().min(1).max(updateCafeMenuItemBodyServesPeopleMinMax).nullish(),
+  "servesPeopleMax": zod.int().min(1).max(updateCafeMenuItemBodyServesPeopleMaxMax).nullish(),
+  "servingNote": zod.string().max(updateCafeMenuItemBodyServingNoteMax).nullish(),
+  "servingConfirmed": zod.boolean().optional(),
   "badge": zod.string().max(updateCafeMenuItemBodyBadgeMax).nullable(),
   "available": zod.boolean(),
   "variants": zod.array(zod.object({
   "label": zod.string().min(1).max(updateCafeMenuItemBodyVariantsItemLabelMax),
-  "pricePaise": zod.int().min(1).max(updateCafeMenuItemBodyVariantsItemPricePaiseMax)
+  "pricePaise": zod.int().min(1).max(updateCafeMenuItemBodyVariantsItemPricePaiseMax),
+  "servesPeopleMin": zod.int().min(1).max(updateCafeMenuItemBodyVariantsItemServesPeopleMinMax).nullish(),
+  "servesPeopleMax": zod.int().min(1).max(updateCafeMenuItemBodyVariantsItemServesPeopleMaxMax).nullish(),
+  "servingNote": zod.string().max(updateCafeMenuItemBodyVariantsItemServingNoteMax).nullish(),
+  "servingConfirmed": zod.boolean().optional()
 })).min(1).max(updateCafeMenuItemBodyVariantsMax)
 })
 
@@ -3826,8 +3918,13 @@ export const UpdateCafeMenuItemResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -3836,7 +3933,10 @@ export const UpdateCafeMenuItemResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 })
 
@@ -3855,8 +3955,13 @@ export const DuplicateCafeMenuItemResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -3865,7 +3970,10 @@ export const DuplicateCafeMenuItemResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 })
 
@@ -4086,8 +4194,13 @@ export const PublishCafeRestaurantMenuResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -4096,7 +4209,10 @@ export const PublishCafeRestaurantMenuResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 }))
 })),
@@ -4149,10 +4265,6 @@ export const getCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisin
 
 export const getCafeSurpriseMeSettingsResponseSettingsCategoryMetadataMax = 200;
 
-export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServesPeopleMax = 50;
-
-export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServingNoteMax = 240;
-
 export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsItemMax = 48;
 
 export const getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsMax = 40;
@@ -4197,8 +4309,6 @@ export const GetCafeSurpriseMeSettingsResponse = zod.object({
   "itemMetadata": zod.array(zod.object({
   "itemId": zod.uuid(),
   "variantId": zod.uuid().nullable(),
-  "servesPeople": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServesPeopleMax).nullable(),
-  "servingNote": zod.string().max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServingNoteMax).nullable(),
   "ingredientListComplete": zod.boolean(),
   "verifiedIngredients": zod.array(zod.string().min(1).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsItemMax)).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsMax),
   "verifiedAllergenAbsence": zod.array(zod.string().min(1).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceItemMax)).max(getCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceMax)
@@ -4218,7 +4328,8 @@ export const GetCafeSurpriseMeSettingsResponse = zod.object({
   "categoryId": zod.uuid(),
   "variantId": zod.uuid().nullable(),
   "variantLabel": zod.string().nullable(),
-  "servesPeople": zod.int().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
   "servingNote": zod.string().nullable(),
   "ingredientListComplete": zod.boolean(),
   "verifiedIngredients": zod.array(zod.string()),
@@ -4262,10 +4373,6 @@ export const updateCafeSurpriseMeSettingsBodyCategoryMetadataItemCuisineTagsMax 
 
 export const updateCafeSurpriseMeSettingsBodyCategoryMetadataMax = 200;
 
-export const updateCafeSurpriseMeSettingsBodyItemMetadataItemServesPeopleMax = 50;
-
-export const updateCafeSurpriseMeSettingsBodyItemMetadataItemServingNoteMax = 240;
-
 export const updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedIngredientsItemMax = 48;
 
 export const updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedIngredientsMax = 40;
@@ -4300,8 +4407,6 @@ export const UpdateCafeSurpriseMeSettingsBody = zod.object({
   "itemMetadata": zod.array(zod.object({
   "itemId": zod.uuid(),
   "variantId": zod.uuid().nullable(),
-  "servesPeople": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemServesPeopleMax).nullable(),
-  "servingNote": zod.string().max(updateCafeSurpriseMeSettingsBodyItemMetadataItemServingNoteMax).nullable(),
   "ingredientListComplete": zod.boolean(),
   "verifiedIngredients": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedIngredientsItemMax)).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedIngredientsMax),
   "verifiedAllergenAbsence": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedAllergenAbsenceItemMax)).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedAllergenAbsenceMax)
@@ -4329,10 +4434,6 @@ export const updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCui
 export const updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataItemCuisineTagsMax = 10;
 
 export const updateCafeSurpriseMeSettingsResponseSettingsCategoryMetadataMax = 200;
-
-export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServesPeopleMax = 50;
-
-export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServingNoteMax = 240;
 
 export const updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsItemMax = 48;
 
@@ -4378,8 +4479,6 @@ export const UpdateCafeSurpriseMeSettingsResponse = zod.object({
   "itemMetadata": zod.array(zod.object({
   "itemId": zod.uuid(),
   "variantId": zod.uuid().nullable(),
-  "servesPeople": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServesPeopleMax).nullable(),
-  "servingNote": zod.string().max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemServingNoteMax).nullable(),
   "ingredientListComplete": zod.boolean(),
   "verifiedIngredients": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsItemMax)).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedIngredientsMax),
   "verifiedAllergenAbsence": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceItemMax)).max(updateCafeSurpriseMeSettingsResponseSettingsItemMetadataItemVerifiedAllergenAbsenceMax)
@@ -4399,7 +4498,8 @@ export const UpdateCafeSurpriseMeSettingsResponse = zod.object({
   "categoryId": zod.uuid(),
   "variantId": zod.uuid().nullable(),
   "variantLabel": zod.string().nullable(),
-  "servesPeople": zod.int().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
   "servingNote": zod.string().nullable(),
   "ingredientListComplete": zod.boolean(),
   "verifiedIngredients": zod.array(zod.string()),
@@ -4515,7 +4615,8 @@ export const CreatePublicCafeSurpriseMeRecommendationResponse = zod.object({
   "isChefSpecial": zod.boolean(),
   "portionLabel": zod.string().nullable(),
   "servingNote": zod.string().nullable(),
-  "servesPeople": zod.int().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
   "imageUrl": zod.string().nullable()
 })),
   "tableBudgetPaise": zod.int(),
@@ -4594,7 +4695,8 @@ export const RevalidatePublicCafeSurpriseMeRecommendationResponse = zod.object({
   "isChefSpecial": zod.boolean(),
   "portionLabel": zod.string().nullable(),
   "servingNote": zod.string().nullable(),
-  "servesPeople": zod.int().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
   "imageUrl": zod.string().nullable()
 })),
   "tableBudgetPaise": zod.int(),
@@ -4644,8 +4746,13 @@ export const GetPublicCafeMenuResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullable(),
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
+  "dietConfirmed": zod.boolean(),
+  "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable(),
   "badge": zod.string().nullable(),
   "available": zod.boolean(),
   "sortOrder": zod.int(),
@@ -4654,7 +4761,10 @@ export const GetPublicCafeMenuResponse = zod.object({
   "id": zod.uuid(),
   "label": zod.string(),
   "pricePaise": zod.int(),
-  "sortOrder": zod.int()
+  "sortOrder": zod.int(),
+  "servesPeopleMin": zod.int().nullable(),
+  "servesPeopleMax": zod.int().nullable(),
+  "servingNote": zod.string().nullable()
 }))
 }))
 })),

@@ -356,8 +356,8 @@ function applyServerQuantities(
       candidateMatchesRequest(candidate, count.term),
     )?.quantity;
     const verifiedQuantity =
-      candidate.verifiedServing?.servesPeople &&
-      Number.isSafeInteger(candidate.verifiedServing.servesPeople)
+      candidate.verifiedServing?.servesPeopleMin &&
+      Number.isSafeInteger(candidate.verifiedServing.servesPeopleMin)
         ? calculateQuantity(
             candidate,
             request.partySize,
@@ -400,7 +400,8 @@ function resultItems(
       isChefSpecial: candidate.isChefSpecial,
       portionLabel: candidate.item.portionLabel ?? null,
       servingNote: candidate.verifiedServing?.servingNote ?? null,
-      servesPeople: candidate.verifiedServing?.servesPeople ?? null,
+      servesPeopleMin: candidate.verifiedServing?.servesPeopleMin ?? null,
+      servesPeopleMax: candidate.verifiedServing?.servesPeopleMax ?? null,
       imageUrl: candidate.item.imageUrl ?? null,
     };
   });
@@ -427,7 +428,7 @@ function makeSuccessResult({
 }): CafeSurpriseMeResult {
   const items = resultItems(candidates, selections);
   const subtotalPaise = items.reduce((sum, item) => sum + item.lineTotalPaise, 0);
-  const hasUnverifiedServing = items.some((item) => item.servesPeople === null);
+  const hasUnverifiedServing = items.some((item) => item.servesPeopleMin === null);
   const message = hasUnverifiedServing
     ? "A menu suggestion is ready. Quantities are suggestions because serving sizes have not been verified."
     : "A menu suggestion is ready using the restaurant’s verified serving information.";

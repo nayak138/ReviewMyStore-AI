@@ -255,15 +255,29 @@ export function buildPublishedCandidates({
           item: item as CafeMenuItem,
           category: category as CafeMenuCategory,
           variant: variant as CafeMenuVariant,
-          course: inferCourse(
-            category.name,
-            item.name,
-            currentCategoryRow?.course,
-          ),
+          course: item.courseRole ?? null,
           cuisineTags: currentCategoryRow?.cuisineTags ?? [],
           unitPricePaise,
           isChefSpecial: specialPrice !== null,
-          verifiedServing: currentRow ?? null,
+          verifiedServing:
+            currentRow ||
+            variant.servesPeopleMin != null ||
+            variant.servingNote != null ||
+            item.servesPeopleMin != null ||
+            item.servingNote != null
+              ? {
+                  servesPeopleMin:
+                    variant.servesPeopleMin ?? item.servesPeopleMin ?? null,
+                  servesPeopleMax:
+                    variant.servesPeopleMax ?? item.servesPeopleMax ?? null,
+                  servingNote: variant.servingNote ?? item.servingNote ?? null,
+                  ingredientListComplete:
+                    currentRow?.ingredientListComplete ?? false,
+                  verifiedIngredients: currentRow?.verifiedIngredients ?? [],
+                  verifiedAllergenAbsence:
+                    currentRow?.verifiedAllergenAbsence ?? [],
+                }
+              : null,
           ingredientsKnownComplete: currentRow?.ingredientListComplete === true,
         });
       }
@@ -657,7 +671,7 @@ export function calculateQuantity(
   requestedCount?: number,
 ): number {
   if (requestedCount) return Math.min(12, requestedCount);
-  const serves = candidate.verifiedServing?.servesPeople;
+  const serves = candidate.verifiedServing?.servesPeopleMin;
   if (Number.isSafeInteger(serves) && (serves ?? 0) > 0) {
     return Math.max(1, Math.min(12, Math.ceil(partySize / serves!)));
   }
@@ -781,7 +795,7 @@ export function validateSelections({
       if (selection.quantity !== requestedCount) {
         return { valid: false, subtotalPaise: 0, reason: "invalid_item_or_quantity" };
       }
-    } else if (candidate.verifiedServing?.servesPeople) {
+    } else if (candidate.verifiedServing?.servesPeopleMin) {
       const expected = calculateQuantity(candidate, request.partySize);
       if (selection.quantity !== expected) {
         return { valid: false, subtotalPaise: 0, reason: "invalid_item_or_quantity" };

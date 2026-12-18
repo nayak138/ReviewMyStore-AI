@@ -7,6 +7,7 @@
  */
 import type { CafeMenuItemDiet } from './cafeMenuItemDiet';
 import type { CafeMenuVariant } from './cafeMenuVariant';
+import type { CafeSurpriseMeCourse } from './cafeSurpriseMeCourse';
 
 export interface CafeMenuItem {
   id: string;
@@ -16,9 +17,17 @@ export interface CafeMenuItem {
   description: string | null;
   /** @nullable */
   diet: CafeMenuItemDiet;
+  dietConfirmed: boolean;
+  courseRole: CafeSurpriseMeCourse | null;
   allergens: string[];
   /** @nullable */
   portionLabel: string | null;
+  /** @nullable */
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
+  /** @nullable */
+  servingNote: string | null;
   /** @nullable */
   badge: string | null;
   available: boolean;

@@ -9136,6 +9136,10 @@ components:
       properties:
         label: { type: string, minLength: 1, maxLength: 80 }
         pricePaise: { type: integer, minimum: 1, maximum: 100000000 }
+        servesPeopleMin: { type: ["integer", "null"], minimum: 1, maximum: 50 }
+        servesPeopleMax: { type: ["integer", "null"], minimum: 1, maximum: 50 }
+        servingNote: { type: ["string", "null"], maxLength: 240 }
+        servingConfirmed: { type: boolean }
       required: [label, pricePaise]
 
     CafeMenuItemInput:
@@ -9145,11 +9149,17 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         description: { type: ["string", "null"], maxLength: 500 }
         diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
+        dietConfirmed: { type: boolean }
+        courseRole: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
         allergens:
           type: array
           maxItems: 20
           items: { type: string, minLength: 1, maxLength: 40 }
         portionLabel: { type: ["string", "null"], maxLength: 60 }
+        servesPeopleMin: { type: ["integer", "null"], minimum: 1, maximum: 50 }
+        servesPeopleMax: { type: ["integer", "null"], minimum: 1, maximum: 50 }
+        servingNote: { type: ["string", "null"], maxLength: 240 }
+        servingConfirmed: { type: boolean }
         badge: { type: ["string", "null"], maxLength: 40 }
         available: { type: boolean }
         variants:
@@ -9177,7 +9187,10 @@ components:
         label: { type: string }
         pricePaise: { type: integer }
         sortOrder: { type: integer }
-      required: [id, label, pricePaise, sortOrder]
+        servesPeopleMin: { type: ["integer", "null"] }
+        servesPeopleMax: { type: ["integer", "null"] }
+        servingNote: { type: ["string", "null"] }
+      required: [id, label, pricePaise, sortOrder, servesPeopleMin, servesPeopleMax, servingNote]
 
     CafeMenuItem:
       type: object
@@ -9187,8 +9200,13 @@ components:
         name: { type: string }
         description: { type: ["string", "null"] }
         diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
+        dietConfirmed: { type: boolean }
+        courseRole: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
         allergens: { type: array, items: { type: string } }
         portionLabel: { type: ["string", "null"] }
+        servesPeopleMin: { type: ["integer", "null"] }
+        servesPeopleMax: { type: ["integer", "null"] }
+        servingNote: { type: ["string", "null"] }
         badge: { type: ["string", "null"] }
         available: { type: boolean }
         sortOrder: { type: integer }
@@ -9196,7 +9214,7 @@ components:
         variants:
           type: array
           items: { $ref: "#/components/schemas/CafeMenuVariant" }
-      required: [id, categoryId, name, description, diet, allergens, portionLabel, badge, available, sortOrder, imageUrl, variants]
+      required: [id, categoryId, name, description, diet, dietConfirmed, courseRole, allergens, portionLabel, servesPeopleMin, servesPeopleMax, servingNote, badge, available, sortOrder, imageUrl, variants]
 
     CafeChefSpecialItemInput:
       type: object
@@ -9276,8 +9294,6 @@ components:
       properties:
         itemId: { type: string, format: uuid }
         variantId: { type: ["string", "null"], format: uuid }
-        servesPeople: { type: ["integer", "null"], minimum: 1, maximum: 50 }
-        servingNote: { type: ["string", "null"], maxLength: 240 }
         ingredientListComplete: { type: boolean }
         verifiedIngredients:
           type: array
@@ -9287,7 +9303,7 @@ components:
           type: array
           maxItems: 24
           items: { type: string, minLength: 1, maxLength: 48 }
-      required: [itemId, variantId, servesPeople, servingNote, ingredientListComplete, verifiedIngredients, verifiedAllergenAbsence]
+      required: [itemId, variantId, ingredientListComplete, verifiedIngredients, verifiedAllergenAbsence]
 
     CafeSurpriseMeManagementInput:
       type: object
@@ -9351,13 +9367,14 @@ components:
         categoryId: { type: string, format: uuid }
         variantId: { type: ["string", "null"], format: uuid }
         variantLabel: { type: ["string", "null"] }
-        servesPeople: { type: ["integer", "null"] }
+        servesPeopleMin: { type: ["integer", "null"] }
+        servesPeopleMax: { type: ["integer", "null"] }
         servingNote: { type: ["string", "null"] }
         ingredientListComplete: { type: boolean }
         verifiedIngredients: { type: array, items: { type: string } }
         verifiedAllergenAbsence: { type: array, items: { type: string } }
         metadataValid: { type: boolean }
-      required: [itemId, itemName, categoryId, variantId, variantLabel, servesPeople, servingNote, ingredientListComplete, verifiedIngredients, verifiedAllergenAbsence, metadataValid]
+      required: [itemId, itemName, categoryId, variantId, variantLabel, servesPeopleMin, servesPeopleMax, servingNote, ingredientListComplete, verifiedIngredients, verifiedAllergenAbsence, metadataValid]
 
     CafeSurpriseMeUsageSummary:
       type: object
@@ -9450,9 +9467,10 @@ components:
         isChefSpecial: { type: boolean }
         portionLabel: { type: ["string", "null"] }
         servingNote: { type: ["string", "null"] }
-        servesPeople: { type: ["integer", "null"] }
+        servesPeopleMin: { type: ["integer", "null"] }
+        servesPeopleMax: { type: ["integer", "null"] }
         imageUrl: { type: ["string", "null"], format: uri-reference }
-      required: [itemId, variantId, name, categoryName, course, cuisineTags, variantLabel, quantity, unitPricePaise, lineTotalPaise, isChefSpecial, portionLabel, servingNote, servesPeople, imageUrl]
+      required: [itemId, variantId, name, categoryName, course, cuisineTags, variantLabel, quantity, unitPricePaise, lineTotalPaise, isChefSpecial, portionLabel, servingNote, servesPeopleMin, servesPeopleMax, imageUrl]
 
     CafeSurpriseMeResult:
       type: object

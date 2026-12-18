@@ -7,6 +7,7 @@
  */
 import type { CafeMenuItemInputDiet } from './cafeMenuItemInputDiet';
 import type { CafeMenuVariantInput } from './cafeMenuVariantInput';
+import type { CafeSurpriseMeCourse } from './cafeSurpriseMeCourse';
 
 export interface CafeMenuItemInput {
   categoryId: string;
@@ -22,6 +23,8 @@ export interface CafeMenuItemInput {
   description: string | null;
   /** @nullable */
   diet: CafeMenuItemInputDiet;
+  dietConfirmed?: boolean;
+  courseRole?: CafeSurpriseMeCourse | null;
   /**
      * @maxItems 20
      * @items.minLength 1
@@ -33,6 +36,24 @@ export interface CafeMenuItemInput {
      * @nullable
      */
   portionLabel: string | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMin?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMax?: number | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  servingNote?: string | null;
+  servingConfirmed?: boolean;
   /**
      * @maxLength 40
      * @nullable

@@ -30,7 +30,9 @@ export interface CafeSurpriseMeRecommendationItem {
   /** @nullable */
   servingNote: string | null;
   /** @nullable */
-  servesPeople: number | null;
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
   /** @nullable */
   imageUrl: string | null;
 }

@@ -21,7 +21,6 @@ import {
   type CafeSurpriseMeResult,
   type CafeSurpriseMeDiet,
   type CafeSurpriseMeMealStyle,
-  type CafeSurpriseMeCourse,
 } from "@workspace/api-client-react";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
@@ -99,7 +98,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
   };
   const updateItemMeta = (itemId: string, variantId: string | null, patch: Partial<CafeSurpriseMeManagementInput["itemMetadata"][number]>) => {
     const existing = itemMeta(itemId, variantId);
-    const next = existing ? form.itemMetadata.map((entry) => entry.itemId === itemId && entry.variantId === variantId ? { ...entry, ...patch } : entry) : [...form.itemMetadata, { itemId, variantId, servesPeople: null, servingNote: null, ingredientListComplete: false, verifiedIngredients: [], verifiedAllergenAbsence: [], ...patch }];
+    const next = existing ? form.itemMetadata.map((entry) => entry.itemId === itemId && entry.variantId === variantId ? { ...entry, ...patch } : entry) : [...form.itemMetadata, { itemId, variantId, ingredientListComplete: false, verifiedIngredients: [], verifiedAllergenAbsence: [], ...patch }];
     change({ itemMetadata: next });
   };
   const saveDisabled = !canManage || save.isPending || !form.allowedDiets.length || !form.mealStyles.length || form.minPartySize > form.maxPartySize || form.minBudgetPaise > form.maxBudgetPaise;
@@ -144,22 +143,24 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
     <details className="mt-5 rounded-xl border border-[#e2e7df] bg-[#fffefa]">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-semibold text-[#36564e]"><span>Optional menu details</span><ChevronDown className="h-4 w-4" /></summary>
       <div className="space-y-5 border-t border-[#e9ede6] p-4">
-        <p className="text-xs leading-5 text-[#7b8981]">These details are optional. Ingredient and allergen statements are only treated as verified when a manager explicitly confirms them.</p>
+        <p className="text-xs leading-5 text-[#7b8981]">Serving ranges, staff-confirmed diet and course roles come from the menu editor. Ingredient and allergen statements are only treated as verified when a manager explicitly confirms them.</p>
         {categories.map((category) => {
           const meta = categoryMeta(category.id);
           return <div key={category.id} className="rounded-lg border border-[#e5eae2] p-3">
             <h4 className="text-sm font-semibold">{category.name}</h4>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               <label className="text-xs font-semibold text-[#64766d]">Cuisine tags, comma separated<input className={field} disabled={!canManage} value={meta?.cuisineTags.join(", ") ?? ""} onChange={(event) => updateCategoryMeta(category.id, { cuisineTags: event.target.value.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 10) })} placeholder="North Indian, Punjabi" data-testid={`input-category-cuisine-${category.id}`} /></label>
-              <label className="text-xs font-semibold text-[#64766d]">Course<select className={field} disabled={!canManage} value={meta?.course ?? ""} onChange={(event) => updateCategoryMeta(category.id, { course: (event.target.value || null) as CafeSurpriseMeCourse })} data-testid={`select-category-course-${category.id}`}><option value="">Not specified</option>{["STARTER", "MAIN", "SIDE", "BEVERAGE", "DESSERT"].map((course) => <option key={course} value={course}>{course[0] + course.slice(1).toLowerCase()}</option>)}</select></label>
             </div>
-            {category.items.map((item) => item.variants.map((variant) => {
-              const itemData = itemMeta(item.id, variant.id);
-              return <div key={`${item.id}-${variant.id}`} className="mt-3 rounded-lg bg-[#f6f7f1] p-3">
-                <p className="text-xs font-semibold text-[#36564e]">{item.name} · {variant.label}</p>
+            {category.items.map((item) => (item.variants.length ? item.variants : [null]).map((variant) => {
+              const variantId = variant?.id ?? null;
+              const servesMin = variant?.servesPeopleMin ?? item.servesPeopleMin;
+              const servesMax = variant?.servesPeopleMax ?? item.servesPeopleMax;
+              const servingNote = variant?.servingNote ?? item.servingNote;
+              const itemData = itemMeta(item.id, variantId);
+              return <div key={`${item.id}-${variantId ?? "item"}`} className="mt-3 rounded-lg bg-[#f6f7f1] p-3">
+                <p className="text-xs font-semibold text-[#36564e]">{item.name}{variant ? ` · ${variant.label}` : ""}{item.diet && ` · ${item.diet.replace("_", " ")}`}{item.courseRole && ` · ${item.courseRole.toLowerCase()}`}</p>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs font-semibold text-[#64766d]">Serves (people)<input className={field} type="number" min={1} max={50} disabled={!canManage} value={itemData?.servesPeople ?? ""} onChange={(event) => updateItemMeta(item.id, variant.id, { servesPeople: event.target.value ? Number(event.target.value) : null })} data-testid={`input-item-serves-${item.id}-${variant.id}`} /></label>
-                  <label className="text-xs font-semibold text-[#64766d]">Serving note<input className={field} maxLength={240} disabled={!canManage} value={itemData?.servingNote ?? ""} onChange={(event) => updateItemMeta(item.id, variant.id, { servingNote: event.target.value || null })} placeholder="e.g. small plates for sharing" data-testid={`input-item-serving-note-${item.id}-${variant.id}`} /></label>
+                  <p className="text-xs font-semibold text-[#64766d]" data-testid={`text-surprise-menu-serving-${item.id}-${variantId ?? "item"}`}>{servesMin != null && servesMax != null ? `Verified serves ${servesMin === servesMax ? servesMin : `${servesMin}–${servesMax}`} ${servesMin === 1 && servesMax === 1 ? "person" : "people"}` : "Serving range not specified"}{servingNote ? ` · ${servingNote}` : ""}</p>
                 </div>
                 <ToggleRow title="Ingredient list is complete" checked={itemData?.ingredientListComplete ?? false} disabled={!canManage} onChange={(ingredientListComplete) => updateItemMeta(item.id, variant.id, { ingredientListComplete })} testId={`toggle-item-ingredients-complete-${item.id}-${variant.id}`} />
                 <label className="mt-1 block text-xs font-semibold text-[#64766d]">Verified ingredients, comma separated<input className={field} disabled={!canManage} value={itemData?.verifiedIngredients.join(", ") ?? ""} onChange={(event) => updateItemMeta(item.id, variant.id, { verifiedIngredients: event.target.value.split(",").map((value) => value.trim()).filter(Boolean).slice(0, 40) })} placeholder="Only enter ingredients you have checked" data-testid={`input-item-verified-ingredients-${item.id}-${variant.id}`} /></label>
@@ -330,7 +331,7 @@ function SurpriseGuest({slug}:{slug:string}) {
         {result.status === "RECOMMENDED" && result.items.length > 0 && <div className="divide-y divide-[#edf0e9] px-4 sm:px-5">
           {result.items.map((item, index) => <article key={`${item.itemId}-${item.variantId}-${index}`} className="gu-result-item" data-testid={`row-surprise-item-${item.itemId}-${index}`}>
             {item.imageUrl && <img src={item.imageUrl} alt={item.name} onError={(event) => { event.currentTarget.style.display = "none"; }} className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
-            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#304842]">{item.name}</h3>{item.isChefSpecial && <span className="rounded-full bg-[#f3ead8] px-2 py-0.5 text-[10px] font-bold uppercase text-[#654b22]">Chef’s Special</span>}</div><p className="mt-0.5 text-xs text-[#535650]">{[item.categoryName, item.course?.toLowerCase(), item.cuisineTags.join(", "), item.variantLabel].filter(Boolean).join(" · ")}</p><p className="mt-1 text-xs text-[#535650]">Qty {item.quantity}{item.servesPeople ? ` · verified serves ${item.servesPeople}` : ""}{item.portionLabel ? ` · ${item.portionLabel}` : ""}{item.servingNote ? ` · ${item.servingNote}` : ""}</p><p className="mt-1 text-xs text-[#535650]">{currency(item.unitPricePaise)} each</p></div>
+            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#304842]">{item.name}</h3>{item.isChefSpecial && <span className="rounded-full bg-[#f3ead8] px-2 py-0.5 text-[10px] font-bold uppercase text-[#654b22]">Chef’s Special</span>}</div><p className="mt-0.5 text-xs text-[#535650]">{[item.categoryName, item.course?.toLowerCase(), item.cuisineTags.join(", "), item.variantLabel].filter(Boolean).join(" · ")}</p><p className="mt-1 text-xs text-[#535650]">Qty {item.quantity}{item.servesPeopleMin != null && item.servesPeopleMax != null ? ` · verified serves ${item.servesPeopleMin === item.servesPeopleMax ? item.servesPeopleMin : `${item.servesPeopleMin}–${item.servesPeopleMax}`} ${item.servesPeopleMin === 1 && item.servesPeopleMax === 1 ? "person" : "people"}` : ""}{item.portionLabel ? ` · ${item.portionLabel}` : ""}{item.servingNote ? ` · ${item.servingNote}` : ""}</p><p className="mt-1 text-xs text-[#535650]">{currency(item.unitPricePaise)} each</p></div>
             <div className="gu-result-price">{currency(item.lineTotalPaise)}</div>
           </article>)}
         </div>}

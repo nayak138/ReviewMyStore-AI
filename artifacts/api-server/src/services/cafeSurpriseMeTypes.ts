@@ -63,7 +63,14 @@ export type SurpriseCandidate = MenuItemWithCategory & {
   cuisineTags: string[];
   unitPricePaise: number;
   isChefSpecial: boolean;
-  verifiedServing: CafeSurpriseMeItemMetadataInput | null;
+  verifiedServing: {
+    servesPeopleMin: number | null;
+    servesPeopleMax: number | null;
+    servingNote: string | null;
+    ingredientListComplete: boolean;
+    verifiedIngredients: string[];
+    verifiedAllergenAbsence: string[];
+  } | null;
   ingredientsKnownComplete: boolean;
 };
 

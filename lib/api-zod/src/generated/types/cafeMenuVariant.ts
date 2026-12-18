@@ -11,4 +11,10 @@ export interface CafeMenuVariant {
   label: string;
   pricePaise: number;
   sortOrder: number;
+  /** @nullable */
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
+  /** @nullable */
+  servingNote: string | null;
 }

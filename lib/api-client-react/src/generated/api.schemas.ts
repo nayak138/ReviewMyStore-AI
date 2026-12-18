@@ -4245,6 +4245,24 @@ export interface CafeMenuVariantInput {
      * @maximum 100000000
      */
   pricePaise: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMin?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMax?: number | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  servingNote?: string | null;
+  servingConfirmed?: boolean;
 }
 
 /**
@@ -4258,6 +4276,20 @@ export const CafeMenuItemInputDiet = {
   NON_VEG: 'NON_VEG',
   VEGAN: 'VEGAN',
   EGGETARIAN: 'EGGETARIAN',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CafeSurpriseMeCourse = typeof CafeSurpriseMeCourse[keyof typeof CafeSurpriseMeCourse] | null;
+
+
+export const CafeSurpriseMeCourse = {
+  STARTER: 'STARTER',
+  MAIN: 'MAIN',
+  SIDE: 'SIDE',
+  BEVERAGE: 'BEVERAGE',
+  DESSERT: 'DESSERT',
 } as const;
 
 export interface CafeMenuItemInput {
@@ -4274,6 +4306,8 @@ export interface CafeMenuItemInput {
   description: string | null;
   /** @nullable */
   diet: CafeMenuItemInputDiet;
+  dietConfirmed?: boolean;
+  courseRole?: CafeSurpriseMeCourse | null;
   /**
      * @maxItems 20
      * @items.minLength 1
@@ -4285,6 +4319,24 @@ export interface CafeMenuItemInput {
      * @nullable
      */
   portionLabel: string | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMin?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMax?: number | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  servingNote?: string | null;
+  servingConfirmed?: boolean;
   /**
      * @maxLength 40
      * @nullable
@@ -4316,6 +4368,12 @@ export interface CafeMenuVariant {
   label: string;
   pricePaise: number;
   sortOrder: number;
+  /** @nullable */
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
+  /** @nullable */
+  servingNote: string | null;
 }
 
 export interface CafeMenuItem {
@@ -4326,9 +4384,17 @@ export interface CafeMenuItem {
   description: string | null;
   /** @nullable */
   diet: CafeMenuItemDiet;
+  dietConfirmed: boolean;
+  courseRole: CafeSurpriseMeCourse | null;
   allergens: string[];
   /** @nullable */
   portionLabel: string | null;
+  /** @nullable */
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
+  /** @nullable */
+  servingNote: string | null;
   /** @nullable */
   badge: string | null;
   available: boolean;
@@ -4413,20 +4479,6 @@ export const CafeSurpriseMeMealStyle = {
   ANYTHING: 'ANYTHING',
 } as const;
 
-/**
- * @nullable
- */
-export type CafeSurpriseMeCourse = typeof CafeSurpriseMeCourse[keyof typeof CafeSurpriseMeCourse] | null;
-
-
-export const CafeSurpriseMeCourse = {
-  STARTER: 'STARTER',
-  MAIN: 'MAIN',
-  SIDE: 'SIDE',
-  BEVERAGE: 'BEVERAGE',
-  DESSERT: 'DESSERT',
-} as const;
-
 export interface CafeSurpriseMeCategoryMetadataInput {
   categoryId: string;
   /**
@@ -4442,17 +4494,6 @@ export interface CafeSurpriseMeItemMetadataInput {
   itemId: string;
   /** @nullable */
   variantId: string | null;
-  /**
-     * @minimum 1
-     * @maximum 50
-     * @nullable
-     */
-  servesPeople: number | null;
-  /**
-     * @maxLength 240
-     * @nullable
-     */
-  servingNote: string | null;
   ingredientListComplete: boolean;
   /**
      * @maxItems 40
@@ -4531,7 +4572,9 @@ export interface CafeSurpriseMeItemMetadata {
   /** @nullable */
   variantLabel: string | null;
   /** @nullable */
-  servesPeople: number | null;
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
   /** @nullable */
   servingNote: string | null;
   ingredientListComplete: boolean;
@@ -4646,7 +4689,9 @@ export interface CafeSurpriseMeRecommendationItem {
   /** @nullable */
   servingNote: string | null;
   /** @nullable */
-  servesPeople: number | null;
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
   /** @nullable */
   imageUrl: string | null;
 }

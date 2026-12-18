@@ -167,8 +167,11 @@ export async function getCafeSurpriseMeManagement(
           categoryId: category.id,
           variantId: variant.id,
           variantLabel: variant.label,
-          servesPeople: metadataValid ? candidate!.servesPeople : null,
-          servingNote: metadataValid ? candidate!.servingNote : null,
+          servesPeopleMin:
+            variant.servesPeopleMin ?? item.servesPeopleMin ?? null,
+          servesPeopleMax:
+            variant.servesPeopleMax ?? item.servesPeopleMax ?? null,
+          servingNote: variant.servingNote ?? item.servingNote ?? null,
           ingredientListComplete: metadataValid && candidate!.ingredientListComplete,
           verifiedIngredients:
             metadataValid && candidate!.ingredientListComplete
@@ -191,8 +194,9 @@ export async function getCafeSurpriseMeManagement(
           categoryId: category.id,
           variantId: null,
           variantLabel: null,
-          servesPeople: metadataValid ? row!.servesPeople : null,
-          servingNote: metadataValid ? row!.servingNote : null,
+          servesPeopleMin: item.servesPeopleMin ?? null,
+          servesPeopleMax: item.servesPeopleMax ?? null,
+          servingNote: item.servingNote ?? null,
           ingredientListComplete: metadataValid && row!.ingredientListComplete,
           verifiedIngredients:
             metadataValid && row!.ingredientListComplete
@@ -230,8 +234,6 @@ export async function getCafeSurpriseMeManagement(
        itemMetadata: visibleItems.map((entry) => ({
         itemId: entry.itemId,
         variantId: entry.variantId,
-        servesPeople: entry.servesPeople,
-        servingNote: entry.servingNote,
         ingredientListComplete: entry.ingredientListComplete,
         verifiedIngredients: entry.verifiedIngredients,
         verifiedAllergenAbsence: entry.verifiedAllergenAbsence,
@@ -375,8 +377,8 @@ export async function updateCafeSurpriseMeSettings(
       itemId: metadata.itemId,
       variantId: metadata.variantId,
       sourceFingerprint,
-      servesPeople: metadata.servesPeople,
-      servingNote: metadata.servingNote?.normalize("NFKC").trim() || null,
+      servesPeople: null,
+      servingNote: null,
       ingredientListComplete: metadata.ingredientListComplete,
       verifiedIngredients,
       verifiedAllergenAbsence,
