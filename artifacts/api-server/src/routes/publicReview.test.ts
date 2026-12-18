@@ -116,22 +116,33 @@ function postTrackAction(xff: string) {
 
 test("31st GET /public/review/:biz/:campaign from the same IP returns 429", async () => {
   const ip = "10.3.0.1";
-  for (let i = 0; i < 30; i++) {
-    const res = await getReviewPage(ip);
-    assert.notEqual(
-      res.status,
-      429,
-      `Request ${i + 1} should not be rate-limited yet`,
+  const realDateNow = Date.now;
+  const fixedNow = realDateNow();
+
+  try {
+    // Keep all 31 requests in one fixed window even if the test runner pauses
+    // across a wall-clock minute boundary. Restore the clock on every exit.
+    Date.now = () => fixedNow;
+
+    for (let i = 0; i < 30; i++) {
+      const res = await getReviewPage(ip);
+      assert.notEqual(
+        res.status,
+        429,
+        `Request ${i + 1} should not be rate-limited yet`,
+      );
+    }
+    const blocked = await getReviewPage(ip);
+    assert.equal(blocked.status, 429);
+    const json = (await blocked.json()) as { code: string };
+    assert.equal(json.code, "RATE_LIMITED");
+    assert.ok(
+      blocked.headers.get("retry-after"),
+      "Retry-After header should be set on 429",
     );
+  } finally {
+    Date.now = realDateNow;
   }
-  const blocked = await getReviewPage(ip);
-  assert.equal(blocked.status, 429);
-  const json = (await blocked.json()) as { code: string };
-  assert.equal(json.code, "RATE_LIMITED");
-  assert.ok(
-    blocked.headers.get("retry-after"),
-    "Retry-After header should be set on 429",
-  );
 });
 
 // ---------------------------------------------------------------------------
