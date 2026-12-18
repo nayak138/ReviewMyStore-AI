@@ -973,6 +973,7 @@ export async function getBusinessUsageSummary(
       });
     }
     for (const metric of METRICS) {
+      if (metric === "PUBLIC_AI_GENERATIONS" && business?.publicReviewUsageAccountId) continue;
       await ensurePeriod(tx, organizationId, businessId, metric, now);
     }
     const rows = await tx

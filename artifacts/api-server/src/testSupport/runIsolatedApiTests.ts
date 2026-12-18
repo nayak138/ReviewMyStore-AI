@@ -465,7 +465,12 @@ try {
   }
   validateInitialIdentity();
 
-  const testFiles = focused
+  const testFiles = args.has("--cafe-independence") ? [
+    "src/routes/cafeIndependentOnboarding.test.ts", "src/routes/cafeRestaurant.test.ts",
+    "src/services/cafeRestaurantEngagementService.test.ts", "src/services/publicReviewSecurity.test.ts",
+    "src/services/reviewGenerationReservationCleanup.test.ts", "src/services/productOrderService.test.ts",
+    "src/routes/platformBusinesses.test.ts",
+  ] : focused
     ? [
         "src/testSupport/isolatedTestDatabase.test.ts",
         "src/testSupport/blockExternalTestNetwork.test.ts",

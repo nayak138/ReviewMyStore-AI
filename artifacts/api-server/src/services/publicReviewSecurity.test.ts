@@ -649,7 +649,7 @@ test("usage settlement failure rolls back review and all usage, returns a safe e
       CREATE FUNCTION ${functionName}() RETURNS trigger
       LANGUAGE plpgsql AS $$
       BEGIN
-        RAISE EXCEPTION 'injected business usage settlement failure details';
+        RAISE EXCEPTION 'injected public review usage settlement failure details';
       END;
       $$
     `);

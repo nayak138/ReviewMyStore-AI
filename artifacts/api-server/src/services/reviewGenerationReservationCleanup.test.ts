@@ -161,40 +161,6 @@ test("removes old completed rows in bounded batches without touching accounting"
       updatedAt: freshAt,
     },
   ]);
-  const periodStart = new Date("2026-08-01T00:00:00.000Z");
-  const periodEnd = new Date("2026-09-01T00:00:00.000Z");
-  await db.insert(publicReviewUsagePeriodsTable).values({
-    usageAccountId,
-    organizationId,
-    periodStart,
-    periodEnd,
-    limit: 600,
-    used: 0,
-    reserved: 2,
-  });
-  await db.insert(publicReviewUsageReservationsTable).values([
-    {
-      id: staleReservationId,
-      usageAccountId,
-      organizationId,
-      periodStart,
-      amount: 1,
-      status: "PENDING",
-      createdAt: staleAt,
-      updatedAt: staleAt,
-    },
-    {
-      id: freshReservationId,
-      usageAccountId,
-      organizationId,
-      periodStart,
-      amount: 1,
-      status: "PENDING",
-      createdAt: freshAt,
-      updatedAt: freshAt,
-    },
-  ]);
-
   const [organizationBefore] = await db
     .select({ aiQuota: organizationsTable.aiQuota })
     .from(organizationsTable)
@@ -232,11 +198,7 @@ test("removes old completed rows in bounded batches without touching accounting"
       reservationIds.freshSucceeded,
     ]),
   );
-  const [usagePeriod] = await db.select().from(publicReviewUsagePeriodsTable).where(and(
-    eq(publicReviewUsagePeriodsTable.usageAccountId, usageAccountId),
-    eq(publicReviewUsagePeriodsTable.periodStart, periodStart),
-  ));
-  assert.equal(usagePeriod?.reserved, 1);
+
   assert.equal(await countStaleCompletedGenerationReservations({ now }), 1);
 
   assert.equal(
@@ -327,11 +289,50 @@ test("releases only pending reservations older than the bounded provider lifetim
     },
   ]);
 
+  const periodStart = new Date("2026-08-01T00:00:00.000Z");
+  const periodEnd = new Date("2026-09-01T00:00:00.000Z");
+  await db.insert(publicReviewUsagePeriodsTable).values({
+    usageAccountId,
+    organizationId,
+    periodStart,
+    periodEnd,
+    limit: 600,
+    used: 0,
+    reserved: 2,
+  });
+  await db.insert(publicReviewUsageReservationsTable).values([
+    {
+      id: staleReservationId,
+      usageAccountId,
+      organizationId,
+      periodStart,
+      amount: 1,
+      status: "PENDING",
+      createdAt: staleAt,
+      updatedAt: staleAt,
+    },
+    {
+      id: freshReservationId,
+      usageAccountId,
+      organizationId,
+      periodStart,
+      amount: 1,
+      status: "PENDING",
+      createdAt: freshAt,
+      updatedAt: freshAt,
+    },
+  ]);
+
   assert.equal(
     await recoverStalePendingGenerationReservations({ now, batchSize: 10 }),
     1,
   );
 
+  const [usagePeriod] = await db.select().from(publicReviewUsagePeriodsTable).where(and(
+    eq(publicReviewUsagePeriodsTable.usageAccountId, usageAccountId),
+    eq(publicReviewUsagePeriodsTable.periodStart, periodStart),
+  ));
+  assert.equal(usagePeriod?.reserved, 1);
   const reservations = await db
     .select({
       id: reviewGenerationReservationsTable.id,

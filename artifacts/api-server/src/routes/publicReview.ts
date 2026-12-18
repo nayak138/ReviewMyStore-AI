@@ -1,3 +1,4 @@
+import { lifetimeGlobalRateLimit } from "../middlewares/lifetimeReviewLimit";
 import { Router, type IRouter, type Request } from "express";
 import {
   GeneratePublicReviewBody,
@@ -46,12 +47,6 @@ const generateRateLimit = rateLimit({
   category: "public-review:generate",
   windowMs: 60 * 1000,
   max: 10,
-});
-// Shared, fail-closed safety budget for the new quota-free paid review flow.
-// This is an aggregate anti-abuse ceiling, not a monthly per-buyer allowance.
-const lifetimeGlobalRateLimit = rateLimit({
-  category: "public-review:lifetime-global", windowMs: 86400_000,
-  max: 10000, identity: () => "all",
 });
 const googleRedirectRateLimit = rateLimit({
   category: "public-review:google-redirect",

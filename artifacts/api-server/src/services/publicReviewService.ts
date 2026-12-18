@@ -6,14 +6,13 @@ import {
   campaignsTable,
   keywordsTable,
   organizationsTable,
-  cafeRestaurantProfilesTable,
   cafeRestaurantReviewSessionsTable,
   reviewGenerationReservationsTable,
   reviewSessionsTable,
 } from "@workspace/db";
 import { AIGenerationError, generateReviewText } from "./aiService";
 import { selectReviewStyleVariation } from "./promptService";
-import { hasLifetimeReviewEntitlement } from "./productEntitlementService";
+import { hasAccountLifetimeReviews } from "./productEntitlementService";
 import {
   safePublicHttpUrl,
   safePublicPhoneNumber,
@@ -364,7 +363,7 @@ export async function generatePublicReview(
   const language = options.language ?? business.defaultLanguage ?? "en";
   const usageAccountId = business.publicReviewUsageAccountId;
   if (!usageAccountId) throw new PublicReviewUsageAccountUnavailableError();
-  const lifetimeReviews = await hasLifetimeReviewEntitlement(usageAccountId);
+  const lifetimeReviews = await hasAccountLifetimeReviews(usageAccountId);
 
   const reservationId = randomUUID();
   let generationCount: number;
@@ -584,6 +583,7 @@ export async function generatePublicReview(
 export async function generatePublicCafeReview(
   cafe: {
     profileId: string;
+    lifetime: boolean;
     organizationId: string;
     usageAccountId: string | null;
     businessId: string | null;
@@ -598,7 +598,7 @@ export async function generatePublicCafeReview(
     throw new PublicReviewUsageAccountUnavailableError();
   }
   const language = options.language ?? cafe.defaultLanguage ?? "en";
-  const lifetimeReviews = await hasLifetimeReviewEntitlement(cafe.usageAccountId);
+  const lifetimeReviews = cafe.lifetime && await hasAccountLifetimeReviews(cafe.usageAccountId);
   const reservationId = randomUUID();
 
   const generationCount = await db.transaction(async (tx) => {
@@ -801,6 +801,14 @@ async function releaseGenerationReservation(
 
     if (!reservation) throw new Error("Review generation reservation changed during recovery.");
 
+    if (candidate.organizationQuotaDebited) await tx
+      .update(organizationsTable)
+      .set({
+        aiQuota: sql`GREATEST(${organizationsTable.aiQuota} + 1, 0)`,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizationsTable.id, candidate.organizationId));
+
     if (candidate.campaignId) {
       await tx
         .update(reviewSessionsTable)
@@ -809,7 +817,7 @@ async function releaseGenerationReservation(
           updatedAt: new Date(),
         })
         .where(and(
-          eq(reviewSessionsTable.id, reservation.sessionId),
+          eq(reviewSessionsTable.id, candidate.sessionId),
           eq(reviewSessionsTable.campaignId, candidate.campaignId),
           sql`${reviewSessionsTable.generationCount} > 0`,
         ));
@@ -821,21 +829,13 @@ async function releaseGenerationReservation(
           updatedAt: new Date(),
         })
         .where(and(
-          eq(cafeRestaurantReviewSessionsTable.id, reservation.sessionId),
+          eq(cafeRestaurantReviewSessionsTable.id, candidate.sessionId),
           eq(cafeRestaurantReviewSessionsTable.profileId, candidate.cafeProfileId),
           sql`${cafeRestaurantReviewSessionsTable.generationCount} > 0`,
         ));
     } else {
       throw new Error("Review generation reservation has no target.");
     }
-
-    if (candidate.organizationQuotaDebited) await tx
-      .update(organizationsTable)
-      .set({
-        aiQuota: sql`GREATEST(${organizationsTable.aiQuota} + 1, 0)`,
-        updatedAt: new Date(),
-      })
-      .where(eq(organizationsTable.id, reservation.organizationId));
 
     return true;
   });

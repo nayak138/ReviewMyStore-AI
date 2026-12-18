@@ -131,6 +131,7 @@ export const businessesTable = pgTable(
 
 export const insertBusinessSchema = createInsertSchema(businessesTable).omit({
   id: true,
+  publicReviewUsageAccountId: true,
   organizationId: true,
   archivedAt: true,
   deletedAt: true,

@@ -220,21 +220,18 @@ function publicAssetUrl(slug: string, assetType: CafeAssetType) {
   return `/api/v1/public/cafes/${encodeURIComponent(slug)}/assets/${assetType}`;
 }
 
-function businessContact(
-  business: typeof businessesTable.$inferSelect | null,
-  profile?: CafeRestaurantProfile,
-) {
+function businessContact(profile?: CafeRestaurantProfile) {
   return {
-    address: profile?.address ?? business?.address ?? null,
-    phone: profile?.phone ?? business?.phone ?? null,
-    website: profile?.website ?? business?.website ?? null,
-    instagramUrl: profile?.instagramUrl ?? business?.instagramUrl ?? null,
-    facebookUrl: profile?.facebookUrl ?? business?.facebookUrl ?? null,
-    whatsappNumber: profile?.whatsappNumber ?? business?.whatsappNumber ?? null,
-    latitude: profile?.latitude ?? business?.latitude ?? null,
-    longitude: profile?.longitude ?? business?.longitude ?? null,
-    placeImageUrl: profile?.placeImageUrl ?? business?.placeImageUrl ?? null,
-    googlePlaceId: profile?.googlePlaceId ?? business?.googlePlaceId ?? null,
+    address: profile?.address ?? null,
+    phone: profile?.phone ?? null,
+    website: profile?.website ?? null,
+    instagramUrl: profile?.instagramUrl ?? null,
+    facebookUrl: profile?.facebookUrl ?? null,
+    whatsappNumber: profile?.whatsappNumber ?? null,
+    latitude: profile?.latitude ?? null,
+    longitude: profile?.longitude ?? null,
+    placeImageUrl: profile?.placeImageUrl ?? null,
+    googlePlaceId: profile?.googlePlaceId ?? null,
   };
 }
 
@@ -265,22 +262,9 @@ function profileDto(
       : null,
     xUrl: profile.xUrl,
     youtubeUrl: profile.youtubeUrl,
-    address: profile.address ?? business?.address ?? null,
-    phone: profile.phone ?? business?.phone ?? null,
-    website: profile.website ?? business?.website ?? null,
-    instagramUrl: profile.instagramUrl ?? business?.instagramUrl ?? null,
-    facebookUrl: profile.facebookUrl ?? business?.facebookUrl ?? null,
-    whatsappNumber: profile.whatsappNumber ?? business?.whatsappNumber ?? null,
-    latitude: profile.latitude ?? business?.latitude ?? null,
-    longitude: profile.longitude ?? business?.longitude ?? null,
-    placeImageUrl: profile.placeImageUrl ?? business?.placeImageUrl ?? null,
-    googlePlaceId: profile.googlePlaceId ?? business?.googlePlaceId ?? null,
+    ...businessContact(profile),
     publishedGooglePlaceId: profile.publishedGooglePlaceId,
-    googlePlaceIdSource: profile.googlePlaceId
-      ? profile.googlePlaceIdSource
-      : business?.googlePlaceId
-        ? "LEGACY_UNKNOWN"
-        : profile.googlePlaceIdSource,
+    googlePlaceIdSource: profile.googlePlaceIdSource,
     googleRating:
       profile.googleMetricsSource === "GOOGLE_PLACES_RESPONSE" &&
       profile.googlePlaceVerifiedAt
@@ -301,7 +285,7 @@ function profileDto(
     publishedAt: profile.publishedAt?.toISOString() ?? null,
     canManage: isOwner || permission === "MANAGE",
     canManageTeam: isOwner,
-    businessContact: businessContact(business, profile),
+    businessContact: businessContact(profile),
   };
 }
 
@@ -561,6 +545,7 @@ export async function createCafeRestaurantProfile(
         publicReviewUsageAccountId: business?.publicReviewUsageAccountId ?? null,
         slug,
         displayName,
+        description: input.description?.trim() || null,
         brandColor: validateBrandColor(input.brandColor) ?? business?.brandColor ?? "#06452f",
         welcomeMessage: input.welcomeMessage?.trim() || business?.welcomeMessage || null,
         ...contact,
@@ -628,7 +613,7 @@ export async function updateCafeRestaurantProfile(
     }
     update.defaultLanguage = language;
   }
-  if (input.googlePlaceId !== undefined) {
+  if (input.googlePlaceId !== undefined && normalizeGooglePlaceId(input.googlePlaceId) !== access.profile.googlePlaceId) {
     update.googlePlaceId = normalizeGooglePlaceId(input.googlePlaceId);
     update.googlePlaceIdSource = "MANUAL";
     update.googleRating = null;
@@ -723,13 +708,13 @@ export async function publishCafeRestaurantProfile(
     defaultLanguage: access.profile.defaultLanguage,
     operatingHours: readOperatingHours(access.profile.operatingHours),
     features: safeFeatures(access.profile.features),
-    businessContact: businessContact(access.business, access.profile),
+    businessContact: businessContact(access.profile),
   };
   const nextPaths = [
     access.profile.logoObjectPath,
     access.profile.coverObjectPath,
   ].filter((value): value is string => !!value);
-  for (const path of new Set(nextPaths)) await setAssetVisibility(path, "public");
+  for (const path of new Set(nextPaths)) await setAssetVisibility(path, access.profile.disabledAt ? "private" : "public");
   for (const path of new Set(previousPaths)) {
     if (!nextPaths.includes(path)) await setAssetVisibility(path, "private");
   }
@@ -793,6 +778,15 @@ export async function updateCafeRestaurantAvailability(
 ) {
   const access = await getCafeProfileAccess(profileId, user);
   assertCanManage(access);
+  if (access.profile.status === "PUBLISHED") {
+    for (const path of new Set(snapshotAssetPaths(access.profile.publishedSnapshot))) {
+      try {
+        await setAssetVisibility(path, enabled ? "public" : "private");
+      } catch (error) {
+        if (!(error instanceof ObjectNotFoundError)) throw error;
+      }
+    }
+  }
   const [updated] = await db
     .update(cafeRestaurantProfilesTable)
     .set({
@@ -874,7 +868,7 @@ export async function getPublicCafeRestaurant(slug: string) {
       ? snapshot.businessContact as Record<string, unknown>
       : {};
   const contact = {
-    ...businessContact(null, row.profile),
+    ...businessContact(),
     ...snapshotContact,
     googlePlaceId:
       typeof snapshotContact.googlePlaceId === "string"
@@ -915,7 +909,7 @@ export async function getPublicCafeRestaurant(slug: string) {
     defaultLanguage:
       typeof snapshot.defaultLanguage === "string"
         ? snapshot.defaultLanguage
-        : row.profile.defaultLanguage,
+        : "en",
     welcomeMessage:
       typeof snapshot.welcomeMessage === "string"
         ? snapshot.welcomeMessage

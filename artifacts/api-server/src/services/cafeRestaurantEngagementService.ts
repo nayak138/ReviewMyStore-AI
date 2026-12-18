@@ -123,6 +123,9 @@ async function readManagement(
         .where(and(
           eq(campaignsTable.id, reviews.campaignId),
           eq(campaignsTable.businessId, businessId),
+          eq(campaignsTable.status, "ACTIVE"),
+          isNull(campaignsTable.deletedAt),
+          isNull(campaignsTable.archivedAt),
         ))
         .limit(1)
     : [];
@@ -142,7 +145,7 @@ async function readManagement(
     },
     reviews: {
       enabled: reviews?.enabled ?? false,
-      campaignId: reviews?.campaignId ?? null,
+      campaignId: campaign?.id ?? null,
       businessName: cafeName,
       campaignName: campaign?.name ?? null,
       googleReviewUrl: googleReviewUrl(placeId),
@@ -466,35 +469,11 @@ async function publicReviewContext(slug: string) {
     )).limit(1);
   const placeId = publishedGooglePlaceId(profile);
   if (!settings?.enabled || !placeId) throw new CafeNotFoundError();
-  let linkedCampaign: {
-    business: typeof businessesTable.$inferSelect;
-    campaign: typeof campaignsTable.$inferSelect;
-  } | null = null;
-  if (settings.campaignId && profile.businessId) {
-    const [row] = await db
-      .select({ business: businessesTable, campaign: campaignsTable })
-      .from(campaignsTable)
-      .innerJoin(businessesTable, eq(businessesTable.id, campaignsTable.businessId))
-      .where(
-        and(
-          eq(campaignsTable.id, settings.campaignId),
-          eq(campaignsTable.businessId, profile.businessId),
-          eq(campaignsTable.status, "ACTIVE"),
-          isNull(campaignsTable.archivedAt),
-          isNull(campaignsTable.deletedAt),
-          eq(businessesTable.status, "ACTIVE"),
-          isNull(businessesTable.archivedAt),
-          isNull(businessesTable.deletedAt),
-        ),
-      )
-      .limit(1);
-    if (row) linkedCampaign = row;
-  }
-  return { profile, placeId, googleReviewUrl: googleReviewUrl(placeId)!, linkedCampaign };
+  return { profile, placeId, googleReviewUrl: googleReviewUrl(placeId)! };
 }
 
 export async function getPublicCafeReviewSettings(slug: string) {
-  const { profile, googleReviewUrl: url, linkedCampaign } = await publicReviewContext(slug);
+  const { profile, googleReviewUrl: url } = await publicReviewContext(slug);
   const keywords = await db.select().from(cafeRestaurantReviewKeywordsTable)
     .where(eq(cafeRestaurantReviewKeywordsTable.profileId, profile.id))
     .orderBy(asc(cafeRestaurantReviewKeywordsTable.category), asc(cafeRestaurantReviewKeywordsTable.sortOrder), asc(cafeRestaurantReviewKeywordsTable.createdAt));
@@ -502,8 +481,8 @@ export async function getPublicCafeReviewSettings(slug: string) {
     cafeName: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
     brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
     guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
-    businessSlug: linkedCampaign?.business.slug ?? null,
-    campaignSlug: linkedCampaign?.campaign.slug ?? null,
+    businessSlug: null,
+    campaignSlug: null,
     aiDraftingAvailable: Boolean(profile.publicReviewUsageAccountId),
     googleReviewUrl: url,
     productServiceKeywords: keywords.filter((keyword) => keyword.category === "PRODUCT_SERVICE").map((keyword) => ({ id: keyword.id, category: keyword.category, label: keyword.label, sortOrder: keyword.sortOrder })),

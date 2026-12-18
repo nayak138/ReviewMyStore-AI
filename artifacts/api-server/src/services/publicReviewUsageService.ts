@@ -1,6 +1,7 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import {
   db,
+  publicReviewUsageAccountsTable,
   publicReviewUsagePeriodsTable,
   publicReviewUsageReservationsTable,
   type PublicReviewUsageReservationStatus,
@@ -40,6 +41,12 @@ async function ensurePeriod(
   tx: UsageTransaction,
   input: { usageAccountId: string; organizationId: string; now: Date },
 ) {
+  const [account] = await tx.select({ id: publicReviewUsageAccountsTable.id })
+    .from(publicReviewUsageAccountsTable).where(and(
+      eq(publicReviewUsageAccountsTable.id, input.usageAccountId),
+      eq(publicReviewUsageAccountsTable.organizationId, input.organizationId),
+    )).for("key share");
+  if (!account) throw new Error("Review account unavailable in this organization.");
   const { start, end } = monthlyPeriod(input.now);
   await tx.insert(publicReviewUsagePeriodsTable).values({
     usageAccountId: input.usageAccountId,
@@ -124,6 +131,7 @@ export async function settlePublicReviewUsageInTransaction(
   const [period] = await tx.select().from(publicReviewUsagePeriodsTable).where(and(
     eq(publicReviewUsagePeriodsTable.usageAccountId, reservation.usageAccountId),
     eq(publicReviewUsagePeriodsTable.periodStart, reservation.periodStart),
+    eq(publicReviewUsagePeriodsTable.organizationId, reservation.organizationId),
   )).for("update").limit(1);
   if (!period) throw new Error("Public review usage period for reservation no longer exists.");
 

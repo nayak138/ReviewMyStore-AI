@@ -315,6 +315,22 @@ test("Cafe permissions separate profile management from team administration", as
     { user: managerClerkId },
   );
   assert.equal(managerTeamList.status, 403);
+  const path = `/v1/cafe-restaurant/profiles/${firstProfileId}`;
+  process.env.PUBLIC_APP_ORIGIN = "https://cafe-qr.example.test";
+  for (const user of [managerClerkId, viewerClerkId]) {
+    assert.equal((await request(path, { user, method: "DELETE" })).status, 403);
+    assert.equal((await request(`${path}/availability`, { user, method: "PATCH", body: { enabled: true } })).status,
+      user === managerClerkId ? 200 : 403);
+    for (const format of ["png", "svg", "pdf"]) {
+      const file = await request(`${path}/qr/download/${format}`, { user });
+      assert.equal(file.status, user === managerClerkId ? 200 : 403);
+      if (file.ok) {
+        assert.ok(file.headers.get("content-disposition")?.includes(`.${format}`));
+        assert.ok((await file.arrayBuffer()).byteLength > 100);
+      }
+    }
+  }
+  assert.equal((await request(`${path}/qr/preview`, { user: managerClerkId })).status, 200);
 });
 
 test("agency owners have separate five-seat limits for each Cafe", async () => {
@@ -414,6 +430,17 @@ test("published Cafe pages expose a snapshot and unpublish hides it", async () =
   const profile = await publishCafeRestaurantProfile(firstProfileId, owner);
   assert.equal(profile.status, "PUBLISHED");
   const publicCafe = await getPublicCafeRestaurant(profile.slug);
+  const hours = (["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"] as const)
+    .map((day, i) => ({ day, closed: i > 0, opensAt: i ? null : "21:30", closesAt: i ? null : "01:00" }));
+  assert.equal(publicCafe.operatingHours, null);
+  for (const invalid of [hours.slice(1), hours.map(() => hours[0]), hours.map(h => ({...h, closesAt:h.opensAt}))]) {
+    await assert.rejects(updateCafeRestaurantProfile(firstProfileId, { operatingHours: invalid }, manager), /opening-hours/);
+  }
+  await updateCafeRestaurantProfile(firstProfileId, { operatingHours: hours }, manager);
+  assert.equal((await getPublicCafeRestaurant(profile.slug)).operatingHours, null);
+  await publishCafeRestaurantProfile(firstProfileId, owner);
+  await updateCafeRestaurantProfile(firstProfileId, { operatingHours: null }, manager);
+  assert.deepEqual((await getPublicCafeRestaurant(profile.slug)).operatingHours, hours);
   assert.deepEqual(publicCafe.guestTheme, theme);
   // Updating the legacy business row alone must not confer verified Google ratings on the Cafe page.
   await db.update(businessesTable).set({ googleRating: 4.6, googleReviewCount: 328 }).where(eq(businessesTable.id, firstBusinessId));

@@ -8,3 +8,5 @@ Public AI generation must reserve quota and session capacity with a unique durab
 **Why:** Provider calls happen outside the database transaction, while review state and two separate usage ledgers must still commit as one durable outcome. A separate business-usage settlement could fail after the review/session attempt was already committed.
 
 **How to apply:** Preserve the campaign binding and atomic `< max`/`> 0` guards, settle all success ledgers using the caller's transaction, use request-specific state for compensation, and keep counter updates relative (`+ 1`, `- 1`, `GREATEST`) rather than writing stale read values.
+
+Lock the shared review period before organization quota and session counters in reservation, settlement and recovery. **Why:** reversing that order during finalization deadlocked simultaneous drafts and could prevent compensation. **How to apply:** contention tests should race both generation and settlement, not just simultaneous inserts.

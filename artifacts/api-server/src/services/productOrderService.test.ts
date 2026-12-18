@@ -12,7 +12,7 @@ import {
   productPaymentValidationAlertsTable,
   businessesTable, campaignsTable, keywordsTable, organizationsTable, usersTable,
   platformBusinessWorkspaceTable, platformBusinessAuditTable, platformBusinessStaffTable,
-  businessUsagePeriodsTable, reviewGenerationReservationsTable,
+  publicReviewUsageAccountsTable, reviewGenerationReservationsTable,
   publicReviewUsagePeriodsTable,
 } from "@workspace/db";
 import { openrouter } from "@workspace/integrations-openrouter-ai";
@@ -1063,6 +1063,8 @@ test("paid lifetime AI exceeds monthly allowance and leaves organization quota u
   await db.update(businessesTable).set({ organizationId: orgId }).where(eq(businessesTable.id, standee.order.id));
   const [business] = await db.select().from(businessesTable).where(eq(businessesTable.id, standee.order.id));
   assert.ok(business.publicReviewUsageAccountId);
+  await db.update(publicReviewUsageAccountsTable).set({ organizationId: orgId })
+    .where(eq(publicReviewUsageAccountsTable.id, business.publicReviewUsageAccountId));
   const [campaign] = await db.select().from(campaignsTable).where(eq(campaignsTable.businessId, business.id));
   openrouter.chat.completions.create = (async (options: { max_tokens: number }) => {
     assert.equal(options.max_tokens, 800);

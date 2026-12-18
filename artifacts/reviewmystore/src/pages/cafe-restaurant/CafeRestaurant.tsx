@@ -492,7 +492,7 @@ export default function CafeRestaurant() {
                           <div className="relative h-28 overflow-hidden bg-[#dfe7de]">
                             {item.coverUrl ? <img src={item.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="cafe-soft-grid h-full w-full" />}
                             <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[.12em] ${item.status === "PUBLISHED" ? "bg-[#e8f1e8] text-[#426c5a]" : "bg-[#f7ead9] text-[#94693e]"}`} data-testid={`status-cafe-profile-${item.id}`}>
-                              {item.status === "PUBLISHED" ? "Published" : "Draft"}
+                              {item.disabledAt ? "Disabled" : item.status === "PUBLISHED" ? "Published" : "Draft"}
                             </span>
                             <span className="absolute bottom-3 left-4 flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border-2 border-[#fbfaf5] bg-[#fbfaf5] text-[#527a70] shadow-sm">
                               {item.logoUrl ? <img src={item.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-5 w-5" />}
@@ -594,7 +594,7 @@ export default function CafeRestaurant() {
                 <p className="mt-3 max-w-lg text-sm leading-6 text-[#60756d]">{canManage ? "A dedicated page for your guests to discover your cafe." : "Your assigned Cafe workspace. You can view the page, but profile changes are managed by the owner."}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {profile.status === "PUBLISHED" && (
+                {!profile.disabledAt && profile.status === "PUBLISHED" && (
                   <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#cbd8cd] bg-[#fbfaf5]/80 px-4 text-sm font-semibold text-[#35584e] hover:bg-[#fbfaf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="link-view-public-cafe">
                     View public page <ArrowUpRight className="h-4 w-4" />
                   </a>
@@ -611,7 +611,7 @@ export default function CafeRestaurant() {
                     {profile.status === "PUBLISHED" ? "Unpublish" : "Publish page"}
                   </Button>
                 )}
-                {canManage && profile.status === "PUBLISHED" && (
+                {canManage && (profile.disabledAt || profile.status === "PUBLISHED") && (
                   <Button
                     type="button"
                     variant="outline"
@@ -632,7 +632,7 @@ export default function CafeRestaurant() {
                     variant="destructive"
                     disabled={deleteProfile.isPending}
                     onClick={() => {
-                      if (!window.confirm(`Permanently delete ${profile.displayName}? This removes its profile and retires its QR code. This cannot be undone.`)) return;
+                      if (!window.confirm(`Permanently delete ${profile.displayName}? This removes its menu, settings and staff access, and permanently retires its QR code. This cannot be undone.`)) return;
                       deleteProfile.mutate({ profileId });
                     }}
                     data-testid="button-delete-cafe-profile"
@@ -790,10 +790,10 @@ export default function CafeRestaurant() {
                                 <input
                                   type="checkbox"
                                   checked={hours.closed}
-                                  onChange={(event) => setForm((current) => ({
+                                  onChange={({ target: { checked } }) => setForm((current) => ({
                                     ...current,
                                     operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index
-                                      ? { ...day, closed: event.target.checked, opensAt: event.target.checked ? null : day.opensAt, closesAt: event.target.checked ? null : day.closesAt }
+                                      ? { ...day, closed: checked, opensAt: checked ? null : day.opensAt, closesAt: checked ? null : day.closesAt }
                                       : day) ?? null,
                                   }))}
                                   data-testid={`checkbox-cafe-hours-closed-${hours.day.toLowerCase()}`}
@@ -805,6 +805,7 @@ export default function CafeRestaurant() {
                                   <label className="flex items-center gap-2">Opens <Input type="time" value={hours.opensAt ?? ""} onChange={(event) => setForm((current) => ({ ...current, operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index ? { ...day, opensAt: event.target.value || null } : day) ?? null }))} data-testid={`input-cafe-hours-open-${hours.day.toLowerCase()}`} /></label>
                                   <label className="flex items-center gap-2">Closes <Input type="time" value={hours.closesAt ?? ""} onChange={(event) => setForm((current) => ({ ...current, operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index ? { ...day, closesAt: event.target.value || null } : day) ?? null }))} data-testid={`input-cafe-hours-close-${hours.day.toLowerCase()}`} /></label>
                                   {(!hours.opensAt || !hours.closesAt) && <span className="text-xs text-amber-800">Set both times before saving.</span>}
+                                  {hours.opensAt && hours.opensAt === hours.closesAt && <span role="alert">Choose different opening and closing times.</span>}
                                 </div>
                               )}
                             </div>
@@ -815,7 +816,7 @@ export default function CafeRestaurant() {
                   </div>
                   <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#e7e9e1] pt-5 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs text-[#87968d]" data-testid="text-profile-publish-tip">Publish when your page feels ready. You can unpublish at any time.</p>
-                    <Button onClick={saveProfile} disabled={updateProfile.isPending || !form.displayName.trim() || !form.slug.trim()} className="bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-save-cafe-profile">
+                    <Button onClick={saveProfile} disabled={updateProfile.isPending || !form.displayName.trim() || !form.slug.trim() || !!form.operatingHours?.some(h => !h.closed && (!h.opensAt || !h.closesAt || h.opensAt === h.closesAt))} className="bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-save-cafe-profile">
                       {updateProfile.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Save changes
                     </Button>
                   </div>
@@ -961,7 +962,7 @@ export default function CafeRestaurant() {
                   <span className="shrink-0 rounded-full bg-[#e6eee5] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#557168]" data-testid="status-cafe-teammate-permission">View access</span>
                 </div>
                 <p className="mt-5 text-sm leading-6 text-[#73837b]">{profile.description || "The Cafe owner has not added a description yet."}</p>
-                {profile.status === "PUBLISHED" && <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#426a5d] hover:underline" data-testid="link-teammate-public-cafe">Open the public page <ArrowUpRight className="h-4 w-4" /></a>}
+                {!profile.disabledAt && profile.status === "PUBLISHED" && <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#426a5d] hover:underline" data-testid="link-teammate-public-cafe">Open the public page <ArrowUpRight className="h-4 w-4" /></a>}
               </section>
               <section className="min-w-0 rounded-2xl border border-[#dce2d9] bg-[#e9eee6] p-5 sm:p-6">
                 <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#527a70]" /><div className="min-w-0"><h2 className="text-sm font-semibold">View-only access</h2><p className="mt-2 text-sm leading-6 text-[#687b72]">You can review this Cafe’s workspace and public page. Profile editing and team actions are reserved for a Cafe manager.</p></div></div>

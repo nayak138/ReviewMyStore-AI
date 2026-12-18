@@ -131,7 +131,7 @@ export const insertProductPaymentValidationAlertSchema = createInsertSchema(prod
 export type ProductPaymentValidationAlert = typeof productPaymentValidationAlertsTable.$inferSelect;
 
 export const productEntitlementsTable = pgTable("product_entitlements", {
-  usageAccountId: text("usage_account_id").primaryKey().references(() => publicReviewUsageAccountsTable.id, { onDelete: "cascade" }),
+  usageAccountId: text("usage_account_id").primaryKey().references(() => publicReviewUsageAccountsTable.id, { onDelete: "restrict" }),
   businessId: text("business_id").unique().references(() => businessesTable.id, { onDelete: "set null" }),
   orderId: text("order_id").notNull().unique().references(() => productOrdersTable.id, { onDelete: "restrict" }),
   mode: text("mode").notNull().$type<"TEST" | "LIVE">(),

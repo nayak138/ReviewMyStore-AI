@@ -7,7 +7,10 @@ export async function hasLifetimeReviewEntitlement(businessId: string) {
   const [business] = await db.select({
     usageAccountId: businessesTable.publicReviewUsageAccountId,
   }).from(businessesTable).where(eq(businessesTable.id, businessId)).limit(1);
-  const usageAccountId = business?.usageAccountId ?? businessId;
+  return business?.usageAccountId ? hasAccountLifetimeReviews(business.usageAccountId) : false;
+}
+
+export async function hasAccountLifetimeReviews(usageAccountId: string) {
   const [row] = await db.select({ usageAccountId: productEntitlementsTable.usageAccountId })
     .from(productEntitlementsTable).where(and(
       eq(productEntitlementsTable.usageAccountId, usageAccountId),

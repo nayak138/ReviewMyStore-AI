@@ -19,7 +19,8 @@ import {
 } from "@workspace/api-zod";
 import { requireCafeAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
-import { requestMeta } from "../services/scanEventService";
+import { lifetimeGlobalRateLimit } from "../middlewares/lifetimeReviewLimit";
+import { hasAccountLifetimeReviews } from "../services/productEntitlementService";
 import {
   AIGenerationError,
 } from "../services/aiService";
@@ -281,12 +282,18 @@ router.post(
         body.data.productServiceKeywordIds,
         body.data.experienceKeywordIds,
       );
+      const lifetime = await hasAccountLifetimeReviews(cafe.usageAccountId);
+      if (lifetime) {
+        let allowed = false;
+        await lifetimeGlobalRateLimit(req, res, () => { allowed = true; });
+        if (!allowed) return;
+      }
       const result = await runCafeOperationWithAuthoritativeAnalytics(
         slugParam(req),
         "review_draft_generated",
         () =>
           generatePublicCafeReview(
-            cafe,
+            { ...cafe, lifetime },
             body.data.sessionId,
             keywords,
             {

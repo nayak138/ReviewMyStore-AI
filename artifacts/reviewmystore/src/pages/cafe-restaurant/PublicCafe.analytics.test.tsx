@@ -53,6 +53,18 @@ describe("PublicCafe cafe_open instrumentation", () => {
   });
   afterEach(() => cleanup());
 
+  it("only shows published hours and identifies overnight closing times", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());
+    const view = render(<PublicCafe />);
+    expect(screen.queryByLabelText("Opening hours")).toBeNull();
+    const operatingHours = ["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"]
+      .map((day, index) => ({day, closed: index !== 0, opensAt: index ? null : "21:30", closesAt: index ? null : "01:00"}));
+    mocked.useGetPublicCafeRestaurant.mockReturnValue({...loaded(), data:{...cafeData(), operatingHours}});
+    view.rerender(<PublicCafe />);
+    expect(screen.getByText("9:30 PM – 1:00 AM (next day)")).toBeInTheDocument();
+    expect(screen.getAllByText("Closed")).toHaveLength(6);
+  });
+
   it("does not count while loading or on error, and counts once after the page loads", () => {
     mocked.useGetPublicCafeRestaurant.mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() });
     const view = render(<PublicCafe />);

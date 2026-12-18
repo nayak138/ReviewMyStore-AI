@@ -149,7 +149,11 @@ test("31st GET /public/review/:biz/:campaign from the same IP returns 429", asyn
 // Rate-limit tests — AI generate (10 req/min)
 // ---------------------------------------------------------------------------
 
-test("11th POST /public/review/:biz/:campaign/generate from the same IP returns 429", async () => {
+// Keep same-window assertions independent of wall-clock minute boundaries.
+// Node restores the per-test mock; expiry tests advance their own clocks.
+test("11th POST /public/review/:biz/:campaign/generate from the same IP returns 429", async (t) => {
+  const fixedNow = Date.now();
+  t.mock.method(Date, "now", () => fixedNow);
   const ip = "10.3.0.2";
   for (let i = 0; i < 10; i++) {
     const res = await postGenerate(ip);
@@ -173,7 +177,9 @@ test("11th POST /public/review/:biz/:campaign/generate from the same IP returns 
 // Rate-limit tests — tap / track-redirect (20 req/min)
 // ---------------------------------------------------------------------------
 
-test("21st POST /public/review/:biz/:campaign/track-redirect from the same IP returns 429", async () => {
+test("21st POST /public/review/:biz/:campaign/track-redirect from the same IP returns 429", async (t) => {
+  const fixedNow = Date.now();
+  t.mock.method(Date, "now", () => fixedNow);
   const ip = "10.3.0.3";
   for (let i = 0; i < 20; i++) {
     const res = await postTrackRedirect(ip);
@@ -193,7 +199,9 @@ test("21st POST /public/review/:biz/:campaign/track-redirect from the same IP re
   );
 });
 
-test("Google redirect and customer-action tracking have independent 20/min budgets", async () => {
+test("Google redirect and customer-action tracking have independent 20/min budgets", async (t) => {
+  const fixedNow = Date.now();
+  t.mock.method(Date, "now", () => fixedNow);
   const ip = "10.3.0.30";
 
   for (let i = 0; i < 20; i++) {

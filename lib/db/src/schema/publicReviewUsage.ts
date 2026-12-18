@@ -40,7 +40,7 @@ export const publicReviewUsagePeriodsTable = pgTable(
     usageAccountId: text("usage_account_id")
       .notNull()
       .references(() => publicReviewUsageAccountsTable.id, {
-        onDelete: "cascade",
+        onDelete: "no action",
       }),
     organizationId: text("organization_id")
       .notNull()
@@ -79,7 +79,7 @@ export const publicReviewUsageReservationsTable = pgTable(
     usageAccountId: text("usage_account_id")
       .notNull()
       .references(() => publicReviewUsageAccountsTable.id, {
-        onDelete: "cascade",
+        onDelete: "no action",
       }),
     organizationId: text("organization_id")
       .notNull()

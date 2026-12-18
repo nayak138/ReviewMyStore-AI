@@ -447,12 +447,32 @@ test("Cafe QR code is stable across slug changes and unpublish/republish, logs C
     200,
   );
 
+  const availability = (user: string, enabled: boolean) =>
+    request(`/api/v1/cafe-restaurant/profiles/${profile.id}/availability`, {
+      user, method: "PATCH", body: { enabled },
+    });
+  assert.equal((await availability(otherOwnerClerkId, false)).status, 404);
+  assert.equal((await availability(superAdminClerkId, false)).status, 403);
+  assert.equal((await availability(ownerClerkId, false)).status, 200);
+  for (const suffix of ["", "/engagement", "/menu", "/reviews"]) {
+    const hidden = await request(`/api/v1/public/cafes/${newSlug}${suffix}`);
+    assert.equal(hidden.status, 404);
+    assert.ok(!JSON.stringify(hidden.json).includes("QR Lifecycle Cafe"));
+  }
+  const resolve = () => request(`/api/v1/public/redirect/${qr.code}/resolve`, { method: "POST", body: {} });
+  assert.equal((await resolve()).status, 404);
+  assert.equal((await availability(ownerClerkId, true)).status, 200);
+  assert.equal((await resolve()).status, 200);
+
   // Permanent deletion retires the QR code as a tombstone forever
   const delRes = await request(`/api/v1/cafe-restaurant/profiles/${profile.id}`, {
     user: ownerClerkId,
     method: "DELETE",
   });
   assert.equal(delRes.status, 204);
+  const retained = await db.select().from(cafeRestaurantQrEventsTable)
+    .where(eq(cafeRestaurantQrEventsTable.profileIdSnapshot, profile.id));
+  assert.ok(retained.length > 0 && retained.every(event => event.profileId === null));
 
   const [tombstone] = await db
     .select()
