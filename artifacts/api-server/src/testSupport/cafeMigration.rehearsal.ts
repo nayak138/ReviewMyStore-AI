@@ -9,6 +9,7 @@ import { lookupRedirect } from "../services/redirectService";
 import { isCafeRestaurantSchemaReady } from "../services/cafeRestaurantSchemaReadiness";
 import { isCafeEngagementSchemaReady } from "../services/cafeRestaurantEngagementSchemaReadiness";
 import { getCafeProfileAccess } from "../services/cafeRestaurantService";
+import { getPublicCafeReviewSettings } from "../services/cafeRestaurantEngagementService";
 import { db, usersTable } from "@workspace/db";
 
 const sql = readFileSync("migrations/cafe-independence.sql", "utf8");
@@ -92,7 +93,8 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
  INSERT INTO businesses(id,name,slug,category,organization_id,address,google_place_id,google_rating) VALUES ('biz','Legacy','legacy','Cafe','org','Test road','Place123456',4.3),('second','Second','second','Cafe','other',null,null,null);
  INSERT INTO campaigns(id,business_id,name,slug,status) VALUES ('camp','biz','Reviews','reviews','ACTIVE');
  INSERT INTO redirect_links(id,code,source_type,campaign_id) VALUES ('qr','abCDE23456','QR','camp');
- INSERT INTO cafe_restaurant_profiles(id,organization_id,business_id,slug,display_name,guest_theme,status,published_snapshot,published_at) VALUES ('cafe','org','biz','local','Local','{"accent":"#abcd12"}','PUBLISHED','{"displayName":"Local","businessContact":{"googlePlaceId":"Place123456"}}',now());
+ INSERT INTO cafe_restaurant_profiles(id,organization_id,business_id,slug,display_name,guest_theme,status,published_snapshot,published_at) VALUES ('cafe','org','biz','local','Local','{"accent":"#abcd12"}','PUBLISHED','{"displayName":"Local","features":{"googleReviews":true},"businessContact":{"address":"Test road"}}',now());
+ INSERT INTO cafe_restaurant_review_settings(profile_id,enabled,campaign_id) VALUES ('cafe',true,'camp');
  INSERT INTO cafe_restaurant_memberships(organization_id,profile_id,user_id,permission) VALUES ('org','cafe','staff','MANAGE');
  INSERT INTO cafe_restaurant_menu_categories(id,profile_id,name) VALUES ('cat','cafe','Mains');
  INSERT INTO cafe_restaurant_menu_items(id,profile_id,category_id,name,diet) VALUES ('dish','cafe','cat','Dal','VEG'),('old','cafe','cat','Old','VEG');
@@ -179,11 +181,14 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
   assert.equal(
     (
       await rows(
-        `SELECT 1 FROM businesses b JOIN cafe_restaurant_profiles p ON p.public_review_usage_account_id=b.public_review_usage_account_id JOIN product_entitlements e ON e.usage_account_id=b.public_review_usage_account_id JOIN public_review_usage_periods u ON u.usage_account_id=e.usage_account_id JOIN public_review_usage_reservations r ON r.usage_account_id=e.usage_account_id WHERE p.address='Test road' AND p.google_place_verified_at IS NULL AND u.used=119 AND r.id='u' AND e.order_id='ord'`,
+        `SELECT 1 FROM businesses b JOIN cafe_restaurant_profiles p ON p.public_review_usage_account_id=b.public_review_usage_account_id JOIN product_entitlements e ON e.usage_account_id=b.public_review_usage_account_id JOIN public_review_usage_periods u ON u.usage_account_id=e.usage_account_id JOIN public_review_usage_reservations r ON r.usage_account_id=e.usage_account_id WHERE p.address='Test road' AND p.published_google_place_id='Place123456' AND p.google_place_verified_at IS NULL AND u.used=119 AND r.id='u' AND e.order_id='ord'`,
       )
     ).length,
     1,
   );
+  const migratedReviewSettings = await getPublicCafeReviewSettings("local");
+  assert.equal(migratedReviewSettings.aiDraftingAvailable, true);
+  assert.ok(migratedReviewSettings.googleReviewUrl.includes("Place123456"));
   assert.equal(
     (
       await rows(

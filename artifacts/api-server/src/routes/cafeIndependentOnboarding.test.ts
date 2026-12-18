@@ -22,7 +22,10 @@ import cafeRestaurantRouter from "./cafeRestaurant";
 import cafeRestaurantEngagementRouter from "./cafeRestaurantEngagement";
 import cafeRestaurantMenuRouter from "./cafeRestaurantMenu";
 import publicRedirectRouter from "./publicRedirect";
+import { clerkClient } from "@clerk/express";
 import { setCafeRestaurantSchemaReadinessProbeForTests } from "../services/cafeRestaurantSchemaReadiness";
+import { setCafeInvitationDeliveryForTests } from "../services/cafeRestaurantService";
+import { getOrCreateUserForClerkId, CafeInvitationRequiredError } from "../services/authService";
 import { ensureCampaignQrLink } from "../services/redirectService";
 import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 
@@ -592,4 +595,63 @@ test("legacy Cafe survives deletion of its associated Business and existing Camp
     user: otherOwnerClerkId,
   });
   assert.equal(manageAfterDelete.status, 200);
+});
+
+test("independent Cafe without businessId allows new CAFE_TEAM_MEMBER invitation provisioning and guards stray owner login", async () => {
+  const created = await request("/api/v1/cafe-restaurant/profiles", {
+    user: ownerClerkId,
+    method: "POST",
+    body: { displayName: `Standalone Team Cafe ${runId}` },
+  });
+  assert.equal(created.status, 201);
+  const cafe = created.json as { id: string; businessId: string | null };
+  assert.equal(cafe.businessId, null);
+
+  let rawToken = "";
+  const originalGetUser = clerkClient.users.getUser;
+  setCafeInvitationDeliveryForTests(async ({ joinUrl }) => {
+    rawToken = joinUrl.split("/").pop() ?? "";
+    return { sent: true };
+  });
+  try {
+    const inviteeEmail = `standalone-mgr-${runId}@example.com`;
+    const inviteeClerkId = `clerk-standalone-mgr-${runId}`;
+    clerkClient.users.getUser = (async (id: string) => {
+      assert.equal(id, inviteeClerkId);
+      return {
+        id: inviteeClerkId,
+        firstName: "Standalone",
+        lastName: "Manager",
+        primaryEmailAddressId: "email_1",
+        emailAddresses: [
+          { id: "email_1", emailAddress: inviteeEmail, verification: { status: "verified" } },
+        ],
+      } as unknown as Awaited<ReturnType<typeof clerkClient.users.getUser>>;
+    }) as typeof clerkClient.users.getUser;
+
+    const inviteRes = await request(`/api/v1/cafe-restaurant/profiles/${cafe.id}/invitations`, {
+      user: ownerClerkId,
+      method: "POST",
+      body: { email: inviteeEmail, permission: "MANAGE" },
+    });
+    assert.equal(inviteRes.status, 201);
+    assert.ok(rawToken.length > 10);
+
+    // Without the token, pending standalone Cafe invitation blocks accidental owner provisioning
+    await assert.rejects(
+      getOrCreateUserForClerkId(inviteeClerkId),
+      CafeInvitationRequiredError,
+    );
+
+    // With the token, provisioning succeeds as CAFE_TEAM_MEMBER even with businessId = null
+    const provisioned = await getOrCreateUserForClerkId(inviteeClerkId, {
+      cafeInvitationToken: rawToken,
+      requireCafeInvitation: true,
+    });
+    assert.equal(provisioned.role, "CAFE_TEAM_MEMBER");
+    assert.equal(provisioned.organizationId, organizationId);
+  } finally {
+    clerkClient.users.getUser = originalGetUser;
+    setCafeInvitationDeliveryForTests(undefined);
+  }
 });

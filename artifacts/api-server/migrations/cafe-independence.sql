@@ -141,7 +141,7 @@ IF initial THEN
   default_language=coalesce(p.default_language,b.default_language,'en'),
   google_rating=coalesce(p.google_rating,CASE WHEN p.google_place_id IS NULL OR p.google_place_id=b.google_place_id THEN b.google_rating END),
   google_review_count=coalesce(p.google_review_count,CASE WHEN p.google_place_id IS NULL OR p.google_place_id=b.google_place_id THEN b.google_review_count END),
-  published_google_place_id=coalesce(p.published_google_place_id,p.published_snapshot#>>'{businessContact,googlePlaceId}')
+  published_google_place_id=coalesce(p.published_google_place_id,p.published_snapshot#>>'{businessContact,googlePlaceId}',CASE WHEN p.status='PUBLISHED' THEN b.google_place_id END)
  FROM businesses b WHERE p.business_id=b.id;
  UPDATE cafe_restaurant_profiles SET default_language='en' WHERE default_language IS NULL;
  ALTER TABLE cafe_restaurant_profiles ALTER COLUMN default_language SET NOT NULL, ALTER COLUMN default_language SET DEFAULT 'en';
