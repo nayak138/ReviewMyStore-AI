@@ -1152,3 +1152,17 @@ mtime_ms = 1797584498477
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0661a437-8c35-42ed-a1b2-6190d3181a42/3c020f38-917c-4d40-9f89-52e6f00ccac8"
 storage_version_token = "1797584523677147"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "z-sVBlFC966OGNLrWGQD5"
+uri = "file://generated-artifacts/Marathon-6C-Final-Signoff-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C Final Sign-Off Evidence"
+description = "Sign-off addendum, authenticated Development QR screenshots, settled tile-driven mobile/tablet/desktop screenshots and logs, API production build log, and all three isolated API suite logs."
+logical_id = "eb0fcdee-015a-4e99-830c-a13b0e3d4024"
+content_hash = "sha256:712a90eebf3b16f803e82d0eba03147c84324e44e8c0e121b7aca3d8b0e44fa2"
+size = 1675177
+mtime_ms = 1797585958577
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/eb0fcdee-015a-4e99-830c-a13b0e3d4024/57c949c9-e138-4d9b-a4fc-cc060b00a582"
+storage_version_token = "1797585974839508"
+content_type = "application/octet-stream"
