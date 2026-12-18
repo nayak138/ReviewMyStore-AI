@@ -5,9 +5,17 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+
 export interface CafeGuestTheme {
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
   secondary: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
   accent: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
   background: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
   coverPosition?: number;
 }

@@ -15,6 +15,7 @@ import {
   accountDeactivationRequestsTable,
   agencyInvitationsTable,
   businessesTable,
+  cafeRestaurantProfilesTable,
   campaignsTable,
   db,
   organizationsTable,
@@ -225,7 +226,7 @@ export async function getAdminPortal() {
     };
   }
 
-  const [owners, businesses, invitations] = await Promise.all([
+  const [owners, businesses, invitations, cafeProfiles] = await Promise.all([
     db
       .select({
         organizationId: usersTable.organizationId,
@@ -271,6 +272,14 @@ export async function getAdminPortal() {
         ),
       )
       .orderBy(desc(agencyInvitationsTable.createdAt)),
+    db
+      .select({
+        organizationId: cafeRestaurantProfilesTable.organizationId,
+        value: count(),
+      })
+      .from(cafeRestaurantProfilesTable)
+      .where(inArray(cafeRestaurantProfilesTable.organizationId, organizationIds))
+      .groupBy(cafeRestaurantProfilesTable.organizationId),
   ]);
 
   const ownerByOrg = new Map(
@@ -283,6 +292,9 @@ export async function getAdminPortal() {
       (businessesByOrg.get(business.organizationId) ?? 0) + 1,
     );
   }
+  const cafesByOrg = new Map(
+    cafeProfiles.map((row) => [row.organizationId, Number(row.value)]),
+  );
   const inviteByOrg = new Map<string, (typeof invitations)[number]>();
   for (const invitation of invitations) {
     if (!inviteByOrg.has(invitation.organizationId)) {
@@ -336,6 +348,7 @@ export async function getAdminPortal() {
             }
           : null,
         businessCount: businessesByOrg.get(organization.id) ?? 0,
+        cafeRestaurantCount: cafesByOrg.get(organization.id) ?? 0,
         pendingInvitation: invitation
           ? {
               id: invitation.id,
@@ -717,6 +730,7 @@ export async function createAgency(input: {
   subscriptionStatus: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED";
   aiQuota: number;
   businessesLimit: number;
+  cafeRestaurantsLimit?: number;
   createdByUserId: string;
   expiresInDays?: number;
   publicOrigin?: string;
@@ -740,6 +754,7 @@ export async function createAgency(input: {
         subscriptionStatus: input.subscriptionStatus,
         aiQuota: input.aiQuota,
         businessesLimit: input.businessesLimit,
+        cafeRestaurantsLimit: input.cafeRestaurantsLimit ?? 0,
         startDate: new Date(),
       })
       .returning();
@@ -797,6 +812,7 @@ export async function updateAgency(
     subscriptionStatus: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED";
     aiQuota: number;
     businessesLimit: number;
+    cafeRestaurantsLimit: number;
   }>,
 ) {
   if (await isPlatformBusinessOrganization(id)) throw new AdminAgencyNotFoundError(id);

@@ -1,6 +1,5 @@
 import { and, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
 import {
-  businessesTable,
   cafeRestaurantAnalyticsDailyTable,
   cafeRestaurantAnalyticsSettingsTable,
   cafeRestaurantGameSettingsTable,
@@ -347,10 +346,6 @@ export async function recordPublicCafeAnalyticsEvent(
     })
     .from(cafeRestaurantProfilesTable)
     .innerJoin(
-      businessesTable,
-      eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
-    )
-    .innerJoin(
       organizationsTable,
       eq(organizationsTable.id, cafeRestaurantProfilesTable.organizationId),
     )
@@ -366,9 +361,7 @@ export async function recordPublicCafeAnalyticsEvent(
       and(
         eq(cafeRestaurantProfilesTable.slug, slug),
         eq(cafeRestaurantProfilesTable.status, "PUBLISHED"),
-        eq(businessesTable.status, "ACTIVE"),
-        isNull(businessesTable.archivedAt),
-        isNull(businessesTable.deletedAt),
+        isNull(cafeRestaurantProfilesTable.disabledAt),
         eq(organizationsTable.status, "ACTIVE"),
       ),
     )

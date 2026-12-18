@@ -40,3 +40,4 @@ export * from "./cafeRestaurantMenus";
 export * from "./cafeRestaurantSurpriseMe";
 export * from "./cafeMenuImports";
 export * from "./cafeRestaurantAnalytics";
+export * from "./cafeRestaurantQrEvents";

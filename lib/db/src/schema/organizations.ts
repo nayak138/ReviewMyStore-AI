@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp, pgEnum, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { sql } from "drizzle-orm";
@@ -41,6 +41,9 @@ export const organizationsTable = pgTable("organizations", {
     .default("TRIALING"),
   aiQuota: integer("ai_quota").notNull().default(50),
   businessesLimit: integer("businesses_limit").notNull().default(1),
+  // Cafe allowance is independent from the legacy Business limit. Existing
+  // organizations are grandfathered by the additive schema rollout.
+  cafeRestaurantsLimit: integer("cafe_restaurants_limit").notNull().default(0),
   startDate: timestamp("start_date", { withTimezone: true }),
   renewalDate: timestamp("renewal_date", { withTimezone: true }),
   expiryDate: timestamp("expiry_date", { withTimezone: true }),
@@ -50,7 +53,9 @@ export const organizationsTable = pgTable("organizations", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+}, (table) => [
+  check("organizations_cafe_restaurants_limit_check", sql`${table.cafeRestaurantsLimit} >= 0`),
+]);
 
 export const insertOrganizationSchema = createInsertSchema(
   organizationsTable,

@@ -667,7 +667,7 @@ paths:
     post:
       operationId: createCafeRestaurantProfile
       tags: [cafe-restaurant]
-      summary: Create a Cafe profile for an owned business
+      summary: Create a Cafe profile for the authenticated agency
       requestBody:
         required: true
         content:
@@ -675,8 +675,8 @@ paths:
             schema: { $ref: "#/components/schemas/CafeProfileCreateInput" }
       responses:
         "201": { description: Cafe profile, content: { application/json: { schema: { $ref: "#/components/schemas/CafeProfile" } } } }
-        "404": { description: Owned business not found }
-        "409": { description: Business already has a Cafe profile }
+        "404": { description: Optional legacy business not found }
+        "409": { description: Cafe allowance is exhausted or legacy business is linked }
   /v1/cafe-restaurant/profiles/{profileId}:
     get:
       operationId: getCafeRestaurantProfile
@@ -703,6 +703,44 @@ paths:
         "403": { description: Manage permission required }
         "404": { description: Profile not found }
         "409": { description: Slug is already in use }
+  /v1/cafe-restaurant/profiles/{profileId}/qr:
+    get:
+      operationId: getCafeRestaurantQr
+      tags: [cafe-restaurant]
+      summary: Get the stable Cafe guest-entry short link
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Cafe-owned guest-entry QR destination, content: { application/json: { schema: { $ref: "#/components/schemas/CafeRestaurantQr" } } } }
+        "403": { description: Cafe access required }
+        "404": { description: Cafe profile not found }
+  /v1/cafe-restaurant/profiles/{profileId}/qr/download/{format}:
+    get:
+      operationId: downloadCafeRestaurantQr
+      tags: [cafe-restaurant]
+      summary: Download the Cafe guest-entry QR
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: path, required: true, schema: { type: string, enum: [png, svg, pdf] } }
+      responses:
+        "200": { description: Cafe QR asset }
+        "400": { description: Unsupported QR format }
+        "403": { description: Cafe manage permission required }
+        "404": { description: Cafe profile not found }
+  /v1/cafe-restaurant/profiles/{profileId}/qr/preview:
+    get:
+      operationId: previewCafeRestaurantQr
+      tags: [cafe-restaurant]
+      summary: Render an inline Cafe guest-entry QR preview
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Inline QR SVG preview
+          content:
+            image/svg+xml: { schema: { type: string, format: binary } }
+        "403": { description: Cafe access required }
+        "404": { description: Cafe profile not found }
   /v1/cafe-restaurant/profiles/{profileId}/publish:
     post:
       operationId: publishCafeRestaurantProfile
@@ -5471,6 +5509,9 @@ components:
           type: integer
         businessesLimit:
           type: integer
+        cafeRestaurantsLimit:
+          type: integer
+          minimum: 0
         startDate:
           type: ["string", "null"]
           format: date-time
@@ -5495,6 +5536,7 @@ components:
         - subscriptionStatus
         - aiQuota
         - businessesLimit
+        - cafeRestaurantsLimit
         - startDate
         - renewalDate
         - expiryDate
@@ -5838,6 +5880,9 @@ components:
           type: integer
         businessesLimit:
           type: integer
+        cafeRestaurantsLimit:
+          type: integer
+          minimum: 0
         startDate:
           type: ["string", "null"]
           format: date-time
@@ -5859,6 +5904,8 @@ components:
             - type: "null"
         businessCount:
           type: integer
+        cafeRestaurantCount:
+          type: integer
         pendingInvitation:
           oneOf:
             - $ref: "#/components/schemas/AdminPendingInvitation"
@@ -5872,6 +5919,7 @@ components:
         - subscriptionStatus
         - aiQuota
         - businessesLimit
+        - cafeRestaurantsLimit
         - startDate
         - renewalDate
         - expiryDate
@@ -5879,6 +5927,7 @@ components:
         - updatedAt
         - owner
         - businessCount
+        - cafeRestaurantCount
         - pendingInvitation
 
     AdminBusiness:
@@ -6165,6 +6214,10 @@ components:
           type: integer
           minimum: 1
           maximum: 10000
+        cafeRestaurantsLimit:
+          type: integer
+          minimum: 0
+          maximum: 10000
         expiresInDays:
           type: integer
           minimum: 1
@@ -6204,6 +6257,10 @@ components:
         businessesLimit:
           type: integer
           minimum: 1
+          maximum: 10000
+        cafeRestaurantsLimit:
+          type: integer
+          minimum: 0
           maximum: 10000
 
     AdminInvitationCreateInput:
@@ -8804,13 +8861,30 @@ components:
         latitude: { type: ["number", "null"] }
         longitude: { type: ["number", "null"] }
         placeImageUrl: { type: ["string", "null"] }
-      required: [address, phone, website, instagramUrl, facebookUrl, whatsappNumber, latitude, longitude, placeImageUrl]
+        googlePlaceId: { type: ["string", "null"] }
+      required: [address, phone, website, instagramUrl, facebookUrl, whatsappNumber, latitude, longitude, placeImageUrl, googlePlaceId]
 
     CafeProfileCreateInput:
       type: object
       properties:
-        businessId: { type: string, format: uuid }
-      required: [businessId]
+        businessId: { type: ["string", "null"], format: uuid }
+        displayName: { type: string, minLength: 1, maxLength: 160 }
+        slug: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: ["string", "null"], maxLength: 1000 }
+        welcomeMessage: { type: ["string", "null"], maxLength: 300 }
+        brandColor: { type: ["string", "null"], pattern: '^#[0-9a-fA-F]{6}$' }
+        address: { type: ["string", "null"], maxLength: 500 }
+        phone: { type: ["string", "null"], maxLength: 80 }
+        website: { type: ["string", "null"], maxLength: 500 }
+        instagramUrl: { type: ["string", "null"], maxLength: 500 }
+        facebookUrl: { type: ["string", "null"], maxLength: 500 }
+        whatsappNumber: { type: ["string", "null"], maxLength: 80 }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        placeImageUrl: { type: ["string", "null"], maxLength: 1000 }
+        googlePlaceId: { type: ["string", "null"], maxLength: 512 }
+        defaultLanguage: { type: string, minLength: 2, maxLength: 12 }
+      required: [displayName]
 
     CafeGuestTheme:
       type: object
@@ -8838,6 +8912,17 @@ components:
         welcomeMessage: { type: ["string", "null"], maxLength: 300 }
         xUrl: { type: ["string", "null"], maxLength: 500 }
         youtubeUrl: { type: ["string", "null"], maxLength: 500 }
+        address: { type: ["string", "null"], maxLength: 500 }
+        phone: { type: ["string", "null"], maxLength: 80 }
+        website: { type: ["string", "null"], maxLength: 500 }
+        instagramUrl: { type: ["string", "null"], maxLength: 500 }
+        facebookUrl: { type: ["string", "null"], maxLength: 500 }
+        whatsappNumber: { type: ["string", "null"], maxLength: 80 }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        placeImageUrl: { type: ["string", "null"], maxLength: 1000 }
+        googlePlaceId: { type: ["string", "null"], maxLength: 512 }
+        defaultLanguage: { type: string, minLength: 2, maxLength: 12 }
         features: { $ref: "#/components/schemas/CafeFeatureFlags" }
       minProperties: 1
 
@@ -8846,8 +8931,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        businessId: { type: string, format: uuid }
-        businessName: { type: string }
+        businessId: { type: ["string", "null"], format: uuid }
+        businessName: { type: ["string", "null"] }
         displayName: { type: string }
         slug: { type: string }
         description: { type: ["string", "null"] }
@@ -8863,13 +8948,29 @@ components:
         coverUrl: { type: ["string", "null"] }
         xUrl: { type: ["string", "null"] }
         youtubeUrl: { type: ["string", "null"] }
+        address: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        website: { type: ["string", "null"] }
+        instagramUrl: { type: ["string", "null"] }
+        facebookUrl: { type: ["string", "null"] }
+        whatsappNumber: { type: ["string", "null"] }
+        latitude: { type: ["number", "null"] }
+        longitude: { type: ["number", "null"] }
+        placeImageUrl: { type: ["string", "null"] }
+        googlePlaceId: { type: ["string", "null"] }
+        googlePlaceIdSource: { type: string, enum: [MANUAL, GOOGLE_PLACES_RESPONSE, LEGACY_UNKNOWN] }
+        googleRating: { type: ["number", "null"] }
+        googleReviewCount: { type: ["integer", "null"] }
+        googleMetricsSource: { type: string, enum: [GOOGLE_PLACES_RESPONSE, LEGACY_UNVERIFIED] }
+        googlePlaceVerifiedAt: { type: ["string", "null"], format: date-time }
+        defaultLanguage: { type: string }
         features: { $ref: "#/components/schemas/CafeFeatureFlags" }
         status: { type: string, enum: [DRAFT, PUBLISHED] }
         publishedAt: { type: ["string", "null"], format: date-time }
         canManage: { type: boolean }
         canManageTeam: { type: boolean }
         businessContact: { $ref: "#/components/schemas/CafeBusinessContact" }
-      required: [id, organizationId, businessId, businessName, displayName, slug, description, brandColor, welcomeMessage, logoObjectPath, coverObjectPath, logoUrl, coverUrl, xUrl, youtubeUrl, features, status, publishedAt, canManage, canManageTeam, businessContact]
+      required: [id, organizationId, businessId, businessName, displayName, slug, description, brandColor, welcomeMessage, logoObjectPath, coverObjectPath, logoUrl, coverUrl, xUrl, youtubeUrl, address, phone, website, instagramUrl, facebookUrl, whatsappNumber, latitude, longitude, placeImageUrl, googlePlaceId, googlePlaceIdSource, googleRating, googleReviewCount, googleMetricsSource, googlePlaceVerifiedAt, defaultLanguage, features, status, publishedAt, canManage, canManageTeam, businessContact]
 
     CafeProfileList:
       type: object
@@ -8878,6 +8979,17 @@ components:
           type: array
           items: { $ref: "#/components/schemas/CafeProfile" }
       required: [profiles]
+
+    CafeRestaurantQr:
+      type: object
+      properties:
+        profileId: { type: string, format: uuid }
+        code: { type: string, minLength: 10, maxLength: 10 }
+        redirectPath: { type: string }
+        guestPath: { type: string }
+        displayName: { type: string }
+        slug: { type: string }
+      required: [profileId, code, redirectPath, guestPath, displayName, slug]
 
     CafePermission:
       type: string
@@ -9441,6 +9553,8 @@ components:
             - { type: "null" }
         googleRating: { type: ["number", "null"], minimum: 1, maximum: 5 }
         googleReviewCount: { type: ["integer", "null"], minimum: 0 }
+        googleVerified: { type: boolean }
+        defaultLanguage: { type: string }
         welcomeMessage: { type: ["string", "null"] }
         logoUrl: { type: ["string", "null"] }
         coverUrl: { type: ["string", "null"] }
@@ -9448,7 +9562,7 @@ components:
         youtubeUrl: { type: ["string", "null"] }
         features: { $ref: "#/components/schemas/CafeFeatureFlags" }
         businessContact: { $ref: "#/components/schemas/CafeBusinessContact" }
-      required: [displayName, description, brandColor, welcomeMessage, logoUrl, coverUrl, xUrl, youtubeUrl, features, businessContact]
+      required: [displayName, description, brandColor, googleRating, googleReviewCount, googleVerified, defaultLanguage, welcomeMessage, logoUrl, coverUrl, xUrl, youtubeUrl, features, businessContact]
 
     CafeAnalyticsEventType:
       type: string

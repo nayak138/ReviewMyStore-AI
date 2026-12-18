@@ -5,8 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { CafeEngagementKeyword } from './cafeEngagementKeyword';
+import type { CafeGuestTheme } from './cafeGuestTheme';
 
 export interface PublicCafeReviewSettings {
   cafeName: string;

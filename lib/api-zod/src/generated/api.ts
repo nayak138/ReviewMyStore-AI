@@ -2076,10 +2076,23 @@ export const GetPublicCafeEngagementParams = zod.object({
   "slug": zod.coerce.string().min(1)
 })
 
+export const getPublicCafeEngagementResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeEngagementResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeEngagementResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeEngagementResponseGuestThemeOneCoverPositionMin = 0;
+export const getPublicCafeEngagementResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const GetPublicCafeEngagementResponse = zod.object({
   "cafeName": zod.string(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(getPublicCafeEngagementResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(getPublicCafeEngagementResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(getPublicCafeEngagementResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(getPublicCafeEngagementResponseGuestThemeOneCoverPositionMin).max(getPublicCafeEngagementResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "wifiEnabled": zod.boolean(),
   "games": zod.object({
   "ticTacToe": zod.boolean(),
@@ -2100,9 +2113,22 @@ export const GetPublicCafeWifiCredentialParams = zod.object({
   "slug": zod.coerce.string().min(1)
 })
 
+export const getPublicCafeWifiCredentialResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeWifiCredentialResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeWifiCredentialResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeWifiCredentialResponseGuestThemeOneCoverPositionMin = 0;
+export const getPublicCafeWifiCredentialResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const GetPublicCafeWifiCredentialResponse = zod.object({
   "brandColor": zod.string().nullish(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(getPublicCafeWifiCredentialResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(getPublicCafeWifiCredentialResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(getPublicCafeWifiCredentialResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(getPublicCafeWifiCredentialResponseGuestThemeOneCoverPositionMin).max(getPublicCafeWifiCredentialResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "ssid": zod.string(),
   "networkType": zod.enum(['OPEN', 'SECURED']),
   "password": zod.string().nullable()
@@ -2119,6 +2145,12 @@ export const GetPublicCafeReviewSettingsParams = zod.object({
   "slug": zod.coerce.string().min(1)
 })
 
+export const getPublicCafeReviewSettingsResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeReviewSettingsResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeReviewSettingsResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeReviewSettingsResponseGuestThemeOneCoverPositionMin = 0;
+export const getPublicCafeReviewSettingsResponseGuestThemeOneCoverPositionMax = 100;
+
 export const getPublicCafeReviewSettingsResponseProductServiceKeywordsItemLabelMax = 80;
 
 export const getPublicCafeReviewSettingsResponseProductServiceKeywordsItemSortOrderMin = 0;
@@ -2132,7 +2164,12 @@ export const getPublicCafeReviewSettingsResponseExperienceKeywordsItemSortOrderM
 export const GetPublicCafeReviewSettingsResponse = zod.object({
   "cafeName": zod.string(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(getPublicCafeReviewSettingsResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(getPublicCafeReviewSettingsResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(getPublicCafeReviewSettingsResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(getPublicCafeReviewSettingsResponseGuestThemeOneCoverPositionMin).max(getPublicCafeReviewSettingsResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "businessSlug": zod.string(),
   "campaignSlug": zod.string(),
   "googleReviewUrl": zod.url(),
@@ -2197,10 +2234,23 @@ export const GetPublicCafeOffersParams = zod.object({
   "slug": zod.coerce.string().min(1)
 })
 
+export const getPublicCafeOffersResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeOffersResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeOffersResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeOffersResponseGuestThemeOneCoverPositionMin = 0;
+export const getPublicCafeOffersResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const GetPublicCafeOffersResponse = zod.object({
   "cafeName": zod.string(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(getPublicCafeOffersResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(getPublicCafeOffersResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(getPublicCafeOffersResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(getPublicCafeOffersResponseGuestThemeOneCoverPositionMin).max(getPublicCafeOffersResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "timeZone": zod.string(),
   "offers": zod.array(zod.object({
   "id": zod.uuid(),
@@ -2377,17 +2427,30 @@ export const RecordPublicCafeAnalyticsEventResponse = zod.object({
 /**
  * @summary List Cafe profiles available to the signed-in owner or teammate
  */
+export const listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneCoverPositionMin = 0;
+export const listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const ListCafeRestaurantProfilesResponse = zod.object({
   "profiles": zod.array(zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
-  "businessId": zod.uuid(),
-  "businessName": zod.string(),
+  "businessId": zod.uuid().nullable(),
+  "businessName": zod.string().nullable(),
   "displayName": zod.string(),
   "slug": zod.string(),
   "description": zod.string().nullable(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneCoverPositionMin).max(listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "welcomeMessage": zod.string().nullable(),
   "logoObjectPath": zod.string().nullable(),
   "coverObjectPath": zod.string().nullable(),
@@ -2395,6 +2458,22 @@ export const ListCafeRestaurantProfilesResponse = zod.object({
   "coverUrl": zod.string().nullable(),
   "xUrl": zod.string().nullable(),
   "youtubeUrl": zod.string().nullable(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable(),
+  "googlePlaceIdSource": zod.enum(['MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN']),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "googleMetricsSource": zod.enum(['GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED']),
+  "googlePlaceVerifiedAt": zod.coerce.date().nullable(),
+  "defaultLanguage": zod.string(),
   "features": zod.object({
   "menu": zod.boolean(),
   "surpriseMe": zod.boolean(),
@@ -2416,29 +2495,95 @@ export const ListCafeRestaurantProfilesResponse = zod.object({
   "whatsappNumber": zod.string().nullable(),
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable(),
-  "placeImageUrl": zod.string().nullable()
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
 })
 }))
 })
 
 
 /**
- * @summary Create a Cafe profile for an owned business
+ * @summary Create a Cafe profile for the authenticated agency
  */
+export const createCafeRestaurantProfileBodyDisplayNameMax = 160;
+
+export const createCafeRestaurantProfileBodySlugMax = 80;
+
+export const createCafeRestaurantProfileBodyDescriptionMax = 1000;
+
+export const createCafeRestaurantProfileBodyWelcomeMessageMax = 300;
+
+export const createCafeRestaurantProfileBodyBrandColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createCafeRestaurantProfileBodyAddressMax = 500;
+
+export const createCafeRestaurantProfileBodyPhoneMax = 80;
+
+export const createCafeRestaurantProfileBodyWebsiteMax = 500;
+
+export const createCafeRestaurantProfileBodyInstagramUrlMax = 500;
+
+export const createCafeRestaurantProfileBodyFacebookUrlMax = 500;
+
+export const createCafeRestaurantProfileBodyWhatsappNumberMax = 80;
+
+export const createCafeRestaurantProfileBodyLatitudeMin = -90;
+export const createCafeRestaurantProfileBodyLatitudeMax = 90;
+
+export const createCafeRestaurantProfileBodyLongitudeMin = -180;
+export const createCafeRestaurantProfileBodyLongitudeMax = 180;
+
+export const createCafeRestaurantProfileBodyPlaceImageUrlMax = 1000;
+
+export const createCafeRestaurantProfileBodyGooglePlaceIdMax = 512;
+
+export const createCafeRestaurantProfileBodyDefaultLanguageMin = 2;
+export const createCafeRestaurantProfileBodyDefaultLanguageMax = 12;
+
+
+
 export const CreateCafeRestaurantProfileBody = zod.object({
-  "businessId": zod.uuid()
+  "businessId": zod.uuid().nullish(),
+  "displayName": zod.string().min(1).max(createCafeRestaurantProfileBodyDisplayNameMax),
+  "slug": zod.string().min(1).max(createCafeRestaurantProfileBodySlugMax).optional(),
+  "description": zod.string().max(createCafeRestaurantProfileBodyDescriptionMax).nullish(),
+  "welcomeMessage": zod.string().max(createCafeRestaurantProfileBodyWelcomeMessageMax).nullish(),
+  "brandColor": zod.string().regex(createCafeRestaurantProfileBodyBrandColorRegExp).nullish(),
+  "address": zod.string().max(createCafeRestaurantProfileBodyAddressMax).nullish(),
+  "phone": zod.string().max(createCafeRestaurantProfileBodyPhoneMax).nullish(),
+  "website": zod.string().max(createCafeRestaurantProfileBodyWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(createCafeRestaurantProfileBodyInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(createCafeRestaurantProfileBodyFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(createCafeRestaurantProfileBodyWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(createCafeRestaurantProfileBodyLatitudeMin).max(createCafeRestaurantProfileBodyLatitudeMax).nullish(),
+  "longitude": zod.number().min(createCafeRestaurantProfileBodyLongitudeMin).max(createCafeRestaurantProfileBodyLongitudeMax).nullish(),
+  "placeImageUrl": zod.string().max(createCafeRestaurantProfileBodyPlaceImageUrlMax).nullish(),
+  "googlePlaceId": zod.string().max(createCafeRestaurantProfileBodyGooglePlaceIdMax).nullish(),
+  "defaultLanguage": zod.string().min(createCafeRestaurantProfileBodyDefaultLanguageMin).max(createCafeRestaurantProfileBodyDefaultLanguageMax).optional()
 })
+
+export const createCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
+export const createCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+
 
 export const CreateCafeRestaurantProfileResponse = zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
-  "businessId": zod.uuid(),
-  "businessName": zod.string(),
+  "businessId": zod.uuid().nullable(),
+  "businessName": zod.string().nullable(),
   "displayName": zod.string(),
   "slug": zod.string(),
   "description": zod.string().nullable(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(createCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(createCafeRestaurantProfileResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(createCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(createCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin).max(createCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "welcomeMessage": zod.string().nullable(),
   "logoObjectPath": zod.string().nullable(),
   "coverObjectPath": zod.string().nullable(),
@@ -2446,6 +2591,22 @@ export const CreateCafeRestaurantProfileResponse = zod.object({
   "coverUrl": zod.string().nullable(),
   "xUrl": zod.string().nullable(),
   "youtubeUrl": zod.string().nullable(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable(),
+  "googlePlaceIdSource": zod.enum(['MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN']),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "googleMetricsSource": zod.enum(['GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED']),
+  "googlePlaceVerifiedAt": zod.coerce.date().nullable(),
+  "defaultLanguage": zod.string(),
   "features": zod.object({
   "menu": zod.boolean(),
   "surpriseMe": zod.boolean(),
@@ -2467,7 +2628,8 @@ export const CreateCafeRestaurantProfileResponse = zod.object({
   "whatsappNumber": zod.string().nullable(),
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable(),
-  "placeImageUrl": zod.string().nullable()
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
 })
 })
 
@@ -2479,16 +2641,29 @@ export const GetCafeRestaurantProfileParams = zod.object({
   "profileId": zod.uuid()
 })
 
+export const getCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
+export const getCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const GetCafeRestaurantProfileResponse = zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
-  "businessId": zod.uuid(),
-  "businessName": zod.string(),
+  "businessId": zod.uuid().nullable(),
+  "businessName": zod.string().nullable(),
   "displayName": zod.string(),
   "slug": zod.string(),
   "description": zod.string().nullable(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(getCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(getCafeRestaurantProfileResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(getCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(getCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin).max(getCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "welcomeMessage": zod.string().nullable(),
   "logoObjectPath": zod.string().nullable(),
   "coverObjectPath": zod.string().nullable(),
@@ -2496,6 +2671,22 @@ export const GetCafeRestaurantProfileResponse = zod.object({
   "coverUrl": zod.string().nullable(),
   "xUrl": zod.string().nullable(),
   "youtubeUrl": zod.string().nullable(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable(),
+  "googlePlaceIdSource": zod.enum(['MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN']),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "googleMetricsSource": zod.enum(['GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED']),
+  "googlePlaceVerifiedAt": zod.coerce.date().nullable(),
+  "defaultLanguage": zod.string(),
   "features": zod.object({
   "menu": zod.boolean(),
   "surpriseMe": zod.boolean(),
@@ -2517,7 +2708,8 @@ export const GetCafeRestaurantProfileResponse = zod.object({
   "whatsappNumber": zod.string().nullable(),
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable(),
-  "placeImageUrl": zod.string().nullable()
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
 })
 })
 
@@ -2537,11 +2729,42 @@ export const updateCafeRestaurantProfileBodyDescriptionMax = 1000;
 
 export const updateCafeRestaurantProfileBodyBrandColorMax = 20;
 
+export const updateCafeRestaurantProfileBodyGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantProfileBodyGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantProfileBodyGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantProfileBodyGuestThemeOneCoverPositionMin = 0;
+export const updateCafeRestaurantProfileBodyGuestThemeOneCoverPositionMax = 100;
+
 export const updateCafeRestaurantProfileBodyWelcomeMessageMax = 300;
 
 export const updateCafeRestaurantProfileBodyXUrlMax = 500;
 
 export const updateCafeRestaurantProfileBodyYoutubeUrlMax = 500;
+
+export const updateCafeRestaurantProfileBodyAddressMax = 500;
+
+export const updateCafeRestaurantProfileBodyPhoneMax = 80;
+
+export const updateCafeRestaurantProfileBodyWebsiteMax = 500;
+
+export const updateCafeRestaurantProfileBodyInstagramUrlMax = 500;
+
+export const updateCafeRestaurantProfileBodyFacebookUrlMax = 500;
+
+export const updateCafeRestaurantProfileBodyWhatsappNumberMax = 80;
+
+export const updateCafeRestaurantProfileBodyLatitudeMin = -90;
+export const updateCafeRestaurantProfileBodyLatitudeMax = 90;
+
+export const updateCafeRestaurantProfileBodyLongitudeMin = -180;
+export const updateCafeRestaurantProfileBodyLongitudeMax = 180;
+
+export const updateCafeRestaurantProfileBodyPlaceImageUrlMax = 1000;
+
+export const updateCafeRestaurantProfileBodyGooglePlaceIdMax = 512;
+
+export const updateCafeRestaurantProfileBodyDefaultLanguageMin = 2;
+export const updateCafeRestaurantProfileBodyDefaultLanguageMax = 12;
 
 
 
@@ -2550,12 +2773,28 @@ export const UpdateCafeRestaurantProfileBody = zod.object({
   "displayName": zod.string().min(1).max(updateCafeRestaurantProfileBodyDisplayNameMax).optional(),
   "description": zod.string().max(updateCafeRestaurantProfileBodyDescriptionMax).nullish(),
   "brandColor": zod.string().max(updateCafeRestaurantProfileBodyBrandColorMax).nullish(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(updateCafeRestaurantProfileBodyGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(updateCafeRestaurantProfileBodyGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(updateCafeRestaurantProfileBodyGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(updateCafeRestaurantProfileBodyGuestThemeOneCoverPositionMin).max(updateCafeRestaurantProfileBodyGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "clearCover": zod.boolean().optional(),
   "clearLogo": zod.boolean().optional(),
   "welcomeMessage": zod.string().max(updateCafeRestaurantProfileBodyWelcomeMessageMax).nullish(),
   "xUrl": zod.string().max(updateCafeRestaurantProfileBodyXUrlMax).nullish(),
   "youtubeUrl": zod.string().max(updateCafeRestaurantProfileBodyYoutubeUrlMax).nullish(),
+  "address": zod.string().max(updateCafeRestaurantProfileBodyAddressMax).nullish(),
+  "phone": zod.string().max(updateCafeRestaurantProfileBodyPhoneMax).nullish(),
+  "website": zod.string().max(updateCafeRestaurantProfileBodyWebsiteMax).nullish(),
+  "instagramUrl": zod.string().max(updateCafeRestaurantProfileBodyInstagramUrlMax).nullish(),
+  "facebookUrl": zod.string().max(updateCafeRestaurantProfileBodyFacebookUrlMax).nullish(),
+  "whatsappNumber": zod.string().max(updateCafeRestaurantProfileBodyWhatsappNumberMax).nullish(),
+  "latitude": zod.number().min(updateCafeRestaurantProfileBodyLatitudeMin).max(updateCafeRestaurantProfileBodyLatitudeMax).nullish(),
+  "longitude": zod.number().min(updateCafeRestaurantProfileBodyLongitudeMin).max(updateCafeRestaurantProfileBodyLongitudeMax).nullish(),
+  "placeImageUrl": zod.string().max(updateCafeRestaurantProfileBodyPlaceImageUrlMax).nullish(),
+  "googlePlaceId": zod.string().max(updateCafeRestaurantProfileBodyGooglePlaceIdMax).nullish(),
+  "defaultLanguage": zod.string().min(updateCafeRestaurantProfileBodyDefaultLanguageMin).max(updateCafeRestaurantProfileBodyDefaultLanguageMax).optional(),
   "features": zod.object({
   "menu": zod.boolean(),
   "surpriseMe": zod.boolean(),
@@ -2566,16 +2805,29 @@ export const UpdateCafeRestaurantProfileBody = zod.object({
 }).optional()
 })
 
+export const updateCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
+export const updateCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const UpdateCafeRestaurantProfileResponse = zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
-  "businessId": zod.uuid(),
-  "businessName": zod.string(),
+  "businessId": zod.uuid().nullable(),
+  "businessName": zod.string().nullable(),
   "displayName": zod.string(),
   "slug": zod.string(),
   "description": zod.string().nullable(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(updateCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(updateCafeRestaurantProfileResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(updateCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(updateCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin).max(updateCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "welcomeMessage": zod.string().nullable(),
   "logoObjectPath": zod.string().nullable(),
   "coverObjectPath": zod.string().nullable(),
@@ -2583,6 +2835,22 @@ export const UpdateCafeRestaurantProfileResponse = zod.object({
   "coverUrl": zod.string().nullable(),
   "xUrl": zod.string().nullable(),
   "youtubeUrl": zod.string().nullable(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable(),
+  "googlePlaceIdSource": zod.enum(['MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN']),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "googleMetricsSource": zod.enum(['GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED']),
+  "googlePlaceVerifiedAt": zod.coerce.date().nullable(),
+  "defaultLanguage": zod.string(),
   "features": zod.object({
   "menu": zod.boolean(),
   "surpriseMe": zod.boolean(),
@@ -2604,9 +2872,53 @@ export const UpdateCafeRestaurantProfileResponse = zod.object({
   "whatsappNumber": zod.string().nullable(),
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable(),
-  "placeImageUrl": zod.string().nullable()
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
 })
 })
+
+
+/**
+ * @summary Get the stable Cafe guest-entry short link
+ */
+export const GetCafeRestaurantQrParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const getCafeRestaurantQrResponseCodeMin = 10;
+export const getCafeRestaurantQrResponseCodeMax = 10;
+
+
+
+export const GetCafeRestaurantQrResponse = zod.object({
+  "profileId": zod.uuid(),
+  "code": zod.string().min(getCafeRestaurantQrResponseCodeMin).max(getCafeRestaurantQrResponseCodeMax),
+  "redirectPath": zod.string(),
+  "guestPath": zod.string(),
+  "displayName": zod.string(),
+  "slug": zod.string()
+})
+
+
+/**
+ * @summary Download the Cafe guest-entry QR
+ */
+export const DownloadCafeRestaurantQrParams = zod.object({
+  "profileId": zod.uuid(),
+  "format": zod.enum(['png', 'svg', 'pdf'])
+})
+
+export const DownloadCafeRestaurantQrResponse = zod.unknown()
+
+
+/**
+ * @summary Render an inline Cafe guest-entry QR preview
+ */
+export const PreviewCafeRestaurantQrParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const PreviewCafeRestaurantQrResponse = zod.unknown()
 
 
 /**
@@ -2616,16 +2928,29 @@ export const PublishCafeRestaurantProfileParams = zod.object({
   "profileId": zod.uuid()
 })
 
+export const publishCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const publishCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const publishCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const publishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
+export const publishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const PublishCafeRestaurantProfileResponse = zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
-  "businessId": zod.uuid(),
-  "businessName": zod.string(),
+  "businessId": zod.uuid().nullable(),
+  "businessName": zod.string().nullable(),
   "displayName": zod.string(),
   "slug": zod.string(),
   "description": zod.string().nullable(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(publishCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(publishCafeRestaurantProfileResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(publishCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(publishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin).max(publishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "welcomeMessage": zod.string().nullable(),
   "logoObjectPath": zod.string().nullable(),
   "coverObjectPath": zod.string().nullable(),
@@ -2633,6 +2958,22 @@ export const PublishCafeRestaurantProfileResponse = zod.object({
   "coverUrl": zod.string().nullable(),
   "xUrl": zod.string().nullable(),
   "youtubeUrl": zod.string().nullable(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable(),
+  "googlePlaceIdSource": zod.enum(['MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN']),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "googleMetricsSource": zod.enum(['GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED']),
+  "googlePlaceVerifiedAt": zod.coerce.date().nullable(),
+  "defaultLanguage": zod.string(),
   "features": zod.object({
   "menu": zod.boolean(),
   "surpriseMe": zod.boolean(),
@@ -2654,7 +2995,8 @@ export const PublishCafeRestaurantProfileResponse = zod.object({
   "whatsappNumber": zod.string().nullable(),
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable(),
-  "placeImageUrl": zod.string().nullable()
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
 })
 })
 
@@ -2666,16 +3008,29 @@ export const UnpublishCafeRestaurantProfileParams = zod.object({
   "profileId": zod.uuid()
 })
 
+export const unpublishCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const unpublishCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const unpublishCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const unpublishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
+export const unpublishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const UnpublishCafeRestaurantProfileResponse = zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
-  "businessId": zod.uuid(),
-  "businessName": zod.string(),
+  "businessId": zod.uuid().nullable(),
+  "businessName": zod.string().nullable(),
   "displayName": zod.string(),
   "slug": zod.string(),
   "description": zod.string().nullable(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(unpublishCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(unpublishCafeRestaurantProfileResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(unpublishCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(unpublishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin).max(unpublishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "welcomeMessage": zod.string().nullable(),
   "logoObjectPath": zod.string().nullable(),
   "coverObjectPath": zod.string().nullable(),
@@ -2683,6 +3038,22 @@ export const UnpublishCafeRestaurantProfileResponse = zod.object({
   "coverUrl": zod.string().nullable(),
   "xUrl": zod.string().nullable(),
   "youtubeUrl": zod.string().nullable(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable(),
+  "googlePlaceIdSource": zod.enum(['MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN']),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "googleMetricsSource": zod.enum(['GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED']),
+  "googlePlaceVerifiedAt": zod.coerce.date().nullable(),
+  "defaultLanguage": zod.string(),
   "features": zod.object({
   "menu": zod.boolean(),
   "surpriseMe": zod.boolean(),
@@ -2704,7 +3075,8 @@ export const UnpublishCafeRestaurantProfileResponse = zod.object({
   "whatsappNumber": zod.string().nullable(),
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable(),
-  "placeImageUrl": zod.string().nullable()
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
 })
 })
 
@@ -2971,16 +3343,29 @@ export const FinalizeCafeRestaurantAssetUploadBody = zod.object({
   "assetType": zod.enum(['logo', 'cover'])
 })
 
+export const finalizeCafeRestaurantAssetUploadResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const finalizeCafeRestaurantAssetUploadResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const finalizeCafeRestaurantAssetUploadResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const finalizeCafeRestaurantAssetUploadResponseGuestThemeOneCoverPositionMin = 0;
+export const finalizeCafeRestaurantAssetUploadResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const FinalizeCafeRestaurantAssetUploadResponse = zod.object({
   "id": zod.uuid(),
   "organizationId": zod.uuid(),
-  "businessId": zod.uuid(),
-  "businessName": zod.string(),
+  "businessId": zod.uuid().nullable(),
+  "businessName": zod.string().nullable(),
   "displayName": zod.string(),
   "slug": zod.string(),
   "description": zod.string().nullable(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(finalizeCafeRestaurantAssetUploadResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(finalizeCafeRestaurantAssetUploadResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(finalizeCafeRestaurantAssetUploadResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(finalizeCafeRestaurantAssetUploadResponseGuestThemeOneCoverPositionMin).max(finalizeCafeRestaurantAssetUploadResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "welcomeMessage": zod.string().nullable(),
   "logoObjectPath": zod.string().nullable(),
   "coverObjectPath": zod.string().nullable(),
@@ -2988,6 +3373,22 @@ export const FinalizeCafeRestaurantAssetUploadResponse = zod.object({
   "coverUrl": zod.string().nullable(),
   "xUrl": zod.string().nullable(),
   "youtubeUrl": zod.string().nullable(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable(),
+  "googlePlaceIdSource": zod.enum(['MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN']),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "googleMetricsSource": zod.enum(['GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED']),
+  "googlePlaceVerifiedAt": zod.coerce.date().nullable(),
+  "defaultLanguage": zod.string(),
   "features": zod.object({
   "menu": zod.boolean(),
   "surpriseMe": zod.boolean(),
@@ -3009,7 +3410,8 @@ export const FinalizeCafeRestaurantAssetUploadResponse = zod.object({
   "whatsappNumber": zod.string().nullable(),
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable(),
-  "placeImageUrl": zod.string().nullable()
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
 })
 })
 
@@ -4011,9 +4413,22 @@ export const GetPublicCafeSurpriseMeSettingsParams = zod.object({
   "slug": zod.coerce.string().min(1)
 })
 
+export const getPublicCafeSurpriseMeSettingsResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeSurpriseMeSettingsResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeSurpriseMeSettingsResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeSurpriseMeSettingsResponseGuestThemeOneCoverPositionMin = 0;
+export const getPublicCafeSurpriseMeSettingsResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const GetPublicCafeSurpriseMeSettingsResponse = zod.object({
   "brandColor": zod.string().nullish(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(getPublicCafeSurpriseMeSettingsResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(getPublicCafeSurpriseMeSettingsResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(getPublicCafeSurpriseMeSettingsResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(getPublicCafeSurpriseMeSettingsResponseGuestThemeOneCoverPositionMin).max(getPublicCafeSurpriseMeSettingsResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "cafeName": zod.string(),
   "minPartySize": zod.int(),
   "maxPartySize": zod.int(),
@@ -4190,10 +4605,23 @@ export const GetPublicCafeMenuParams = zod.object({
   "slug": zod.coerce.string().min(1)
 })
 
+export const getPublicCafeMenuResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeMenuResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeMenuResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeMenuResponseGuestThemeOneCoverPositionMin = 0;
+export const getPublicCafeMenuResponseGuestThemeOneCoverPositionMax = 100;
+
+
+
 export const GetPublicCafeMenuResponse = zod.object({
   "displayName": zod.string(),
   "brandColor": zod.string().nullish(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(getPublicCafeMenuResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(getPublicCafeMenuResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(getPublicCafeMenuResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(getPublicCafeMenuResponseGuestThemeOneCoverPositionMin).max(getPublicCafeMenuResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
   "timeZone": zod.string(),
   "categories": zod.array(zod.object({
   "id": zod.uuid(),
@@ -4263,13 +4691,32 @@ export const GetPublicCafeRestaurantParams = zod.object({
   "slug": zod.coerce.string().min(1)
 })
 
+export const getPublicCafeRestaurantResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeRestaurantResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeRestaurantResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getPublicCafeRestaurantResponseGuestThemeOneCoverPositionMin = 0;
+export const getPublicCafeRestaurantResponseGuestThemeOneCoverPositionMax = 100;
+
+export const getPublicCafeRestaurantResponseGoogleRatingMax = 5;
+
+export const getPublicCafeRestaurantResponseGoogleReviewCountMin = 0;
+
+
+
 export const GetPublicCafeRestaurantResponse = zod.object({
   "displayName": zod.string(),
   "description": zod.string().nullable(),
   "brandColor": zod.string().nullable(),
-  "guestTheme": zod.object({ "secondary": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "accent": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "background": zod.string().regex(/^#[0-9a-fA-F]{6}$/), "coverPosition": zod.int().min(0).max(100).optional() }).strict().nullish(),
-  "googleRating": zod.number().min(1).max(5).nullish(),
-  "googleReviewCount": zod.int().min(0).nullish(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(getPublicCafeRestaurantResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(getPublicCafeRestaurantResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(getPublicCafeRestaurantResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(getPublicCafeRestaurantResponseGuestThemeOneCoverPositionMin).max(getPublicCafeRestaurantResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
+  "googleRating": zod.number().min(1).max(getPublicCafeRestaurantResponseGoogleRatingMax).nullable(),
+  "googleReviewCount": zod.int().min(getPublicCafeRestaurantResponseGoogleReviewCountMin).nullable(),
+  "googleVerified": zod.boolean(),
+  "defaultLanguage": zod.string(),
   "welcomeMessage": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "coverUrl": zod.string().nullable(),
@@ -4292,7 +4739,8 @@ export const GetPublicCafeRestaurantResponse = zod.object({
   "whatsappNumber": zod.string().nullable(),
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable(),
-  "placeImageUrl": zod.string().nullable()
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
 })
 })
 
@@ -5083,6 +5531,10 @@ export const HealthCheckResponse = zod.object({
  * Returns the authenticated user's profile and organization. On a user's first authenticated request, the backend automatically provisions their Organization + Owner record (or assigns the Super Admin role when the email is platform-preauthorized).
  * @summary Get the current authenticated user
  */
+export const getCurrentUserResponseOrganizationOneCafeRestaurantsLimitMin = 0;
+
+
+
 export const GetCurrentUserResponse = zod.object({
   "user": zod.object({
   "id": zod.uuid(),
@@ -5103,6 +5555,7 @@ export const GetCurrentUserResponse = zod.object({
   "subscriptionStatus": zod.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED']),
   "aiQuota": zod.int(),
   "businessesLimit": zod.int(),
+  "cafeRestaurantsLimit": zod.int().min(getCurrentUserResponseOrganizationOneCafeRestaurantsLimitMin),
   "startDate": zod.coerce.date().nullable(),
   "renewalDate": zod.coerce.date().nullable(),
   "expiryDate": zod.coerce.date().nullable(),
@@ -5203,6 +5656,10 @@ export const GetAdminOverviewResponse = zod.object({
 /**
  * @summary Platform agencies and businesses (Super Admin only)
  */
+export const getAdminPortalResponseAgenciesItemCafeRestaurantsLimitMin = 0;
+
+
+
 export const GetAdminPortalResponse = zod.object({
   "overview": zod.object({
   "totalOrganizations": zod.int(),
@@ -5222,6 +5679,7 @@ export const GetAdminPortalResponse = zod.object({
   "subscriptionStatus": zod.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED']),
   "aiQuota": zod.int(),
   "businessesLimit": zod.int(),
+  "cafeRestaurantsLimit": zod.int().min(getAdminPortalResponseAgenciesItemCafeRestaurantsLimitMin),
   "startDate": zod.coerce.date().nullable(),
   "renewalDate": zod.coerce.date().nullable(),
   "expiryDate": zod.coerce.date().nullable(),
@@ -5234,6 +5692,7 @@ export const GetAdminPortalResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullable()
 }),zod.null()]),
   "businessCount": zod.int(),
+  "cafeRestaurantCount": zod.int(),
   "pendingInvitation": zod.union([zod.object({
   "id": zod.uuid(),
   "email": zod.email(),
@@ -5465,6 +5924,9 @@ export const createAdminAgencyBodyAiQuotaMax = 1000000;
 
 export const createAdminAgencyBodyBusinessesLimitMax = 10000;
 
+export const createAdminAgencyBodyCafeRestaurantsLimitMin = 0;
+export const createAdminAgencyBodyCafeRestaurantsLimitMax = 10000;
+
 export const createAdminAgencyBodyExpiresInDaysMax = 90;
 
 
@@ -5476,8 +5938,13 @@ export const CreateAdminAgencyBody = zod.object({
   "subscriptionStatus": zod.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED']),
   "aiQuota": zod.int().min(createAdminAgencyBodyAiQuotaMin).max(createAdminAgencyBodyAiQuotaMax),
   "businessesLimit": zod.int().min(1).max(createAdminAgencyBodyBusinessesLimitMax),
+  "cafeRestaurantsLimit": zod.int().min(createAdminAgencyBodyCafeRestaurantsLimitMin).max(createAdminAgencyBodyCafeRestaurantsLimitMax).optional(),
   "expiresInDays": zod.int().min(1).max(createAdminAgencyBodyExpiresInDaysMax).optional()
 })
+
+export const createAdminAgencyResponseOrganizationCafeRestaurantsLimitMin = 0;
+
+
 
 export const CreateAdminAgencyResponse = zod.object({
   "organization": zod.object({
@@ -5489,6 +5956,7 @@ export const CreateAdminAgencyResponse = zod.object({
   "subscriptionStatus": zod.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED']),
   "aiQuota": zod.int(),
   "businessesLimit": zod.int(),
+  "cafeRestaurantsLimit": zod.int().min(createAdminAgencyResponseOrganizationCafeRestaurantsLimitMin),
   "startDate": zod.coerce.date().nullable(),
   "renewalDate": zod.coerce.date().nullable(),
   "expiryDate": zod.coerce.date().nullable(),
@@ -5522,6 +5990,9 @@ export const updateAdminAgencyBodyAiQuotaMax = 1000000;
 
 export const updateAdminAgencyBodyBusinessesLimitMax = 10000;
 
+export const updateAdminAgencyBodyCafeRestaurantsLimitMin = 0;
+export const updateAdminAgencyBodyCafeRestaurantsLimitMax = 10000;
+
 
 
 export const UpdateAdminAgencyBody = zod.object({
@@ -5529,8 +6000,13 @@ export const UpdateAdminAgencyBody = zod.object({
   "plan": zod.enum(['STARTER', 'GROWTH', 'PRO', 'ENTERPRISE']).optional(),
   "subscriptionStatus": zod.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED']).optional(),
   "aiQuota": zod.int().min(updateAdminAgencyBodyAiQuotaMin).max(updateAdminAgencyBodyAiQuotaMax).optional(),
-  "businessesLimit": zod.int().min(1).max(updateAdminAgencyBodyBusinessesLimitMax).optional()
+  "businessesLimit": zod.int().min(1).max(updateAdminAgencyBodyBusinessesLimitMax).optional(),
+  "cafeRestaurantsLimit": zod.int().min(updateAdminAgencyBodyCafeRestaurantsLimitMin).max(updateAdminAgencyBodyCafeRestaurantsLimitMax).optional()
 })
+
+export const updateAdminAgencyResponseCafeRestaurantsLimitMin = 0;
+
+
 
 export const UpdateAdminAgencyResponse = zod.object({
   "id": zod.uuid(),
@@ -5541,6 +6017,7 @@ export const UpdateAdminAgencyResponse = zod.object({
   "subscriptionStatus": zod.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED']),
   "aiQuota": zod.int(),
   "businessesLimit": zod.int(),
+  "cafeRestaurantsLimit": zod.int().min(updateAdminAgencyResponseCafeRestaurantsLimitMin),
   "startDate": zod.coerce.date().nullable(),
   "renewalDate": zod.coerce.date().nullable(),
   "expiryDate": zod.coerce.date().nullable(),

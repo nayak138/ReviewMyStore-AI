@@ -7,6 +7,9 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  doublePrecision,
+  integer,
+  check,
 } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { createInsertSchema } from "drizzle-zod";
@@ -46,8 +49,7 @@ export const cafeRestaurantProfilesTable = pgTable(
       .notNull()
       .references(() => organizationsTable.id, { onDelete: "cascade" }),
     businessId: text("business_id")
-      .notNull()
-      .references(() => businessesTable.id, { onDelete: "cascade" }),
+      .references(() => businessesTable.id, { onDelete: "set null" }),
     slug: text("slug").notNull(),
     displayName: text("display_name").notNull(),
     description: text("description"),
@@ -58,6 +60,33 @@ export const cafeRestaurantProfilesTable = pgTable(
     coverObjectPath: text("cover_object_path"),
     xUrl: text("x_url"),
     youtubeUrl: text("youtube_url"),
+    address: text("address"),
+    phone: text("phone"),
+    website: text("website"),
+    instagramUrl: text("instagram_url"),
+    facebookUrl: text("facebook_url"),
+    whatsappNumber: text("whatsapp_number"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    placeImageUrl: text("place_image_url"),
+    defaultLanguage: text("default_language").notNull().default("en"),
+    googlePlaceId: text("google_place_id"),
+    publishedGooglePlaceId: text("published_google_place_id"),
+    googlePlaceIdSource: text("google_place_id_source")
+      .notNull()
+      .default("LEGACY_UNKNOWN"),
+    googleRating: doublePrecision("google_rating"),
+    googleReviewCount: integer("google_review_count"),
+    googleMetricsSource: text("google_metrics_source")
+      .notNull()
+      .default("LEGACY_UNVERIFIED"),
+    googleDataObservedAt: timestamp("google_data_observed_at", {
+      withTimezone: true,
+    }),
+    googlePlaceVerifiedAt: timestamp("google_place_verified_at", {
+      withTimezone: true,
+    }),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
     features: jsonb("features").$type<CafeFeatures>().notNull().default(defaultCafeFeatures),
     status: cafeProfileStatusEnum("status").notNull().default("DRAFT"),
     publishedSnapshot: jsonb("published_snapshot").$type<Record<string, unknown>>(),
@@ -72,8 +101,26 @@ export const cafeRestaurantProfilesTable = pgTable(
   },
   (table) => [
     uniqueIndex("cafe_restaurant_profiles_slug_uidx").on(table.slug),
-    uniqueIndex("cafe_restaurant_profiles_business_uidx").on(table.businessId),
+    uniqueIndex("cafe_restaurant_profiles_business_uidx")
+      .on(table.businessId)
+      .where(sql`${table.businessId} IS NOT NULL`),
     index("cafe_restaurant_profiles_organization_idx").on(table.organizationId),
+    check(
+      "cafe_restaurant_profiles_google_rating_check",
+      sql`${table.googleRating} IS NULL OR (${table.googleRating} >= 1 AND ${table.googleRating} <= 5)`,
+    ),
+    check(
+      "cafe_restaurant_profiles_google_review_count_check",
+      sql`${table.googleReviewCount} IS NULL OR ${table.googleReviewCount} >= 0`,
+    ),
+    check(
+      "cafe_restaurant_profiles_google_place_id_source_check",
+      sql`${table.googlePlaceIdSource} IN ('MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN')`,
+    ),
+    check(
+      "cafe_restaurant_profiles_google_metrics_source_check",
+      sql`${table.googleMetricsSource} IN ('GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED')`,
+    ),
   ],
 );
 

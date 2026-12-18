@@ -7,7 +7,6 @@ import {
   sql,
 } from "drizzle-orm";
 import {
-  businessesTable,
   cafeRestaurantChefSpecialItemsTable,
   cafeRestaurantChefSpecialsTable,
   cafeRestaurantMenuCategoriesTable,
@@ -17,6 +16,7 @@ import {
   cafeRestaurantMenuSettingsTable,
   cafeRestaurantMenuVariantsTable,
   cafeRestaurantProfilesTable,
+  organizationsTable,
   db,
   objectUploadsTable,
   type CafePublishedMenuSnapshot,
@@ -1119,8 +1119,8 @@ async function getPublishedRecord(slug: string) {
     })
     .from(cafeRestaurantProfilesTable)
     .innerJoin(
-      businessesTable,
-      eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
+      organizationsTable,
+      eq(organizationsTable.id, cafeRestaurantProfilesTable.organizationId),
     )
     .leftJoin(
       cafeRestaurantMenuSettingsTable,
@@ -1137,9 +1137,8 @@ async function getPublishedRecord(slug: string) {
       and(
         eq(cafeRestaurantProfilesTable.slug, slug),
         eq(cafeRestaurantProfilesTable.status, "PUBLISHED"),
-        eq(businessesTable.status, "ACTIVE"),
-        isNull(businessesTable.deletedAt),
-        isNull(businessesTable.archivedAt),
+        isNull(cafeRestaurantProfilesTable.disabledAt),
+        eq(organizationsTable.status, "ACTIVE"),
       ),
     )
     .limit(1);

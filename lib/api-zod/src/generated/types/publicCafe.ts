@@ -6,8 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CafeBusinessContact } from './cafeBusinessContact';
-import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { CafeFeatureFlags } from './cafeFeatureFlags';
+import type { CafeGuestTheme } from './cafeGuestTheme';
 
 export interface PublicCafe {
   displayName: string;
@@ -16,8 +16,19 @@ export interface PublicCafe {
   /** @nullable */
   brandColor: string | null;
   guestTheme?: CafeGuestTheme | null;
-  googleRating?: number | null;
-  googleReviewCount?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 5
+     * @nullable
+     */
+  googleRating: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  googleReviewCount: number | null;
+  googleVerified: boolean;
+  defaultLanguage: string;
   /** @nullable */
   welcomeMessage: string | null;
   /** @nullable */

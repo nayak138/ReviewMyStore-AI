@@ -9,7 +9,7 @@ import type {
   CafeSurpriseMeMealStyle,
 } from "@workspace/api-zod";
 import {
-  businessesTable,
+  organizationsTable,
   cafeRestaurantProfilesTable,
   cafeRestaurantSurpriseMeCategoryMetadataTable,
   cafeRestaurantSurpriseMeItemMetadataTable,
@@ -454,16 +454,15 @@ async function loadPublicProfileId(slug: string): Promise<{
     })
     .from(cafeRestaurantProfilesTable)
     .innerJoin(
-      businessesTable,
-      eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
+      organizationsTable,
+      eq(organizationsTable.id, cafeRestaurantProfilesTable.organizationId),
     )
     .where(
       and(
         eq(cafeRestaurantProfilesTable.slug, slug),
         eq(cafeRestaurantProfilesTable.status, "PUBLISHED"),
-        eq(businessesTable.status, "ACTIVE"),
-        isNull(businessesTable.archivedAt),
-        isNull(businessesTable.deletedAt),
+        isNull(cafeRestaurantProfilesTable.disabledAt),
+        eq(organizationsTable.status, "ACTIVE"),
       ),
     )
     .limit(1);

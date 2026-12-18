@@ -44,6 +44,7 @@ import {
   type InvitationDeliveryResult,
 } from "./notificationService";
 import { assertCafeRestaurantSchemaReady } from "./cafeRestaurantSchemaReadiness";
+import { ensureCafeQrLinkInTransaction } from "./redirectService";
 
 const MAX_CAFE_TEAM_SEATS = 5;
 const DEFAULT_INVITATION_DAYS = 14;
@@ -73,13 +74,14 @@ export class CafeNotFoundError extends Error {}
 export class CafeConflictError extends Error {}
 export class CafeInvalidInputError extends Error {}
 export class CafeInvitationEmailMismatchError extends Error {}
+export class CafeAllowanceExceededError extends CafeConflictError {}
 
 type CafePermission = "VIEW" | "MANAGE";
 type CafeAssetType = "logo" | "cover";
 
 interface CafeProfileAccess {
   profile: CafeRestaurantProfile;
-  business: typeof businessesTable.$inferSelect;
+  business: typeof businessesTable.$inferSelect | null;
   permission: CafePermission;
   isOwner: boolean;
 }
@@ -116,6 +118,15 @@ function normalizeOptionalWebUrl(value: string | null | undefined) {
     throw new CafeInvalidInputError("Enter a valid website address.");
   }
   return url.toString();
+}
+
+function normalizeGooglePlaceId(value: string | null | undefined) {
+  if (value == null || value.trim() === "") return null;
+  const placeId = value.trim();
+  if (placeId.length > 512 || /[\u0000-\u001f\u007f]/.test(placeId)) {
+    throw new CafeInvalidInputError("Enter a valid Google Place ID.");
+  }
+  return placeId;
 }
 
 function normalizeSlug(value: string) {
@@ -191,23 +202,27 @@ function publicAssetUrl(slug: string, assetType: CafeAssetType) {
   return `/api/v1/public/cafes/${encodeURIComponent(slug)}/assets/${assetType}`;
 }
 
-function businessContact(business: typeof businessesTable.$inferSelect) {
+function businessContact(
+  business: typeof businessesTable.$inferSelect | null,
+  profile?: CafeRestaurantProfile,
+) {
   return {
-    address: business.address,
-    phone: business.phone,
-    website: business.website,
-    instagramUrl: business.instagramUrl,
-    facebookUrl: business.facebookUrl,
-    whatsappNumber: business.whatsappNumber,
-    latitude: business.latitude,
-    longitude: business.longitude,
-    placeImageUrl: business.placeImageUrl,
+    address: profile?.address ?? business?.address ?? null,
+    phone: profile?.phone ?? business?.phone ?? null,
+    website: profile?.website ?? business?.website ?? null,
+    instagramUrl: profile?.instagramUrl ?? business?.instagramUrl ?? null,
+    facebookUrl: profile?.facebookUrl ?? business?.facebookUrl ?? null,
+    whatsappNumber: profile?.whatsappNumber ?? business?.whatsappNumber ?? null,
+    latitude: profile?.latitude ?? business?.latitude ?? null,
+    longitude: profile?.longitude ?? business?.longitude ?? null,
+    placeImageUrl: profile?.placeImageUrl ?? business?.placeImageUrl ?? null,
+    googlePlaceId: profile?.googlePlaceId ?? business?.googlePlaceId ?? null,
   };
 }
 
 function profileDto(
   profile: CafeRestaurantProfile,
-  business: typeof businessesTable.$inferSelect,
+  business: typeof businessesTable.$inferSelect | null,
   permission: CafePermission,
   isOwner: boolean,
 ) {
@@ -215,7 +230,7 @@ function profileDto(
     id: profile.id,
     organizationId: profile.organizationId,
     businessId: profile.businessId,
-    businessName: business.name,
+    businessName: business?.name ?? null,
     displayName: profile.displayName,
     slug: profile.slug,
     description: profile.description,
@@ -232,21 +247,42 @@ function profileDto(
       : null,
     xUrl: profile.xUrl,
     youtubeUrl: profile.youtubeUrl,
+    address: profile.address ?? business?.address ?? null,
+    phone: profile.phone ?? business?.phone ?? null,
+    website: profile.website ?? business?.website ?? null,
+    instagramUrl: profile.instagramUrl ?? business?.instagramUrl ?? null,
+    facebookUrl: profile.facebookUrl ?? business?.facebookUrl ?? null,
+    whatsappNumber: profile.whatsappNumber ?? business?.whatsappNumber ?? null,
+    latitude: profile.latitude ?? business?.latitude ?? null,
+    longitude: profile.longitude ?? business?.longitude ?? null,
+    placeImageUrl: profile.placeImageUrl ?? business?.placeImageUrl ?? null,
+    googlePlaceId: profile.googlePlaceId ?? business?.googlePlaceId ?? null,
+    publishedGooglePlaceId: profile.publishedGooglePlaceId,
+    googlePlaceIdSource: profile.googlePlaceId
+      ? profile.googlePlaceIdSource
+      : business?.googlePlaceId
+        ? "LEGACY_UNKNOWN"
+        : profile.googlePlaceIdSource,
+    googleRating:
+      profile.googleMetricsSource === "GOOGLE_PLACES_RESPONSE" &&
+      profile.googlePlaceVerifiedAt
+        ? profile.googleRating
+        : null,
+    googleReviewCount:
+      profile.googleMetricsSource === "GOOGLE_PLACES_RESPONSE" &&
+      profile.googlePlaceVerifiedAt
+        ? profile.googleReviewCount
+        : null,
+    googleMetricsSource: profile.googleMetricsSource,
+    googlePlaceVerifiedAt: profile.googlePlaceVerifiedAt?.toISOString() ?? null,
+    defaultLanguage: profile.defaultLanguage,
     features: safeFeatures(profile.features),
     status: profile.status,
     publishedAt: profile.publishedAt?.toISOString() ?? null,
     canManage: isOwner || permission === "MANAGE",
     canManageTeam: isOwner,
-    businessContact: businessContact(business),
+    businessContact: businessContact(business, profile),
   };
-}
-
-function activeBusinessWhere() {
-  return and(
-    eq(businessesTable.status, "ACTIVE"),
-    isNull(businessesTable.archivedAt),
-    isNull(businessesTable.deletedAt),
-  );
 }
 
 async function generateUniqueSlug(
@@ -279,15 +315,13 @@ export async function getCafeProfileAccess(
   const baseWhere = and(
     eq(cafeRestaurantProfilesTable.id, profileId),
     eq(cafeRestaurantProfilesTable.organizationId, user.organizationId),
-    eq(businessesTable.organizationId, user.organizationId),
-    activeBusinessWhere(),
   );
 
   if (user.role === "OWNER") {
     const [row] = await db
       .select({ profile: cafeRestaurantProfilesTable, business: businessesTable })
       .from(cafeRestaurantProfilesTable)
-      .innerJoin(
+      .leftJoin(
         businessesTable,
         eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
       )
@@ -310,7 +344,7 @@ export async function getCafeProfileAccess(
       permission: cafeRestaurantMembershipsTable.permission,
     })
     .from(cafeRestaurantProfilesTable)
-    .innerJoin(
+    .leftJoin(
       businessesTable,
       eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
     )
@@ -342,15 +376,13 @@ export async function listCafeRestaurantProfiles(user: User) {
     const rows = await db
       .select({ profile: cafeRestaurantProfilesTable, business: businessesTable })
       .from(cafeRestaurantProfilesTable)
-      .innerJoin(
+      .leftJoin(
         businessesTable,
         eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
       )
       .where(
         and(
           eq(cafeRestaurantProfilesTable.organizationId, user.organizationId),
-          eq(businessesTable.organizationId, user.organizationId),
-          activeBusinessWhere(),
         ),
       )
       .orderBy(cafeRestaurantProfilesTable.createdAt);
@@ -373,7 +405,7 @@ export async function listCafeRestaurantProfiles(user: User) {
       cafeRestaurantProfilesTable,
       eq(cafeRestaurantProfilesTable.id, cafeRestaurantMembershipsTable.profileId),
     )
-    .innerJoin(
+    .leftJoin(
       businessesTable,
       eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
     )
@@ -383,8 +415,6 @@ export async function listCafeRestaurantProfiles(user: User) {
         eq(cafeRestaurantMembershipsTable.organizationId, user.organizationId),
         isNull(cafeRestaurantMembershipsTable.removedAt),
         eq(cafeRestaurantProfilesTable.organizationId, user.organizationId),
-        eq(businessesTable.organizationId, user.organizationId),
-        activeBusinessWhere(),
       ),
     )
     .orderBy(cafeRestaurantProfilesTable.createdAt);
@@ -412,41 +442,90 @@ export async function createCafeRestaurantProfile(
   assertOwner(owner);
   await assertCafeRestaurantSchemaReady();
   return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${`cafe-business:${input.businessId}`}))`,
-    );
-    const [business] = await tx
-      .select()
-      .from(businessesTable)
-      .where(
-        and(
-          eq(businessesTable.id, input.businessId),
-          eq(businessesTable.organizationId, owner.organizationId!),
-          activeBusinessWhere(),
-        ),
-      )
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`cafe-org:${owner.organizationId}`}))`);
+    const [organization] = await tx
+      .select({
+        id: organizationsTable.id,
+        cafeRestaurantsLimit: organizationsTable.cafeRestaurantsLimit,
+      })
+      .from(organizationsTable)
+      .where(eq(organizationsTable.id, owner.organizationId!))
+      .for("update")
       .limit(1);
-    if (!business) throw new CafeNotFoundError("Business not found.");
-    const [existing] = await tx
-      .select({ id: cafeRestaurantProfilesTable.id })
+    if (!organization) throw new CafeNotFoundError("Agency not found.");
+
+    const [existingCount] = await tx
+      .select({ value: count() })
       .from(cafeRestaurantProfilesTable)
-      .where(eq(cafeRestaurantProfilesTable.businessId, input.businessId))
-      .limit(1);
-    if (existing) {
-      throw new CafeConflictError("This business already has a Cafe profile.");
+      .where(eq(cafeRestaurantProfilesTable.organizationId, owner.organizationId!));
+    if (Number(existingCount?.value ?? 0) >= organization.cafeRestaurantsLimit) {
+      throw new CafeAllowanceExceededError(
+        "Your agency does not have an available Cafe allowance. Contact your Super Admin.",
+      );
     }
-    const slug = await generateUniqueSlug(business.name, tx);
+
+    let business: typeof businessesTable.$inferSelect | null = null;
+    if (input.businessId) {
+      const [legacyBusiness] = await tx
+        .select()
+        .from(businessesTable)
+        .where(
+          and(
+            eq(businessesTable.id, input.businessId),
+            eq(businessesTable.organizationId, owner.organizationId!),
+            eq(businessesTable.status, "ACTIVE"),
+            isNull(businessesTable.archivedAt),
+            isNull(businessesTable.deletedAt),
+          ),
+        )
+        .limit(1);
+      if (!legacyBusiness) throw new CafeNotFoundError("Business not found.");
+      business = legacyBusiness;
+      const [existing] = await tx
+        .select({ id: cafeRestaurantProfilesTable.id })
+        .from(cafeRestaurantProfilesTable)
+        .where(eq(cafeRestaurantProfilesTable.businessId, legacyBusiness.id))
+        .limit(1);
+      if (existing) {
+        throw new CafeConflictError("This business already has a Cafe profile.");
+      }
+    }
+
+    const displayName = input.displayName.trim();
+    if (!displayName) throw new CafeInvalidInputError("Add a public Cafe name.");
+    const slug = input.slug ? normalizeSlug(input.slug) : await generateUniqueSlug(displayName, tx);
+    const placeId = normalizeGooglePlaceId(input.googlePlaceId);
+    const contact = {
+      address: input.address?.trim() || business?.address || null,
+      phone: input.phone?.trim() || business?.phone || null,
+      website: normalizeOptionalWebUrl(input.website ?? business?.website),
+      instagramUrl: normalizeOptionalWebUrl(input.instagramUrl ?? business?.instagramUrl),
+      facebookUrl: normalizeOptionalWebUrl(input.facebookUrl ?? business?.facebookUrl),
+      whatsappNumber: input.whatsappNumber?.trim() || business?.whatsappNumber || null,
+      latitude: input.latitude ?? business?.latitude ?? null,
+      longitude: input.longitude ?? business?.longitude ?? null,
+      placeImageUrl: input.placeImageUrl?.trim() || business?.placeImageUrl || null,
+    };
     const [profile] = await tx
       .insert(cafeRestaurantProfilesTable)
       .values({
         organizationId: owner.organizationId!,
-        businessId: business.id,
+        businessId: business?.id ?? null,
         slug,
-        displayName: business.name,
-        brandColor: business.brandColor,
-        welcomeMessage: business.welcomeMessage,
+        displayName,
+        brandColor: validateBrandColor(input.brandColor) ?? business?.brandColor ?? "#06452f",
+        welcomeMessage: input.welcomeMessage?.trim() || business?.welcomeMessage || null,
+        ...contact,
+        googlePlaceId: placeId ?? business?.googlePlaceId ?? null,
+        publishedGooglePlaceId: null,
+        googlePlaceIdSource: placeId ? "MANUAL" : business?.googlePlaceId ? "LEGACY_UNKNOWN" : "MANUAL",
+        googleRating: business?.googleRating ?? null,
+        googleReviewCount: business?.googleReviewCount ?? null,
+        googleMetricsSource: "LEGACY_UNVERIFIED",
+        defaultLanguage: input.defaultLanguage ?? business?.defaultLanguage ?? "en",
       })
       .returning();
+    await ensureCafeQrLinkInTransaction(tx, profile.id);
     return profileDto(profile, business, "MANAGE", true);
   });
 }
@@ -483,6 +562,31 @@ export async function updateCafeRestaurantProfile(
   if (input.xUrl !== undefined) update.xUrl = normalizeOptionalWebUrl(input.xUrl);
   if (input.youtubeUrl !== undefined) {
     update.youtubeUrl = normalizeOptionalWebUrl(input.youtubeUrl);
+  }
+  if (input.address !== undefined) update.address = input.address?.trim() || null;
+  if (input.phone !== undefined) update.phone = input.phone?.trim() || null;
+  if (input.website !== undefined) update.website = normalizeOptionalWebUrl(input.website);
+  if (input.instagramUrl !== undefined) update.instagramUrl = normalizeOptionalWebUrl(input.instagramUrl);
+  if (input.facebookUrl !== undefined) update.facebookUrl = normalizeOptionalWebUrl(input.facebookUrl);
+  if (input.whatsappNumber !== undefined) update.whatsappNumber = input.whatsappNumber?.trim() || null;
+  if (input.latitude !== undefined) update.latitude = input.latitude;
+  if (input.longitude !== undefined) update.longitude = input.longitude;
+  if (input.placeImageUrl !== undefined) update.placeImageUrl = normalizeOptionalWebUrl(input.placeImageUrl);
+  if (input.defaultLanguage !== undefined) {
+    const language = input.defaultLanguage.trim();
+    if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(language)) {
+      throw new CafeInvalidInputError("Choose a valid default language.");
+    }
+    update.defaultLanguage = language;
+  }
+  if (input.googlePlaceId !== undefined) {
+    update.googlePlaceId = normalizeGooglePlaceId(input.googlePlaceId);
+    update.googlePlaceIdSource = "MANUAL";
+    update.googleRating = null;
+    update.googleReviewCount = null;
+    update.googleMetricsSource = "LEGACY_UNVERIFIED";
+    update.googleDataObservedAt = null;
+    update.googlePlaceVerifiedAt = null;
   }
   if (input.features !== undefined) update.features = safeFeatures(input.features);
 
@@ -548,8 +652,25 @@ export async function publishCafeRestaurantProfile(
     coverObjectPath: access.profile.coverObjectPath,
     xUrl: access.profile.xUrl,
     youtubeUrl: access.profile.youtubeUrl,
+    googlePlaceId: access.profile.googlePlaceId,
+    publishedGooglePlaceId: access.profile.googlePlaceId,
+    googlePlaceIdSource: access.profile.googlePlaceIdSource,
+    googleRating:
+      access.profile.googleMetricsSource === "GOOGLE_PLACES_RESPONSE" &&
+      access.profile.googlePlaceVerifiedAt
+        ? access.profile.googleRating
+        : null,
+    googleReviewCount:
+      access.profile.googleMetricsSource === "GOOGLE_PLACES_RESPONSE" &&
+      access.profile.googlePlaceVerifiedAt
+        ? access.profile.googleReviewCount
+        : null,
+    googleMetricsSource: access.profile.googleMetricsSource,
+    googleDataObservedAt: access.profile.googleDataObservedAt?.toISOString() ?? null,
+    googlePlaceVerifiedAt: access.profile.googlePlaceVerifiedAt?.toISOString() ?? null,
+    defaultLanguage: access.profile.defaultLanguage,
     features: safeFeatures(access.profile.features),
-    businessContact: businessContact(access.business),
+    businessContact: businessContact(access.business, access.profile),
   };
   const nextPaths = [
     access.profile.logoObjectPath,
@@ -564,6 +685,7 @@ export async function publishCafeRestaurantProfile(
     .update(cafeRestaurantProfilesTable)
     .set({
       status: "PUBLISHED",
+      publishedGooglePlaceId: access.profile.googlePlaceId,
       publishedSnapshot: nextSnapshot,
       publishedAt: new Date(),
       updatedAt: new Date(),
@@ -614,17 +736,18 @@ export async function unpublishCafeRestaurantProfile(
 export async function getPublicCafeRestaurant(slug: string) {
   await assertCafeRestaurantSchemaReady();
   const [row] = await db
-    .select({ profile: cafeRestaurantProfilesTable, googleRating: businessesTable.googleRating, googleReviewCount: businessesTable.googleReviewCount })
+    .select({ profile: cafeRestaurantProfilesTable })
     .from(cafeRestaurantProfilesTable)
     .innerJoin(
-      businessesTable,
-      eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
+      organizationsTable,
+      eq(organizationsTable.id, cafeRestaurantProfilesTable.organizationId),
     )
     .where(
       and(
         eq(cafeRestaurantProfilesTable.slug, slug),
         eq(cafeRestaurantProfilesTable.status, "PUBLISHED"),
-        activeBusinessWhere(),
+        isNull(cafeRestaurantProfilesTable.disabledAt),
+        eq(organizationsTable.status, "ACTIVE"),
       ),
     )
     .limit(1);
@@ -636,12 +759,38 @@ export async function getPublicCafeRestaurant(slug: string) {
     typeof snapshot.logoObjectPath === "string" ? snapshot.logoObjectPath : null;
   const coverObjectPath =
     typeof snapshot.coverObjectPath === "string" ? snapshot.coverObjectPath : null;
-  const contact =
+  const snapshotContact =
     snapshot.businessContact &&
     typeof snapshot.businessContact === "object" &&
     !Array.isArray(snapshot.businessContact)
-      ? snapshot.businessContact
+      ? snapshot.businessContact as Record<string, unknown>
       : {};
+  const contact = {
+    ...businessContact(null, row.profile),
+    ...snapshotContact,
+    googlePlaceId:
+      typeof snapshotContact.googlePlaceId === "string"
+        ? snapshotContact.googlePlaceId
+        : row.profile.publishedGooglePlaceId,
+  };
+  const metricsVerified =
+    snapshot.googleMetricsSource === "GOOGLE_PLACES_RESPONSE" &&
+    typeof snapshot.googlePlaceVerifiedAt === "string" &&
+    Number.isFinite(Date.parse(snapshot.googlePlaceVerifiedAt));
+  const googleRating =
+    metricsVerified &&
+    typeof snapshot.googleRating === "number" &&
+    Number.isFinite(snapshot.googleRating) &&
+    snapshot.googleRating >= 1 &&
+    snapshot.googleRating <= 5
+      ? snapshot.googleRating
+      : null;
+  const googleReviewCount =
+    metricsVerified &&
+    Number.isInteger(snapshot.googleReviewCount) &&
+    Number(snapshot.googleReviewCount) >= 0
+      ? Number(snapshot.googleReviewCount)
+      : null;
   return {
     displayName:
       typeof snapshot.displayName === "string"
@@ -652,8 +801,13 @@ export async function getPublicCafeRestaurant(slug: string) {
     brandColor:
       typeof snapshot.brandColor === "string" ? snapshot.brandColor : null,
     guestTheme: readGuestTheme(snapshot.guestTheme),
-    googleRating: typeof row.googleRating === "number" && Number.isFinite(row.googleRating) && row.googleRating >= 1 && row.googleRating <= 5 ? row.googleRating : null,
-    googleReviewCount: typeof row.googleReviewCount === "number" && Number.isInteger(row.googleReviewCount) && row.googleReviewCount >= 0 ? row.googleReviewCount : null,
+    googleRating,
+    googleReviewCount,
+    googleVerified: metricsVerified,
+    defaultLanguage:
+      typeof snapshot.defaultLanguage === "string"
+        ? snapshot.defaultLanguage
+        : row.profile.defaultLanguage,
     welcomeMessage:
       typeof snapshot.welcomeMessage === "string"
         ? snapshot.welcomeMessage
@@ -700,14 +854,15 @@ export async function getPublicCafeAsset(
     .select({ profile: cafeRestaurantProfilesTable })
     .from(cafeRestaurantProfilesTable)
     .innerJoin(
-      businessesTable,
-      eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
+      organizationsTable,
+      eq(organizationsTable.id, cafeRestaurantProfilesTable.organizationId),
     )
     .where(
       and(
         eq(cafeRestaurantProfilesTable.slug, slug),
         eq(cafeRestaurantProfilesTable.status, "PUBLISHED"),
-        activeBusinessWhere(),
+        isNull(cafeRestaurantProfilesTable.disabledAt),
+        eq(organizationsTable.status, "ACTIVE"),
       ),
     )
     .limit(1);
@@ -1084,19 +1239,12 @@ export async function getPublicCafeRestaurantInvitation(token: string) {
       organizationsTable,
       eq(organizationsTable.id, cafeRestaurantInvitationsTable.organizationId),
     )
-    .innerJoin(
-      businessesTable,
-      eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
-    )
     .where(
       and(
         eq(cafeRestaurantInvitationsTable.tokenHash, hashToken(token)),
         eq(cafeRestaurantInvitationsTable.status, "PENDING"),
         gt(cafeRestaurantInvitationsTable.expiresAt, new Date()),
         eq(organizationsTable.status, "ACTIVE"),
-        eq(businessesTable.status, "ACTIVE"),
-        isNull(businessesTable.archivedAt),
-        isNull(businessesTable.deletedAt),
       ),
     )
     .limit(1);
@@ -1127,10 +1275,6 @@ export async function acceptCafeRestaurantInvitation(token: string, user: User) 
         eq(cafeRestaurantProfilesTable.id, cafeRestaurantInvitationsTable.profileId),
       )
       .innerJoin(
-        businessesTable,
-        eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
-      )
-      .innerJoin(
         organizationsTable,
         eq(organizationsTable.id, cafeRestaurantInvitationsTable.organizationId),
       )
@@ -1140,9 +1284,6 @@ export async function acceptCafeRestaurantInvitation(token: string, user: User) 
           eq(cafeRestaurantInvitationsTable.status, "PENDING"),
           gt(cafeRestaurantInvitationsTable.expiresAt, new Date()),
           eq(organizationsTable.status, "ACTIVE"),
-          eq(businessesTable.status, "ACTIVE"),
-          isNull(businessesTable.archivedAt),
-          isNull(businessesTable.deletedAt),
         ),
       )
       .limit(1);
