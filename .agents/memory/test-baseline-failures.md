@@ -3,9 +3,9 @@ name: Test baseline and isolation rules
 description: How to run the API/web suites with no paid calls, the matched baseline, and the shared-Development-database isolation rules that caused earlier "baseline" failures.
 ---
 
-Historical green runs are not evidence for a later revision. For an isolated PostgreSQL test cluster, run initdb, pg_ctl, tests and shutdown in one shell with a private socket and no TCP listener. Use Drizzle's exported SQL in a single transaction with foreign keys after unique indexes, verifying all statements are retained.
+Historical green runs are not evidence for a later revision. For an isolated PostgreSQL test cluster, run initdb, pg_ctl, tests and shutdown in one shell with a private socket and no TCP listener. Raw `drizzle-kit export` orders composite foreign keys before the unique indexes they reference; do not apply it unmodified. Keep every exported statement, apply base tables and indexes first, then the foreign keys in one fail-fast transaction.
 
-**Why:** background PostgreSQL exits with its shell, and a fresh Drizzle push can exit zero despite SQLSTATE 42830 on the café composite key. Never impersonate the shared database identifier to get tests to pass. Node 24 net.connect passes a normalized [options, callback] tuple to Socket.connect; a test network guard must inspect the nested options to avoid blocking the local Express server.
+**Why:** A fresh-cluster reproduction fails at the Chef's Special composite foreign key because its referenced unique index occurs later in the raw export. A failed `drizzle-kit push` can also exit zero despite SQLSTATE 42830. Never impersonate the shared database identifier to get tests to pass. Node 24 net.connect passes a normalized [options, callback] tuple to Socket.connect; a test network guard must inspect the nested options to avoid blocking the local Express server.
 
 Isolation rules learned from those failures:
 - SUPER_ADMIN fixtures must allowlist their own disposable emails in `SUPER_ADMIN_EMAILS` for the test process, or sign-in demotes and suspends them (403 / `USER_SUSPENDED`).

@@ -15,6 +15,7 @@ const user = "m6c_runner";
 const applicationName = `m6c-test-${runId.slice(0, 8)}-${randomBytes(4).toString("hex")}`;
 const args = new Set(process.argv.slice(2));
 const focused = args.has("--surprise-me");
+const cafeMenuSchemaInit = args.has("--cafe-menu-schema");
 const root = mkdtempSync("/tmp/m6c-api-");
 const dataDirectory = join(root, "data");
 const socketDirectory = root;
@@ -418,30 +419,50 @@ try {
   chmodSync(markerPath, 0o600);
 
   const sanitizedEnvironment = testEnvironment();
-  const schemaExport = run(
-    "pnpm",
-    ["exec", "drizzle-kit", "export", "--config", "./drizzle.config.ts"],
-    {
-      cwd: dbDirectory,
-      env: sanitizedEnvironment,
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  );
-  const orderedSchema = orderSchemaStatements(schemaExport);
-  if (!/CREATE\s+TABLE/i.test(orderedSchema.sql)) {
-    throw new Error("The schema exporter did not produce table definitions.");
+  let schemaStatementCount = 0;
+  let foreignKeyCount = 0;
+  if (cafeMenuSchemaInit) {
+    run(
+      "psql",
+      ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--single-transaction"],
+      {
+        env: psqlEnvironment(),
+        input: `${identityGuard}
+          DO $$ BEGIN IF NOT EXISTS(SELECT FROM public.m6c_test_owner_marker WHERE nonce = '${markerNonce}' AND run_id = '${runId}')
+          THEN RAISE EXCEPTION 'Missing ownership marker'; END IF; END $$;
+          CREATE TABLE public.users (id text PRIMARY KEY);
+          CREATE TABLE public.cafe_restaurant_profiles (id text PRIMARY KEY);`,
+      },
+    );
+    schemaStatementCount = 2;
+  } else {
+    const schemaExport = run(
+      "pnpm",
+      ["exec", "drizzle-kit", "export", "--config", "./drizzle.config.ts"],
+      {
+        cwd: dbDirectory,
+        env: sanitizedEnvironment,
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
+    const orderedSchema = orderSchemaStatements(schemaExport);
+    if (!/CREATE\s+TABLE/i.test(orderedSchema.sql)) {
+      throw new Error("The schema exporter did not produce table definitions.");
+    }
+    run(
+      "psql",
+      ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--single-transaction"],
+      {
+        env: psqlEnvironment(),
+        input: `${identityGuard}
+          DO $$ BEGIN IF NOT EXISTS(SELECT FROM public.m6c_test_owner_marker WHERE nonce = '${markerNonce}' AND run_id = '${runId}')
+          THEN RAISE EXCEPTION 'Missing ownership marker'; END IF; END $$;
+          ${orderedSchema.sql}`,
+      },
+    );
+    schemaStatementCount = splitSqlStatements(schemaExport).length;
+    foreignKeyCount = orderedSchema.foreignKeyCount;
   }
-  run(
-    "psql",
-    ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--single-transaction"],
-    {
-      env: psqlEnvironment(),
-      input: `${identityGuard}
-      DO $$ BEGIN IF NOT EXISTS(SELECT FROM public.m6c_test_owner_marker WHERE nonce = '${markerNonce}' AND run_id = '${runId}')
-      THEN RAISE EXCEPTION 'Missing ownership marker'; END IF; END $$;
-      ${orderedSchema.sql}`,
-    },
-  );
   validateInitialIdentity();
 
   const testFiles = focused
@@ -457,9 +478,13 @@ try {
           "src/routes/cafeRestaurant.test.ts",
           "src/routes/cafeRestaurantMenu.test.ts",
         ]
-      : ["src/**/*.test.ts"];
+      : cafeMenuSchemaInit
+        ? ["../../scripts/src/cafeMenuSchemaInitialization.test.ts"]
+        : ["src/**/*.test.ts"];
   process.stdout.write(
-    `Isolated PostgreSQL verified: ${database} on private socket (schema statements: ${splitSqlStatements(schemaExport).length}, foreign keys applied last: ${orderedSchema.foreignKeyCount}).\n`,
+    cafeMenuSchemaInit
+      ? `Isolated empty PostgreSQL verified: ${database} on private socket (baseline tables: ${schemaStatementCount}).\n`
+      : `Isolated PostgreSQL verified: ${database} on private socket (schema statements: ${schemaStatementCount}, foreign keys applied last: ${foreignKeyCount}).\n`,
   );
   const testResult = spawnSync(
     "pnpm",

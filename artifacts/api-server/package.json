@@ -15,6 +15,7 @@
     "cleanup:invalid-business-links": "tsx src/scripts/cleanupInvalidBusinessLinks.ts",
     "test": "tsx src/testSupport/runIsolatedApiTests.ts",
     "test:surprise-me-isolated": "tsx src/testSupport/runIsolatedApiTests.ts --surprise-me",
+    "test:cafe-menu-schema": "tsx src/testSupport/runIsolatedApiTests.ts --cafe-menu-schema",
     "test:cafe-menu": "tsx src/testSupport/runIsolatedApiTests.ts --cafe-menu"
   },
   "dependencies": {

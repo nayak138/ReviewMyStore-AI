@@ -1110,3 +1110,17 @@ mtime_ms = 1797580771773
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/151709d5-3275-4a04-b94c-10cb7398c456/fceded24-4891-4998-8c75-fbb7d864aa21"
 storage_version_token = "1797580785661052"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_fwhs4RGpMgj1iuqst1dn"
+uri = "file://generated-artifacts/Marathon-6C-Schema-Initialization-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C — schema initialization evidence"
+description = "Fresh-cluster root-cause reproduction, passing fresh/repeat PostgreSQL initialization, regression logs, exact changed-file list and patch."
+logical_id = "9f6997b5-97ae-4fea-9b79-fca99bb3a6cb"
+content_hash = "sha256:c040c86c6c12d9c9314aa7dba0b46678f5d347314055889ae4b90834edc1d55c"
+size = 35773
+mtime_ms = 1797581695385
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9f6997b5-97ae-4fea-9b79-fca99bb3a6cb/922d9583-9e2a-443c-bef4-8c7372337c80"
+storage_version_token = "1797581704315446"
+content_type = "application/octet-stream"
