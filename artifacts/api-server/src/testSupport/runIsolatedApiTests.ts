@@ -1,0 +1,413 @@
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import type { IsolatedTestDatabaseMarker } from "./isolatedTestDatabase.js";
+
+const apiDirectory = process.cwd();
+const workspaceRoot = resolve(apiDirectory, "../..");
+const dbDirectory = resolve(workspaceRoot, "lib/db");
+const runId = randomUUID();
+const port = randomInt(20_000, 60_000);
+const database = `m6c_test_${runId.replaceAll("-", "").slice(0, 16)}`;
+const user = process.env.USER || `uid${process.getuid?.() ?? "unknown"}`;
+const applicationName = `m6c-test-${runId.slice(0, 8)}-${randomBytes(4).toString("hex")}`;
+const args = new Set(process.argv.slice(2));
+const focused = args.has("--surprise-me");
+const root = mkdtempSync(join(tmpdir(), "m6c-api-"));
+const dataDirectory = join(root, "data");
+const socketDirectory = root;
+const markerPath = join(root, "owner.json");
+const logPath = join(root, "postgres.log");
+const markerNonce = randomBytes(32).toString("hex");
+let postgresStarted = false;
+
+if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production") {
+  rmSync(root, { recursive: true, force: true });
+  throw new Error("Refusing isolated API tests from a deployed or production process.");
+}
+if (typeof process.getuid !== "function" || process.getuid() === 0) {
+  rmSync(root, { recursive: true, force: true });
+  throw new Error("The isolated PostgreSQL harness requires a non-root Unix user.");
+}
+
+chmodSync(root, 0o700);
+
+function run(
+  command: string,
+  commandArgs: string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string; maxBuffer?: number } = {},
+): string {
+  const result = spawnSync(command, commandArgs, {
+    cwd: options.cwd ?? apiDirectory,
+    env: options.env,
+    input: options.input,
+    encoding: "utf8",
+    maxBuffer: options.maxBuffer ?? 32 * 1024 * 1024,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+    throw new Error(
+      `${command} ${commandArgs.join(" ")} failed (exit ${result.status ?? "unknown"}):\n${output}`,
+    );
+  }
+  return result.stdout ?? "";
+}
+
+function psqlEnvironment(connectionDatabase = database): NodeJS.ProcessEnv {
+  return {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    PGHOST: socketDirectory,
+    PGPORT: String(port),
+    PGUSER: user,
+    PGDATABASE: connectionDatabase,
+    PGAPPNAME: applicationName,
+  };
+}
+
+function queryPsql(sql: string, connectionDatabase = database): string[] {
+  const output = run(
+    "psql",
+    ["--no-psqlrc", "--no-align", "--tuples-only", "--field-separator", "\t", "--set", "ON_ERROR_STOP=1", "--command", sql],
+    { env: psqlEnvironment(connectionDatabase) },
+  );
+  return output.trim().split("\t");
+}
+
+function validateInitialIdentity(): {
+  databaseOid: string;
+  systemIdentifier: string;
+  actualDataDirectory: string;
+} {
+  const [
+    actualDatabase,
+    databaseOid,
+    systemIdentifier,
+    actualDataDirectory,
+    socketDirectories,
+    serverAddress,
+    actualPort,
+    actualUser,
+    actualApplicationName,
+  ] = queryPsql(`
+    SELECT current_database(),
+           (SELECT oid FROM pg_database WHERE datname = current_database())::text,
+           (SELECT system_identifier::text FROM pg_control_system()),
+           current_setting('data_directory'),
+           current_setting('unix_socket_directories'),
+           coalesce(inet_server_addr()::text, ''),
+           current_setting('port'),
+           current_user,
+           current_setting('application_name')
+  `);
+  const sockets = (socketDirectories ?? "").split(",").map((value) => resolve(value.trim()));
+  if (
+    actualDatabase !== database ||
+    !/^\d+$/.test(databaseOid ?? "") ||
+    !/^\d+$/.test(systemIdentifier ?? "") ||
+    resolve(actualDataDirectory ?? "") !== resolve(dataDirectory) ||
+    !sockets.includes(resolve(socketDirectory)) ||
+    serverAddress !== "" ||
+    actualPort !== String(port) ||
+    actualUser !== user ||
+    actualApplicationName !== applicationName
+  ) {
+    throw new Error("New local PostgreSQL identity did not match the private harness target.");
+  }
+  return { databaseOid: databaseOid!, systemIdentifier: systemIdentifier!, actualDataDirectory: actualDataDirectory! };
+}
+
+function splitSqlStatements(sql: string): string[] {
+  const statements: string[] = [];
+  let start = 0;
+  let quote: "'" | '"' | null = null;
+  let dollarTag: string | null = null;
+  let lineComment = false;
+  let blockCommentDepth = 0;
+
+  for (let index = 0; index < sql.length; index += 1) {
+    const char = sql[index];
+    const next = sql[index + 1];
+
+    if (lineComment) {
+      if (char === "\n") lineComment = false;
+      continue;
+    }
+    if (blockCommentDepth > 0) {
+      if (char === "/" && next === "*") {
+        blockCommentDepth += 1;
+        index += 1;
+      } else if (char === "*" && next === "/") {
+        blockCommentDepth -= 1;
+        index += 1;
+      }
+      continue;
+    }
+    if (dollarTag) {
+      if (sql.startsWith(dollarTag, index)) {
+        index += dollarTag.length - 1;
+        dollarTag = null;
+      }
+      continue;
+    }
+    if (!quote && char === "-" && next === "-") {
+      lineComment = true;
+      index += 1;
+      continue;
+    }
+    if (!quote && char === "/" && next === "*") {
+      blockCommentDepth = 1;
+      index += 1;
+      continue;
+    }
+    if (quote) {
+      if (char === quote && next === quote) {
+        index += 1;
+        continue;
+      }
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      continue;
+    }
+    if (char === "$") {
+      const match = sql.slice(index).match(/^\$[A-Za-z_0-9]*\$/);
+      if (match) {
+        dollarTag = match[0];
+        index += dollarTag.length - 1;
+        continue;
+      }
+    }
+    if (char === ";") {
+      const statement = sql.slice(start, index).trim();
+      if (statement) statements.push(statement);
+      start = index + 1;
+    }
+  }
+
+  const remainder = sql.slice(start).trim();
+  if (remainder) statements.push(remainder);
+  if (quote || dollarTag || blockCommentDepth > 0) {
+    throw new Error("The exported schema contains an unterminated SQL string or comment.");
+  }
+  return statements;
+}
+
+function orderSchemaStatements(sql: string): { sql: string; foreignKeyCount: number } {
+  const statements = splitSqlStatements(sql);
+  if (!statements.length) throw new Error("The schema exporter returned no SQL.");
+
+  const foreignKeys: string[] = [];
+  const otherStatements: string[] = [];
+  for (const statement of statements) {
+    const isAlteredForeignKey =
+      /^\s*ALTER\s+TABLE\b/i.test(statement) &&
+      /\bADD\b[\s\S]*\bFOREIGN\s+KEY\b/i.test(statement);
+    if (isAlteredForeignKey) {
+      foreignKeys.push(statement);
+    } else {
+      if (/\bREFERENCES\b/i.test(statement)) {
+        throw new Error(
+          "The isolated test bootstrap will not apply an inline foreign key before its referenced index.",
+        );
+      }
+      otherStatements.push(statement);
+    }
+  }
+
+  const uniqueIndex = otherStatements.findIndex((statement) =>
+    /\bCREATE\s+(?:UNIQUE\s+)?INDEX\b[\s\S]*cafe_restaurant_chef_specials_profile_id_uidx/i.test(statement),
+  );
+  const dependentForeignKey = foreignKeys.findIndex((statement) =>
+    /cafe_restaurant_chef_special_items_profile_special_fk/i.test(statement),
+  );
+  if (
+    dependentForeignKey >= 0 &&
+    uniqueIndex < 0
+  ) {
+    throw new Error("Required referenced unique index was absent from the exported schema.");
+  }
+
+  return {
+    sql: [...otherStatements, ...foreignKeys].map((statement) => `${statement};`).join("\n"),
+    foreignKeyCount: foreignKeys.length,
+  };
+}
+
+function testEnvironment(): NodeJS.ProcessEnv {
+  const connectionString =
+    `postgresql:///${database}?host=${encodeURIComponent(socketDirectory)}` +
+    `&port=${port}&user=${encodeURIComponent(user)}` +
+    `&application_name=${encodeURIComponent(applicationName)}`;
+  return {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    TMPDIR: process.env.TMPDIR,
+    LANG: process.env.LANG,
+    LC_ALL: process.env.LC_ALL,
+    NODE_ENV: "test",
+    DATABASE_URL: connectionString,
+    M6C_ISOLATED_TEST_MARKER: markerPath,
+    M6C_ISOLATED_TEST_ROOT: root,
+    SESSION_SECRET: randomBytes(32).toString("hex"),
+    PRIVATE_OBJECT_DIR: "/isolated-test/private",
+    PUBLIC_OBJECT_SEARCH_PATHS: "/isolated-test/public",
+    PUBLIC_APP_ORIGIN: "http://127.0.0.1",
+    SUPER_ADMIN_EMAILS: "isolated-admin@example.test",
+  };
+}
+
+function stopPostgres(): void {
+  if (!postgresStarted) return;
+  try {
+    run("pg_ctl", ["-D", dataDirectory, "-m", "fast", "-w", "stop"], {
+      env: { PATH: process.env.PATH, HOME: process.env.HOME },
+    });
+  } finally {
+    postgresStarted = false;
+  }
+}
+
+let exitCode = 0;
+try {
+  run("initdb", [
+    "--pgdata",
+    dataDirectory,
+    "--auth-local=trust",
+    "--auth-host=reject",
+    "--username",
+    user,
+    "--encoding=UTF8",
+    "--no-locale",
+  ]);
+  chmodSync(dataDirectory, 0o700);
+  run(
+    "pg_ctl",
+    [
+      "-D",
+      dataDirectory,
+      "-l",
+      logPath,
+      "-o",
+      `-k ${socketDirectory} -c listen_addresses='' -p ${port} -c unix_socket_permissions=0700`,
+      "-w",
+      "start",
+    ],
+    { env: { PATH: process.env.PATH, HOME: process.env.HOME } },
+  );
+  postgresStarted = true;
+  run("createdb", ["--host", socketDirectory, "--port", String(port), "--username", user, database], {
+    env: { PATH: process.env.PATH, HOME: process.env.HOME },
+  });
+
+  const initialIdentity = validateInitialIdentity();
+  const marker: IsolatedTestDatabaseMarker = {
+    format: "m6c-isolated-postgres-v1",
+    runId,
+    database,
+    databaseOid: initialIdentity.databaseOid,
+    systemIdentifier: initialIdentity.systemIdentifier,
+    dataDirectory: initialIdentity.actualDataDirectory,
+    socketDirectory,
+    port,
+    user,
+    ownerUid: process.getuid!(),
+    applicationName,
+    nonce: markerNonce,
+    expiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+  };
+
+  const markerSql = `
+    CREATE TABLE ${"m6c_test_owner_marker"} (
+      singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton = true),
+      run_id text NOT NULL,
+      nonce text NOT NULL,
+      database_name text NOT NULL,
+      database_oid text NOT NULL,
+      system_identifier text NOT NULL,
+      owner_uid integer NOT NULL
+    );
+    INSERT INTO m6c_test_owner_marker
+      (singleton, run_id, nonce, database_name, database_oid, system_identifier, owner_uid)
+    VALUES
+      (true, '${marker.runId}', '${marker.nonce}', '${marker.database}',
+       '${marker.databaseOid}', '${marker.systemIdentifier}', ${marker.ownerUid});
+  `;
+  run(
+    "psql",
+    ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--single-transaction"],
+    { env: psqlEnvironment(), input: markerSql },
+  );
+  writeFileSync(markerPath, JSON.stringify(marker, null, 2), { mode: 0o600 });
+  chmodSync(markerPath, 0o600);
+
+  const sanitizedEnvironment = testEnvironment();
+  const schemaExport = run(
+    "pnpm",
+    ["exec", "drizzle-kit", "export", "--config", "./drizzle.config.ts"],
+    { cwd: dbDirectory, env: sanitizedEnvironment, maxBuffer: 64 * 1024 * 1024 },
+  );
+  const orderedSchema = orderSchemaStatements(schemaExport);
+  if (!/CREATE\s+TABLE/i.test(orderedSchema.sql)) {
+    throw new Error("The schema exporter did not produce table definitions.");
+  }
+  run(
+    "psql",
+    ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--single-transaction"],
+    { env: psqlEnvironment(), input: orderedSchema.sql },
+  );
+  validateInitialIdentity();
+
+  const testFiles = focused
+    ? [
+        "src/testSupport/isolatedTestDatabase.test.ts",
+        "src/testSupport/blockExternalTestNetwork.test.ts",
+        "src/routes/cafeRestaurantSurpriseMe.test.ts",
+        "src/services/cafeSurpriseMeUsage.test.ts",
+      ]
+    : ["src/**/*.test.ts"];
+  process.stdout.write(
+    `Isolated PostgreSQL verified: ${database} on private socket (schema statements: ${splitSqlStatements(schemaExport).length}, foreign keys applied last: ${orderedSchema.foreignKeyCount}).\n`,
+  );
+  const testResult = spawnSync(
+    "pnpm",
+    [
+      "exec",
+      "tsx",
+      "--import",
+      "./src/testSupport/blockExternalTestNetwork.ts",
+      "--import",
+      "./src/testSupport/blockPaidProviders.ts",
+      "--test",
+      ...testFiles,
+    ],
+    {
+      cwd: apiDirectory,
+      env: sanitizedEnvironment,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
+  if (testResult.stdout) process.stdout.write(testResult.stdout);
+  if (testResult.stderr) process.stderr.write(testResult.stderr);
+  if (testResult.error) throw testResult.error;
+  exitCode = testResult.status ?? 1;
+} catch (error) {
+  process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+  exitCode = 1;
+} finally {
+  try {
+    stopPostgres();
+  } catch (error) {
+    process.stderr.write(`Isolated PostgreSQL shutdown failed: ${String(error)}\n`);
+    exitCode = 1;
+  }
+  rmSync(root, { recursive: true, force: true });
+}
+
+process.exitCode = exitCode;

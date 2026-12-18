@@ -15,6 +15,7 @@ import {
   usersTable,
   type User,
 } from "@workspace/db";
+import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 import { setCafeRestaurantSchemaReadinessProbeForTests } from "../services/cafeRestaurantSchemaReadiness";
 import { setCafeMenuSchemaReadinessProbeForTests } from "../services/cafeMenuSchemaReadiness";
 import { setCafeSurpriseMeSchemaReadinessProbeForTests } from "../services/cafeSurpriseMeSchemaReadiness";
@@ -98,29 +99,7 @@ function authHeaders(clerkUserId: string, extra: Record<string, string> = {}) {
 }
 
 before(async () => {
-  const identity = await pool.query<{
-    name: string;
-    oid: string;
-    system_identifier: string;
-  }>(`
-    SELECT current_database() AS name,
-           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid,
-           (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier
-  `);
-  const row = identity.rows[0];
-  const host = new URL(
-    process.env.DATABASE_URL ?? "postgres://invalid/invalid",
-  ).hostname.toLowerCase();
-  if (
-    row?.name !== "heliumdb" ||
-    row.oid !== "16384" ||
-    row.system_identifier !== "7669936998506754068" ||
-    host !== "helium"
-  ) {
-    throw new Error(
-      "Refusing Surprise Me route tests outside verified Development database heliumdb.",
-    );
-  }
+  await assertIsolatedTestDatabase(pool);
 
   setCafeRestaurantSchemaReadinessProbeForTests(async () => true);
   setCafeMenuSchemaReadinessProbeForTests(async () => true);
