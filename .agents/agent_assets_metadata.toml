@@ -1166,3 +1166,59 @@ mtime_ms = 1797585958577
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/eb0fcdee-015a-4e99-830c-a13b0e3d4024/57c949c9-e138-4d9b-a4fc-cc060b00a582"
 storage_version_token = "1797585974839508"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ukxvQX_M-7rl-tI9tgK1E"
+uri = "file://generated-artifacts/Cafe-Production-Release-Readiness-Evidence.zip"
+type = "unspecified"
+title = "Cafe Production Release Readiness Evidence"
+description = "Final report, source diffs, sanitized test logs, responsive Development QR screenshots, and preserved prior Marathon evidence."
+logical_id = "36d6eda7-58f9-4756-8a2b-a170e77f920e"
+content_hash = "sha256:262db6458434ee993d3e014d8e65490ea3757e6009f6dbb0d0b78f9c5dd3feda"
+size = 49469585
+mtime_ms = 1797588573241
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/36d6eda7-58f9-4756-8a2b-a170e77f920e/58b6b550-5c01-4baf-bb73-fa297d161e0e"
+storage_version_token = "1797588651688981"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "f4S5vVoeR9rRWp_s0ZGNE"
+uri = "file://generated-artifacts/cafe-production-release-readiness/screenshots/google-reviews-qr-desktop.png"
+type = "image"
+title = "Development Google Reviews QR — Desktop"
+description = "Settled synthetic Development campaign page after resolving the restaurant QR."
+logical_id = "54ea3084-ae13-44f8-ae79-bd59561576c0"
+content_hash = "sha256:30278d048b10b020d7d0dd35229e79d7dd704a41f8eb36fcde2c279e7be9f4ab"
+size = 764944
+mtime_ms = 1797588059785
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/54ea3084-ae13-44f8-ae79-bd59561576c0/602efcd1-3b74-467e-95b4-4b4856f79a86"
+storage_version_token = "1797588653060347"
+content_type = "image/png"
+
+[[outputs]]
+id = "GAXxL9dvz8LZ3NparqiOe"
+uri = "file://generated-artifacts/cafe-production-release-readiness/screenshots/google-reviews-qr-tablet.png"
+type = "image"
+title = "Development Google Reviews QR — Tablet"
+description = "Settled synthetic Development campaign page at tablet viewport."
+logical_id = "2e979abc-f028-4b43-a23b-357ce5472f99"
+content_hash = "sha256:672586784fa0a920c8c90db8d3b064c241619cb0a8cd5e1c2d9867f6aa160057"
+size = 473385
+mtime_ms = 1797588060121
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/2e979abc-f028-4b43-a23b-357ce5472f99/e6907fca-1b8f-48f4-9eb4-dea6e7a72810"
+storage_version_token = "1797588654411230"
+content_type = "image/png"
+
+[[outputs]]
+id = "yFTxWWR0wd1Zu4WOvRgqb"
+uri = "file://generated-artifacts/cafe-production-release-readiness/screenshots/google-reviews-qr-mobile.png"
+type = "image"
+title = "Development Google Reviews QR — Mobile"
+description = "Settled synthetic Development campaign page at mobile viewport."
+logical_id = "05cc58b3-54ec-4d29-aaea-e8b04ba53fef"
+content_hash = "sha256:b82e1b0b6fa6421a9edd809127321d211b7b4209f69d533fb2a0a8e95b662ae8"
+size = 249576
+mtime_ms = 1797588060369
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/05cc58b3-54ec-4d29-aaea-e8b04ba53fef/9bcc4bc7-5a85-410d-a992-5406bcd80c79"
+storage_version_token = "1797588655844945"
+content_type = "image/png"
