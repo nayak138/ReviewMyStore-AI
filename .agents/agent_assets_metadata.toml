@@ -1222,3 +1222,17 @@ mtime_ms = 1797588060369
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/05cc58b3-54ec-4d29-aaea-e8b04ba53fef/9bcc4bc7-5a85-410d-a992-5406bcd80c79"
 storage_version_token = "1797588655844945"
 content_type = "image/png"
+
+[[outputs]]
+id = "hvCYuIwl7X1_n3AR5aEwW"
+uri = "file://generated-artifacts/Cafe-Independence-Architecture-Plan.md"
+type = "text"
+title = "Cafe Independence Architecture Plan"
+description = "Review-only schema, migration, API, authorization, usage-account, QR, menu, Surprise Me, and rollback proposal for Task #437."
+logical_id = "09fe44cc-a87b-4dca-8898-bac195978aeb"
+content_hash = "sha256:6c1a1364bf724de1301d055a1aa6a4b85dc0fcc0fed73c052507139f4cb5f989"
+size = 31237
+mtime_ms = 1797591443125
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/09fe44cc-a87b-4dca-8898-bac195978aeb/e7406606-b101-47dd-9aaa-23548139ecf8"
+storage_version_token = "1797591461606888"
+content_type = "text/markdown"
