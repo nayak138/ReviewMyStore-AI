@@ -40,11 +40,13 @@ beforeEach(() => {
   demoMounts.mockClear();
   activeHistory.length = 0;
   dialogProps.length = 0;
+  window.history.replaceState({}, "", "/");
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   vi.stubGlobal("fetch", fetchSpy);
 });
 afterEach(() => {
   cleanup();
+  window.history.replaceState({}, "", "/");
   vi.unstubAllGlobals();
 });
 

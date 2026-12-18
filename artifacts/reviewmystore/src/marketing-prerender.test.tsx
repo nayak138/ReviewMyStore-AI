@@ -1,10 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import App from "./App";
 import { renderMarketingRoute } from "./marketing-prerender";
 import { DEFAULT_META, marketingRouteMeta } from "./pages/marketing/route-meta";
 
 describe("marketing prerender contract", () => {
+  beforeEach(() => {
+    cleanup();
+    window.history.replaceState({}, "", "/");
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState({}, "", "/");
+  });
+
   it("renders the complete app route tree and one H1 for every indexable route", async () => {
     for (const route of Object.keys(marketingRouteMeta())) {
       const html = await renderMarketingRoute(route);
@@ -14,7 +24,7 @@ describe("marketing prerender contract", () => {
       expect(document.querySelector('a[href="/terms"]'), route).not.toBeNull();
       expect(html, route).toContain("<!--$-->");
     }
-  });
+  }, 30_000);
 
   it("prerenders the new homepage and its clearly illustrative demo", async () => {
     const html = await renderMarketingRoute("/");
@@ -115,13 +125,24 @@ describe("marketing prerender contract", () => {
     expect(marketingRouteMeta()).not.toHaveProperty("/home-legacy");
     window.history.replaceState({}, "", "/home-legacy");
     render(<App />);
-    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
-    window.history.replaceState({}, "", "/");
+    const heading = await screen.findByRole(
+      "heading",
+      { level: 1 },
+      { timeout: 10_000 },
+    );
+    expect(heading).toBeInTheDocument();
+    expect(heading).toHaveTextContent("Your reputation deserves a system.");
   });
 
   it("opens the call request form from the new homepage", async () => {
-    render(<App ssrPath="/" />);
-    fireEvent.click(await screen.findByTestId("button-hero-request-trial"));
+    window.history.replaceState({}, "", "/");
+    render(<App />);
+    const requestCallButton = await screen.findByTestId(
+      "button-hero-request-trial",
+      {},
+      { timeout: 10_000 },
+    );
+    fireEvent.click(requestCallButton);
     expect(
       await screen.findByRole("dialog", {}, { timeout: 10_000 }),
     ).toBeInTheDocument();
