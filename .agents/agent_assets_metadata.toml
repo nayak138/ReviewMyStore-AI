@@ -1138,3 +1138,17 @@ mtime_ms = 1797583526451
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9b4440dc-247e-4470-952a-1bf6f3750f3f/4bb5b4c4-6c59-461f-9180-0c15473d4ce6"
 storage_version_token = "1797583533369603"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "X47wgpZhrzsZXKBWrlJGT"
+uri = "file://generated-artifacts/Marathon-6C-Final-Closure-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C Final Closure Evidence"
+description = "Complete redacted logs for full isolated API runs, consecutive frontend runs, desktop/tablet/mobile browser suites, TypeScript, production builds, schema initialization, Development restaurant smoke checks, Git diff, and release/rollback documentation."
+logical_id = "0661a437-8c35-42ed-a1b2-6190d3181a42"
+content_hash = "sha256:969c04aad2fdc01b0ff0bc84dc120e55c962ee62fb03ef09eb4d70e411953396"
+size = 1463797
+mtime_ms = 1797584498477
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0661a437-8c35-42ed-a1b2-6190d3181a42/3c020f38-917c-4d40-9f89-52e6f00ccac8"
+storage_version_token = "1797584523677147"
+content_type = "application/octet-stream"
