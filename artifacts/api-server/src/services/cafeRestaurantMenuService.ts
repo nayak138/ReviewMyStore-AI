@@ -221,8 +221,12 @@ function fingerprintMenuCategory(
   return { id: category.id, name: category.name, sortOrder: category.sortOrder, items: [] };
 }
 
-async function saveServingFingerprints(profileId: string, itemId: string) {
-  const raw = await loadRawMenu(profileId);
+async function saveServingFingerprints(
+  profileId: string,
+  itemId: string,
+  executor: DbExecutor = db,
+) {
+  const raw = await loadRawMenu(profileId, executor);
   const item = raw.items.find((candidate) => candidate.id === itemId);
   const category = item
     ? raw.categories.find((candidate) => candidate.id === item.categoryId)
@@ -230,7 +234,7 @@ async function saveServingFingerprints(profileId: string, itemId: string) {
   if (!item || !category) throw new CafeNotFoundError("Menu item not found.");
   const fingerprintItem = fingerprintMenuItem(item, raw.variants);
   if (item.servingVerifiedAt) {
-    await db
+    await executor
       .update(cafeRestaurantMenuItemsTable)
       .set({
         servingSourceFingerprint: itemSourceFingerprint(
@@ -243,7 +247,7 @@ async function saveServingFingerprints(profileId: string, itemId: string) {
   }
   for (const variant of raw.variants.filter((candidate) => candidate.itemId === itemId)) {
     if (!variant.servingVerifiedAt) continue;
-    await db
+    await executor
       .update(cafeRestaurantMenuVariantsTable)
       .set({
         servingSourceFingerprint: itemSourceFingerprint(
@@ -438,15 +442,21 @@ async function assertCategoryBelongsToProfile(
 function normalizeItemInput(input: CafeMenuItemInput) {
   const name = input.name.trim();
   if (!name) throw new CafeInvalidInputError("Enter a dish name.");
-  const variants = input.variants.map((variant, index) => ({
-    label: variant.label.trim(),
-    pricePaise: variant.pricePaise,
-    sortOrder: index,
-    servesPeopleMin: variant.servingConfirmed ? variant.servesPeopleMin ?? null : null,
-    servesPeopleMax: variant.servingConfirmed ? variant.servesPeopleMax ?? null : null,
-    servingNote: variant.servingConfirmed ? variant.servingNote?.trim() || null : null,
-    servingConfirmed: variant.servingConfirmed ?? false,
-  }));
+  const variants = input.variants.map((variant, index) => {
+    const servesPeopleMin = variant.servingConfirmed ? variant.servesPeopleMin ?? null : null;
+    const servesPeopleMax = variant.servingConfirmed ? variant.servesPeopleMax ?? null : null;
+    const servingNote = variant.servingConfirmed ? variant.servingNote?.trim() || null : null;
+    const hasServing = servesPeopleMin !== null || servingNote !== null;
+    return {
+      label: variant.label.trim(),
+      pricePaise: variant.pricePaise,
+      sortOrder: index,
+      servesPeopleMin,
+      servesPeopleMax,
+      servingNote,
+      servingConfirmed: Boolean(variant.servingConfirmed && hasServing),
+    };
+  });
   if (variants.some((variant) => !variant.label)) {
     throw new CafeInvalidInputError("Every price option needs a label.");
   }
@@ -475,19 +485,23 @@ function normalizeItemInput(input: CafeMenuItemInput) {
   for (const variant of variants) {
     validateServingRange(variant.servesPeopleMin, variant.servesPeopleMax);
   }
+  const itemServesPeopleMin = input.servingConfirmed ? input.servesPeopleMin ?? null : null;
+  const itemServesPeopleMax = input.servingConfirmed ? input.servesPeopleMax ?? null : null;
+  const itemServingNote = input.servingConfirmed ? input.servingNote?.trim() || null : null;
+  const hasItemServing = itemServesPeopleMin !== null || itemServingNote !== null;
   return {
     categoryId: input.categoryId,
     name,
     description: input.description?.trim() || null,
-    diet: input.dietConfirmed ? input.diet : null,
+    diet: input.diet ?? null,
     dietConfirmed: Boolean(input.dietConfirmed && input.diet !== null),
     courseRole: input.courseRole ?? null,
     allergens: [...new Set(input.allergens.map((value) => value.trim()).filter(Boolean))],
     portionLabel: input.portionLabel?.trim() || null,
-    servesPeopleMin: input.servingConfirmed ? input.servesPeopleMin ?? null : null,
-    servesPeopleMax: input.servingConfirmed ? input.servesPeopleMax ?? null : null,
-    servingNote: input.servingConfirmed ? input.servingNote?.trim() || null : null,
-    servingConfirmed: input.servingConfirmed ?? false,
+    servesPeopleMin: itemServesPeopleMin,
+    servesPeopleMax: itemServesPeopleMax,
+    servingNote: itemServingNote,
+    servingConfirmed: Boolean(input.servingConfirmed && hasItemServing),
     badge: input.badge?.trim() || null,
     available: input.available,
     variants,
@@ -711,10 +725,10 @@ export async function createCafeMenuItem(
       user.id,
       tx as unknown as DbExecutor,
     );
+    await saveServingFingerprints(profileId, created.id, tx as unknown as DbExecutor);
     return [created];
   });
   if (!item) throw new CafeInvalidInputError("The menu item could not be saved.");
-  await saveServingFingerprints(profileId, item.id);
   const raw = await loadRawMenu(profileId);
   const itemDto = raw.items.find((row) => row.id === item.id);
   const category = raw.categories.find((row) => row.id === itemDto?.categoryId);
@@ -797,8 +811,8 @@ export async function updateCafeMenuItem(
       user.id,
       tx as unknown as DbExecutor,
     );
+    await saveServingFingerprints(profileId, itemId, tx as unknown as DbExecutor);
   });
-  await saveServingFingerprints(profileId, itemId);
   const raw = await loadRawMenu(profileId);
   const item = raw.items.find((row) => row.id === itemId);
   const category = raw.categories.find((row) => row.id === item?.categoryId);
@@ -852,11 +866,11 @@ export async function duplicateCafeMenuItem(
         name: copyName,
         description: source.description,
         diet: source.diet,
-        dietVerifiedByUserId: source.dietVerifiedByUserId,
-        dietVerifiedAt: source.dietVerifiedAt,
-        courseRole: source.courseRole,
-        courseRoleVerifiedByUserId: source.courseRoleVerifiedByUserId,
-        courseRoleVerifiedAt: source.courseRoleVerifiedAt,
+        dietVerifiedByUserId: null,
+        dietVerifiedAt: null,
+        courseRole: null,
+        courseRoleVerifiedByUserId: null,
+        courseRoleVerifiedAt: null,
         allergens: source.allergens,
         portionLabel: source.portionLabel,
         badge: source.badge,
@@ -1377,13 +1391,23 @@ function snapshotItemDto(
     name: item.name,
     description: item.description,
     diet: item.diet,
+    dietConfirmed: item.dietConfirmed ?? item.diet !== null,
+    courseRole: item.courseRole ?? null,
     allergens: item.allergens,
     portionLabel: item.portionLabel,
+    servesPeopleMin: item.servesPeopleMin ?? null,
+    servesPeopleMax: item.servesPeopleMax ?? null,
+    servingNote: item.servingNote ?? null,
     badge: item.badge,
     available: item.available,
     sortOrder: item.sortOrder,
     imageUrl: item.imageObjectPath ? publicMenuImageUrl(slug, item.id) : null,
-    variants: item.variants.map((variant) => ({ ...variant })),
+    variants: item.variants.map((variant) => ({
+      ...variant,
+      servesPeopleMin: variant.servesPeopleMin ?? null,
+      servesPeopleMax: variant.servesPeopleMax ?? null,
+      servingNote: variant.servingNote ?? null,
+    })),
   };
 }
 

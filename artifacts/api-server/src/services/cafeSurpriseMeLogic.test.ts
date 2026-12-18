@@ -69,13 +69,28 @@ function makeCandidate(
     name,
     description: null,
     diet,
+    dietConfirmed: diet !== null,
+    courseRole: course ?? null,
     allergens,
     portionLabel: null,
+    servesPeopleMin: null,
+    servesPeopleMax: null,
+    servingNote: null,
     badge: null,
     available,
     sortOrder: 0,
     imageUrl: null,
-    variants: [{ id: variantId, label: "Regular", pricePaise, sortOrder: 0 }],
+    variants: [
+      {
+        id: variantId,
+        label: "Regular",
+        pricePaise,
+        sortOrder: 0,
+        servesPeopleMin: servesPeople,
+        servesPeopleMax: servesPeople,
+        servingNote: servesPeople && !ingredients ? "Staff verified serving size." : null,
+      },
+    ],
   };
   const category: CafeMenuCategory = {
     id: categoryId,
@@ -83,38 +98,24 @@ function makeCandidate(
     sortOrder: 0,
     items: [item],
   };
-  const metadata = ingredients
-    ? ({
-        id: id(),
-        profileId: id(),
-        itemId,
-        variantId,
-        sourceFingerprint: "",
-        servesPeople,
+  const metadata: SurpriseCandidate["verifiedServing"] = ingredients
+    ? {
+        servesPeopleMin: servesPeople,
+        servesPeopleMax: servesPeople,
         servingNote: null,
         ingredientListComplete: true,
         verifiedIngredients: ingredients,
         verifiedAllergenAbsence: [],
-        verifiedByUserId: null,
-        verifiedAt: new Date(),
-        updatedAt: new Date(),
-      } as const)
+      }
     : servesPeople
-      ? ({
-          id: id(),
-          profileId: id(),
-          itemId,
-          variantId,
-          sourceFingerprint: "",
-          servesPeople,
+      ? {
+          servesPeopleMin: servesPeople,
+          servesPeopleMax: servesPeople,
           servingNote: "Staff verified serving size.",
           ingredientListComplete: false,
           verifiedIngredients: [],
           verifiedAllergenAbsence: [],
-          verifiedByUserId: null,
-          verifiedAt: null,
-          updatedAt: new Date(),
-        } as const)
+        }
       : null;
   return {
     item,
@@ -124,7 +125,7 @@ function makeCandidate(
     cuisineTags,
     unitPricePaise: pricePaise,
     isChefSpecial,
-    verifiedServing: metadata as SurpriseCandidate["verifiedServing"],
+    verifiedServing: metadata,
     ingredientsKnownComplete: Boolean(ingredients),
   };
 }
@@ -399,7 +400,8 @@ test("quantities use staff-verified serving count or remain an unverified sugges
     servesPeople: 2,
     ingredients: ["lentils"],
   });
-  assert.equal(verified.verifiedServing?.servesPeople, 2);
+  assert.equal(verified.verifiedServing?.servesPeopleMin, 2);
+  assert.equal(verified.verifiedServing?.servesPeopleMax, 2);
   const notVerified = makeCandidate("Bowl", "VEG");
   assert.equal(notVerified.verifiedServing, null);
 });
@@ -504,15 +506,20 @@ test("Chef's Special item-level price applies only to its first displayed varian
     name: "Paneer bowl",
     description: null,
     diet: "VEG",
+    dietConfirmed: true,
+    courseRole: "MAIN",
     allergens: [],
     portionLabel: null,
+    servesPeopleMin: null,
+    servesPeopleMax: null,
+    servingNote: null,
     badge: null,
     available: true,
     sortOrder: 0,
     imageUrl: null,
     variants: [
-      { id: firstVariantId, label: "Half", pricePaise: 10_000, sortOrder: 0 },
-      { id: secondVariantId, label: "Full", pricePaise: 18_000, sortOrder: 1 },
+      { id: firstVariantId, label: "Half", pricePaise: 10_000, sortOrder: 0, servesPeopleMin: null, servesPeopleMax: null, servingNote: null },
+      { id: secondVariantId, label: "Full", pricePaise: 18_000, sortOrder: 1, servesPeopleMin: null, servesPeopleMax: null, servingNote: null },
     ],
   };
   const category: CafeMenuCategory = {
@@ -547,7 +554,7 @@ test("published candidate builder ignores unavailable items and malformed prices
     ...visible.category,
     items: [visible.item, hidden.item, {
       ...makeCandidate("Bad price", "VEG").item,
-      variants: [{ id: id(), label: "Regular", pricePaise: -1, sortOrder: 0 }],
+      variants: [{ id: id(), label: "Regular", pricePaise: -1, sortOrder: 0, servesPeopleMin: null, servesPeopleMax: null, servingNote: null }],
     }],
   };
   const result = buildPublishedCandidates({

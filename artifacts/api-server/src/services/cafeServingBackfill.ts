@@ -37,7 +37,7 @@ export async function backfillCafeServingFacts() {
       }
       const item = itemById.get(fact.itemId);
       const category = item ? categoryById.get(item.categoryId) : undefined;
-      const variant = fact.variantId ? variantById.get(fact.variantId) : null;
+      const variant = fact.variantId ? variantById.get(fact.variantId) ?? null : null;
       if (!item || !category || (fact.variantId && (!variant || variant.itemId !== item.id))) {
         stale += 1;
         continue;

@@ -83,9 +83,20 @@ export function categorySourceFingerprint(category: CafeMenuCategory): string {
 }
 
 export function itemSourceFingerprint(
-  item: CafeMenuItem,
-  category: CafeMenuCategory,
-  variant: CafeMenuVariant | null,
+  item: Pick<
+    CafeMenuItem,
+    | "id"
+    | "name"
+    | "description"
+    | "diet"
+    | "allergens"
+    | "portionLabel"
+    | "available"
+  > & {
+    variants: Array<Pick<CafeMenuVariant, "id" | "label" | "pricePaise">>;
+  },
+  category: Pick<CafeMenuCategory, "id" | "name">,
+  variant: Pick<CafeMenuVariant, "id" | "label" | "pricePaise"> | null,
 ): string {
   return stableHash({
     id: item.id,

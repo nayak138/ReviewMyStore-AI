@@ -286,6 +286,8 @@ before(async () => {
     name: string,
     diet: "VEG" | "NON_VEG",
     pricePaise: number,
+    courseRole: "STARTER" | "MAIN" | "BEVERAGE",
+    serving?: { min: number; max: number; note?: string | null },
   ) => {
     const res = await fetch(
       `${base}/cafe-restaurant/profiles/${profileId}/menu/items`,
@@ -297,11 +299,26 @@ before(async () => {
           name,
           description: null,
           diet,
+          dietConfirmed: true,
+          courseRole,
           allergens: [],
           portionLabel: null,
           badge: null,
           available: true,
-          variants: [{ label: "Regular", pricePaise }],
+          variants: [
+            {
+              label: "Regular",
+              pricePaise,
+              ...(serving
+                ? {
+                    servesPeopleMin: serving.min,
+                    servesPeopleMax: serving.max,
+                    servingNote: serving.note ?? null,
+                    servingConfirmed: true,
+                  }
+                : {}),
+            },
+          ],
         }),
       },
     );
@@ -318,24 +335,31 @@ before(async () => {
     "Tandoori Paneer Tikka",
     "VEG",
     24_000,
+    "STARTER",
+    { min: 2, max: 3, note: "Six pieces" },
   ));
   ({ itemId: chickenItemId, variantId: chickenVariantId } = await makeItem(
     mainsCategoryId,
     "Butter Chicken",
     "NON_VEG",
     34_000,
+    "MAIN",
   ));
   ({ itemId: dalItemId, variantId: dalVariantId } = await makeItem(
     mainsCategoryId,
     "Dal Tadka",
     "VEG",
     22_000,
+    "MAIN",
+    { min: 2, max: 2 },
   ));
   ({ itemId: mocktailItemId, variantId: mocktailVariantId } = await makeItem(
     drinksCategoryId,
     "Mango Mocktail",
     "VEG",
     10_000,
+    "BEVERAGE",
+    { min: 1, max: 1 },
   ));
 
   const pubMenu = await fetch(
@@ -482,8 +506,6 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
           {
             itemId: paneerItemId,
             variantId: paneerVariantId,
-            servesPeople: 2,
-            servingNote: "Six pieces",
             ingredientListComplete: true,
             verifiedIngredients: ["paneer", "yogurt", "spices"],
             verifiedAllergenAbsence: ["peanut"],
@@ -491,8 +513,6 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
           {
             itemId: dalItemId,
             variantId: dalVariantId,
-            servesPeople: 2,
-            servingNote: null,
             ingredientListComplete: true,
             verifiedIngredients: ["lentils", "tomato", "spices"],
             verifiedAllergenAbsence: ["peanut", "milk"],
@@ -500,8 +520,6 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
           {
             itemId: mocktailItemId,
             variantId: mocktailVariantId,
-            servesPeople: 1,
-            servingNote: null,
             ingredientListComplete: true,
             verifiedIngredients: ["mango", "lime", "water"],
             verifiedAllergenAbsence: ["peanut", "milk"],
