@@ -1250,3 +1250,17 @@ mtime_ms = 1797605504549
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0fb9e3b5-6df0-4a8d-8e13-d3629e920016/e9fc7c89-bb23-4079-ac6f-676b24a5f326"
 storage_version_token = "1797605515476085"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "JLXqT-bu2y0bYAXvvL7cP"
+uri = "file://generated-artifacts/cafe-independence-dev-qa/Cafe-Independence-Development-Integration-Evidence.zip"
+type = "unspecified"
+title = "Cafe Independence — Shared Development Rollout & Integration QA Evidence"
+description = "Verified shared Development rollout and authenticated browser QA for commit 2f5214b35595b5e0e80ec1952d1ddaecb3901ec1. Start with Development-Integration-Report.md."
+logical_id = "cc29a48f-74cb-412d-8011-cf74f6a7911f"
+content_hash = "sha256:95551d1c42bb9a1cd19afadb7c0e5fc364d218375442e20c59b5791e0c052bbd"
+size = 908172
+mtime_ms = 1797607960333
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/cc29a48f-74cb-412d-8011-cf74f6a7911f/bc89af4a-a9a1-4a7e-8f22-88b9f22555bf"
+storage_version_token = "1797607980657439"
+content_type = "application/octet-stream"
