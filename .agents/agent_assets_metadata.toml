@@ -1068,3 +1068,17 @@ mtime_ms = 1797549115956
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/19b48704-2b4f-4785-bec1-46ace4e80b50/f4146db9-0868-4d2b-8370-7e6ffcc662a4"
 storage_version_token = "1797549130884470"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "w-eNS8Tj0Wvtk9eFU45O9"
+uri = "file://generated-artifacts/Marathon-6C-Final-Release-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C — Final Release Evidence (NO-GO)"
+description = "Verified 29-file archive with report, checklist, rollback plan, logs, schema comparison, Git evidence and 6B corrections. No published café screenshots or full API run; both blocked."
+logical_id = "5c0ecf7e-5c2b-4eb9-b76b-761f0cf9d2a1"
+content_hash = "sha256:8b43640d27e78028ce4df35eec302130958855409c95f075549ac1330e129c75"
+size = 69909
+mtime_ms = 1797571765601
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/5c0ecf7e-5c2b-4eb9-b76b-761f0cf9d2a1/db97210b-e7ae-4a0d-969f-11b420b478c7"
+storage_version_token = "1797571776683400"
+content_type = "application/octet-stream"
