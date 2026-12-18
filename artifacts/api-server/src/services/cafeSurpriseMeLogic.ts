@@ -355,27 +355,6 @@ function termMatches(candidate: SurpriseCandidate, term: string): boolean {
   return alternatives.some((value) => text.includes(value));
 }
 
-function looksLikeGravyOrCurryMain(candidate: SurpriseCandidate): boolean {
-  if (candidate.course !== "MAIN") return false;
-  const text = searchable(candidate);
-  if (/\b(biryani|pulao|fried rice|noodles|hakka|chowmein|thali|combo|platter|pizza|burger|pasta|sandwich)\b/.test(text)) {
-    return false;
-  }
-  return /\b(curry|masala|makhani|tadka|dal|butter chicken|paneer|korma|rogan|gravy|kadai|kadhai|palak|bhuna|vindaloo|chana|rajma|kofta|saag|lababdar|do pyaza)\b/.test(
-    text,
-  );
-}
-
-function looksLikeAccompanimentSide(candidate: SurpriseCandidate): boolean {
-  const text = searchable(candidate);
-  return (
-    candidate.course === "SIDE" ||
-    /\b(naan|roti|paratha|kulcha|chapati|bread|jeera rice|steamed rice|plain rice|pulao)\b/.test(
-      text,
-    )
-  );
-}
-
 function compatibleDiet(
   candidate: SurpriseCandidate,
   diet: CafeSurpriseMeDiet,
@@ -689,10 +668,69 @@ export function calculateQuantity(
   return 1;
 }
 
+export function selectionCombinationDigest(
+  selections: CandidateSelection[],
+): string {
+  const canonicalSelection = [...selections]
+    .map((selection) => ({
+      itemId: selection.itemId,
+      variantId: selection.variantId,
+      quantity: selection.quantity,
+    }))
+    .sort((a, b) =>
+      `${a.itemId}:${a.variantId}`.localeCompare(`${b.itemId}:${b.variantId}`),
+    );
+  return createHash("sha256").update(JSON.stringify(canonicalSelection)).digest("hex");
+}
+
+export function candidateGuestGroup(
+  candidate: SurpriseCandidate,
+  request: CafeSurpriseMeRequest,
+): "ALL" | "VEG" | "NON_VEG" {
+  if (request.diet !== "BOTH") return "ALL";
+  if (candidate.course === "MAIN") {
+    return candidate.item.diet === "NON_VEG" ? "NON_VEG" : "VEG";
+  }
+  return candidate.item.diet === "NON_VEG" ? "NON_VEG" : "ALL";
+}
+
+function servingTarget(
+  candidate: SurpriseCandidate,
+  request: CafeSurpriseMeRequest,
+): number {
+  if (request.diet !== "BOTH" || request.mealStyle === "BEVERAGES") {
+    return request.partySize;
+  }
+  if (candidate.course === "MAIN") {
+    return candidate.item.diet === "NON_VEG"
+      ? request.nonVegGuestCount ?? request.partySize
+      : request.vegGuestCount ?? request.partySize;
+  }
+  return candidate.item.diet === "NON_VEG"
+    ? request.nonVegGuestCount ?? request.partySize
+    : request.partySize;
+}
+
+export function calculateCandidateQuantity(
+  candidate: SurpriseCandidate,
+  request: CafeSurpriseMeRequest,
+  requestedCount?: number,
+): number {
+  const requiredForServing = calculateQuantity(
+    candidate,
+    servingTarget(candidate, request),
+  );
+  if (requestedCount === undefined) return requiredForServing;
+  if (candidate.course === "MAIN") {
+    return Math.max(requiredForServing, requestedCount);
+  }
+  return requestedCount;
+}
+
 function hasDietCoverage(
   candidates: SurpriseCandidate[],
   selections: CandidateSelection[],
-  diet: CafeSurpriseMeDiet,
+  request: CafeSurpriseMeRequest,
 ): boolean {
   const byId = new Map(candidates.map((candidate) => [`${candidate.item.id}:${candidate.variant.id}`, candidate]));
   const selected = selections
@@ -700,8 +738,22 @@ function hasDietCoverage(
     .filter((candidate): candidate is SurpriseCandidate => Boolean(candidate));
   const includesVeg = selected.some((candidate) => candidate.item.diet === "VEG" || candidate.item.diet === "VEGAN");
   const includesNonVeg = selected.some((candidate) => candidate.item.diet === "NON_VEG");
-  if (diet === "BOTH") return includesVeg && includesNonVeg;
-  if (diet === "NON_VEG") return includesNonVeg;
+  if (request.diet === "BOTH") {
+    if (request.mealStyle === "BEVERAGES") return selected.length > 0 && !includesNonVeg;
+    if (request.mealStyle === "FULL_MEAL" || request.mealStyle === "ANYTHING") {
+      return selected.some((candidate) => candidate.course === "MAIN" &&
+        (candidate.item.diet === "VEG" || candidate.item.diet === "VEGAN")) &&
+        selected.some((candidate) => candidate.course === "MAIN" && candidate.item.diet === "NON_VEG");
+    }
+    return includesVeg && includesNonVeg;
+  }
+  if (request.diet === "NON_VEG") {
+    if (request.mealStyle === "BEVERAGES") return selected.length > 0;
+    if (request.mealStyle === "FULL_MEAL" || request.mealStyle === "ANYTHING") {
+      return selected.some((candidate) => candidate.course === "MAIN" && candidate.item.diet === "NON_VEG");
+    }
+    return includesNonVeg;
+  }
   return selected.length > 0 && selected.every((candidate) => candidate.item.diet === "VEG" || candidate.item.diet === "VEGAN");
 }
 
@@ -773,6 +825,7 @@ export function validateSelections({
   budgetPaise,
   intent,
   previousItemIds = [],
+  seenCombinationDigests = [],
 }: {
   candidates: SurpriseCandidate[];
   selections: CandidateSelection[];
@@ -780,6 +833,7 @@ export function validateSelections({
   budgetPaise: number;
   intent: ParsedCustomRequest;
   previousItemIds?: string[];
+  seenCombinationDigests?: string[];
 }): { valid: boolean; subtotalPaise: number; reason: string | null } {
   if (selections.length === 0 || selections.length > 12) {
     return { valid: false, subtotalPaise: 0, reason: "empty_or_too_many_items" };
@@ -802,16 +856,8 @@ export function validateSelections({
     const requestedCount = intent.requestedCounts.find((count) =>
       termMatches(candidate, count.term),
     )?.quantity;
-    if (requestedCount !== undefined) {
-      if (selection.quantity !== requestedCount) {
-        return { valid: false, subtotalPaise: 0, reason: "invalid_item_or_quantity" };
-      }
-    } else if (candidate.verifiedServing?.servesPeopleMin) {
-      const expected = calculateQuantity(candidate, request.partySize);
-      if (selection.quantity !== expected) {
-        return { valid: false, subtotalPaise: 0, reason: "invalid_item_or_quantity" };
-      }
-    } else if (selection.quantity > request.partySize) {
+    const expectedQuantity = calculateCandidateQuantity(candidate, request, requestedCount);
+    if (selection.quantity !== expectedQuantity) {
       return { valid: false, subtotalPaise: 0, reason: "invalid_item_or_quantity" };
     }
     seen.add(candidate.item.id);
@@ -825,7 +871,7 @@ export function validateSelections({
     }
   }
 
-  if (!hasDietCoverage(candidates, selections, request.diet)) {
+  if (!hasDietCoverage(candidates, selections, request)) {
     return { valid: false, subtotalPaise, reason: "diet_not_satisfied" };
   }
   if (!hasMealStyleCoverage(candidates, selections, request.mealStyle)) {
@@ -842,7 +888,29 @@ export function validateSelections({
       return { valid: false, subtotalPaise, reason: "not_meaningfully_different" };
     }
   }
+  if (seenCombinationDigests.includes(selectionCombinationDigest(selections))) {
+    return { valid: false, subtotalPaise, reason: "combination_already_seen" };
+  }
   return { valid: true, subtotalPaise, reason: null };
+}
+
+export function hasConfirmedPortionCoverage(
+  candidates: SurpriseCandidate[],
+  selections: CandidateSelection[],
+  request: CafeSurpriseMeRequest,
+): boolean {
+  const lookup = new Map(
+    candidates.map((candidate) => [`${candidate.item.id}:${candidate.variant.id}`, candidate]),
+  );
+  if (selections.length === 0) return false;
+  for (const selection of selections) {
+    const candidate = lookup.get(`${selection.itemId}:${selection.variantId}`);
+    const servesMin = candidate?.verifiedServing?.servesPeopleMin;
+    if (!Number.isSafeInteger(servesMin) || (servesMin ?? 0) < 1) return false;
+    const capacity = (servesMin ?? 0) * selection.quantity;
+    if (capacity < servingTarget(candidate!, request)) return false;
+  }
+  return true;
 }
 
 function coursePriority(candidate: SurpriseCandidate, request: CafeSurpriseMeRequest): number {
@@ -874,9 +942,9 @@ function deterministicCandidateOrder(
       .digest()
       .readUInt32BE(0);
     return (
-      coursePriority(candidate, request) * 1_000_000 +
-      (preferSpecials && candidate.isChefSpecial ? -500_000 : 0) +
-      Math.floor(candidate.unitPricePaise / 100) * 2 +
+      coursePriority(candidate, request) * 1_000_000_000 +
+      candidate.unitPricePaise * calculateCandidateQuantity(candidate, request) * 10 +
+      (preferSpecials && candidate.isChefSpecial ? -1_000 : 0) +
       (hash % 100_000)
     );
   };
@@ -890,6 +958,7 @@ export function deterministicFallbackSelections({
   intent,
   budgetPaise,
   previousItemIds,
+  seenCombinationDigests = [],
   seed,
 }: {
   candidates: SurpriseCandidate[];
@@ -898,6 +967,7 @@ export function deterministicFallbackSelections({
   intent: ParsedCustomRequest;
   budgetPaise: number;
   previousItemIds: string[];
+  seenCombinationDigests?: string[];
   seed: string;
 }): CandidateSelection[] | null {
   const ordered = deterministicCandidateOrder(
@@ -906,14 +976,19 @@ export function deterministicFallbackSelections({
     seed,
     settings.prioritizeChefSpecials,
   );
-  const candidateById = new Map(ordered.map((candidate) => [candidate.item.id, candidate]));
+  const candidateById = new Map<string, SurpriseCandidate>();
+  for (const candidate of ordered) {
+    if (!candidateById.has(candidate.item.id)) {
+      candidateById.set(candidate.item.id, candidate);
+    }
+  }
   const unique = [...candidateById.values()];
   const chosen: CandidateSelection[] = [];
   const remainingIds = new Set(unique.map((candidate) => candidate.item.id));
   const tryAdd = (candidate: SurpriseCandidate, quantity?: number) => {
     if (!remainingIds.has(candidate.item.id)) return;
     const requested = intent.requestedCounts.find((count) => termMatches(candidate, count.term));
-    const desired = quantity ?? calculateQuantity(candidate, request.partySize, requested?.quantity);
+    const desired = quantity ?? calculateCandidateQuantity(candidate, request, requested?.quantity);
     const proposed = [...chosen, {
       itemId: candidate.item.id,
       variantId: candidate.variant.id,
@@ -926,13 +1001,15 @@ export function deterministicFallbackSelections({
       budgetPaise,
       intent,
       previousItemIds,
+      seenCombinationDigests,
     });
     if (
       validation.valid ||
       validation.reason === "diet_not_satisfied" ||
       validation.reason === "meal_style_not_satisfied" ||
       validation.reason === "custom_constraints_not_satisfied" ||
-      validation.reason === "not_meaningfully_different"
+      validation.reason === "not_meaningfully_different" ||
+      validation.reason === "combination_already_seen"
     ) {
       const amount = proposed.reduce((sum, selection) => {
         const current = unique.find((entry) => entry.item.id === selection.itemId && entry.variant.id === selection.variantId);
@@ -947,89 +1024,90 @@ export function deterministicFallbackSelections({
     return false;
   };
 
-  const requiredCandidates = intent.requiredTerms.map((term) =>
-    ordered.find((candidate) => termMatches(candidate, term)),
-  );
-  for (const candidate of requiredCandidates) {
-    if (!candidate) return null;
-    if (!chosen.some((selection) => selection.itemId === candidate.item.id) && !tryAdd(candidate)) {
-      return null;
-    }
+  for (const term of intent.requiredTerms) {
+    const candidatesForTerm = ordered.filter((candidate) => termMatches(candidate, term));
+    if (!candidatesForTerm.length) return null;
+    const alreadyChosen = candidatesForTerm.some((candidate) =>
+      chosen.some((selection) => selection.itemId === candidate.item.id),
+    );
+    if (!alreadyChosen && !candidatesForTerm.some((candidate) => tryAdd(candidate))) return null;
   }
   for (const count of intent.requestedCounts) {
-    const candidate = ordered.find((entry) => termMatches(entry, count.term));
-    if (!candidate) return null;
-    const existing = chosen.find((selection) => selection.itemId === candidate.item.id);
+    const candidatesForTerm = ordered.filter((entry) => termMatches(entry, count.term));
+    if (!candidatesForTerm.length) return null;
+    const existing = candidatesForTerm.find((candidate) =>
+      chosen.some((selection) => selection.itemId === candidate.item.id),
+    );
     if (existing) {
-      existing.quantity = Math.max(existing.quantity, count.quantity);
-    } else if (!tryAdd(candidate, count.quantity)) {
+      const selection = chosen.find((entry) => entry.itemId === existing.item.id)!;
+      selection.quantity = calculateCandidateQuantity(existing, request, count.quantity);
+    } else if (!candidatesForTerm.some((candidate) => tryAdd(candidate, count.quantity))) {
       return null;
     }
   }
-  if (request.diet === "BOTH") {
-    const veg = ordered.find((candidate) => candidate.item.diet === "VEG" || candidate.item.diet === "VEGAN");
-    const nonVeg = ordered.find((candidate) => candidate.item.diet === "NON_VEG");
-    if (!veg || !nonVeg || (!remainingIds.has(veg.item.id) && !chosen.some((entry) => entry.itemId === veg.item.id)) ||
-        (!remainingIds.has(nonVeg.item.id) && !chosen.some((entry) => entry.itemId === nonVeg.item.id))) {
-      return null;
-    }
-    tryAdd(veg);
-    tryAdd(nonVeg);
-  } else if (request.diet === "NON_VEG") {
-    const nonVeg = ordered.find((candidate) => candidate.item.diet === "NON_VEG" && candidate.course === "MAIN")
-      ?? ordered.find((candidate) => candidate.item.diet === "NON_VEG");
-    if (!nonVeg) return null;
-    tryAdd(nonVeg);
-  }
-  if (request.mealStyle === "FULL_MEAL") {
-    const main = ordered.find((candidate) => candidate.course === "MAIN");
-    if (main && !chosen.some((entry) => entry.itemId === main.item.id)) tryAdd(main);
-    if (chosen.length === 0) {
-      const starter = ordered.find((candidate) => candidate.course === "STARTER");
-      if (starter) tryAdd(starter);
-    }
-    const hasGravyMain = chosen.some((entry) => {
-      const item = unique.find((candidate) => candidate.item.id === entry.itemId);
-      return item ? looksLikeGravyOrCurryMain(item) : false;
-    });
-    const hasAccompaniment = chosen.some((entry) => {
-      const item = unique.find((candidate) => candidate.item.id === entry.itemId);
-      return item ? looksLikeAccompanimentSide(item) : false;
-    });
-    if (hasGravyMain && !hasAccompaniment && chosen.length < 4) {
-      const accompaniment = ordered.find(
-        (candidate) =>
-          looksLikeAccompanimentSide(candidate) &&
-          !chosen.some((entry) => entry.itemId === candidate.item.id),
+  const requiresMain = request.mealStyle === "FULL_MEAL" ||
+    request.mealStyle === "ANYTHING";
+
+  if (request.diet === "BOTH" && requiresMain) {
+    for (const type of ["VEG", "NON_VEG"] as const) {
+      const alreadySelected = chosen.some((selection) => {
+        const item = unique.find((candidate) => candidate.item.id === selection.itemId);
+        return item?.course === "MAIN" &&
+          (type === "VEG"
+            ? item.item.diet === "VEG" || item.item.diet === "VEGAN"
+            : item.item.diet === "NON_VEG");
+      });
+      const mains = ordered.filter((candidate) =>
+        candidate.course === "MAIN" &&
+        (type === "VEG"
+          ? candidate.item.diet === "VEG" || candidate.item.diet === "VEGAN"
+          : candidate.item.diet === "NON_VEG"),
       );
-      if (accompaniment) tryAdd(accompaniment);
+      if (!alreadySelected && !mains.some((main) => tryAdd(main))) return null;
     }
-    const secondCourse = ordered.find((candidate) =>
-      candidate.course !== null &&
-      candidate.course !== "MAIN" &&
-      !chosen.some((entry) => entry.itemId === candidate.item.id),
+  } else if (request.diet === "NON_VEG" && requiresMain) {
+    const mains = ordered.filter((candidate) =>
+      candidate.course === "MAIN" && candidate.item.diet === "NON_VEG",
     );
-    if (secondCourse && chosen.length < 3) tryAdd(secondCourse);
-  } else if (request.mealStyle === "BEVERAGES" || request.mealStyle === "SNACKS") {
-    const preferred = ordered.find((candidate) => courseMatchesStyle(candidate, request.mealStyle));
-    if (preferred && chosen.length === 0) tryAdd(preferred);
-    const next = ordered.find((candidate) =>
-      courseMatchesStyle(candidate, request.mealStyle) &&
-      !chosen.some((entry) => entry.itemId === candidate.item.id),
+    if (!chosen.some((entry) =>
+      mains.some((main) => main.item.id === entry.itemId),
+    ) && !mains.some((main) => tryAdd(main))) return null;
+  } else if (request.diet === "VEG" && requiresMain) {
+    const mains = ordered.filter((candidate) =>
+      candidate.course === "MAIN" && (candidate.item.diet === "VEG" || candidate.item.diet === "VEGAN"),
     );
-    if (next && chosen.length < 2) tryAdd(next);
+    if (!chosen.some((entry) =>
+      mains.some((main) => main.item.id === entry.itemId),
+    ) && !mains.some((main) => tryAdd(main))) return null;
+  } else if (request.diet === "BOTH" && request.mealStyle === "SNACKS") {
+    for (const type of ["VEG", "NON_VEG"] as const) {
+      const snacks = ordered.filter((candidate) =>
+        courseMatchesStyle(candidate, request.mealStyle) &&
+        (type === "VEG"
+          ? candidate.item.diet === "VEG" || candidate.item.diet === "VEGAN"
+          : candidate.item.diet === "NON_VEG"),
+      );
+      if (!snacks.length || (!chosen.some((entry) =>
+        snacks.some((snack) => snack.item.id === entry.itemId),
+      ) && !snacks.some((snack) => tryAdd(snack)))) return null;
+    }
+  } else if (request.diet === "NON_VEG" && request.mealStyle === "SNACKS") {
+    const snacks = ordered.filter((candidate) =>
+      courseMatchesStyle(candidate, request.mealStyle) && candidate.item.diet === "NON_VEG",
+    );
+    if (!snacks.some((snack) => tryAdd(snack))) return null;
   } else if (chosen.length === 0) {
-    const first = ordered[0];
-    if (first) tryAdd(first);
+    const first = ordered.find((candidate) => courseMatchesStyle(candidate, request.mealStyle));
+    if (!first || !tryAdd(first)) return null;
   }
 
-  if (settings.preferCategoryDiversity && chosen.length < 3) {
-    const seenCategories = new Set(chosen.map((entry) => unique.find((candidate) => candidate.item.id === entry.itemId)?.category.id));
-    const categoryAlternative = ordered.find((candidate) =>
+  if (request.mealStyle === "FULL_MEAL") {
+    const secondCourses = ordered.filter((candidate) =>
+      (candidate.course === "SIDE" || candidate.course === "STARTER") &&
       !chosen.some((entry) => entry.itemId === candidate.item.id) &&
-      !seenCategories.has(candidate.category.id),
+      (request.diet !== "VEG" || candidate.item.diet === "VEG" || candidate.item.diet === "VEGAN"),
     );
-    if (categoryAlternative) tryAdd(categoryAlternative);
+    if (!secondCourses.some((candidate) => tryAdd(candidate))) return null;
   }
 
   if (!chosen.length) return null;
@@ -1040,6 +1118,7 @@ export function deterministicFallbackSelections({
     budgetPaise,
     intent,
     previousItemIds,
+    seenCombinationDigests,
   });
   return finalValidation.valid ? chosen : null;
 }

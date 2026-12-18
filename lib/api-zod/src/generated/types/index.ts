@@ -241,6 +241,7 @@ export * from './cafeSurpriseMeCategoryMetadata';
 export * from './cafeSurpriseMeCategoryMetadataInput';
 export * from './cafeSurpriseMeCourse';
 export * from './cafeSurpriseMeDiet';
+export * from './cafeSurpriseMeGuestGroup';
 export * from './cafeSurpriseMeItemMetadata';
 export * from './cafeSurpriseMeItemMetadataInput';
 export * from './cafeSurpriseMeManagement';

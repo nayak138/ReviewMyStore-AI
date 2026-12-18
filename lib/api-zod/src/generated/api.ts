@@ -4576,6 +4576,10 @@ export const createPublicCafeSurpriseMeRecommendationBodyCustomRequestMax = 300;
 
 export const createPublicCafeSurpriseMeRecommendationBodyPreviousRecommendationTokenMax = 100;
 
+export const createPublicCafeSurpriseMeRecommendationBodyVegGuestCountMax = 12;
+
+export const createPublicCafeSurpriseMeRecommendationBodyNonVegGuestCountMax = 12;
+
 
 
 export const CreatePublicCafeSurpriseMeRecommendationBody = zod.object({
@@ -4586,7 +4590,9 @@ export const CreatePublicCafeSurpriseMeRecommendationBody = zod.object({
   "mealStyle": zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING']),
   "allergenExclusions": zod.array(zod.string().min(1).max(createPublicCafeSurpriseMeRecommendationBodyAllergenExclusionsItemMax)).max(createPublicCafeSurpriseMeRecommendationBodyAllergenExclusionsMax),
   "customRequest": zod.string().max(createPublicCafeSurpriseMeRecommendationBodyCustomRequestMax),
-  "previousRecommendationToken": zod.string().max(createPublicCafeSurpriseMeRecommendationBodyPreviousRecommendationTokenMax).nullable()
+  "previousRecommendationToken": zod.string().max(createPublicCafeSurpriseMeRecommendationBodyPreviousRecommendationTokenMax).nullable(),
+  "vegGuestCount": zod.int().min(1).max(createPublicCafeSurpriseMeRecommendationBodyVegGuestCountMax).nullish(),
+  "nonVegGuestCount": zod.int().min(1).max(createPublicCafeSurpriseMeRecommendationBodyNonVegGuestCountMax).nullish()
 })
 
 export const createPublicCafeSurpriseMeRecommendationResponseItemsItemQuantityMax = 12;
@@ -4617,14 +4623,17 @@ export const CreatePublicCafeSurpriseMeRecommendationResponse = zod.object({
   "servingNote": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "imageUrl": zod.string().nullable()
+  "imageUrl": zod.string().nullable(),
+  "guestGroup": zod.enum(['ALL', 'VEG', 'NON_VEG'])
 })),
   "tableBudgetPaise": zod.int(),
   "subtotalPaise": zod.int(),
   "remainingPaise": zod.int(),
   "perPersonPaise": zod.int(),
   "unresolvedRequirements": zod.array(zod.string()),
-  "taxInclusiveConfirmed": zod.boolean()
+  "taxInclusiveConfirmed": zod.boolean(),
+  "isCompleteMeal": zod.boolean(),
+  "portionCoverageConfirmed": zod.boolean()
 })
 
 
@@ -4653,6 +4662,10 @@ export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestCustomReques
 
 export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestPreviousRecommendationTokenMax = 100;
 
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestVegGuestCountMax = 12;
+
+export const revalidatePublicCafeSurpriseMeRecommendationBodyRequestNonVegGuestCountMax = 12;
+
 
 
 export const RevalidatePublicCafeSurpriseMeRecommendationBody = zod.object({
@@ -4665,7 +4678,9 @@ export const RevalidatePublicCafeSurpriseMeRecommendationBody = zod.object({
   "mealStyle": zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING']),
   "allergenExclusions": zod.array(zod.string().min(1).max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestAllergenExclusionsItemMax)).max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestAllergenExclusionsMax),
   "customRequest": zod.string().max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestCustomRequestMax),
-  "previousRecommendationToken": zod.string().max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestPreviousRecommendationTokenMax).nullable()
+  "previousRecommendationToken": zod.string().max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestPreviousRecommendationTokenMax).nullable(),
+  "vegGuestCount": zod.int().min(1).max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestVegGuestCountMax).nullish(),
+  "nonVegGuestCount": zod.int().min(1).max(revalidatePublicCafeSurpriseMeRecommendationBodyRequestNonVegGuestCountMax).nullish()
 })
 })
 
@@ -4697,14 +4712,17 @@ export const RevalidatePublicCafeSurpriseMeRecommendationResponse = zod.object({
   "servingNote": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "imageUrl": zod.string().nullable()
+  "imageUrl": zod.string().nullable(),
+  "guestGroup": zod.enum(['ALL', 'VEG', 'NON_VEG'])
 })),
   "tableBudgetPaise": zod.int(),
   "subtotalPaise": zod.int(),
   "remainingPaise": zod.int(),
   "perPersonPaise": zod.int(),
   "unresolvedRequirements": zod.array(zod.string()),
-  "taxInclusiveConfirmed": zod.boolean()
+  "taxInclusiveConfirmed": zod.boolean(),
+  "isCompleteMeal": zod.boolean(),
+  "portionCoverageConfirmed": zod.boolean()
 })
 
 

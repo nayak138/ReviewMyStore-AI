@@ -4479,6 +4479,15 @@ export const CafeSurpriseMeMealStyle = {
   ANYTHING: 'ANYTHING',
 } as const;
 
+export type CafeSurpriseMeGuestGroup = typeof CafeSurpriseMeGuestGroup[keyof typeof CafeSurpriseMeGuestGroup];
+
+
+export const CafeSurpriseMeGuestGroup = {
+  ALL: 'ALL',
+  VEG: 'VEG',
+  NON_VEG: 'NON_VEG',
+} as const;
+
 export interface CafeSurpriseMeCategoryMetadataInput {
   categoryId: string;
   /**
@@ -4655,6 +4664,18 @@ export interface CafeSurpriseMeRequest {
      * @nullable
      */
   previousRecommendationToken: string | null;
+  /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+  vegGuestCount?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+  nonVegGuestCount?: number | null;
 }
 
 export interface CafeSurpriseMeRevalidateInput {
@@ -4694,6 +4715,7 @@ export interface CafeSurpriseMeRecommendationItem {
   servesPeopleMax: number | null;
   /** @nullable */
   imageUrl: string | null;
+  guestGroup: CafeSurpriseMeGuestGroup;
 }
 
 export type CafeSurpriseMeResultStatus = typeof CafeSurpriseMeResultStatus[keyof typeof CafeSurpriseMeResultStatus];
@@ -4720,6 +4742,8 @@ export interface CafeSurpriseMeResult {
   perPersonPaise: number;
   unresolvedRequirements: string[];
   taxInclusiveConfirmed: boolean;
+  isCompleteMeal: boolean;
+  portionCoverageConfirmed: boolean;
 }
 
 export interface CafeMenuDraft {

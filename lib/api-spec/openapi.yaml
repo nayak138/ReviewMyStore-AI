@@ -9278,6 +9278,10 @@ components:
       type: ["string", "null"]
       enum: [STARTER, MAIN, SIDE, BEVERAGE, DESSERT, null]
 
+    CafeSurpriseMeGuestGroup:
+      type: string
+      enum: [ALL, VEG, NON_VEG]
+
     CafeSurpriseMeCategoryMetadataInput:
       type: object
       properties:
@@ -9442,6 +9446,8 @@ components:
           items: { type: string, minLength: 1, maxLength: 48 }
         customRequest: { type: string, maxLength: 300 }
         previousRecommendationToken: { type: ["string", "null"], maxLength: 100 }
+        vegGuestCount: { type: ["integer", "null"], minimum: 1, maximum: 12 }
+        nonVegGuestCount: { type: ["integer", "null"], minimum: 1, maximum: 12 }
       required: [partySize, diet, budgetMode, budgetPaise, mealStyle, allergenExclusions, customRequest, previousRecommendationToken]
 
     CafeSurpriseMeRevalidateInput:
@@ -9470,7 +9476,8 @@ components:
         servesPeopleMin: { type: ["integer", "null"] }
         servesPeopleMax: { type: ["integer", "null"] }
         imageUrl: { type: ["string", "null"], format: uri-reference }
-      required: [itemId, variantId, name, categoryName, course, cuisineTags, variantLabel, quantity, unitPricePaise, lineTotalPaise, isChefSpecial, portionLabel, servingNote, servesPeopleMin, servesPeopleMax, imageUrl]
+        guestGroup: { $ref: "#/components/schemas/CafeSurpriseMeGuestGroup" }
+      required: [itemId, variantId, name, categoryName, course, cuisineTags, variantLabel, quantity, unitPricePaise, lineTotalPaise, isChefSpecial, portionLabel, servingNote, servesPeopleMin, servesPeopleMax, imageUrl, guestGroup]
 
     CafeSurpriseMeResult:
       type: object
@@ -9491,7 +9498,9 @@ components:
           type: array
           items: { type: string }
         taxInclusiveConfirmed: { type: boolean }
-      required: [status, message, recommendationToken, isFallback, menuRevision, items, tableBudgetPaise, subtotalPaise, remainingPaise, perPersonPaise, unresolvedRequirements, taxInclusiveConfirmed]
+        isCompleteMeal: { type: boolean }
+        portionCoverageConfirmed: { type: boolean }
+      required: [status, message, recommendationToken, isFallback, menuRevision, items, tableBudgetPaise, subtotalPaise, remainingPaise, perPersonPaise, unresolvedRequirements, taxInclusiveConfirmed, isCompleteMeal, portionCoverageConfirmed]
 
     CafeMenuDraft:
       type: object

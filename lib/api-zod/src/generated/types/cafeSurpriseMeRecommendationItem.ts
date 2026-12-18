@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CafeSurpriseMeCourse } from './cafeSurpriseMeCourse';
+import type { CafeSurpriseMeGuestGroup } from './cafeSurpriseMeGuestGroup';
 
 export interface CafeSurpriseMeRecommendationItem {
   itemId: string;
@@ -35,4 +36,5 @@ export interface CafeSurpriseMeRecommendationItem {
   servesPeopleMax: number | null;
   /** @nullable */
   imageUrl: string | null;
+  guestGroup: CafeSurpriseMeGuestGroup;
 }

@@ -122,14 +122,14 @@ const AI_RESPONSE_SCHEMA = {
     items: {
       type: "array",
       description:
-        "Selected publishedMenuCandidates indexes (i) and quantities forming a coherent meal within tableBudgetPaise. For FULL_MEAL include a MAIN plus another course; for BOTH include VEG and NON_VEG; for NON_VEG include at least one NON_VEG.",
-      maxItems: 4,
+        "Selected publishedMenuCandidates indexes (i) and quantities. For mixed FULL_MEAL or ANYTHING requests, include a VEG MAIN for vegGuestCount and a NON_VEG MAIN for nonVegGuestCount. Vegetarian accompaniments may be shared; never assign a NON_VEG item to vegetarian guests. For FULL_MEAL include a MAIN plus a verified STARTER or SIDE. The server recalculates quantities and validates budget and coverage.",
+      maxItems: 12,
       items: {
         type: "object",
         additionalProperties: false,
         required: ["candidateIndex", "quantity"],
         properties: {
-          candidateIndex: { type: "integer", minimum: 0, maximum: 15 },
+          candidateIndex: { type: "integer", minimum: 0, maximum: 255 },
           quantity: { type: "integer", minimum: 1, maximum: 12 },
         },
       },

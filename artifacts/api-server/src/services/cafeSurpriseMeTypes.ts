@@ -99,6 +99,7 @@ export type NormalizedGuestRequest = CafeSurpriseMeRequest & {
 
 export type SafeCachedRecommendation = {
   profileId: string;
+  sessionDigest: string;
   menuRevision: number;
   settingsVersion: number;
   requestDigest: string;
