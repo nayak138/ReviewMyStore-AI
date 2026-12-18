@@ -29,6 +29,7 @@ import { generateUniqueOrgSlug } from "./authService";
 import { isPlatformBusinessOrganization } from "./platformBusinessAccess";
 import { sendAgencyOwnerInvitationEmail } from "./notificationService";
 import {
+  BusinessUsageBusinessNotFoundError,
   getBusinessUsageBilling,
   listStaleUncertainSharedReviewImportReservations,
 } from "./businessUsageService";
@@ -45,6 +46,44 @@ function hashToken(token: string): string {
 
 function iso(value: Date | null): string | null {
   return value?.toISOString() ?? null;
+}
+
+export async function buildAdminPortalBusinessRows<
+  TBusiness extends {
+    id: string;
+    organizationId: string;
+    archivedAt: Date | null;
+    createdAt: Date;
+  },
+>(
+  businesses: TBusiness[],
+  getOwner: (organizationId: string | null) =>
+    | { name: string | null; email: string | null }
+    | undefined,
+  loadUsageBilling: typeof getBusinessUsageBilling = getBusinessUsageBilling,
+) {
+  const rows = await Promise.all(
+    businesses.map(async (business) => {
+      try {
+        const owner = getOwner(business.organizationId);
+        return {
+          ...business,
+          archivedAt: iso(business.archivedAt),
+          createdAt: business.createdAt.toISOString(),
+          ownerName: owner?.name ?? null,
+          ownerEmail: owner?.email ?? null,
+          usageBilling: await loadUsageBilling(
+            business.organizationId,
+            business.id,
+          ),
+        };
+      } catch (error) {
+        if (error instanceof BusinessUsageBusinessNotFoundError) return null;
+        throw error;
+      }
+    }),
+  );
+  return rows.filter((row) => row !== null);
 }
 
 export class AdminAgencyNotFoundError extends Error {
@@ -251,21 +290,9 @@ export async function getAdminPortal() {
     }
   }
 
-  const businessRows = await Promise.all(
-    businesses.map(async (business) => {
-      const owner = ownerByOrg.get(business.organizationId);
-      return {
-        ...business,
-        archivedAt: iso(business.archivedAt),
-        createdAt: business.createdAt.toISOString(),
-        ownerName: owner?.name ?? null,
-        ownerEmail: owner?.email ?? null,
-        usageBilling: await getBusinessUsageBilling(
-          business.organizationId,
-          business.id,
-        ),
-      };
-    }),
+  const businessRows = await buildAdminPortalBusinessRows(
+    businesses,
+    (organizationId) => ownerByOrg.get(organizationId),
   );
   const usageTierAlerts = businessRows.flatMap((business) =>
     business.usageBilling.categories

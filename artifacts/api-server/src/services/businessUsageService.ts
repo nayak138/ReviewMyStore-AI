@@ -1002,6 +1002,13 @@ export function monthlyMetaMultiplier(used: number, baseLimit: number): number {
   return Math.max(1, Math.ceil(Math.max(0, used) / baseLimit));
 }
 
+export class BusinessUsageBusinessNotFoundError extends Error {
+  constructor() {
+    super("Business not found.");
+    this.name = "BusinessUsageBusinessNotFoundError";
+  }
+}
+
 export async function getBusinessUsageBilling(
   organizationId: string,
   businessId: string,
@@ -1021,7 +1028,7 @@ export async function getBusinessUsageBilling(
       ),
     )
     .limit(1);
-  if (!business) throw new Error("Business not found.");
+  if (!business) throw new BusinessUsageBusinessNotFoundError();
 
   const summary = await getBusinessUsageSummary(organizationId, businessId, now);
   const categoryConfigs = [
