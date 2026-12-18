@@ -14,4 +14,18 @@ describe("guest editor hydration",()=>{
     expect(cafeFormSignature("1",cafeEditableForm({...profile,brandColor:"#ff0000"}))).not.toBe(before);
     expect(cafeFormSignature("2",cafeEditableForm(profile))).not.toBe(before);
   });
+  it("hydrates Cafe-owned contact fields and manual Google Place ID",()=>{
+    const form = cafeEditableForm({
+      ...profile,
+      address: "42 Indiranagar",
+      phone: "+91 8000011111",
+      website: "https://cafe.example.com",
+      googlePlaceId: "ChIJManualPlace123",
+    });
+    expect(form.address).toBe("42 Indiranagar");
+    expect(form.phone).toBe("+91 8000011111");
+    expect(form.website).toBe("https://cafe.example.com");
+    expect(form.googlePlaceId).toBe("ChIJManualPlace123");
+    expect(cafeFormSignature("1", form)).not.toBe(cafeFormSignature("1", cafeEditableForm(profile)));
+  });
 });

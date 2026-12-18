@@ -22,6 +22,7 @@ import {
   privateFeedbackTable,
   platformBusinessWorkspaceTable,
   productEntitlementsTable,
+  redirectLinksTable,
   reviewGenerationReservationsTable,
   scanEventsTable,
   usersTable,
@@ -582,6 +583,35 @@ export async function resetPlatformTenantData() {
     // reset is different: all tenant state is being deliberately removed.
     await tx.delete(reviewGenerationReservationsTable).where(notInArray(reviewGenerationReservationsTable.organizationId,
       tx.select({ id: platformBusinessWorkspaceTable.organizationId }).from(platformBusinessWorkspaceTable)));
+    await tx
+      .update(redirectLinksTable)
+      .set({
+        active: false,
+        cafeProfileId: null,
+        campaignId: null,
+        retiredAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(redirectLinksTable.targetType, "CAFE"),
+          isNull(redirectLinksTable.retiredAt),
+          inArray(
+            redirectLinksTable.cafeProfileId,
+            tx
+              .select({ id: cafeRestaurantProfilesTable.id })
+              .from(cafeRestaurantProfilesTable)
+              .where(
+                notInArray(
+                  cafeRestaurantProfilesTable.organizationId,
+                  tx
+                    .select({ id: platformBusinessWorkspaceTable.organizationId })
+                    .from(platformBusinessWorkspaceTable),
+                ),
+              ),
+          ),
+        ),
+      );
     await tx.delete(organizationsTable).where(agencyOrganizations());
     // Remove any malformed/orphaned Owner rows that were not attached to an
     // organization. SUPER_ADMIN rows are deliberately preserved.

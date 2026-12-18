@@ -703,6 +703,16 @@ paths:
         "403": { description: Manage permission required }
         "404": { description: Profile not found }
         "409": { description: Slug is already in use }
+    delete:
+      operationId: deleteCafeRestaurantProfile
+      tags: [cafe-restaurant]
+      summary: Permanently delete a Cafe profile and retire its Cafe QR code
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Cafe profile deleted and QR retired }
+        "403": { description: Agency owner access required }
+        "404": { description: Profile not found }
   /v1/cafe-restaurant/profiles/{profileId}/qr:
     get:
       operationId: getCafeRestaurantQr
@@ -4786,8 +4796,9 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/CafeGuestTheme" }
             - { type: "null" }
-        businessSlug: { type: string }
-        campaignSlug: { type: string }
+        businessSlug: { type: ["string", "null"] }
+        campaignSlug: { type: ["string", "null"] }
+        aiDraftingAvailable: { type: boolean }
         googleReviewUrl: { type: string, format: uri }
         productServiceKeywords:
           type: array
@@ -4795,7 +4806,7 @@ components:
         experienceKeywords:
           type: array
           items: { $ref: "#/components/schemas/CafeEngagementKeyword" }
-      required: [cafeName, brandColor, businessSlug, campaignSlug, googleReviewUrl, productServiceKeywords, experienceKeywords]
+      required: [cafeName, brandColor, businessSlug, campaignSlug, aiDraftingAvailable, googleReviewUrl, productServiceKeywords, experienceKeywords]
     PublicCafeReviewDraftInput:
       type: object
       properties:
@@ -8884,7 +8895,6 @@ components:
         placeImageUrl: { type: ["string", "null"], maxLength: 1000 }
         googlePlaceId: { type: ["string", "null"], maxLength: 512 }
         defaultLanguage: { type: string, minLength: 2, maxLength: 12 }
-      required: [displayName]
 
     CafeGuestTheme:
       type: object

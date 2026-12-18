@@ -83,6 +83,7 @@ before(async () => {
       name: `Cafe Menu Test ${runId}`,
       slug: `cafe-menu-test-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   organizationId = organization.id;
@@ -171,6 +172,7 @@ before(async () => {
       name: `Other Cafe Menu Test ${runId}`,
       slug: `other-cafe-menu-test-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   otherOrganizationId = otherOrganization.id;
@@ -218,9 +220,17 @@ after(async () => {
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);
   setCafeMenuSchemaReadinessProbeForTests(undefined);
   if (organizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [organizationId],
+    );
     await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
   }
   if (otherOrganizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [otherOrganizationId],
+    );
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, otherOrganizationId));

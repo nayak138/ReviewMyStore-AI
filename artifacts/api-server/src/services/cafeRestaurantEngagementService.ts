@@ -454,6 +454,8 @@ export async function getPublicCafeWifiCredential(slug: string) {
   };
 }
 
+export class CafeReviewDraftUnavailableError extends Error {}
+
 async function publicReviewContext(slug: string) {
   const { profile } = await publishedCafe(slug);
   if (!hasPublishedFeature(profile, "googleReviews")) throw new CafeNotFoundError();
@@ -464,11 +466,35 @@ async function publicReviewContext(slug: string) {
     )).limit(1);
   const placeId = publishedGooglePlaceId(profile);
   if (!settings?.enabled || !placeId) throw new CafeNotFoundError();
-  return { profile, placeId, googleReviewUrl: googleReviewUrl(placeId)! };
+  let linkedCampaign: {
+    business: typeof businessesTable.$inferSelect;
+    campaign: typeof campaignsTable.$inferSelect;
+  } | null = null;
+  if (settings.campaignId && profile.businessId) {
+    const [row] = await db
+      .select({ business: businessesTable, campaign: campaignsTable })
+      .from(campaignsTable)
+      .innerJoin(businessesTable, eq(businessesTable.id, campaignsTable.businessId))
+      .where(
+        and(
+          eq(campaignsTable.id, settings.campaignId),
+          eq(campaignsTable.businessId, profile.businessId),
+          eq(campaignsTable.status, "ACTIVE"),
+          isNull(campaignsTable.archivedAt),
+          isNull(campaignsTable.deletedAt),
+          eq(businessesTable.status, "ACTIVE"),
+          isNull(businessesTable.archivedAt),
+          isNull(businessesTable.deletedAt),
+        ),
+      )
+      .limit(1);
+    if (row) linkedCampaign = row;
+  }
+  return { profile, placeId, googleReviewUrl: googleReviewUrl(placeId)!, linkedCampaign };
 }
 
 export async function getPublicCafeReviewSettings(slug: string) {
-  const { profile, googleReviewUrl: url } = await publicReviewContext(slug);
+  const { profile, googleReviewUrl: url, linkedCampaign } = await publicReviewContext(slug);
   const keywords = await db.select().from(cafeRestaurantReviewKeywordsTable)
     .where(eq(cafeRestaurantReviewKeywordsTable.profileId, profile.id))
     .orderBy(asc(cafeRestaurantReviewKeywordsTable.category), asc(cafeRestaurantReviewKeywordsTable.sortOrder), asc(cafeRestaurantReviewKeywordsTable.createdAt));
@@ -476,8 +502,9 @@ export async function getPublicCafeReviewSettings(slug: string) {
     cafeName: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
     brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
     guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
-    businessSlug: null,
-    campaignSlug: null,
+    businessSlug: linkedCampaign?.business.slug ?? null,
+    campaignSlug: linkedCampaign?.campaign.slug ?? null,
+    aiDraftingAvailable: Boolean(linkedCampaign),
     googleReviewUrl: url,
     productServiceKeywords: keywords.filter((keyword) => keyword.category === "PRODUCT_SERVICE").map((keyword) => ({ id: keyword.id, category: keyword.category, label: keyword.label, sortOrder: keyword.sortOrder })),
     experienceKeywords: keywords.filter((keyword) => keyword.category === "EXPERIENCE").map((keyword) => ({ id: keyword.id, category: keyword.category, label: keyword.label, sortOrder: keyword.sortOrder })),
@@ -489,7 +516,12 @@ export async function validatePublicCafeReviewSelection(
   productServiceIds: string[],
   experienceIds: string[],
 ) {
-  const { profile } = await publicReviewContext(slug);
+  const { profile, linkedCampaign } = await publicReviewContext(slug);
+  if (!linkedCampaign) {
+    throw new CafeReviewDraftUnavailableError(
+      "AI review drafting is not enabled for this Cafe. You can write your review directly on Google.",
+    );
+  }
   const selectedIds = [...productServiceIds, ...experienceIds];
   if (new Set(selectedIds).size !== selectedIds.length) {
     throw new CafeInvalidInputError("Choose each review keyword only once.");
@@ -507,8 +539,8 @@ export async function validatePublicCafeReviewSelection(
     throw new CafeInvalidInputError("Selected review keywords are no longer available.");
   }
   return {
-    business,
-    campaign,
+    business: linkedCampaign.business,
+    campaign: linkedCampaign.campaign,
     keywords: [...selectedProduct, ...selectedExperience].map((keyword) => keyword!.label),
   };
 }

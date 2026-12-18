@@ -60,6 +60,7 @@ import {
   createCafeRestaurantProfile,
   finalizeCafeAssetUpload,
   getCafeProfileAsset,
+  deleteCafeRestaurantProfile,
   getCafeProfileAccess,
   getCafeRestaurantProfile,
   getPublicCafeAsset,
@@ -373,6 +374,22 @@ router.get(
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.send(asset.body);
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
+router.delete(
+  "/cafe-restaurant/profiles/:profileId",
+  requireCafeAuth,
+  requireRole("OWNER"),
+  async (req, res): Promise<void> => {
+    const params = parseParams(GetCafeRestaurantProfileParams, req.params, res);
+    if (!params) return;
+    try {
+      await deleteCafeRestaurantProfile(params.profileId, req.appUser!);
+      res.status(204).end();
     } catch (error) {
       sendError(res, error);
     }

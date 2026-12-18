@@ -44,7 +44,10 @@ import {
   type InvitationDeliveryResult,
 } from "./notificationService";
 import { assertCafeRestaurantSchemaReady } from "./cafeRestaurantSchemaReadiness";
-import { ensureCafeQrLinkInTransaction } from "./redirectService";
+import {
+  ensureCafeQrLinkInTransaction,
+  retireCafeQrInTransaction,
+} from "./redirectService";
 
 const MAX_CAFE_TEAM_SEATS = 5;
 const DEFAULT_INVITATION_DAYS = 14;
@@ -491,7 +494,7 @@ export async function createCafeRestaurantProfile(
       }
     }
 
-    const displayName = input.displayName.trim();
+    const displayName = (input.displayName ?? business?.name ?? "").trim();
     if (!displayName) throw new CafeInvalidInputError("Add a public Cafe name.");
     const slug = input.slug ? normalizeSlug(input.slug) : await generateUniqueSlug(displayName, tx);
     const placeId = normalizeGooglePlaceId(input.googlePlaceId);
@@ -731,6 +734,39 @@ export async function unpublishCafeRestaurantProfile(
     .returning();
   if (!updated) throw new CafeNotFoundError("Cafe profile not found.");
   return profileDto(updated, access.business, access.permission, access.isOwner);
+}
+
+/** Permanently deletes a Cafe profile after tombstoning its Cafe QR code so
+ * the short code remains reserved and can never be reassigned. */
+export async function deleteCafeRestaurantProfile(
+  profileId: string,
+  owner: User,
+) {
+  assertOwner(owner);
+  const access = await getCafeProfileAccess(profileId, owner);
+  const publicPaths = [
+    ...snapshotAssetPaths(access.profile.publishedSnapshot),
+    access.profile.logoObjectPath,
+    access.profile.coverObjectPath,
+  ].filter((value): value is string => !!value);
+  for (const path of new Set(publicPaths)) {
+    try {
+      await setAssetVisibility(path, "private");
+    } catch (error) {
+      if (!(error instanceof ObjectNotFoundError)) throw error;
+    }
+  }
+  await db.transaction(async (tx) => {
+    await retireCafeQrInTransaction(tx, profileId);
+    await tx
+      .delete(cafeRestaurantProfilesTable)
+      .where(
+        and(
+          eq(cafeRestaurantProfilesTable.id, profileId),
+          eq(cafeRestaurantProfilesTable.organizationId, owner.organizationId!),
+        ),
+      );
+  });
 }
 
 export async function getPublicCafeRestaurant(slug: string) {

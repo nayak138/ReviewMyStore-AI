@@ -114,14 +114,14 @@ before(async () => {
     },
   });
 
-  const [organization] = await db.insert(organizationsTable).values({ name: `Menu Import Test ${runId}`, slug: `menu-import-test-${runId}`, status: "ACTIVE" }).returning();
+  const [organization] = await db.insert(organizationsTable).values({ name: `Menu Import Test ${runId}`, slug: `menu-import-test-${runId}`, status: "ACTIVE", cafeRestaurantsLimit: 10 }).returning();
   organizationId = organization.id;
   const mkUser = async (clerkUserId: string, role: "OWNER" | "CAFE_TEAM_MEMBER", orgId = organizationId) =>
     (await db.insert(usersTable).values({ organizationId: orgId, clerkUserId, name: clerkUserId, email: `${clerkUserId}@example.com`, role, status: "ACTIVE" }).returning())[0];
   owner = await mkUser(ownerClerkId, "OWNER");
   const viewer = await mkUser(viewerClerkId, "CAFE_TEAM_MEMBER");
   const manager = await mkUser(managerClerkId, "CAFE_TEAM_MEMBER");
-  const [other] = await db.insert(organizationsTable).values({ name: `Other Import Test ${runId}`, slug: `other-import-test-${runId}`, status: "ACTIVE" }).returning();
+  const [other] = await db.insert(organizationsTable).values({ name: `Other Import Test ${runId}`, slug: `other-import-test-${runId}`, status: "ACTIVE", cafeRestaurantsLimit: 10 }).returning();
   otherOrganizationId = other.id;
   await mkUser(outsiderClerkId, "OWNER", otherOrganizationId);
 
@@ -176,8 +176,14 @@ after(async () => {
   if (profileId) {
     await pool.query("DELETE FROM cafe_restaurant_menu_import_usage WHERE profile_id = $1", [profileId]);
   }
-  if (organizationId) await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
-  if (otherOrganizationId) await db.delete(organizationsTable).where(eq(organizationsTable.id, otherOrganizationId));
+  if (organizationId) {
+    await pool.query("UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)", [organizationId]);
+    await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
+  }
+  if (otherOrganizationId) {
+    await pool.query("UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)", [otherOrganizationId]);
+    await db.delete(organizationsTable).where(eq(organizationsTable.id, otherOrganizationId));
+  }
   await pool.end();
 });
 

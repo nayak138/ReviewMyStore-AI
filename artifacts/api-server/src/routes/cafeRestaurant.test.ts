@@ -55,6 +55,7 @@ before(async () => {
       name: `Cafe Module Test ${runId}`,
       slug: `cafe-module-test-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   organizationId = organization.id;
@@ -159,6 +160,7 @@ before(async () => {
       name: `Other Cafe Agency ${runId}`,
       slug: `other-cafe-agency-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   otherOrganizationId = otherOrganization.id;
@@ -215,11 +217,19 @@ after(async () => {
   setCafeInvitationDeliveryForTests(undefined);
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);
   if (organizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [organizationId],
+    );
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, organizationId));
   }
   if (otherOrganizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [otherOrganizationId],
+    );
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, otherOrganizationId));
@@ -405,10 +415,26 @@ test("published Cafe pages expose a snapshot and unpublish hides it", async () =
   assert.equal(profile.status, "PUBLISHED");
   const publicCafe = await getPublicCafeRestaurant(profile.slug);
   assert.deepEqual(publicCafe.guestTheme, theme);
+  // Updating the legacy business row alone must not confer verified Google ratings on the Cafe page.
   await db.update(businessesTable).set({ googleRating: 4.6, googleReviewCount: 328 }).where(eq(businessesTable.id, firstBusinessId));
+  const unverified = await getPublicCafeRestaurant(profile.slug);
+  assert.equal(unverified.googleRating, null);
+  assert.equal(unverified.googleReviewCount, null);
+  // Only genuine Google-data provenance on the Cafe profile itself is displayed after publish.
+  await db
+    .update(cafeRestaurantProfilesTable)
+    .set({
+      googleRating: 4.6,
+      googleReviewCount: 328,
+      googleMetricsSource: "GOOGLE_PLACES_RESPONSE",
+      googlePlaceVerifiedAt: new Date(),
+    })
+    .where(eq(cafeRestaurantProfilesTable.id, firstProfileId));
+  await publishCafeRestaurantProfile(firstProfileId, owner);
   const rated = await getPublicCafeRestaurant(profile.slug);
   assert.equal(rated.googleRating, 4.6);
   assert.equal(rated.googleReviewCount, 328);
+  assert.equal(rated.googleVerified, true);
   await updateCafeRestaurantProfile(firstProfileId, { guestTheme: { ...theme, accent: "#aabbcc" } }, owner);
   assert.deepEqual((await getPublicCafeRestaurant(profile.slug)).guestTheme, theme);
   assert.equal(publicCafe.displayName, "Manager Updated Cafe");

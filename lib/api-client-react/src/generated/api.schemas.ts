@@ -257,8 +257,11 @@ export interface PublicCafeReviewSettings {
   /** @nullable */
   brandColor: string | null;
   guestTheme?: CafeGuestTheme | null;
-  businessSlug: string;
-  campaignSlug: string;
+  /** @nullable */
+  businessSlug: string | null;
+  /** @nullable */
+  campaignSlug: string | null;
+  aiDraftingAvailable: boolean;
   googleReviewUrl: string;
   productServiceKeywords: CafeEngagementKeyword[];
   experienceKeywords: CafeEngagementKeyword[];
@@ -3774,7 +3777,7 @@ export interface CafeProfileCreateInput {
      * @minLength 1
      * @maxLength 160
      */
-  displayName: string;
+  displayName?: string;
   /**
      * @minLength 1
      * @maxLength 80

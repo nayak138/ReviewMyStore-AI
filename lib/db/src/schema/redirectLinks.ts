@@ -29,7 +29,7 @@ export const redirectLinksTable = pgTable(
     campaignId: text("campaign_id")
       .references(() => campaignsTable.id, { onDelete: "cascade" }),
     cafeProfileId: text("cafe_profile_id")
-      .references(() => cafeRestaurantProfilesTable.id, { onDelete: "set null" }),
+      .references(() => cafeRestaurantProfilesTable.id, { onDelete: "restrict" }),
     active: boolean("active").notNull().default(true),
     retiredAt: timestamp("retired_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })

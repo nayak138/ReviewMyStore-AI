@@ -65,9 +65,11 @@ export function CafePublicActions({
   const directionsHref =
     contact.latitude != null && contact.longitude != null
       ? `https://www.google.com/maps/dir/?api=1&destination=${contact.latitude},${contact.longitude}`
-      : contact.address
-        ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(contact.address)}`
-        : null;
+      : contact.googlePlaceId
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(contact.address || name)}&query_place_id=${encodeURIComponent(contact.googlePlaceId)}`
+        : contact.address
+          ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(contact.address)}`
+          : null;
 
   const share = async () => {
     const shareData = { title: name, text: `Visit ${name}`, url: window.location.href };

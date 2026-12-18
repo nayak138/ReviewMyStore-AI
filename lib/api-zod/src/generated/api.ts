@@ -2170,8 +2170,9 @@ export const GetPublicCafeReviewSettingsResponse = zod.object({
   "background": zod.string().regex(getPublicCafeReviewSettingsResponseGuestThemeOneBackgroundRegExp),
   "coverPosition": zod.int().min(getPublicCafeReviewSettingsResponseGuestThemeOneCoverPositionMin).max(getPublicCafeReviewSettingsResponseGuestThemeOneCoverPositionMax).optional()
 }),zod.null()]).optional(),
-  "businessSlug": zod.string(),
-  "campaignSlug": zod.string(),
+  "businessSlug": zod.string().nullable(),
+  "campaignSlug": zod.string().nullable(),
+  "aiDraftingAvailable": zod.boolean(),
   "googleReviewUrl": zod.url(),
   "productServiceKeywords": zod.array(zod.object({
   "id": zod.uuid(),
@@ -2543,7 +2544,7 @@ export const createCafeRestaurantProfileBodyDefaultLanguageMax = 12;
 
 export const CreateCafeRestaurantProfileBody = zod.object({
   "businessId": zod.uuid().nullish(),
-  "displayName": zod.string().min(1).max(createCafeRestaurantProfileBodyDisplayNameMax),
+  "displayName": zod.string().min(1).max(createCafeRestaurantProfileBodyDisplayNameMax).optional(),
   "slug": zod.string().min(1).max(createCafeRestaurantProfileBodySlugMax).optional(),
   "description": zod.string().max(createCafeRestaurantProfileBodyDescriptionMax).nullish(),
   "welcomeMessage": zod.string().max(createCafeRestaurantProfileBodyWelcomeMessageMax).nullish(),
@@ -2876,6 +2877,16 @@ export const UpdateCafeRestaurantProfileResponse = zod.object({
   "googlePlaceId": zod.string().nullable()
 })
 })
+
+
+/**
+ * @summary Permanently delete a Cafe profile and retire its Cafe QR code
+ */
+export const DeleteCafeRestaurantProfileParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const DeleteCafeRestaurantProfileResponse = zod.void()
 
 
 /**

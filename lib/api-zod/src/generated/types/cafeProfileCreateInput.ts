@@ -13,7 +13,7 @@ export interface CafeProfileCreateInput {
      * @minLength 1
      * @maxLength 160
      */
-  displayName: string;
+  displayName?: string;
   /**
      * @minLength 1
      * @maxLength 80

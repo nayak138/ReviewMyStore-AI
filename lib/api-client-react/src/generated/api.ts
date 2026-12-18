@@ -4071,6 +4071,77 @@ export const useUpdateCafeRestaurantProfile = <TError = ErrorType<void>,
       return useMutation(getUpdateCafeRestaurantProfileMutationOptions(options));
     }
 
+export const getDeleteCafeRestaurantProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}`
+}
+
+/**
+ * @summary Permanently delete a Cafe profile and retire its Cafe QR code
+ */
+export const deleteCafeRestaurantProfile = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteCafeRestaurantProfileUrl(profileId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCafeRestaurantProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>, TError,{profileId: string}, TContext> => {
+
+const mutationKey = ['deleteCafeRestaurantProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>, {profileId: string}> = (props) => {
+          const {profileId} = props ?? {};
+
+          return  deleteCafeRestaurantProfile(profileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCafeRestaurantProfileMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>>
+
+    export type DeleteCafeRestaurantProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Permanently delete a Cafe profile and retire its Cafe QR code
+ */
+export const useDeleteCafeRestaurantProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>,
+        TError,
+        {profileId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCafeRestaurantProfileMutationOptions(options));
+    }
+
 export const getGetCafeRestaurantQrUrl = (profileId: string,) => {
 
 

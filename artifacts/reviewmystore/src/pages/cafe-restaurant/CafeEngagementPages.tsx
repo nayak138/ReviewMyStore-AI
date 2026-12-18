@@ -326,12 +326,14 @@ function ReviewGuest({slug}:{slug:string}) {
       <div className="gp-review-section" data-testid="section-review-product-keywords">{keywords("What did you try?",settings.productServiceKeywords,products,setProducts,"button-review-product-keyword")}</div>
       <div className="gp-review-section" data-testid="section-review-experience-keywords">{keywords("What would you like to mention?",settings.experienceKeywords,experiences,setExperiences,"button-review-experience-keyword")}</div>
       <section className="gp-review-section" data-testid="section-review-note"><label htmlFor="cafe-review-note">Your experience <span>(Optional)</span></label><textarea id="cafe-review-note" value={note} maxLength={500} onChange={e=>setNote(e.target.value)} placeholder="Share a few words about your visit…" data-testid="textarea-review-note"/><p className="gp-counter">{note.length}/500</p></section>
-      <section className="gp-review-section" data-testid="section-generate-review-draft">
-        <div className="gp-ai-panel"><Sparkles size={25} aria-hidden="true"/><div><h2>Write with AI</h2><p>Create an editable draft from your own experience.</p></div><button type="button" className="gp-generate" onClick={handleDraft} disabled={!rating||generate.isPending} data-testid="button-generate-cafe-review">{generate.isPending?"Preparing…":hasDraft?"Generate another":"Generate"}</button></div>
-        {!rating&&<p className="gp-help" role="status">Choose a rating to generate a draft. You can write directly on Google at any time.</p>}
-        {generate.isError&&<p className="gp-error" role="alert" data-testid="error-generate-cafe-review">{generateErrorMessage}</p>}
-        {hasDraft&&<div className="gp-draft"><label htmlFor="cafe-review-draft">Your editable draft</label><textarea ref={reviewTextRef} id="cafe-review-draft" value={draft} onChange={e=>{setDraft(e.target.value);setDraftCopyStatus("idle")}} data-testid="textarea-review-draft"/><button type="button" className="gu-secondary" onClick={copyAndOpen} disabled={!draft.trim()} data-testid="button-copy-and-open-google"><Copy size={18} aria-hidden="true"/> Copy draft and open Google</button></div>}
-      </section>
+      {settings.aiDraftingAvailable !== false && (
+        <section className="gp-review-section" data-testid="section-generate-review-draft">
+          <div className="gp-ai-panel"><Sparkles size={25} aria-hidden="true"/><div><h2>Write with AI</h2><p>Create an editable draft from your own experience.</p></div><button type="button" className="gp-generate" onClick={handleDraft} disabled={!rating||generate.isPending} data-testid="button-generate-cafe-review">{generate.isPending?"Preparing…":hasDraft?"Generate another":"Generate"}</button></div>
+          {!rating&&<p className="gp-help" role="status">Choose a rating to generate a draft. You can write directly on Google at any time.</p>}
+          {generate.isError&&<p className="gp-error" role="alert" data-testid="error-generate-cafe-review">{generateErrorMessage}</p>}
+          {hasDraft&&<div className="gp-draft"><label htmlFor="cafe-review-draft">Your editable draft</label><textarea ref={reviewTextRef} id="cafe-review-draft" value={draft} onChange={e=>{setDraft(e.target.value);setDraftCopyStatus("idle")}} data-testid="textarea-review-draft"/><button type="button" className="gu-secondary" onClick={copyAndOpen} disabled={!draft.trim()} data-testid="button-copy-and-open-google"><Copy size={18} aria-hidden="true"/> Copy draft and open Google</button></div>}
+        </section>
+      )}
     </div>
     <section className="gp-review-actions" data-testid="section-write-own-review">
       <button type="button" className="gu-primary" onClick={openGoogle} data-testid="button-write-own-google"><span className="gp-google-disc"><GoogleMark/></span> Review on Google <ExternalLink size={20} aria-hidden="true"/></button>

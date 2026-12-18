@@ -43,6 +43,7 @@ import {
   CafeEngagementSchemaNotReadyError,
 } from "../services/cafeRestaurantEngagementSchemaReadiness";
 import {
+  CafeReviewDraftUnavailableError,
   getCafeEngagementManagement,
   getPublicCafeEngagement,
   getPublicCafeOffers,
@@ -90,6 +91,10 @@ function sendError(res: Response, error: unknown) {
   }
   if (error instanceof CafeForbiddenError) {
     res.status(403).json({ success: false, code: "CAFE_FORBIDDEN", message: error.message });
+    return;
+  }
+  if (error instanceof CafeReviewDraftUnavailableError) {
+    res.status(403).json({ success: false, code: "AI_DRAFTING_UNAVAILABLE", message: error.message });
     return;
   }
   if (error instanceof CafeNotFoundError) {

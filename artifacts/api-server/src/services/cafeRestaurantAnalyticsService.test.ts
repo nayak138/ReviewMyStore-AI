@@ -95,6 +95,7 @@ before(async () => {
       name: `Analytics test ${runId}`,
       slug: `analytics-test-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   const [secondOrg] = await db
@@ -103,6 +104,7 @@ before(async () => {
       name: `Analytics other ${runId}`,
       slug: `analytics-other-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   organizationId = organization.id;
@@ -231,6 +233,10 @@ after(async () => {
   }
   await db.delete(usersTable).where(eq(usersTable.id, manager.id));
   await db.delete(usersTable).where(eq(usersTable.id, viewer.id));
+  await pool.query(
+    "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id IN ($1, $2))",
+    [organizationId, secondOrganizationId],
+  );
   await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
   await db.delete(organizationsTable).where(eq(organizationsTable.id, secondOrganizationId));
   await pool.end();

@@ -59,12 +59,14 @@ before(async () => {
     name: `Engagement test ${runId}`,
     slug: `engagement-test-${runId}`,
     status: "ACTIVE",
+    cafeRestaurantsLimit: 10,
   }).returning();
   organizationId = organization.id;
   const [otherOrganization] = await db.insert(organizationsTable).values({
     name: `Other engagement test ${runId}`,
     slug: `other-engagement-test-${runId}`,
     status: "ACTIVE",
+    cafeRestaurantsLimit: 10,
   }).returning();
   secondOrganizationId = otherOrganization.id;
 
@@ -178,9 +180,17 @@ before(async () => {
 after(async () => {
   await new Promise<void>((resolve) => server?.close(() => resolve()));
   if (organizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [organizationId],
+    );
     await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
   }
   if (secondOrganizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [secondOrganizationId],
+    );
     await db.delete(organizationsTable).where(eq(organizationsTable.id, secondOrganizationId));
   }
   await pool.end();
