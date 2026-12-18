@@ -318,7 +318,7 @@ function modelShortlist(
   };
   const requestedRank = (candidate: SurpriseCandidate) =>
     intent.requiredTerms.some((term) => candidateMatchesRequest(candidate, term)) ? 0 : 1;
-  return affordable.sort((a, b) =>
+  const sorted = [...affordable].sort((a, b) =>
     requestedRank(a) - requestedRank(b) ||
     dietRank(a) - dietRank(b) ||
     courseRank(a) - courseRank(b) ||
@@ -326,7 +326,36 @@ function modelShortlist(
     a.unitPricePaise * calculateCandidateQuantity(a, request) -
       b.unitPricePaise * calculateCandidateQuantity(b, request) ||
     `${a.item.id}:${a.variant.id}`.localeCompare(`${b.item.id}:${b.variant.id}`),
-  ).slice(0, 256);
+  );
+  const result: SurpriseCandidate[] = [];
+  const seenKeys = new Set<string>();
+  const push = (candidate: SurpriseCandidate | undefined) => {
+    if (!candidate || result.length >= 256) return;
+    const key = `${candidate.item.id}:${candidate.variant.id}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    result.push(candidate);
+  };
+  for (const term of intent.requiredTerms) {
+    push(sorted.find((c) => candidateMatchesRequest(c, term)));
+  }
+  for (const count of intent.requestedCounts) {
+    push(sorted.find((c) => candidateMatchesRequest(c, count.term)));
+  }
+  if (request.diet === "BOTH") {
+    push(sorted.find((c) => c.course === "MAIN" && (c.item.diet === "VEG" || c.item.diet === "VEGAN")));
+    push(sorted.find((c) => c.course === "MAIN" && c.item.diet === "NON_VEG"));
+    push(sorted.find((c) => (c.course === "SIDE" || c.course === "STARTER") && (c.item.diet === "VEG" || c.item.diet === "VEGAN")));
+  } else if (request.diet === "NON_VEG") {
+    push(sorted.find((c) => c.course === "MAIN" && c.item.diet === "NON_VEG"));
+  } else {
+    push(sorted.find((c) => c.course === "MAIN" && (c.item.diet === "VEG" || c.item.diet === "VEGAN")));
+  }
+  for (const course of ["MAIN", "SIDE", "STARTER", "DESSERT", "BEVERAGE"] as const) {
+    push(sorted.find((c) => c.course === course && !previous.has(c.item.id)));
+  }
+  for (const candidate of sorted) push(candidate);
+  return result;
 }
 
 function buildAiPrompt(
@@ -447,6 +476,7 @@ function makeSuccessResult({
   candidates,
   selections,
   request,
+  intent,
   budgetPaise,
   menuRevision,
   taxInclusiveConfirmed,
@@ -456,6 +486,7 @@ function makeSuccessResult({
   candidates: SurpriseCandidate[];
   selections: CandidateSelection[];
   request: CafeSurpriseMeRequest;
+  intent?: ParsedCustomRequest;
   budgetPaise: number;
   menuRevision: number;
   taxInclusiveConfirmed: boolean;
@@ -468,6 +499,7 @@ function makeSuccessResult({
     candidates,
     selections,
     request,
+    intent,
   );
   const isCompleteMeal =
     request.mealStyle === "FULL_MEAL" && portionCoverageConfirmed;
@@ -604,8 +636,8 @@ function tableBudget(request: CafeSurpriseMeRequest): number {
 
 function safeMessageForNoSpread(hasSeenSpread: boolean) {
   return hasSeenSpread
-    ? "We could not find a meaningfully different menu combination that meets all your choices and budget."
-    : "We could not verify a suitable combination from the current published menu. Adjust the choices or ask restaurant staff.";
+    ? "We could not find another different menu combination that meets all your choices and budget."
+    : "We could not fit a complete menu combination within your choices and budget. Increase the budget or adjust your preferences.";
 }
 
 export async function createCafeSurpriseMeRecommendation(
@@ -664,11 +696,14 @@ export async function createCafeSurpriseMeRecommendation(
     sessionId,
     originalRequestDigest,
   );
+  const activeSeenDigests = request.previousRecommendationToken
+    ? seenCombinationDigests
+    : [];
   const requestCacheKey = cacheDigest(
     originalRequestDigest,
     previousItemIds,
     sessionDigest,
-    request.previousRecommendationToken ? seenCombinationDigests : [],
+    activeSeenDigests,
   );
   const cached = await getRecommendationCache(requestCacheKey);
   if (
@@ -697,9 +732,6 @@ export async function createCafeSurpriseMeRecommendation(
       cacheIntent,
     );
     const cachedCombinationDigest = selectionCombinationDigest(currentSelections);
-    const cacheSeenCombinationDigests = request.previousRecommendationToken
-      ? seenCombinationDigests
-      : seenCombinationDigests.filter((digest) => digest !== cachedCombinationDigest);
     const validation = validateSelections({
       candidates: filtered.candidates,
       selections: currentSelections,
@@ -707,7 +739,7 @@ export async function createCafeSurpriseMeRecommendation(
       budgetPaise,
       intent: cacheIntent,
       previousItemIds,
-      seenCombinationDigests: cacheSeenCombinationDigests,
+      seenCombinationDigests: activeSeenDigests,
     });
     if (validation.valid && filtered.unresolved.length === 0) {
       const token = randomUUID();
@@ -731,6 +763,7 @@ export async function createCafeSurpriseMeRecommendation(
         candidates: filtered.candidates,
         selections: currentSelections,
         request,
+        intent: cacheIntent,
         budgetPaise,
         menuRevision,
         taxInclusiveConfirmed: state.settings.taxInclusiveConfirmed,
@@ -857,7 +890,7 @@ export async function createCafeSurpriseMeRecommendation(
                 budgetPaise,
                 intent: finalIntent,
                 previousItemIds,
-                seenCombinationDigests,
+                seenCombinationDigests: activeSeenDigests,
               })
             : null;
           if (validation?.valid) {
@@ -978,7 +1011,7 @@ export async function createCafeSurpriseMeRecommendation(
                 budgetPaise,
                 intent: finalIntent,
                 previousItemIds,
-                seenCombinationDigests,
+                seenCombinationDigests: activeSeenDigests,
               });
               if (validation.valid) {
                 validSelections = selections;
@@ -1052,20 +1085,18 @@ export async function createCafeSurpriseMeRecommendation(
       intent: finalIntent,
       budgetPaise,
       previousItemIds,
-      seenCombinationDigests,
-      seed: `${originalRequestDigest}:${seenCombinationDigests.length}`,
+      seenCombinationDigests: activeSeenDigests,
+      seed: `${originalRequestDigest}:${activeSeenDigests.length}`,
     });
     isFallback = true;
   }
 
   if (!validSelections) {
     return makeEmptyResult({
-      status: previousItemIds.length > 0 || seenCombinationDigests.length > 0
+      status: previousItemIds.length > 0
         ? "NO_DIFFERENT_SPREAD"
         : "ADJUSTMENT_REQUIRED",
-      message: safeMessageForNoSpread(
-        previousItemIds.length > 0 || seenCombinationDigests.length > 0,
-      ),
+      message: safeMessageForNoSpread(previousItemIds.length > 0),
       menuRevision,
       budgetPaise,
       partySize: request.partySize,
@@ -1088,16 +1119,14 @@ export async function createCafeSurpriseMeRecommendation(
     budgetPaise,
     intent: finalIntent,
     previousItemIds,
-    seenCombinationDigests,
+    seenCombinationDigests: activeSeenDigests,
   });
   if (!finalValidation.valid) {
     return makeEmptyResult({
-      status: previousItemIds.length > 0 || seenCombinationDigests.length > 0
+      status: previousItemIds.length > 0
         ? "NO_DIFFERENT_SPREAD"
         : "ADJUSTMENT_REQUIRED",
-      message: safeMessageForNoSpread(
-        previousItemIds.length > 0 || seenCombinationDigests.length > 0,
-      ),
+      message: safeMessageForNoSpread(previousItemIds.length > 0),
       menuRevision,
       budgetPaise,
       partySize: request.partySize,
@@ -1131,6 +1160,7 @@ export async function createCafeSurpriseMeRecommendation(
     candidates: eligibleForResult,
     selections: finalSelections,
     request,
+    intent: finalIntent,
     budgetPaise,
     menuRevision,
     taxInclusiveConfirmed: state.settings.taxInclusiveConfirmed,
@@ -1223,6 +1253,7 @@ export async function revalidateCafeSurpriseMeRecommendation(
     candidates: filtered.candidates,
     selections,
     request,
+    intent: validatedIntent,
     budgetPaise,
     menuRevision,
     taxInclusiveConfirmed: state.settings.taxInclusiveConfirmed,

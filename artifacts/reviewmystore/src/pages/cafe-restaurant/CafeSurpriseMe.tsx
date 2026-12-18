@@ -275,7 +275,7 @@ function SurpriseGuest({slug}:{slug:string}) {
     if (create.isPending || revalidate.isPending) return;
     if (!formValid) { setMessage("Choose a party size and budget within this cafe's published range."); return; }
     setMessage("");
-    create.mutate({ slug, data: requestFromForm(result?.recommendationToken ?? null) });
+    create.mutate({ slug, data: requestFromForm(null) });
   };
   const showStaff = () => {
     if (!result?.recommendationToken) return;
@@ -400,9 +400,9 @@ function SurpriseGuest({slug}:{slug:string}) {
           <div><p className="text-[#535650]">Per person</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.perPersonPaise)}</p></div>
         </div>}
         <div className="flex flex-col gap-3 border-t border-[#e6e9e1] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <p className="max-w-sm text-[11px] leading-5 text-[#535650]">{result.taxInclusiveConfirmed ? "Prices are marked tax-inclusive by the cafe." : "Tax inclusion has not been confirmed by the cafe."} Quantities are suggestions; confirm portions and ingredient details with staff.</p>
+          <p className="max-w-sm text-[11px] leading-5 text-[#535650]">{result.taxInclusiveConfirmed ? "Prices are marked tax-inclusive by the cafe." : "Tax inclusion has not been confirmed by the cafe."} Confirm portions and ingredient details with staff.</p>
           <div className="gu-result-actions">
-            <button className="gu-secondary" type="button" disabled={!formValid || create.isPending || revalidate.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
+            <button className="gu-secondary" type="button" disabled={result.status !== "RECOMMENDED" || !result.recommendationToken || !formValid || create.isPending || revalidate.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
             <button className="gu-primary" type="button" disabled={!result.recommendationToken || revalidate.isPending || create.isPending} onClick={showStaff} data-testid="button-show-staff">{revalidate.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : staffCurrent ? <Check className="h-4 w-4" /> : null}{staffCurrent ? "Current" : "Show staff"}</button>
           </div>
         </div>

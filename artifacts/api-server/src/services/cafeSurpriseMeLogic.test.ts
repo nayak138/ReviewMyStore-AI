@@ -8,14 +8,18 @@ import type {
 import type { SurpriseCandidate, ParsedCustomRequest } from "./cafeSurpriseMeTypes";
 import {
   buildPublishedCandidates,
+  calculateCandidateQuantity,
+  candidateGuestGroup,
   categorySourceFingerprint,
   deterministicFallbackSelections,
   filterEligibleCandidates,
+  hasConfirmedPortionCoverage,
   inferCourse,
   itemSourceFingerprint,
   normalizeAiSelections,
   parseAiCustomRequest,
   parseFallbackCustomRequest,
+  selectionCombinationDigest,
   tableBudgetPaise,
   validateSelections,
 } from "./cafeSurpriseMeLogic";
@@ -715,4 +719,215 @@ test("AI candidate indexes cannot address outside the supplied candidate set", (
       items: [{ candidateIndex, quantity: 1 }],
     }, menu), null);
   }
+});
+
+test("mixed-party full meal sizes veg mains, non-veg mains, and shared veg accompaniments conservatively by guest group", () => {
+  const vegMain = makeCandidate("Paneer Masala", "VEG", {
+    course: "MAIN",
+    pricePaise: 25_000,
+    servesPeople: 2,
+  });
+  const nonVegMain = makeCandidate("Chicken Curry", "NON_VEG", {
+    course: "MAIN",
+    pricePaise: 30_000,
+    servesPeople: 2,
+  });
+  const sharedSide = makeCandidate("Tandoori Roti Basket", "VEG", {
+    course: "SIDE",
+    pricePaise: 12_000,
+    servesPeople: 2,
+  });
+  const request = {
+    ...baseRequest,
+    partySize: 6,
+    diet: "BOTH" as const,
+    vegGuestCount: 2,
+    nonVegGuestCount: 4,
+    mealStyle: "FULL_MEAL" as const,
+    budgetPaise: 150_000,
+  };
+  assert.equal(calculateCandidateQuantity(vegMain, request), 1);
+  assert.equal(calculateCandidateQuantity(nonVegMain, request), 2);
+  assert.equal(calculateCandidateQuantity(sharedSide, request), 3);
+  assert.equal(candidateGuestGroup(vegMain, request), "VEG");
+  assert.equal(candidateGuestGroup(nonVegMain, request), "NON_VEG");
+  assert.equal(candidateGuestGroup(sharedSide, request), "ALL");
+
+  const selections = deterministicFallbackSelections({
+    candidates: [vegMain, nonVegMain, sharedSide],
+    request,
+    settings: { prioritizeChefSpecials: true, preferCategoryDiversity: true },
+    intent: emptyIntent,
+    budgetPaise: 150_000,
+    previousItemIds: [],
+    seed: "mixed-6",
+  });
+  assert.ok(selections);
+  assert.equal(selections.find((s) => s.itemId === vegMain.item.id)?.quantity, 1);
+  assert.equal(selections.find((s) => s.itemId === nonVegMain.item.id)?.quantity, 2);
+  assert.equal(selections.find((s) => s.itemId === sharedSide.item.id)?.quantity, 3);
+  assert.equal(
+    hasConfirmedPortionCoverage([vegMain, nonVegMain, sharedSide], selections, request, emptyIntent),
+    true,
+  );
+});
+
+test("unverified serving sizes avoid party-size multiplication and never confirm portion coverage", () => {
+  const unverifiedMain = makeCandidate("House Special Curry", "VEG", {
+    course: "MAIN",
+    pricePaise: 20_000,
+    servesPeople: null,
+  });
+  const verifiedSide = makeCandidate("Steamed Rice", "VEG", {
+    course: "SIDE",
+    pricePaise: 10_000,
+    servesPeople: 2,
+  });
+  const request = {
+    ...baseRequest,
+    partySize: 6,
+    diet: "VEG" as const,
+    mealStyle: "FULL_MEAL" as const,
+  };
+  assert.equal(calculateCandidateQuantity(unverifiedMain, request), 1);
+  const selections = [selection(unverifiedMain, 1), selection(verifiedSide, 3)];
+  assert.equal(
+    validateSelections({
+      candidates: [unverifiedMain, verifiedSide],
+      selections,
+      request,
+      budgetPaise: 100_000,
+      intent: emptyIntent,
+    }).valid,
+    true,
+  );
+  assert.equal(
+    hasConfirmedPortionCoverage([unverifiedMain, verifiedSide], selections, request, emptyIntent),
+    false,
+  );
+});
+
+test("constrained solver backtracks to fit tight budgets and returns null when infeasible", () => {
+  const expensiveSpecial = makeCandidate("Royal Thali", "VEG", {
+    course: "MAIN",
+    pricePaise: 48_000,
+    servesPeople: 2,
+    isChefSpecial: true,
+  });
+  const affordableMain = makeCandidate("Dal Makhani", "VEG", {
+    course: "MAIN",
+    pricePaise: 22_000,
+    servesPeople: 2,
+  });
+  const side = makeCandidate("Jeera Rice", "VEG", {
+    course: "SIDE",
+    pricePaise: 15_000,
+    servesPeople: 2,
+  });
+  const request = {
+    ...baseRequest,
+    partySize: 2,
+    diet: "VEG" as const,
+    mealStyle: "FULL_MEAL" as const,
+    budgetPaise: 40_000,
+  };
+  const solved = deterministicFallbackSelections({
+    candidates: [expensiveSpecial, affordableMain, side],
+    request,
+    settings: { prioritizeChefSpecials: true, preferCategoryDiversity: true },
+    intent: emptyIntent,
+    budgetPaise: 40_000,
+    previousItemIds: [],
+    seed: "tight-budget",
+  });
+  assert.ok(solved);
+  assert.deepEqual(
+    solved.map((s) => s.itemId).sort(),
+    [affordableMain.item.id, side.item.id].sort(),
+  );
+
+  const infeasible = deterministicFallbackSelections({
+    candidates: [expensiveSpecial, affordableMain, side],
+    request: { ...request, budgetPaise: 30_000 },
+    settings: { prioritizeChefSpecials: true, preferCategoryDiversity: true },
+    intent: emptyIntent,
+    budgetPaise: 30_000,
+    previousItemIds: [],
+    seed: "infeasible-budget",
+  });
+  assert.equal(infeasible, null);
+});
+
+test("full-meal accompaniment pairing requires explicit course metadata and does not guess untagged dishes", () => {
+  const main = makeCandidate("Paneer Gravy", "VEG", {
+    course: "MAIN",
+    pricePaise: 20_000,
+    servesPeople: 2,
+  });
+  const untaggedBread = makeCandidate("Garlic Naan", "VEG", {
+    course: null,
+    pricePaise: 5_000,
+    servesPeople: 2,
+  });
+  const request = {
+    ...baseRequest,
+    partySize: 2,
+    diet: "VEG" as const,
+    mealStyle: "FULL_MEAL" as const,
+  };
+  const result = deterministicFallbackSelections({
+    candidates: [main, untaggedBread],
+    request,
+    settings: { prioritizeChefSpecials: false, preferCategoryDiversity: false },
+    intent: emptyIntent,
+    budgetPaise: 100_000,
+    previousItemIds: [],
+    seed: "metadata-only",
+  });
+  assert.equal(result, null);
+});
+
+test("Try Another deduplication explores unseen combinations without cycling and stops when exhausted", () => {
+  const m1 = makeCandidate("Dal Tadka", "VEG", { course: "MAIN", pricePaise: 20_000, servesPeople: 2 });
+  const m2 = makeCandidate("Chana Masala", "VEG", { course: "MAIN", pricePaise: 21_000, servesPeople: 2 });
+  const s1 = makeCandidate("Jeera Rice", "VEG", { course: "SIDE", pricePaise: 10_000, servesPeople: 2 });
+  const s2 = makeCandidate("Garlic Naan", "VEG", { course: "SIDE", pricePaise: 11_000, servesPeople: 2 });
+  const menu = [m1, m2, s1, s2];
+  const request = {
+    ...baseRequest,
+    partySize: 2,
+    diet: "VEG" as const,
+    mealStyle: "FULL_MEAL" as const,
+    budgetPaise: 35_000,
+  };
+  const seenDigests: string[] = [];
+  let previousItemIds: string[] = [];
+  for (let round = 0; round < 4; round += 1) {
+    const pick = deterministicFallbackSelections({
+      candidates: menu,
+      request,
+      settings: { prioritizeChefSpecials: false, preferCategoryDiversity: false },
+      intent: emptyIntent,
+      budgetPaise: 35_000,
+      previousItemIds,
+      seenCombinationDigests: seenDigests,
+      seed: `round-${round}`,
+    });
+    assert.ok(pick, `expected distinct combination on round ${round + 1}`);
+    const digest = selectionCombinationDigest(pick);
+    assert.ok(!seenDigests.includes(digest), "combination must never repeat in the same session");
+    seenDigests.push(digest);
+    previousItemIds = pick.map((s) => s.itemId);
+  }
+  const exhausted = deterministicFallbackSelections({
+    candidates: menu,
+    request,
+    settings: { prioritizeChefSpecials: false, preferCategoryDiversity: false },
+    intent: emptyIntent,
+    budgetPaise: 35_000,
+    previousItemIds,
+    seenCombinationDigests: seenDigests,
+    seed: "round-4",
+  });
+  assert.equal(exhausted, null);
 });

@@ -150,6 +150,7 @@ vi.mock("@workspace/api-client-react", () => ({
             servesPeopleMin: null,
             servesPeopleMax: null,
             imageUrl: null,
+            guestGroup: "ALL",
           },
         ],
         tableBudgetPaise: 500_000,
@@ -158,6 +159,8 @@ vi.mock("@workspace/api-client-react", () => ({
         perPersonPaise: 24_000,
         unresolvedRequirements: [],
         taxInclusiveConfirmed: false,
+        isCompleteMeal: false,
+        portionCoverageConfirmed: false,
       });
     },
   }),
@@ -180,6 +183,8 @@ vi.mock("@workspace/api-client-react", () => ({
         perPersonPaise: 0,
         unresolvedRequirements: [],
         taxInclusiveConfirmed: false,
+        isCompleteMeal: false,
+        portionCoverageConfirmed: false,
       });
     },
   }),
@@ -238,6 +243,15 @@ describe("CafeSurpriseMe UI", () => {
     expect(
       screen.getByTestId("button-diet-both").getAttribute("aria-pressed"),
     ).toBe("true");
+    const vegGuests = screen.getByTestId("input-mixed-veg-guests") as HTMLInputElement;
+    const nonVegGuests = screen.getByTestId("input-mixed-non-veg-guests") as HTMLInputElement;
+    expect(vegGuests.value).toBe("1");
+    expect(nonVegGuests.value).toBe("1");
+    fireEvent.change(vegGuests, { target: { value: "2" } });
+    fireEvent.change(nonVegGuests, { target: { value: "3" } });
+    expect(vegGuests.value).toBe("2");
+    expect(nonVegGuests.value).toBe("3");
+
     fireEvent.click(screen.getByTestId("button-meal-style-snacks"));
     expect(
       screen.getByTestId("button-meal-style-snacks").getAttribute("aria-pressed"),
@@ -260,21 +274,46 @@ describe("CafeSurpriseMe UI", () => {
       "7/300",
     );
 
-    // Submit and verify result appears and custom request is preserved
+    // Submit and verify result appears, mixed counts were sent, and custom request is preserved
     fireEvent.click(screen.getByTestId("button-get-surprise-recommendation"));
     expect(createMutate).toHaveBeenCalledTimes(1);
+    expect(createMutate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          partySize: 5,
+          diet: "BOTH",
+          vegGuestCount: 2,
+          nonVegGuestCount: 3,
+          previousRecommendationToken: null,
+        }),
+      }),
+    );
     expect(screen.getByTestId("panel-surprise-result")).toBeTruthy();
+    expect(screen.getByTestId("status-portion-coverage").textContent).toContain(
+      "Serving coverage is not confirmed",
+    );
     expect(textarea.value).toBe("No rice");
 
     // Try another preserves custom request and sends previous token
     fireEvent.click(screen.getByTestId("button-try-another-spread"));
     expect(createMutate).toHaveBeenCalledTimes(2);
+    expect(createMutate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          customRequest: "No rice",
+          previousRecommendationToken: "token-1",
+        }),
+      }),
+    );
     expect(textarea.value).toBe("No rice");
 
-    // Staff revalidation returning STALE hides prior dish rows
+    // Staff revalidation returning STALE hides prior dish rows and disables Try another
     fireEvent.click(screen.getByTestId("button-show-staff"));
     expect(revalidateMutate).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("row-surprise-item-item-1-0")).toBeNull();
+    expect(
+      (screen.getByTestId("button-try-another-spread") as HTMLButtonElement).disabled,
+    ).toBe(true);
     expect(screen.getByTestId("status-surprise-message").textContent).toContain(
       "The published menu changed",
     );

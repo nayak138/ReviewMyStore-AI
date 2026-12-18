@@ -786,6 +786,186 @@ test("anonymous session rate limit blocks the 6th request within 10 minutes", as
   assert.equal(statuses[5], 429);
 });
 
+test("mixed-party validation, conservative serving disclosure, infeasible budget, and cross-session Try Another isolation", async () => {
+  memoryCache.clear();
+  requestCacheReads.length = 0;
+  aiCalls = [];
+  aiHandler = async () => {
+    throw new SurpriseMeAiCallError(
+      "RECOVERABLE",
+      "AI_TIMEOUT",
+      false,
+      "Simulated timeout",
+    );
+  };
+
+  const sessionA = `surprise_me_session=${randomUUID()}`;
+  const sessionB = `surprise_me_session=${randomUUID()}`;
+
+  // Mixed diet requires explicit vegGuestCount + nonVegGuestCount summing to partySize
+  const missingCounts = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionA },
+      body: JSON.stringify({
+        partySize: 4,
+        diet: "BOTH",
+        budgetMode: "TOTAL",
+        budgetPaise: 200_000,
+        mealStyle: "FULL_MEAL",
+        allergenExclusions: [],
+        customRequest: "",
+        previousRecommendationToken: null,
+      }),
+    },
+  );
+  assert.equal(missingCounts.status, 400);
+
+  // Non-mixed diet rejects guest-group counts
+  const extraCounts = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionA },
+      body: JSON.stringify({
+        partySize: 2,
+        diet: "VEG",
+        vegGuestCount: 2,
+        nonVegGuestCount: null,
+        budgetMode: "TOTAL",
+        budgetPaise: 100_000,
+        mealStyle: "FULL_MEAL",
+        allergenExclusions: [],
+        customRequest: "",
+        previousRecommendationToken: null,
+      }),
+    },
+  );
+  assert.equal(extraCounts.status, 400);
+
+  // Valid mixed-party FULL_MEAL request (2 veg + 2 non-veg = 4 guests, per-person budget)
+  const mixedReq = {
+    partySize: 4,
+    diet: "BOTH",
+    vegGuestCount: 2,
+    nonVegGuestCount: 2,
+    budgetMode: "PER_PERSON",
+    budgetPaise: 50_000,
+    mealStyle: "FULL_MEAL",
+    allergenExclusions: [],
+    customRequest: "",
+    previousRecommendationToken: null,
+  };
+  const mixedRes = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionA },
+      body: JSON.stringify(mixedReq),
+    },
+  );
+  assert.equal(mixedRes.status, 200);
+  const mixedBody = await readJson<{
+    status: string;
+    recommendationToken: string | null;
+    isCompleteMeal: boolean;
+    portionCoverageConfirmed: boolean;
+    tableBudgetPaise: number;
+    subtotalPaise: number;
+    items: Array<{ itemId: string; quantity: number; guestGroup: string }>;
+  }>(mixedRes);
+  assert.equal(mixedBody.status, "RECOMMENDED");
+  assert.ok(mixedBody.recommendationToken);
+  assert.equal(mixedBody.tableBudgetPaise, 200_000);
+  assert.ok(mixedBody.subtotalPaise <= 200_000);
+  assert.ok(
+    mixedBody.items.some((i) => i.itemId === dalItemId && i.guestGroup === "VEG" && i.quantity === 1),
+    "veg main must be sized to vegGuestCount=2",
+  );
+  assert.ok(
+    mixedBody.items.some((i) => i.itemId === chickenItemId && i.guestGroup === "NON_VEG"),
+    "non-veg main must be assigned to NON_VEG guestGroup",
+  );
+  // Butter Chicken has no verified serving range, so portion coverage cannot be claimed confirmed
+  assert.equal(mixedBody.portionCoverageConfirmed, false);
+  assert.equal(mixedBody.isCompleteMeal, false);
+
+  // Cross-session token reuse is rejected
+  const crossSession = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/revalidate`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionB },
+      body: JSON.stringify({
+        recommendationToken: mixedBody.recommendationToken,
+        request: mixedReq,
+      }),
+    },
+  );
+  assert.equal(crossSession.status, 400);
+
+  // Infeasible budget returns honest ADJUSTMENT_REQUIRED without claiming complete meal
+  const infeasibleRes = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionB },
+      body: JSON.stringify({
+        ...mixedReq,
+        budgetMode: "TOTAL",
+        budgetPaise: 15_000,
+      }),
+    },
+  );
+  assert.equal(infeasibleRes.status, 200);
+  const infeasibleBody = await readJson<{
+    status: string;
+    items: unknown[];
+    isCompleteMeal: boolean;
+    portionCoverageConfirmed: boolean;
+  }>(infeasibleRes);
+  assert.equal(infeasibleBody.status, "ADJUSTMENT_REQUIRED");
+  assert.equal(infeasibleBody.items.length, 0);
+  assert.equal(infeasibleBody.isCompleteMeal, false);
+  assert.equal(infeasibleBody.portionCoverageConfirmed, false);
+
+  // Try Another on a constrained menu does not cycle and reports NO_DIFFERENT_SPREAD when exhausted
+  const sessionC = `surprise_me_session=${randomUUID()}`;
+  const firstMixed = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionC },
+      body: JSON.stringify(mixedReq),
+    },
+  );
+  const firstMixedBody = await readJson<typeof mixedBody>(firstMixed);
+  assert.equal(firstMixedBody.status, "RECOMMENDED");
+
+  const secondMixed = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionC },
+      body: JSON.stringify({
+        ...mixedReq,
+        previousRecommendationToken: firstMixedBody.recommendationToken,
+      }),
+    },
+  );
+  const secondMixedBody = await readJson<typeof mixedBody>(secondMixed);
+  assert.ok(
+    secondMixedBody.status === "RECOMMENDED" ||
+      secondMixedBody.status === "NO_DIFFERENT_SPREAD",
+  );
+  if (secondMixedBody.status === "RECOMMENDED") {
+    const firstIds = firstMixedBody.items.map((i) => `${i.itemId}:${i.quantity}`).sort();
+    const secondIds = secondMixedBody.items.map((i) => `${i.itemId}:${i.quantity}`).sort();
+    assert.notDeepEqual(secondIds, firstIds, "Try Another must not repeat the previous spread");
+  }
+});
+
 test("public Surprise Me returns 404 when all published menu items are excluded", async () => {
   const excludeAll = await fetch(
     `${base}/cafe-restaurant/profiles/${profileId}/surprise-me`,
