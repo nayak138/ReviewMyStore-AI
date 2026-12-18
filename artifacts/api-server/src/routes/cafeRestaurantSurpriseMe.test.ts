@@ -98,8 +98,10 @@ function authHeaders(clerkUserId: string, extra: Record<string, string> = {}) {
   };
 }
 
+let targetVerified = false;
 before(async () => {
   await assertIsolatedTestDatabase(pool);
+  targetVerified = true;
 
   setCafeRestaurantSchemaReadinessProbeForTests(async () => true);
   setCafeMenuSchemaReadinessProbeForTests(async () => true);
@@ -342,6 +344,7 @@ before(async () => {
 });
 
 after(async () => {
+  if (!targetVerified) return;
   setSurpriseMeAiClientForTests(undefined);
   setSurpriseMeCacheAdapterForTests(undefined);
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);

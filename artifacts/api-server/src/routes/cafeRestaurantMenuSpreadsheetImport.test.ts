@@ -1,3 +1,4 @@
+import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -33,16 +34,10 @@ let profileSlug = "";
 let server: Server;
 let base = "";
 
+let verifiedTarget = false;
 before(async () => {
-  const identity = await pool.query<{ name: string; oid: string }>(`
-    SELECT current_database() AS name,
-           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid
-  `);
-  if (identity.rows[0]?.name !== "heliumdb" || identity.rows[0]?.oid !== "16384") {
-    throw new Error(
-      `Refusing spreadsheet route tests on ${identity.rows[0]?.name ?? "unknown"} (OID ${identity.rows[0]?.oid ?? "unknown"}); expected Development heliumdb (OID 16384).`,
-    );
-  }
+  await assertIsolatedTestDatabase(pool);
+  verifiedTarget = true;
 
   const [org] = await db.insert(organizationsTable).values({
     name: `Cafe Sheet Test ${runId}`,
@@ -144,6 +139,7 @@ before(async () => {
 });
 
 after(async () => {
+  if (!verifiedTarget) return;
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);
   setCafeMenuSchemaReadinessProbeForTests(undefined);
   if (server) {

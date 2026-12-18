@@ -1,3 +1,4 @@
+import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 /**
  * Cafe menu import: API integration tests. Everything external is replaced:
  * the AI client is a deterministic fake, storage is in memory, and Upstash is
@@ -92,13 +93,10 @@ async function makePdf(lines: string[][]): Promise<Buffer> {
 
 const MENU_PAGE = ["Starters", "Paneer Tikka 280", "Veg Spring Roll 180", "Mains", "Dal Makhani 260", "Butter Chicken 340", "Drinks", "Masala Chai 40", "Cold Coffee 120"];
 
+let verifiedTarget = false;
 before(async () => {
-  const identity = await pool.query<{ name: string; oid: string }>(
-    `SELECT current_database() AS name, (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid`,
-  );
-  if (identity.rows[0]?.name !== "heliumdb" || identity.rows[0]?.oid !== "16384") {
-    throw new Error(`Refusing menu import tests on ${identity.rows[0]?.name} (OID ${identity.rows[0]?.oid}); expected Development heliumdb (OID 16384).`);
-  }
+  await assertIsolatedTestDatabase(pool);
+  verifiedTarget = true;
   if (process.env.UPSTASH_REDIS_REST_URL || process.env.UPSTASH_REDIS_REST_TOKEN) {
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -165,6 +163,7 @@ before(async () => {
 });
 
 after(async () => {
+  if (!verifiedTarget) return;
   server?.close();
   setMenuImportAiClientForTests(undefined);
   setMenuImportStorageForTests(undefined);

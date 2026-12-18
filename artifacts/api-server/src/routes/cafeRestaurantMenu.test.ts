@@ -1,3 +1,4 @@
+import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
@@ -71,19 +72,10 @@ async function readJson<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
+let verifiedTarget = false;
 before(async () => {
-  const identity = await pool.query<{ name: string; oid: string }>(`
-    SELECT current_database() AS name,
-           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid
-  `);
-  if (
-    identity.rows[0]?.name !== "heliumdb" ||
-    identity.rows[0]?.oid !== "16384"
-  ) {
-    throw new Error(
-      `Refusing Cafe menu API tests on ${identity.rows[0]?.name ?? "unknown"} (OID ${identity.rows[0]?.oid ?? "unknown"}); expected verified Development database heliumdb (OID 16384).`,
-    );
-  }
+  await assertIsolatedTestDatabase(pool);
+  verifiedTarget = true;
 
   const [organization] = await db
     .insert(organizationsTable)
@@ -221,6 +213,7 @@ before(async () => {
 });
 
 after(async () => {
+  if (!verifiedTarget) return;
   server?.close();
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);
   setCafeMenuSchemaReadinessProbeForTests(undefined);

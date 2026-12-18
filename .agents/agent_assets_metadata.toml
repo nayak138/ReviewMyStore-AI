@@ -1096,3 +1096,17 @@ mtime_ms = 1797575478698
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/19de73ad-1c22-487c-9c53-4c55224ace19/3b02cb1f-0607-4bb5-8926-cfa23e1fe20b"
 storage_version_token = "1797575489309047"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "yltTUlYK89XMpqrcmyKUX"
+uri = "file://generated-artifacts/Marathon-6C-API-Isolation-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C — API isolation evidence"
+description = "Verified API-only archive: full regression logs, focused checks, negative controls, file list and test infrastructure patch."
+logical_id = "151709d5-3275-4a04-b94c-10cb7398c456"
+content_hash = "sha256:02800089652f2c82b4ba74ff914f39bfcc8499df312eb354753ae3730b8319dd"
+size = 70025
+mtime_ms = 1797580771773
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/151709d5-3275-4a04-b94c-10cb7398c456/fceded24-4891-4998-8c75-fbb7d864aa21"
+storage_version_token = "1797580785661052"
+content_type = "application/octet-stream"

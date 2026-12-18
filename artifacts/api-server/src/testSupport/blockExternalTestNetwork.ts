@@ -1,19 +1,26 @@
 import net from "node:net";
 
 const forbiddenLoopbackPort = 1106;
-const isolatedSocketRoot = process.env.M6C_ISOLATED_TEST_ROOT;
+const root = process.env.M6C_ISOLATED_TEST_ROOT;
+const socket =
+  root &&
+  `${root}/.s.PGSQL.${new URL(process.env.DATABASE_URL!).searchParams.get("port")}`;
 const originalFetch = globalThis.fetch.bind(globalThis);
 const blockedHosts: string[] = [];
 
 export class ExternalTestNetworkBlockedError extends Error {
   constructor(host: string) {
-    super(`External network access is blocked in isolated API tests (${host}).`);
+    super(
+      `External network access is blocked in isolated API tests (${host}).`,
+    );
     this.name = "ExternalTestNetworkBlockedError";
   }
 }
 
 function normalizedHost(value: unknown): string {
-  return String(value ?? "").replace(/^\[|\]$/g, "").toLowerCase();
+  return String(value ?? "")
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase();
 }
 
 function isLoopback(host: string): boolean {
@@ -21,25 +28,16 @@ function isLoopback(host: string): boolean {
     host === "localhost" ||
     host === "::1" ||
     host === "0:0:0:0:0:0:0:1" ||
-    host.startsWith("127.")
+    (net.isIPv4(host) && host.startsWith("127."))
   );
 }
 
-function assertAllowedSocket(
-  address: unknown,
-  alternateHost?: unknown,
-): void {
+function assertAllowedSocket(address: unknown, alternateHost?: unknown): void {
   if (Array.isArray(address)) {
-    const values = address as unknown[];
-    const host = normalizedHost(values.find((value) => typeof value === "string"));
-    const port = Number(values.find((value) => typeof value === "number"));
-    if (isLoopback(host) && port !== forbiddenLoopbackPort) return;
-    const target = host || `unknown-host-array-${values.map((value) => typeof value).join("-")}`;
-    blockedHosts.push(host || "unknown-host");
-    throw new ExternalTestNetworkBlockedError(target);
+    return assertAllowedSocket(address[0], address[1]);
   }
   if (typeof address === "string") {
-    if (isolatedSocketRoot && address.startsWith(`${isolatedSocketRoot}/`)) {
+    if (socket && address === socket) {
       return;
     }
     blockedHosts.push("unix-socket");
@@ -58,9 +56,14 @@ function assertAllowedSocket(
     throw new ExternalTestNetworkBlockedError("unknown-host");
   }
 
-  const options = address as { path?: string; host?: string; hostname?: string; port?: number };
+  const options = address as {
+    path?: string;
+    host?: string;
+    hostname?: string;
+    port?: number;
+  };
   if (options.path) {
-    if (isolatedSocketRoot && options.path.startsWith(`${isolatedSocketRoot}/`)) {
+    if (socket && options.path === socket) {
       return;
     }
     blockedHosts.push("unix-socket");
@@ -77,7 +80,10 @@ function assertAllowedSocket(
 }
 
 const originalConnect = net.Socket.prototype.connect;
-net.Socket.prototype.connect = function isolatedConnect(this: net.Socket, ...args: any[]): net.Socket {
+net.Socket.prototype.connect = function isolatedConnect(
+  this: net.Socket,
+  ...args: any[]
+): net.Socket {
   assertAllowedSocket(args[0], args[1]);
   return originalConnect.apply(this, args as never);
 } as typeof net.Socket.prototype.connect;
@@ -93,7 +99,11 @@ globalThis.fetch = async (input, init) => {
   try {
     const url = new URL(rawUrl);
     host = normalizedHost(url.hostname);
-    const port = url.port ? Number(url.port) : url.protocol === "https:" ? 443 : 80;
+    const port = url.port
+      ? Number(url.port)
+      : url.protocol === "https:"
+        ? 443
+        : 80;
     if (isLoopback(host) && port !== forbiddenLoopbackPort) {
       return originalFetch(input, init);
     }

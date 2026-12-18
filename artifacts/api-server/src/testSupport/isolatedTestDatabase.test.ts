@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, chmodSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+  chmodSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -64,7 +70,11 @@ test("rejects missing marker before querying a database", async () => {
       ),
       /ownership marker is missing/,
     );
-    assert.equal(queries, 0, "unsafe configurations must be rejected before connecting");
+    assert.equal(
+      queries,
+      0,
+      "unsafe configurations must be rejected before connecting",
+    );
   } finally {
     removeTarget(target.root);
   }
@@ -108,7 +118,11 @@ test("rejects Development and Production targets before querying", async () => {
         /does not match the private harness socket/,
       );
     }
-    assert.equal(queries, 0, "Development and Production targets must never be queried");
+    assert.equal(
+      queries,
+      0,
+      "Development and Production targets must never be queried",
+    );
   } finally {
     removeTarget(target.root);
   }
@@ -164,7 +178,10 @@ test("rejects an expired marker before querying", async () => {
   const target = makeValidTarget();
   let queries = 0;
   try {
-    const expired = { ...target.marker, expiresAt: new Date(Date.now() - 60_000).toISOString() };
+    const expired = {
+      ...target.marker,
+      expiresAt: new Date(Date.now() - 60_000).toISOString(),
+    };
     writeFileSync(target.markerPath, JSON.stringify(expired), { mode: 0o600 });
     chmodSync(target.markerPath, 0o600);
     await assert.rejects(
@@ -222,9 +239,100 @@ test("rejects a mismatched live cluster identity without allowing writes", async
       })(),
       /live PostgreSQL connection identity does not match/,
     );
-    assert.equal(queries, 1, "identity verification performs one read-only query");
-    assert.equal(writes, 0, "a failed identity check must stop before test writes");
+    assert.equal(
+      queries,
+      1,
+      "identity verification performs one read-only query",
+    );
+    assert.equal(
+      writes,
+      0,
+      "a failed identity check must stop before test writes",
+    );
   } finally {
     removeTarget(target.root);
+  }
+});
+
+test("missing and mismatched database markers allow only identity reads", async () => {
+  const target = makeValidTarget();
+  const { marker, env, connectionString } = target;
+  try {
+    for (const rows of [[], [{ ...marker, nonce: "b".repeat(64) }]]) {
+      const reads: string[] = [];
+      await assert.rejects(
+        assertIsolatedTestDatabase(
+          {
+            options: { connectionString },
+            async query(sql: string) {
+              assert.match(sql.trim(), /^SELECT /);
+              reads.push(sql);
+              return {
+                rows:
+                  reads.length === 1
+                    ? [
+                        {
+                          ...marker,
+                          socketDirectories: target.root,
+                          address: null,
+                          port: String(marker.port),
+                        },
+                      ]
+                    : rows,
+              };
+            },
+          },
+          env,
+        ),
+        /database ownership marker does not match/,
+      );
+      assert.equal(reads.length, 2);
+    }
+  } finally {
+    removeTarget(target.root);
+  }
+});
+
+test("rejects extra connection parameters and non-private marker files", () => {
+  const target = makeValidTarget();
+  try {
+    for (const option of [
+      "host=helium",
+      "database=other",
+      "options=override",
+      "hostaddr=127.0.0.1",
+    ]) {
+      assert.throws(
+        () =>
+          validateIsolatedTestDatabaseConfiguration({
+            ...target.env,
+            DATABASE_URL: `${target.connectionString}&${option}`,
+          }),
+        /private harness socket/,
+      );
+    }
+    chmodSync(target.markerPath, 0o644);
+    assert.throws(
+      () => validateIsolatedTestDatabaseConfiguration(target.env),
+      /permissions/,
+    );
+  } finally {
+    removeTarget(target.root);
+  }
+});
+
+test("concurrent pool checkouts are verified before use", async () => {
+  const { pool } = await import("@workspace/db");
+  const { hasVerifiedIdentity } = await import("./isolatedTestDatabase.js");
+  await assertIsolatedTestDatabase(pool);
+  const clients = await Promise.all(
+    Array.from({ length: 4 }, () => pool.connect()),
+  );
+  try {
+    assert.equal(new Set(clients).size, 4);
+    for (const client of clients) assert.ok(hasVerifiedIdentity(client));
+  } finally {
+    for (const client of clients) client.release();
+    await pool.end();
   }
 });
