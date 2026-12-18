@@ -1082,3 +1082,17 @@ mtime_ms = 1797571765601
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/5c0ecf7e-5c2b-4eb9-b76b-761f0cf9d2a1/db97210b-e7ae-4a0d-969f-11b420b478c7"
 storage_version_token = "1797571776683400"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "e6q4QskUC5zkBKOIDbFQM"
+uri = "file://generated-artifacts/Marathon-6C-Final-Release-Evidence-Corrective.zip"
+type = "unspecified"
+title = "Marathon 6C — Corrective release evidence"
+description = "NO-GO report, eight real Development screenshots, redacted test logs, schema and revision checks, and the original 6C archive."
+logical_id = "19de73ad-1c22-487c-9c53-4c55224ace19"
+content_hash = "sha256:45d5375995ff51f9e99b7997236751d41666f1eb3ab6b46b4ff872ea08ef25fb"
+size = 523959
+mtime_ms = 1797575478698
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/19de73ad-1c22-487c-9c53-4c55224ace19/3b02cb1f-0607-4bb5-8926-cfa23e1fe20b"
+storage_version_token = "1797575489309047"
+content_type = "application/octet-stream"

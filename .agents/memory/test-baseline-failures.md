@@ -3,7 +3,9 @@ name: Test baseline and isolation rules
 description: How to run the API/web suites with no paid calls, the matched baseline, and the shared-Development-database isolation rules that caused earlier "baseline" failures.
 ---
 
-As of 2026-12-16 (Marathon 6C) the matched isolated run is fully green: API 406/406, web 485/485. The 11 API and 12 web failures recorded on 2026-12-14/15 were all test-fixture or isolation defects, not product behavior.
+Historical green runs are not evidence for a later revision. For an isolated PostgreSQL test cluster, run initdb, pg_ctl, tests and shutdown in one shell with a private socket and no TCP listener. Use Drizzle's exported SQL in a single transaction with foreign keys after unique indexes, verifying all statements are retained.
+
+**Why:** background PostgreSQL exits with its shell, and a fresh Drizzle push can exit zero despite SQLSTATE 42830 on the café composite key. Surprise Me tests pinned to the shared database system identifier will still refuse an isolated cluster; report those failures, never impersonate that cluster.
 
 Isolation rules learned from those failures:
 - SUPER_ADMIN fixtures must allowlist their own disposable emails in `SUPER_ADMIN_EMAILS` for the test process, or sign-in demotes and suspends them (403 / `USER_SUSPENDED`).
