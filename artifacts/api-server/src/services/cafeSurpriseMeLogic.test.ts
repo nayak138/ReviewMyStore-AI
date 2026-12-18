@@ -199,7 +199,7 @@ test("Both requires one explicitly vegetarian and one explicitly non-vegetarian 
     validateSelections({
       candidates: [veg, vegan, meat, egg],
       selections: items.map((item) => selection(item)),
-      request: { ...baseRequest, diet: "BOTH" },
+      request: { ...baseRequest, diet: "BOTH", vegGuestCount: 2, nonVegGuestCount: 2 },
       budgetPaise: 100_000,
       intent: emptyIntent,
     }).valid;
@@ -930,4 +930,335 @@ test("Try Another deduplication explores unseen combinations without cycling and
     seed: "round-4",
   });
   assert.equal(exhausted, null);
+});
+
+const policy = { preferCategoryDiversity: true, prioritizeChefSpecials: false };
+function sampleMenu() {
+  const dish = (
+    name: string,
+    rupees: number,
+    size: number,
+    course: SurpriseCandidate["course"] = "MAIN",
+    meat = false,
+  ) =>
+    makeCandidate(name, meat ? "NON_VEG" : "VEG", {
+      course,
+      pricePaise: rupees * 100,
+      servesPeople: size,
+    });
+  const dal = dish("Dal Makhani", 385, 2);
+  const family = dish("Dal Makhani", 725, 4);
+  family.item = dal.item;
+  family.category = dal.category;
+  family.variant.label = "Family";
+  dal.item.variants.push(family.variant);
+  dal.variant.label = "Bowl";
+  return [
+    dal,
+    family,
+    dish("Paneer Butter Masala", 560, 2),
+    dish("Mushroom Masala", 495, 2),
+    dish("Vegetable Korma", 365, 1),
+    dish("Chicken Chettinad", 620, 2, "MAIN", true),
+    dish("Fish Curry", 740, 2, "MAIN", true),
+    dish("Chicken Biryani", 455, 1, "MAIN", true),
+    dish("Jeera Rice", 310, 2, "SIDE"),
+    dish("Tandoori Roti Basket", 365, 3, "SIDE"),
+    dish("Hara Bhara Kebab", 560, 2, "STARTER"),
+    dish("Masala Papad", 285, 2, "STARTER"),
+    dish("Fresh Lime Soda", 195, 1, "BEVERAGE"),
+    dish("Kulfi", 245, 1, "DESSERT"),
+  ];
+}
+test("realistic table scenarios: dietary allocations, exact prices, utilization and per-person parity", () => {
+  const menu = sampleMenu();
+  for (const [veg, meat, rupees] of [
+    [1, 0, 1500],
+    [2, 0, 2000],
+    [5, 0, 5000],
+    [0, 5, 5000],
+    [2, 3, 5000],
+    [4, 6, 8000],
+  ]) {
+    const partySize = veg + meat;
+    const request: import("@workspace/api-zod").CafeSurpriseMeRequest = {
+      ...baseRequest,
+      partySize,
+      mealStyle: "FULL_MEAL",
+      diet: veg && meat ? "BOTH" : veg ? "VEG" : "NON_VEG",
+      budgetPaise: rupees * 100,
+      vegGuestCount: veg && meat ? veg : null,
+      nonVegGuestCount: veg && meat ? meat : null,
+    };
+    const { candidates } = filterEligibleCandidates({
+      candidates: menu,
+      settings,
+      request,
+      intent: emptyIntent,
+    });
+    const diagnostics = { limited: false, evaluated: 0 };
+    const input = {
+      request,
+      candidates,
+      settings: policy,
+      intent: emptyIntent,
+      previousItemIds: [],
+      budgetPaise: tableBudgetPaise(request),
+      seed: "table",
+      diagnostics,
+    };
+    const result = deterministicFallbackSelections(input);
+    assert.ok(result);
+    const check = validateSelections({ ...input, selections: result });
+    assert.ok(check.valid);
+    assert.ok(hasConfirmedPortionCoverage(candidates, result, request));
+    const items = result.map((s) => {
+      const c = candidates.find((c) => c.variant.id === s.variantId)!;
+      return {
+        dish: c.item.name,
+        variant: c.variant.label,
+        diet: c.item.diet,
+        course: c.course,
+        allocation: candidateGuestGroup(c, request),
+        quantity: s.quantity,
+        unitPaise: c.unitPricePaise,
+        totalPaise: c.unitPricePaise * s.quantity,
+        minimumServings: c.verifiedServing!.servesPeopleMin! * s.quantity,
+      };
+    });
+    assert.equal(
+      items.reduce((n, l) => n + l.totalPaise, 0),
+      check.subtotalPaise,
+    );
+    for (const [group, guests] of Object.entries(
+      veg && meat ? { VEG: veg, NON_VEG: meat } : { ALL: partySize },
+    ))
+      assert.ok(
+        items
+          .filter((l) => l.course === "MAIN" && l.allocation === group)
+          .reduce((n, l) => n + l.minimumServings, 0) >= guests,
+      );
+    assert.ok(
+      !items.some(
+        (l) =>
+          l.diet === "NON_VEG" &&
+          (meat === 0 || (veg > 0 && l.allocation !== "NON_VEG")),
+      ),
+    );
+    const per = {
+      ...request,
+      budgetMode: "PER_PERSON" as const,
+      budgetPaise: request.budgetPaise / partySize,
+    };
+    assert.deepEqual(
+      deterministicFallbackSelections({
+        ...input,
+        diagnostics: undefined,
+        request: per,
+        budgetPaise: tableBudgetPaise(per),
+      }),
+      result,
+    );
+    console.log(
+      "MEAL",
+      JSON.stringify({
+        partySize,
+        veg,
+        meat,
+        style: request.mealStyle,
+        budgetPaise: request.budgetPaise,
+        items,
+        subtotalPaise: check.subtotalPaise,
+        utilizationPct:
+          Math.round((check.subtotalPaise * 10000) / request.budgetPaise) / 100,
+        unspentPaise: request.budgetPaise - check.subtotalPaise,
+        verified: true,
+        reason:
+          "Verified minimum portions by group; ranked course balance and variety before excess and budget distance.",
+        diagnostics,
+      }),
+    );
+  }
+});
+
+test("three mains share six seats; a tight budget can require combining two different sizes", () => {
+  const menu = sampleMenu();
+  const side = menu[8];
+  const request = {
+    ...baseRequest,
+    partySize: 6,
+    mealStyle: "FULL_MEAL" as const,
+    budgetPaise: 500000,
+  };
+  const input = {
+    request,
+    candidates: [menu[0], menu[2], menu[3], side],
+    settings: policy,
+    intent: emptyIntent,
+    previousItemIds: [],
+    budgetPaise: request.budgetPaise,
+    seed: "aggregate",
+  };
+  const result = deterministicFallbackSelections(input)!;
+  assert.deepEqual(
+    result.map((l) => l.quantity),
+    [1, 1, 1, 3],
+  );
+  const cheap = makeCandidate("Rice", "VEG", {
+    course: "SIDE",
+    pricePaise: 5000,
+    servesPeople: 5,
+  });
+  const a = makeCandidate("Paneer", "VEG", {
+    pricePaise: 30000,
+    servesPeople: 3,
+  });
+  const b = makeCandidate("Dal", "VEG", { pricePaise: 20000, servesPeople: 2 });
+  const tight = {
+    ...input,
+    request: { ...request, partySize: 5, budgetPaise: 55000 },
+    candidates: [cheap, a, b],
+    budgetPaise: 55000,
+  };
+  assert.deepEqual(
+    deterministicFallbackSelections(tight)?.map((s) => s.quantity),
+    [1, 1, 1],
+  );
+  assert.equal(
+    deterministicFallbackSelections({ ...tight, budgetPaise: 54999 }),
+    null,
+  );
+  const inexpensive = deterministicFallbackSelections({
+    ...input,
+    candidates: [a, cheap],
+  })!;
+  assert.deepEqual(
+    inexpensive.map((s) => s.quantity),
+    [2, 2],
+  );
+  assert.equal(
+    hasConfirmedPortionCoverage([a], [selection(a, 12)], {
+      ...baseRequest,
+      partySize: 37,
+    }),
+    false,
+  );
+  assert.equal(
+    hasConfirmedPortionCoverage([a, b], [selection(a), selection(b)], request),
+    false,
+  );
+  assert.equal(
+    selectionCombinationDigest([selection(a)]),
+    selectionCombinationDigest([selection(a, 2)]),
+  );
+});
+
+test("complete variant facts, unverified diet and bounded search are explicit", () => {
+  const c = makeCandidate("Dal", "VEG", { servesPeople: 1 });
+  Object.assign(c.item, {
+    servesPeopleMin: 3,
+    servesPeopleMax: 4,
+    servingNote: "family only",
+  });
+  c.variant.servingNote = null;
+  const build = () =>
+    buildPublishedCandidates({
+      categories: [c.category],
+      chefSpecials: [],
+      categoryMetadata: [],
+      itemMetadata: [],
+    });
+  assert.equal(build()[0].verifiedServing?.servingNote, null);
+  Object.assign(c.variant, {
+    servesPeopleMin: null,
+    servesPeopleMax: null,
+    servingNote: "small cup",
+  });
+  assert.equal(build()[0].verifiedServing?.servesPeopleMin, null);
+  c.item.dietConfirmed = false;
+  assert.equal(
+    filterEligibleCandidates({
+      candidates: build(),
+      request: baseRequest,
+      settings,
+      intent: emptyIntent,
+    }).candidates.length,
+    0,
+  );
+  const diagnostics = { limited: false, evaluated: 0 };
+  const result = deterministicFallbackSelections({
+    candidates: Array.from({ length: 400 }, (_, i) =>
+      makeCandidate("Main " + i, "VEG", { servesPeople: 2 }),
+    ),
+    request: { ...baseRequest, mealStyle: "FULL_MEAL" },
+    settings: policy,
+    intent: emptyIntent,
+    previousItemIds: [],
+    budgetPaise: 100000,
+    seed: "bounded",
+    diagnostics,
+  });
+  assert.equal(result, null);
+  assert.ok(diagnostics.limited);
+  assert.ok(diagnostics.evaluated < 50000);
+});
+
+test("rejects unsupported mixed counts, altered portions, allergens and unavailable variants", () => {
+  const menu = sampleMenu();
+  const veg = menu[0],
+    meat = menu.find(c=>c.item.diet === "NON_VEG")!;
+  const request = {
+    ...baseRequest,
+    diet: "BOTH" as const,
+    partySize: 4,
+    vegGuestCount: 2,
+    nonVegGuestCount: 2,
+  };
+  const input = {
+    request,
+    candidates: menu,
+    budgetPaise: 200000,
+    intent: emptyIntent,
+    selections: [selection(veg), selection(meat)],
+  };
+  assert.ok(validateSelections(input).valid);
+  for (const counts of [
+    [0, 4],
+    [1, 2],
+    [1.5, 2.5],
+    [-1, 5],
+  ])
+    assert.ok(
+      !validateSelections({
+        ...input,
+        request: {
+          ...request,
+          vegGuestCount: counts[0],
+          nonVegGuestCount: counts[1],
+        },
+      }).valid,
+    );
+  assert.ok(
+    !validateSelections({
+      ...input,
+      request: { ...request, allergenExclusions: ["milk"] },
+    }).valid,
+  );
+  assert.ok(
+    !validateSelections({
+      ...input,
+      selections: [selection(veg, 12), selection(meat)],
+    }).valid,
+  );
+  assert.ok(
+    !validateSelections({
+      ...input,
+      selections: [
+        { ...selection(veg), variantId: "not-published" },
+        selection(meat),
+      ],
+    }).valid,
+  );
+  meat.item.available = false;
+  assert.ok(!validateSelections(input).valid);
 });

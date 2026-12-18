@@ -104,6 +104,7 @@ export type SafeCachedRecommendation = {
   settingsVersion: number;
   requestDigest: string;
   tokenDigest: string;
+  subtotalPaise: number;
   items: CandidateSelection[];
   isFallback: boolean;
   createdAt: number;

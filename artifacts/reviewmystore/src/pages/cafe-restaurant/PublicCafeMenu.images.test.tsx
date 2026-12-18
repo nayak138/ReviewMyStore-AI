@@ -417,7 +417,7 @@ describe("verified serving ranges in public menu and editor", () => {
     const listView = renderPublicMenu([sharingDish, plainDish], []);
     expect(screen.getByTestId("text-public-menu-item-course-platter")).toHaveTextContent("STARTER");
     expect(screen.getByTestId("text-public-menu-item-portion-platter")).toHaveTextContent("Large platter");
-    expect(screen.getByTestId("text-public-menu-item-serving-platter")).toHaveTextContent("Serves 2–4 people · Six pita triangles");
+    expect(screen.getByTestId("text-public-menu-item-serving-platter")).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles · Full: Serves 2–4 people · Six pita triangles");
     expect(screen.queryByTestId("text-public-menu-item-serving-plain")).toBeNull();
     listView.unmount();
 
@@ -428,7 +428,7 @@ describe("verified serving ranges in public menu and editor", () => {
       </Router>,
     );
     expect(screen.getByTestId("text-public-menu-item-detail-course-platter")).toHaveTextContent("STARTER");
-    expect(screen.getByTestId("text-public-menu-item-detail-serving-platter")).toHaveTextContent("Serves 2–4 people · Six pita triangles");
+    expect(screen.getByTestId("text-public-menu-item-detail-serving-platter")).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles · Full: Serves 2–4 people · Six pita triangles");
     expect(screen.getByTestId("text-public-menu-item-variant-serving-v-half")).toHaveTextContent("Serves 1–2 people · Three pita triangles");
     expect(screen.getByTestId("text-public-menu-item-variant-serving-v-full")).toHaveTextContent("Serves 2–4 people · Six pita triangles");
   });

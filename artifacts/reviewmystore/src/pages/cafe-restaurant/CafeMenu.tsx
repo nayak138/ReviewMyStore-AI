@@ -1,3 +1,4 @@
+import { servingFact } from "./menuServing";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
 import { guestThemeStyle } from "./guestTheme";
@@ -81,16 +82,13 @@ function servingRangeLabel(min: number | null | undefined, max: number | null | 
 }
 
 function menuServingSummary(item: CafeMenuItem) {
-  if (item.servesPeopleMin != null && item.servesPeopleMax != null) {
-    return servingRangeLabel(item.servesPeopleMin, item.servesPeopleMax);
-  }
-  const variantRanges = item.variants
-    .map((variant) => {
-      const range = servingRangeLabel(variant.servesPeopleMin, variant.servesPeopleMax);
-      return range ? `${variant.label}: ${range.replace(/^Serves /, "")}` : null;
-    })
-    .filter(Boolean);
-  return variantRanges.length ? variantRanges.join(" · ") : null;
+  const labels = (item.variants.length ? item.variants : [null]).map(v => {
+    const fact = servingFact(item, v);
+    const range = servingRangeLabel(fact.servesPeopleMin, fact.servesPeopleMax);
+    return [range, fact.servingNote].filter(Boolean).join(" · ");
+  });
+  if (new Set(labels).size === 1) return labels[0];
+  return item.variants.map((v,i) => labels[i] ? `${v.label}: ${labels[i]}` : null).filter(Boolean).join(" · ");
 }
 
 export function CafeMenuManager({ profileId, slug, canManage }: { profileId: string; slug: string; canManage: boolean }) {
@@ -612,7 +610,7 @@ function PublicMenuItem({slug,item,menu,onOpen}:{slug:string;item:CafeMenuItem;m
           </div>
           {item.description&&<p className="gm-description" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</p>}
           {item.portionLabel&&<p className="gm-portion" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</p>}
-          {menuServingSummary(item)&&<p className="gm-portion" data-testid={`text-public-menu-item-serving-${item.id}`}>{menuServingSummary(item)}{item.servingNote ? ` · ${item.servingNote}` : ""}</p>}
+          {menuServingSummary(item)&&<p className="gm-portion" data-testid={`text-public-menu-item-serving-${item.id}`}>{menuServingSummary(item)}</p>}
         </div>
         <span className="gm-dish-open" aria-hidden="true"><ChevronRight size={20}/></span>
       </div>
@@ -683,8 +681,8 @@ function PublicMenuExperience({slug,itemId,detail}:{slug:string;itemId:string;de
         <h1 data-testid={`text-public-menu-item-detail-name-${selected.id}`}>{selected.name}</h1>
         <div className="gm-badges" data-testid={`text-public-menu-item-detail-information-${selected.id}`}>{selected.diet&&<DietMark diet={selected.diet} full/>}{selected.courseRole&&<span className="gm-badge" data-testid={`text-public-menu-item-detail-course-${selected.id}`}>{selected.courseRole.replace("_"," ")}</span>}{selected.portionLabel&&<span className="gm-meta">{selected.portionLabel}</span>}{selected.badge&&<span className="gm-badge">{selected.badge}</span>}{!selected.available&&<span className="gm-unavailable">Currently unavailable</span>}</div>
         {selected.description&&<p className="gm-detail-description" data-testid={`text-public-menu-item-detail-description-${selected.id}`}>{selected.description}</p>}
-        {selected.servesPeopleMin != null && selected.servesPeopleMax != null && <p className="gm-meta mt-2" data-testid={`text-public-menu-item-detail-serving-${selected.id}`}>{servingRangeLabel(selected.servesPeopleMin, selected.servesPeopleMax)}{selected.servingNote ? ` · ${selected.servingNote}` : ""}</p>}
-        {selected.variants.length>0&&<section className="gm-prices"><h2>Sizes &amp; prices</h2><div data-testid={`list-public-menu-item-variants-${selected.id}`}>{selected.variants.map(v=>{const min=v.servesPeopleMin ?? selected.servesPeopleMin;const max=v.servesPeopleMax ?? selected.servesPeopleMax;const note=v.servingNote ?? selected.servingNote;return <div key={v.id} className="gm-variant" data-testid={`row-public-menu-item-variant-${v.id}`}><span>{v.label}{min != null && max != null && <small className="ml-2 block text-xs text-[#71827b]" data-testid={`text-public-menu-item-variant-serving-${v.id}`}>{servingRangeLabel(min,max)}{note ? ` · ${note}` : ""}</small>}</span><strong>{guestMoney(v.pricePaise)}</strong></div>})}</div></section>}
+        {menuServingSummary(selected) && <p className="gm-meta mt-2" data-testid={`text-public-menu-item-detail-serving-${selected.id}`}>{menuServingSummary(selected)}</p>}
+        {selected.variants.length>0&&<section className="gm-prices"><h2>Sizes &amp; prices</h2><div data-testid={`list-public-menu-item-variants-${selected.id}`}>{selected.variants.map(v=>{const {servesPeopleMin:min,servesPeopleMax:max,servingNote:note}=servingFact(selected,v);return <div key={v.id} className="gm-variant" data-testid={`row-public-menu-item-variant-${v.id}`}><span>{v.label}{(min != null && max != null || note) && <small className="ml-2 block text-xs text-[#71827b]" data-testid={`text-public-menu-item-variant-serving-${v.id}`}>{[servingRangeLabel(min,max), note].filter(Boolean).join(" · ")}</small>}</span><strong>{guestMoney(v.pricePaise)}</strong></div>})}</div></section>}
         {selected.allergens.length>0&&<section className="gm-allergen" data-testid={`text-public-menu-item-allergens-${selected.id}`}><h2>Allergen information</h2><p>Contains: {selected.allergens.join(", ")}</p><p>Confirm with restaurant staff if you have an allergy.</p></section>}
       </article>
       <Link href={`/cafe/${slug}/menu`} className="gm-primary gm-return"><ArrowLeft size={18} aria-hidden="true"/> Continue browsing menu</Link>

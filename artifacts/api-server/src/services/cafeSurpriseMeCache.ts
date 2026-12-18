@@ -3,7 +3,7 @@ import type { SafeCachedRecommendation } from "./cafeSurpriseMeTypes";
 
 const CACHE_TTL_SECONDS = 300;
 const SEEN_COMBINATIONS_TTL_SECONDS = 60 * 60 * 24 * 30;
-const MAX_SEEN_COMBINATIONS = 1_000;
+export const MAX_SEEN_COMBINATIONS = 1_000;
 const memoryCache = new Map<string, { value: string; expiresAt: number }>();
 
 export class CafeSurpriseMeCacheUnavailableError extends Error {

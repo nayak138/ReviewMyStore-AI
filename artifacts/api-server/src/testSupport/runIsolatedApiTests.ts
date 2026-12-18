@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { symlinkSync, chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -436,9 +436,18 @@ try {
     );
     schemaStatementCount = 2;
   } else {
+    const legacy = args.has("--cafe-legacy");
+    const legacySchema = join(root, "legacy");
+    if (legacy) {
+      const archive = join(root,"schema.tar");
+      run("git", ["archive","--output",archive,"4b26e0f899d265bf5b9a82b1d9dcc0a6271c74bc","lib/db/src/schema"],{cwd:workspaceRoot});
+      run("mkdir",[legacySchema]);
+      run("tar",["-xf",archive,"-C",legacySchema]);
+      symlinkSync(join(dbDirectory,"node_modules"),join(legacySchema,"node_modules"));
+    }
     const schemaExport = run(
       "pnpm",
-      ["exec", "drizzle-kit", "export", "--config", "./drizzle.config.ts"],
+      legacy ? ["exec","drizzle-kit","export","--dialect","postgresql","--schema",join(legacySchema,"lib/db/src/schema/index.ts")] : ["exec", "drizzle-kit", "export", "--config", "./drizzle.config.ts"],
       {
         cwd: dbDirectory,
         env: sanitizedEnvironment,
@@ -465,7 +474,10 @@ try {
   }
   validateInitialIdentity();
 
-  const testFiles = args.has("--cafe-independence") ? [
+  const testFiles = args.has("--cafe-legacy") || args.has("--cafe-fresh")
+    ? ["src/testSupport/cafeMigration.rehearsal.ts"]
+    : args.has("--cafe-corrective") ? ["src/routes/cafeRestaurantMenu.test.ts","src/routes/cafeRestaurantSurpriseMe.test.ts","src/services/cafeSurpriseMeLogic.test.ts","src/services/cafeSurpriseMeUsage.test.ts"]
+    : args.has("--cafe-independence") ? [
     "src/routes/cafeIndependentOnboarding.test.ts", "src/routes/cafeRestaurant.test.ts",
     "src/services/cafeRestaurantEngagementService.test.ts", "src/services/publicReviewSecurity.test.ts",
     "src/services/reviewGenerationReservationCleanup.test.ts", "src/services/productOrderService.test.ts",

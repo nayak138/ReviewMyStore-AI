@@ -245,7 +245,7 @@ export const cafeRestaurantMenuItemsTable = pgTable(
   (table) => [
     check(
       "cafe_restaurant_menu_items_serves_range_check",
-      sql`(${table.servesPeopleMin} IS NULL AND ${table.servesPeopleMax} IS NULL) OR (${table.servesPeopleMin} BETWEEN 1 AND 50 AND ${table.servesPeopleMax} BETWEEN ${table.servesPeopleMin} AND 50)`,
+      sql`(${table.servesPeopleMin} IS NULL AND ${table.servesPeopleMax} IS NULL) OR (${table.servesPeopleMin} IS NOT NULL AND ${table.servesPeopleMax} IS NOT NULL AND ${table.servesPeopleMin} BETWEEN 1 AND 50 AND ${table.servesPeopleMax} BETWEEN ${table.servesPeopleMin} AND 50)`,
     ),
     index("cafe_restaurant_menu_items_profile_category_sort_idx").on(
       table.profileId,
@@ -303,7 +303,7 @@ export const cafeRestaurantMenuVariantsTable = pgTable(
   (table) => [
     check(
       "cafe_restaurant_menu_variants_serves_range_check",
-      sql`(${table.servesPeopleMin} IS NULL AND ${table.servesPeopleMax} IS NULL) OR (${table.servesPeopleMin} BETWEEN 1 AND 50 AND ${table.servesPeopleMax} BETWEEN ${table.servesPeopleMin} AND 50)`,
+      sql`(${table.servesPeopleMin} IS NULL AND ${table.servesPeopleMax} IS NULL) OR (${table.servesPeopleMin} IS NOT NULL AND ${table.servesPeopleMax} IS NOT NULL AND ${table.servesPeopleMin} BETWEEN 1 AND 50 AND ${table.servesPeopleMax} BETWEEN ${table.servesPeopleMin} AND 50)`,
     ),
     uniqueIndex("cafe_restaurant_menu_variants_item_label_uidx").on(
       table.itemId,

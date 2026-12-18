@@ -1,3 +1,4 @@
+import { servingFact } from "./menuServing";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
@@ -153,9 +154,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
             </div>
             {category.items.map((item) => (item.variants.length ? item.variants : [null]).map((variant) => {
               const variantId = variant?.id ?? null;
-              const servesMin = variant?.servesPeopleMin ?? item.servesPeopleMin;
-              const servesMax = variant?.servesPeopleMax ?? item.servesPeopleMax;
-              const servingNote = variant?.servingNote ?? item.servingNote;
+              const {servesPeopleMin: servesMin, servesPeopleMax: servesMax, servingNote} = servingFact(item, variant);
               const itemData = itemMeta(item.id, variantId);
               return <div key={`${item.id}-${variantId ?? "item"}`} className="mt-3 rounded-lg bg-[#f6f7f1] p-3">
                 <p className="text-xs font-semibold text-[#36564e]">{item.name}{variant ? ` · ${variant.label}` : ""}{item.diet && ` · ${item.diet.replace("_", " ")}`}{item.courseRole && ` · ${item.courseRole.toLowerCase()}`}</p>

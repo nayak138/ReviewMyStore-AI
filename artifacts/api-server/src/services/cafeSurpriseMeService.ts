@@ -11,6 +11,7 @@ import {
 import { loadPublicCafeSurpriseMeState } from "./cafeSurpriseMeData";
 import {
   getRecommendationCache,
+  MAX_SEEN_COMBINATIONS,
   getSeenRecommendationCombinations,
   getTokenRecommendation,
   guestSessionDigest,
@@ -120,6 +121,7 @@ function requestDigest(
   request: CafeSurpriseMeRequest,
 ): string {
   const safe = {
+    planner: "aggregate-coverage",
     profileId,
     menuRevision,
     settingsVersion,
@@ -299,7 +301,7 @@ function modelShortlist(
     const count = intent.requestedCounts.find((entry) =>
       candidateMatchesRequest(candidate, entry.term),
     )?.quantity;
-    const quantity = calculateCandidateQuantity(candidate, request, count);
+    const quantity = candidate.course === "MAIN" ? count ?? 1 : calculateCandidateQuantity(candidate, request, count);
     return candidate.unitPricePaise * quantity <= budgetPaise;
   });
   const courseRank = (candidate: SurpriseCandidate) => {
@@ -407,33 +409,6 @@ function buildAiPrompt(
   };
 }
 
-function applyServerQuantities(
-  selections: CandidateSelection[],
-  candidates: SurpriseCandidate[],
-  request: CafeSurpriseMeRequest,
-  intent: ParsedCustomRequest,
-): CandidateSelection[] {
-  const candidateByKey = new Map(
-    candidates.map((candidate) => [
-      `${candidate.item.id}:${candidate.variant.id}`,
-      candidate,
-    ]),
-  );
-  return selections.map((selection) => {
-    const candidate = candidateByKey.get(
-      `${selection.itemId}:${selection.variantId}`,
-    );
-    if (!candidate) return selection;
-    const requestedCount = intent.requestedCounts.find((count) =>
-      candidateMatchesRequest(candidate, count.term),
-    )?.quantity;
-    return {
-      ...selection,
-      quantity: calculateCandidateQuantity(candidate, request, requestedCount),
-    };
-  });
-}
-
 function resultItems(
   candidates: SurpriseCandidate[],
   selections: CandidateSelection[],
@@ -503,11 +478,12 @@ function makeSuccessResult({
   );
   const isCompleteMeal =
     request.mealStyle === "FULL_MEAL" && portionCoverageConfirmed;
-  const message = isCompleteMeal
+  const summary = isCompleteMeal
     ? "A complete meal fits the guest groups and your budget using verified serving sizes."
     : portionCoverageConfirmed
       ? "A menu suggestion is ready using verified serving sizes."
       : "Menu suggestions are ready, but serving sizes are unverified or cannot confirm enough portions for everyone.";
+  const message = summary + (subtotalPaise * 2 < budgetPaise ? " This selection uses less than half your budget. No extra portions were added just to spend more." : "");
   return {
     status: "RECOMMENDED",
     message,
@@ -690,6 +666,7 @@ export async function createCafeSurpriseMeRecommendation(
     state.settings.version,
     request,
   );
+  if (previousRecord && previousRecord.requestDigest !== originalRequestDigest) previousItemIds = [];
   const sessionDigest = guestSessionDigest(sessionId);
   const seenCombinationDigests = await getSeenRecommendationCombinations(
     state.profileId,
@@ -699,6 +676,9 @@ export async function createCafeSurpriseMeRecommendation(
   const activeSeenDigests = request.previousRecommendationToken
     ? seenCombinationDigests
     : [];
+  if (activeSeenDigests.length >= MAX_SEEN_COMBINATIONS) {
+    return makeEmptyResult({status:"ADJUSTMENT_REQUIRED",message:"The suggestion history limit was reached. Change your preferences or ask staff.",menuRevision,budgetPaise,partySize:request.partySize,taxInclusiveConfirmed:state.settings.taxInclusiveConfirmed});
+  }
   const requestCacheKey = cacheDigest(
     originalRequestDigest,
     previousItemIds,
@@ -725,12 +705,7 @@ export async function createCafeSurpriseMeRecommendation(
       request,
       intent: cacheIntent,
     });
-    const currentSelections = applyServerQuantities(
-      cached.items,
-      filtered.candidates,
-      request,
-      cacheIntent,
-    );
+    const currentSelections = cached.items;
     const cachedCombinationDigest = selectionCombinationDigest(currentSelections);
     const validation = validateSelections({
       candidates: filtered.candidates,
@@ -750,6 +725,7 @@ export async function createCafeSurpriseMeRecommendation(
         settingsVersion: state.settings.version,
         requestDigest: originalRequestDigest,
         items: currentSelections,
+        subtotalPaise: validation.subtotalPaise,
         isFallback: cached.isFallback,
         createdAt: Date.now(),
       });
@@ -874,14 +850,7 @@ export async function createCafeSurpriseMeRecommendation(
         });
         eligibleForResult = finalFiltered.candidates;
         if (finalFiltered.unresolved.length === 0) {
-          const selections = firstAttempt.selections
-            ? applyServerQuantities(
-                firstAttempt.selections,
-                prompt.candidates,
-                request,
-                finalIntent,
-              )
-            : null;
+          const selections = firstAttempt.selections;
           const validation = selections
             ? validateSelections({
                 candidates: eligibleForResult,
@@ -925,6 +894,7 @@ export async function createCafeSurpriseMeRecommendation(
 
   if (
     !validSelections &&
+    !firstAttempt?.selections?.length &&
     canUseAi &&
     prompt &&
     reservation &&
@@ -998,12 +968,7 @@ export async function createCafeSurpriseMeRecommendation(
             });
             eligibleForResult = finalFiltered.candidates;
             if (finalFiltered.unresolved.length === 0 && attempt.selections) {
-              const selections = applyServerQuantities(
-                attempt.selections,
-                prompt.candidates,
-                request,
-                finalIntent,
-              );
+              const selections = attempt.selections;
               const validation = validateSelections({
                 candidates: eligibleForResult,
                 selections,
@@ -1055,7 +1020,8 @@ export async function createCafeSurpriseMeRecommendation(
     });
   }
 
-  if (!validSelections) {
+  const diagnostics = {limited:false,evaluated:0};
+  {
     const finalFiltered = filterEligibleCandidates({
       candidates: allCandidates,
       settings: state.settings,
@@ -1078,7 +1044,9 @@ export async function createCafeSurpriseMeRecommendation(
         taxInclusiveConfirmed: state.settings.taxInclusiveConfirmed,
       });
     }
+    const preferred = validSelections;
     validSelections = deterministicFallbackSelections({
+      preferred, diagnostics,
       candidates: eligibleForResult,
       request,
       settings: state.settings,
@@ -1088,15 +1056,16 @@ export async function createCafeSurpriseMeRecommendation(
       seenCombinationDigests: activeSeenDigests,
       seed: `${originalRequestDigest}:${activeSeenDigests.length}`,
     });
-    isFallback = true;
+    validSelections ??= preferred;
+    isFallback = !preferred || !validSelections || JSON.stringify(preferred) !== JSON.stringify(validSelections);
   }
 
   if (!validSelections) {
     return makeEmptyResult({
-      status: previousItemIds.length > 0
+      status: !diagnostics.limited && previousItemIds.length > 0
         ? "NO_DIFFERENT_SPREAD"
         : "ADJUSTMENT_REQUIRED",
-      message: safeMessageForNoSpread(previousItemIds.length > 0),
+      message: diagnostics.limited ? "The search limit was reached. Other combinations may fit. Narrow your choices or ask staff." : safeMessageForNoSpread(previousItemIds.length > 0),
       menuRevision,
       budgetPaise,
       partySize: request.partySize,
@@ -1106,12 +1075,7 @@ export async function createCafeSurpriseMeRecommendation(
     });
   }
 
-  const finalSelections = applyServerQuantities(
-    validSelections,
-    eligibleForResult,
-    request,
-    finalIntent,
-  );
+  const finalSelections = validSelections;
   const finalValidation = validateSelections({
     candidates: eligibleForResult,
     selections: finalSelections,
@@ -1123,10 +1087,10 @@ export async function createCafeSurpriseMeRecommendation(
   });
   if (!finalValidation.valid) {
     return makeEmptyResult({
-      status: previousItemIds.length > 0
+      status: !diagnostics.limited && previousItemIds.length > 0
         ? "NO_DIFFERENT_SPREAD"
         : "ADJUSTMENT_REQUIRED",
-      message: safeMessageForNoSpread(previousItemIds.length > 0),
+      message: diagnostics.limited ? "The search limit was reached. Other combinations may fit. Narrow your choices or ask staff." : safeMessageForNoSpread(previousItemIds.length > 0),
       menuRevision,
       budgetPaise,
       partySize: request.partySize,
@@ -1142,6 +1106,7 @@ export async function createCafeSurpriseMeRecommendation(
     settingsVersion: state.settings.version,
     requestDigest: originalRequestDigest,
     items: finalSelections,
+    subtotalPaise: finalValidation.subtotalPaise,
     isFallback,
     createdAt: Date.now(),
   };
@@ -1226,12 +1191,7 @@ export async function revalidateCafeSurpriseMeRecommendation(
     request,
     intent: validatedIntent,
   });
-  const selections = applyServerQuantities(
-    record.items,
-    filtered.candidates,
-    request,
-    validatedIntent,
-  );
+  const selections = record.items;
   const validation = validateSelections({
     candidates: filtered.candidates,
     selections,
@@ -1239,7 +1199,7 @@ export async function revalidateCafeSurpriseMeRecommendation(
     budgetPaise,
     intent: validatedIntent,
   });
-  if (!validation.valid) {
+  if (!validation.valid || filtered.unresolved.length || record.subtotalPaise !== validation.subtotalPaise) {
     return makeEmptyResult({
       status: "STALE",
       message: "This suggestion no longer meets the current menu and safety checks. Create a new recommendation.",
