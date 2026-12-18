@@ -34,6 +34,9 @@ import {
   RevokeCafeRestaurantInvitationResponse,
   UnpublishCafeRestaurantProfileParams,
   UnpublishCafeRestaurantProfileResponse,
+  UpdateCafeRestaurantAvailabilityBody,
+  UpdateCafeRestaurantAvailabilityParams,
+  UpdateCafeRestaurantAvailabilityResponse,
   UpdateCafeRestaurantInvitationBody,
   UpdateCafeRestaurantInvitationParams,
   UpdateCafeRestaurantInvitationResponse,
@@ -74,6 +77,7 @@ import {
   resendCafeRestaurantInvitation,
   revokeCafeRestaurantInvitation,
   unpublishCafeRestaurantProfile,
+  updateCafeRestaurantAvailability,
   updateCafeRestaurantInvitation,
   updateCafeRestaurantMember,
   updateCafeRestaurantProfile,
@@ -426,6 +430,35 @@ router.post(
           await unpublishCafeRestaurantProfile(params.profileId, req.appUser!),
         ),
       );
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
+router.patch(
+  "/cafe-restaurant/profiles/:profileId/availability",
+  requireCafeAuth,
+  async (req, res) => {
+    const params = parseParams(UpdateCafeRestaurantAvailabilityParams, req.params, res);
+    const parsed = UpdateCafeRestaurantAvailabilityBody.safeParse(req.body);
+    if (!params || !parsed.success) {
+      if (parsed.success) return;
+      res.status(400).json({
+        success: false,
+        code: "INVALID_INPUT",
+        message: parsed.error.message,
+      });
+      return;
+    }
+    try {
+      res.json(UpdateCafeRestaurantAvailabilityResponse.parse(
+        await updateCafeRestaurantAvailability(
+          params.profileId,
+          parsed.data.enabled,
+          req.appUser!,
+        ),
+      ));
     } catch (error) {
       sendError(res, error);
     }

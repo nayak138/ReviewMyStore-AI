@@ -504,7 +504,7 @@ export async function getPublicCafeReviewSettings(slug: string) {
     guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
     businessSlug: linkedCampaign?.business.slug ?? null,
     campaignSlug: linkedCampaign?.campaign.slug ?? null,
-    aiDraftingAvailable: Boolean(linkedCampaign),
+    aiDraftingAvailable: Boolean(profile.publicReviewUsageAccountId),
     googleReviewUrl: url,
     productServiceKeywords: keywords.filter((keyword) => keyword.category === "PRODUCT_SERVICE").map((keyword) => ({ id: keyword.id, category: keyword.category, label: keyword.label, sortOrder: keyword.sortOrder })),
     experienceKeywords: keywords.filter((keyword) => keyword.category === "EXPERIENCE").map((keyword) => ({ id: keyword.id, category: keyword.category, label: keyword.label, sortOrder: keyword.sortOrder })),
@@ -516,8 +516,8 @@ export async function validatePublicCafeReviewSelection(
   productServiceIds: string[],
   experienceIds: string[],
 ) {
-  const { profile, linkedCampaign } = await publicReviewContext(slug);
-  if (!linkedCampaign) {
+  const { profile } = await publicReviewContext(slug);
+  if (!profile.publicReviewUsageAccountId) {
     throw new CafeReviewDraftUnavailableError(
       "AI review drafting is not enabled for this Cafe. You can write your review directly on Google.",
     );
@@ -539,8 +539,16 @@ export async function validatePublicCafeReviewSelection(
     throw new CafeInvalidInputError("Selected review keywords are no longer available.");
   }
   return {
-    business: linkedCampaign.business,
-    campaign: linkedCampaign.campaign,
+    cafe: {
+      profileId: profile.id,
+      organizationId: profile.organizationId,
+      usageAccountId: profile.publicReviewUsageAccountId,
+      businessId: profile.businessId,
+      name: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
+      defaultLanguage: typeof profile.publishedSnapshot?.defaultLanguage === "string"
+        ? profile.publishedSnapshot.defaultLanguage
+        : profile.defaultLanguage,
+    },
     keywords: [...selectedProduct, ...selectedExperience].map((keyword) => keyword!.label),
   };
 }

@@ -24,14 +24,15 @@ import {
   AIGenerationError,
 } from "../services/aiService";
 import {
-  BusinessUsageLimitError,
-} from "../services/businessUsageService";
+  PublicReviewUsageLimitError,
+} from "../services/publicReviewUsageService";
 import {
   OrganizationQuotaExhaustedError,
   PublicCampaignNotFoundError,
+  PublicReviewUsageAccountUnavailableError,
   RegenerationLimitReachedError,
   SessionCampaignMismatchError,
-  generatePublicReview,
+  generatePublicCafeReview,
 } from "../services/publicReviewService";
 import {
   CafeConflictError,
@@ -137,8 +138,16 @@ function sendError(res: Response, error: unknown) {
     });
     return;
   }
-  if (error instanceof BusinessUsageLimitError) {
+  if (error instanceof PublicReviewUsageLimitError) {
     res.status(error.status).json({ success: false, code: error.code, message: error.message });
+    return;
+  }
+  if (error instanceof PublicReviewUsageAccountUnavailableError) {
+    res.status(503).json({
+      success: false,
+      code: "AI_DRAFTING_UNAVAILABLE",
+      message: "Review drafting is temporarily unavailable. You can still write your review directly on Google.",
+    });
     return;
   }
   if (error instanceof AIGenerationError) {
@@ -267,7 +276,7 @@ router.post(
       return;
     }
     try {
-      const { business, campaign, keywords } = await validatePublicCafeReviewSelection(
+      const { cafe, keywords } = await validatePublicCafeReviewSelection(
         slugParam(req),
         body.data.productServiceKeywordIds,
         body.data.experienceKeywordIds,
@@ -276,19 +285,17 @@ router.post(
         slugParam(req),
         "review_draft_generated",
         () =>
-          generatePublicReview(
-            business.slug,
-            campaign.slug,
+          generatePublicCafeReview(
+            cafe,
             body.data.sessionId,
             keywords,
             {
               rating: body.data.rating,
               tone: "WARM",
-              language: business.defaultLanguage,
+              language: cafe.defaultLanguage,
               mentionDetail: body.data.note ?? null,
               promptProfile: "CAFE_FACTUAL",
             },
-            requestMeta(req),
           ),
       );
       res.json(GeneratePublicCafeReviewDraftResponse.parse(result));

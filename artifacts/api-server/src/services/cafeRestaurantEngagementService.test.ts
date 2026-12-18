@@ -8,15 +8,16 @@ import type { CafeEngagementManagementInput } from "@workspace/api-zod";
 import { openrouter } from "@workspace/integrations-openrouter-ai";
 import {
   businessesTable,
-  businessUsageReservationsTable,
   campaignsTable,
   cafeRestaurantMembershipsTable,
   db,
   keywordsTable,
   organizationsTable,
   pool,
+  cafeRestaurantReviewSessionsTable,
+  publicReviewUsageAccountsTable,
+  publicReviewUsageReservationsTable,
   reviewGenerationReservationsTable,
-  reviewSessionsTable,
   usersTable,
   type User,
 } from "@workspace/db";
@@ -43,6 +44,7 @@ let secondOrganizationId = "";
 let profileId = "";
 let otherProfileId = "";
 let businessId = "";
+let usageAccountId = "";
 let campaignId = "";
 let otherCampaignId = "";
 let owner: User;
@@ -103,9 +105,15 @@ before(async () => {
     status: "ACTIVE",
   }).returning();
 
+  const [usageAccount, otherUsageAccount] = await db.insert(publicReviewUsageAccountsTable).values([
+    { organizationId },
+    { organizationId },
+  ]).returning();
+  usageAccountId = usageAccount.id;
   const [business, otherBusiness] = await Promise.all([
     db.insert(businessesTable).values({
       organizationId,
+      publicReviewUsageAccountId: usageAccount.id,
       name: `Test Cafe ${runId}`,
       category: "Cafe",
       slug: `test-cafe-${runId}`,
@@ -114,6 +122,7 @@ before(async () => {
     }).returning(),
     db.insert(businessesTable).values({
       organizationId,
+      publicReviewUsageAccountId: otherUsageAccount.id,
       name: `Other Cafe ${runId}`,
       category: "Cafe",
       slug: `other-cafe-${runId}`,
@@ -432,15 +441,15 @@ test("Cafe review generation uses one shared reservation and preserves the factu
     assert.match(capturedPrompt, /The tea arrived cold/);
     assert.doesNotMatch(capturedPrompt, /a positive overall experience|friendly staff/i);
 
-    const [session] = await db.select().from(reviewSessionsTable).where(eq(reviewSessionsTable.id, sessionId));
+    const [session] = await db.select().from(cafeRestaurantReviewSessionsTable).where(eq(cafeRestaurantReviewSessionsTable.id, sessionId));
     assert.equal(session?.generationCount, 1);
     const generationReservations = await db.select().from(reviewGenerationReservationsTable).where(eq(reviewGenerationReservationsTable.sessionId, sessionId));
     assert.equal(generationReservations.length, 1);
     assert.equal(generationReservations[0]?.status, "SUCCEEDED");
-    const usageReservations = await db.select().from(businessUsageReservationsTable).where(eq(businessUsageReservationsTable.businessId, businessId));
-    assert.equal(usageReservations.length, 1);
-    assert.equal(usageReservations[0]?.metric, "PUBLIC_AI_GENERATIONS");
-    assert.equal(usageReservations[0]?.status, "SUCCEEDED");
+    const [usageReservations] = await db.select().from(publicReviewUsageReservationsTable)
+      .where(eq(publicReviewUsageReservationsTable.id, generationReservations[0]!.id));
+    assert.equal(usageReservations?.usageAccountId, usageAccountId);
+    assert.equal(usageReservations?.status, "SUCCEEDED");
     const [afterQuota] = await db.select({ aiQuota: organizationsTable.aiQuota }).from(organizationsTable).where(eq(organizationsTable.id, organizationId));
     assert.equal(afterQuota.aiQuota, beforeQuota - 1);
   } finally {

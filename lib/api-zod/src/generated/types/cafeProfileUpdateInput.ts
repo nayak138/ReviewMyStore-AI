@@ -7,6 +7,7 @@
  */
 import type { CafeFeatureFlags } from './cafeFeatureFlags';
 import type { CafeGuestTheme } from './cafeGuestTheme';
+import type { CafeOperatingHour } from './cafeOperatingHour';
 
 export interface CafeProfileUpdateInput {
   /**
@@ -105,4 +106,5 @@ export interface CafeProfileUpdateInput {
      */
   defaultLanguage?: string;
   features?: CafeFeatureFlags;
+  operatingHours?: CafeOperatingHour[] | null;
 }

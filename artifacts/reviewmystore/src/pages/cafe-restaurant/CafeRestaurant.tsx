@@ -43,6 +43,7 @@ import {
   getListCafeRestaurantTeamQueryKey,
   useCreateCafeRestaurantInvitation,
   useCreateCafeRestaurantProfile,
+  useDeleteCafeRestaurantProfile,
   useFinalizeCafeRestaurantAssetUpload,
   useGetCafeRestaurantProfile,
   useGetCafeRestaurantQr,
@@ -54,6 +55,7 @@ import {
   useResendCafeRestaurantInvitation,
   useRevokeCafeRestaurantInvitation,
   useUnpublishCafeRestaurantProfile,
+  useUpdateCafeRestaurantAvailability,
   useUpdateCafeRestaurantInvitation,
   useUpdateCafeRestaurantMember,
   useUpdateCafeRestaurantProfile,
@@ -61,6 +63,7 @@ import {
   useGetCurrentUser,
   type CafeFeatureFlags,
   type CafePermission,
+  type CafeOperatingHour,
   type CafeProfile,
 } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -87,6 +90,25 @@ const FEATURE_TILES: {
   { key: "googleReviews", label: "Google Reviews", icon: Star },
   { key: "offers", label: "Offers & Discounts", icon: Tag },
 ];
+
+const CAFE_WEEK_DAYS = [
+  ["MONDAY", "Monday"],
+  ["TUESDAY", "Tuesday"],
+  ["WEDNESDAY", "Wednesday"],
+  ["THURSDAY", "Thursday"],
+  ["FRIDAY", "Friday"],
+  ["SATURDAY", "Saturday"],
+  ["SUNDAY", "Sunday"],
+] as const;
+
+function emptyCafeWeek(): CafeOperatingHour[] {
+  return CAFE_WEEK_DAYS.map(([day]) => ({
+    day,
+    closed: true,
+    opensAt: null,
+    closesAt: null,
+  }));
+}
 
 const initialFeatures: CafeFeatureFlags = {
   menu: true,
@@ -205,6 +227,7 @@ export default function CafeRestaurant() {
     whatsappNumber: "",
     googlePlaceId: "",
     features: initialFeatures,
+    operatingHours: null as CafeProfile["operatingHours"],
   });
 
   const profileList = useListCafeRestaurantProfiles({
@@ -264,6 +287,25 @@ export default function CafeRestaurant() {
   });
   const unpublishProfile = useUnpublishCafeRestaurantProfile({
     mutation: { onSuccess: invalidateProfiles, onError: (error) => toast({ title: "Could not unpublish", description: error.message, variant: "destructive" }) },
+  });
+  const updateAvailability = useUpdateCafeRestaurantAvailability({
+    mutation: {
+      onSuccess: () => {
+        invalidateProfiles();
+        toast({ title: "Cafe availability updated" });
+      },
+      onError: (error) => toast({ title: "Availability could not be changed", description: error.message, variant: "destructive" }),
+    },
+  });
+  const deleteProfile = useDeleteCafeRestaurantProfile({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListCafeRestaurantProfilesQueryKey() });
+        toast({ title: "Cafe profile deleted", description: "Its QR code has been retired and cannot be reused." });
+        setLocation("/cafe-restaurant");
+      },
+      onError: (error) => toast({ title: "Cafe profile could not be deleted", description: error.message, variant: "destructive" }),
+    },
   });
   const createInvitation = useCreateCafeRestaurantInvitation({
     mutation: {
@@ -362,6 +404,7 @@ export default function CafeRestaurant() {
         whatsappNumber: form.whatsappNumber.trim() || null,
         googlePlaceId: form.googlePlaceId.trim() || null,
         features: form.features,
+        operatingHours: form.operatingHours,
       },
     });
   };
@@ -544,7 +587,7 @@ export default function CafeRestaurant() {
                   <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-white/70 bg-[#fbfaf5] text-[#527a70] shadow-sm">
                     {profile.logoUrl ? <img src={profile.logoUrl} alt={`${profile.displayName} logo`} className="h-full w-full object-cover" /> : <Coffee className="h-6 w-6" />}
                   </div>
-                  <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] ${profile.status === "PUBLISHED" ? "bg-[#e8f1e8] text-[#426c5a]" : "bg-[#f7ead9] text-[#94693e]"}`} data-testid="status-cafe-publish">{profile.status === "PUBLISHED" ? "Published" : "Draft"}</span>
+                  <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] ${profile.status === "PUBLISHED" ? "bg-[#e8f1e8] text-[#426c5a]" : "bg-[#f7ead9] text-[#94693e]"}`} data-testid="status-cafe-publish">{profile.status === "PUBLISHED" ? (profile.disabledAt ? "Disabled" : "Published") : "Draft"}</span>
                 </div>
                  <p className="mb-2 text-xs font-semibold uppercase tracking-[.2em] text-[#687d73]">{profile.businessName ?? "Independent Cafe"}</p>
                 <h1 className="cafe-display text-4xl font-medium leading-tight text-[#263b3a] md:text-5xl" data-testid="text-cafe-workspace-name">{profile.displayName}</h1>
@@ -566,6 +609,35 @@ export default function CafeRestaurant() {
                   >
                     {profile.status === "PUBLISHED" ? <EyeOff className="mr-2 h-4 w-4" /> : <Send className="mr-2 h-4 w-4" />}
                     {profile.status === "PUBLISHED" ? "Unpublish" : "Publish page"}
+                  </Button>
+                )}
+                {canManage && profile.status === "PUBLISHED" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={updateAvailability.isPending}
+                    onClick={() => {
+                      const enabled = Boolean(profile.disabledAt);
+                      if (!enabled && !window.confirm("Disable this Cafe page for guests? The QR code will remain reserved and work again when you re-enable it.")) return;
+                      updateAvailability.mutate({ profileId, data: { enabled } });
+                    }}
+                    data-testid="button-toggle-cafe-availability"
+                  >
+                    {profile.disabledAt ? "Re-enable guest page" : "Disable guest page"}
+                  </Button>
+                )}
+                {profile.canManageTeam && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={deleteProfile.isPending}
+                    onClick={() => {
+                      if (!window.confirm(`Permanently delete ${profile.displayName}? This removes its profile and retires its QR code. This cannot be undone.`)) return;
+                      deleteProfile.mutate({ profileId });
+                    }}
+                    data-testid="button-delete-cafe-profile"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" /> Delete Cafe
                   </Button>
                 )}
               </div>
@@ -697,6 +769,49 @@ export default function CafeRestaurant() {
                         <Input id="cafe-google-place-id" value={form.googlePlaceId} onChange={(event) => setForm((prev) => ({ ...prev, googlePlaceId: event.target.value }))} maxLength={512} data-testid="input-cafe-google-place-id" />
                       </Field>
                     </div>
+                    <section className="sm:col-span-2 rounded-xl border border-[#e3e7df] bg-[#fcfbf7] p-4" aria-labelledby="cafe-hours-heading">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h3 id="cafe-hours-heading" className="text-sm font-semibold text-[#263b3a]">Weekly opening hours</h3>
+                          <p className="mt-1 text-xs leading-5 text-[#778780]">Optional. These hours appear on the published guest page. Closing earlier than opening means the Cafe closes the next day.</p>
+                        </div>
+                        {form.operatingHours ? (
+                          <Button type="button" variant="outline" size="sm" onClick={() => setForm((current) => ({ ...current, operatingHours: null }))} data-testid="button-clear-cafe-hours">Clear hours</Button>
+                        ) : (
+                          <Button type="button" variant="outline" size="sm" onClick={() => setForm((current) => ({ ...current, operatingHours: emptyCafeWeek() }))} data-testid="button-configure-cafe-hours">Configure hours</Button>
+                        )}
+                      </div>
+                      {form.operatingHours ? (
+                        <div className="mt-4 divide-y divide-[#e7e9e1]">
+                          {form.operatingHours.map((hours, index) => (
+                            <div key={hours.day} className="grid gap-3 py-3 sm:grid-cols-[7rem_7rem_1fr] sm:items-center">
+                              <span className="text-sm font-medium">{CAFE_WEEK_DAYS[index]?.[1] ?? hours.day}</span>
+                              <label className="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={hours.closed}
+                                  onChange={(event) => setForm((current) => ({
+                                    ...current,
+                                    operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index
+                                      ? { ...day, closed: event.target.checked, opensAt: event.target.checked ? null : day.opensAt, closesAt: event.target.checked ? null : day.closesAt }
+                                      : day) ?? null,
+                                  }))}
+                                  data-testid={`checkbox-cafe-hours-closed-${hours.day.toLowerCase()}`}
+                                />
+                                Closed
+                              </label>
+                              {!hours.closed && (
+                                <div className="flex flex-wrap items-center gap-2 text-sm">
+                                  <label className="flex items-center gap-2">Opens <Input type="time" value={hours.opensAt ?? ""} onChange={(event) => setForm((current) => ({ ...current, operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index ? { ...day, opensAt: event.target.value || null } : day) ?? null }))} data-testid={`input-cafe-hours-open-${hours.day.toLowerCase()}`} /></label>
+                                  <label className="flex items-center gap-2">Closes <Input type="time" value={hours.closesAt ?? ""} onChange={(event) => setForm((current) => ({ ...current, operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index ? { ...day, closesAt: event.target.value || null } : day) ?? null }))} data-testid={`input-cafe-hours-close-${hours.day.toLowerCase()}`} /></label>
+                                  {(!hours.opensAt || !hours.closesAt) && <span className="text-xs text-amber-800">Set both times before saving.</span>}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : <p className="mt-3 text-sm text-[#87968d]">No opening hours are configured.</p>}
+                    </section>
                   </div>
                   <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#e7e9e1] pt-5 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs text-[#87968d]" data-testid="text-profile-publish-tip">Publish when your page feels ready. You can unpublish at any time.</p>

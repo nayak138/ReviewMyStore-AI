@@ -10,6 +10,9 @@ import {
   pool,
   reviewGenerationReservationsTable,
   reviewSessionsTable,
+  publicReviewUsageAccountsTable,
+  publicReviewUsagePeriodsTable,
+  publicReviewUsageReservationsTable,
 } from "@workspace/db";
 import {
   cleanupCompletedGenerationReservations,
@@ -24,6 +27,7 @@ const campaignSlug = `reservation-cleanup-campaign-${runId}`;
 let organizationId: string;
 let campaignId: string;
 let sessionId: string;
+let usageAccountId: string;
 
 before(async () => {
   const [organization] = await db
@@ -36,10 +40,15 @@ before(async () => {
     .returning();
   organizationId = organization.id;
 
+  const [usageAccount] = await db.insert(publicReviewUsageAccountsTable).values({
+    organizationId,
+  }).returning();
+  usageAccountId = usageAccount.id;
   const [business] = await db
     .insert(businessesTable)
     .values({
       organizationId,
+      publicReviewUsageAccountId: usageAccountId,
       name: "Reservation Cleanup Test Store",
       category: "Retail",
       slug: `reservation-cleanup-store-${runId}`,
@@ -152,6 +161,39 @@ test("removes old completed rows in bounded batches without touching accounting"
       updatedAt: freshAt,
     },
   ]);
+  const periodStart = new Date("2026-08-01T00:00:00.000Z");
+  const periodEnd = new Date("2026-09-01T00:00:00.000Z");
+  await db.insert(publicReviewUsagePeriodsTable).values({
+    usageAccountId,
+    organizationId,
+    periodStart,
+    periodEnd,
+    limit: 600,
+    used: 0,
+    reserved: 2,
+  });
+  await db.insert(publicReviewUsageReservationsTable).values([
+    {
+      id: staleReservationId,
+      usageAccountId,
+      organizationId,
+      periodStart,
+      amount: 1,
+      status: "PENDING",
+      createdAt: staleAt,
+      updatedAt: staleAt,
+    },
+    {
+      id: freshReservationId,
+      usageAccountId,
+      organizationId,
+      periodStart,
+      amount: 1,
+      status: "PENDING",
+      createdAt: freshAt,
+      updatedAt: freshAt,
+    },
+  ]);
 
   const [organizationBefore] = await db
     .select({ aiQuota: organizationsTable.aiQuota })
@@ -190,6 +232,11 @@ test("removes old completed rows in bounded batches without touching accounting"
       reservationIds.freshSucceeded,
     ]),
   );
+  const [usagePeriod] = await db.select().from(publicReviewUsagePeriodsTable).where(and(
+    eq(publicReviewUsagePeriodsTable.usageAccountId, usageAccountId),
+    eq(publicReviewUsagePeriodsTable.periodStart, periodStart),
+  ));
+  assert.equal(usagePeriod?.reserved, 1);
   assert.equal(await countStaleCompletedGenerationReservations({ now }), 1);
 
   assert.equal(

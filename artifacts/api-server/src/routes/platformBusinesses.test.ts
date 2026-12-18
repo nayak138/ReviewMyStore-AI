@@ -174,6 +174,10 @@ test("Super Admin sees product analytics and private feedback separately by busi
     { id: secondOrderId, businessId: secondBusinessId, campaignId: secondManaged.campaign.id, requestId: `request-${secondOrderId}` },
   ];
   for (const order of orderRows) {
+    const [orderBusiness] = await db.select({
+      publicReviewUsageAccountId: businessesTable.publicReviewUsageAccountId,
+    }).from(businessesTable).where(eq(businessesTable.id, order.businessId)).limit(1);
+    assert.ok(orderBusiness?.publicReviewUsageAccountId);
     await db.insert(productOrdersTable).values({
       ...order,
       productId: "QR_PDF",
@@ -184,6 +188,7 @@ test("Super Admin sees product analytics and private feedback separately by busi
       termsVersion: "analytics-test",
     });
     await db.insert(productEntitlementsTable).values({
+      usageAccountId: orderBusiness.publicReviewUsageAccountId,
       businessId: order.businessId,
       orderId: order.id,
       mode: "TEST",

@@ -15,6 +15,7 @@ import { z } from "zod/v4";
 import { createInsertSchema } from "drizzle-zod";
 import { businessesTable } from "./businesses";
 import { organizationsTable } from "./organizations";
+import { publicReviewUsageAccountsTable } from "./publicReviewUsage";
 
 export const cafeProfileStatusEnum = pgEnum("cafe_profile_status", [
   "DRAFT",
@@ -50,6 +51,10 @@ export const cafeRestaurantProfilesTable = pgTable(
       .references(() => organizationsTable.id, { onDelete: "cascade" }),
     businessId: text("business_id")
       .references(() => businessesTable.id, { onDelete: "set null" }),
+    publicReviewUsageAccountId: text("public_review_usage_account_id").references(
+      () => publicReviewUsageAccountsTable.id,
+      { onDelete: "set null" },
+    ),
     slug: text("slug").notNull(),
     displayName: text("display_name").notNull(),
     description: text("description"),
@@ -87,6 +92,14 @@ export const cafeRestaurantProfilesTable = pgTable(
       withTimezone: true,
     }),
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    operatingHours: jsonb("operating_hours").$type<
+      Array<{
+        day: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+        closed: boolean;
+        opensAt: string | null;
+        closesAt: string | null;
+      }> | null
+    >(),
     features: jsonb("features").$type<CafeFeatures>().notNull().default(defaultCafeFeatures),
     status: cafeProfileStatusEnum("status").notNull().default("DRAFT"),
     publishedSnapshot: jsonb("published_snapshot").$type<Record<string, unknown>>(),

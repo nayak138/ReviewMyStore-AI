@@ -842,7 +842,12 @@ export async function provisionProductOrder(id: string, allowSeparateBusiness = 
         },
       }, actorId, allowSeparateBusiness, true);
       await ensureCampaignQrLinkInTransaction(tx, result.campaign.id);
-      await tx.insert(productEntitlementsTable).values({ businessId: result.business.id, orderId: id, mode: order.mode });
+      await tx.insert(productEntitlementsTable).values({
+        usageAccountId: result.business.publicReviewUsageAccountId!,
+        businessId: result.business.id,
+        orderId: id,
+        mode: order.mode,
+      });
       await tx.update(productOrdersTable).set({
         businessId: result.business.id, campaignId: result.campaign.id, provisioningStatus: "READY",
         issue: order.productId === "NFC_STANDEE" && !order.shipping ? "SHIPPING_ADDRESS_MISSING" : null,

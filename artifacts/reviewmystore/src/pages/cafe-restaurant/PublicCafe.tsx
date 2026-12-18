@@ -18,6 +18,24 @@ const features = [
   { key: "offers" as const, label: "Offers & Discounts" },
 ];
 
+const WEEKDAY_LABELS: Record<string, string> = {
+  MONDAY: "Monday",
+  TUESDAY: "Tuesday",
+  WEDNESDAY: "Wednesday",
+  THURSDAY: "Thursday",
+  FRIDAY: "Friday",
+  SATURDAY: "Saturday",
+  SUNDAY: "Sunday",
+};
+
+function formatCafeTime(value: string) {
+  const [hourText, minuteText] = value.split(":");
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const suffix = hour >= 12 ? "PM" : "AM";
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${suffix}`;
+}
+
 export default function PublicCafe() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug ?? "";
@@ -117,6 +135,23 @@ export default function PublicCafe() {
         {hasMenu && <Link href={`/cafe/${slug}/menu`} className="gv-menu-banner" data-testid="tile-public-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div><span><ArrowRight size={27} aria-hidden="true"/></span></Link>}
         <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>visibleFeatures.some(f=>f.key===key)).map(key=>{const m=modules[key];const Icon=m.icon;return <Link key={key} href={`/cafe/${slug}/${m.path}`} className={`gv-tile gv-${m.tone}`} data-testid={`tile-public-cafe-feature-${key}`}><Icon size={30} strokeWidth={2} aria-hidden="true"/><strong>{key==="offers"?"Offers":features.find(f=>f.key===key)?.label}</strong><small>{m.description}</small></Link>})}</div>
         {review && <Link href={`/cafe/${slug}/reviews`} className="gv-review" data-testid="tile-public-cafe-feature-googleReviews"><span className="gv-google" aria-hidden="true"><GoogleMark/></span><div><strong>How was your experience?</strong><small>Share a quick review on Google</small><span className="gv-review-cta">Write a review ↗</span></div></Link>}
+        {cafe.operatingHours?.length === 7 && <section className="mt-5 rounded-2xl border border-[#dce2d9] bg-white/80 p-4 sm:p-5" aria-label="Opening hours" data-testid="section-public-cafe-hours">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="cafe-display text-xl font-medium text-[#263b3a]">Opening hours</h2>
+            <span className="text-xs text-[#73837b]">Local time</span>
+          </div>
+          <dl className="divide-y divide-[#e7e9e1]">
+            {cafe.operatingHours.map((hours) => {
+              const overnight = !hours.closed && Boolean(hours.opensAt && hours.closesAt && hours.closesAt <= hours.opensAt);
+              return <div key={hours.day} className="flex items-center justify-between gap-4 py-2 text-sm">
+                <dt className="font-medium text-[#43574e]">{WEEKDAY_LABELS[hours.day] ?? hours.day}</dt>
+                <dd className="text-right text-[#535650]">
+                  {hours.closed ? "Closed" : `${formatCafeTime(hours.opensAt!)} – ${formatCafeTime(hours.closesAt!)}${overnight ? " (next day)" : ""}`}
+                </dd>
+              </div>;
+            })}
+          </dl>
+        </section>}
         <CafePublicActions name={cafe.displayName} contact={cafe.businessContact} xUrl={cafe.xUrl} youtubeUrl={cafe.youtubeUrl}/>
         {hasMenu && <nav className="gv-dock" aria-label="Guest navigation"><Link href={`/cafe/${slug}/menu`}><Utensils size={22} aria-hidden="true"/> View full menu</Link></nav>}
         {(cafe.description || cafe.businessContact.address) && <details className="gv-about"><summary>About this place</summary>{cafe.description && <p data-testid="text-public-cafe-description">{cafe.description}</p>}{cafe.businessContact.address && <p data-testid="text-public-cafe-address"><MapPin size={16} aria-hidden="true"/>{cafe.businessContact.address}</p>}</details>}

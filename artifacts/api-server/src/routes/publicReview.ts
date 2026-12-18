@@ -26,6 +26,8 @@ import { requestMeta } from "../services/scanEventService";
 import { AIGenerationError } from "../services/aiService";
 import { rateLimit } from "../middlewares/rateLimit";
 import { BusinessUsageLimitError } from "../services/businessUsageService";
+import { PublicReviewUsageLimitError } from "../services/publicReviewUsageService";
+import { PublicReviewUsageAccountUnavailableError } from "../services/publicReviewService";
 import { logger } from "../lib/logger";
 import { hasLifetimeReviewSlug } from "../services/productEntitlementService";
 
@@ -170,6 +172,22 @@ router.post(
           success: false,
           code: err.code,
           message: err.message,
+        });
+        return;
+      }
+      if (err instanceof PublicReviewUsageLimitError) {
+        res.status(err.status).json({
+          success: false,
+          code: err.code,
+          message: err.message,
+        });
+        return;
+      }
+      if (err instanceof PublicReviewUsageAccountUnavailableError) {
+        res.status(503).json({
+          success: false,
+          code: "AI_DRAFTING_UNAVAILABLE",
+          message: "Review generation is temporarily unavailable.",
         });
         return;
       }

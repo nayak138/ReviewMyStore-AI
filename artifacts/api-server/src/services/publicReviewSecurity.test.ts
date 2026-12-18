@@ -14,6 +14,8 @@ import {
   pool,
   reviewGenerationReservationsTable,
   reviewSessionsTable,
+  publicReviewUsageAccountsTable,
+  publicReviewUsagePeriodsTable,
 } from "@workspace/db";
 import publicReviewRouter from "../routes/publicReview";
 import {
@@ -25,6 +27,7 @@ import {
 } from "./publicReviewService";
 import { AIGenerationError } from "./aiService";
 import { getBusinessUsageSummary } from "./businessUsageService";
+import { PublicReviewUsageLimitError } from "./publicReviewUsageService";
 
 const runId = randomUUID();
 const originalCreate = openrouter.chat.completions.create;
@@ -76,6 +79,7 @@ async function postPublicGeneration(sessionId: string) {
 
 let orgId: string;
 let businessId: string;
+let usageAccountId: string;
 let activeCampaignId: string;
 let secondCampaignId: string;
 
@@ -90,10 +94,15 @@ before(async () => {
     .returning({ id: organizationsTable.id });
   orgId = organization.id;
 
+  const [usageAccount] = await db.insert(publicReviewUsageAccountsTable).values({
+    organizationId: orgId,
+  }).returning();
+  usageAccountId = usageAccount.id;
   const [business] = await db
     .insert(businessesTable)
     .values({
       organizationId: orgId,
+      publicReviewUsageAccountId: usageAccount.id,
       name: "Security Test Store",
       category: "Retail",
       slug: `security-test-store-${runId}`,
@@ -337,6 +346,9 @@ test("concurrent successful generations settle each allowance exactly once", asy
   assert.equal(
     results.filter((result) => result.status === "fulfilled").length,
     3,
+    JSON.stringify(results.map((result) => result.status === "rejected"
+      ? { status: result.status, name: result.reason?.name, message: result.reason?.message }
+      : { status: result.status })),
   );
   assert.equal(
     results.filter(
@@ -617,7 +629,7 @@ test("an AI timeout releases quota and the session attempt for retry", async () 
   assert.equal(result.reviewText, "Timeout retry succeeded.");
 });
 
-test("business settlement failure rolls back review and all usage, returns a safe error, and can retry", async () => {
+test("usage settlement failure rolls back review and all usage, returns a safe error, and can retry", async () => {
   await db
     .update(organizationsTable)
     .set({ aiQuota: 1 })
@@ -629,8 +641,8 @@ test("business settlement failure rolls back review and all usage, returns a saf
     (item) => item.metric === "PUBLIC_AI_GENERATIONS",
   );
   const triggerSuffix = randomUUID().replaceAll("-", "");
-  const functionName = `fail_public_ai_usage_${triggerSuffix}`;
-  const triggerName = `fail_public_ai_usage_${triggerSuffix}`;
+  const functionName = `fail_public_review_usage_${triggerSuffix}`;
+  const triggerName = `fail_public_review_usage_${triggerSuffix}`;
 
   try {
     await pool.query(`
@@ -643,13 +655,12 @@ test("business settlement failure rolls back review and all usage, returns a saf
     `);
     await pool.query(`
       CREATE TRIGGER ${triggerName}
-      BEFORE UPDATE OF status ON business_usage_reservations
+      BEFORE UPDATE OF status ON public_review_usage_reservations
       FOR EACH ROW
       WHEN (
         OLD.status = 'PENDING'
         AND NEW.status = 'SUCCEEDED'
-        AND NEW.metric = 'PUBLIC_AI_GENERATIONS'
-        AND NEW.business_id = '${businessId}'
+        AND NEW.usage_account_id = '${usageAccountId}'
       )
       EXECUTE FUNCTION ${functionName}()
     `);
@@ -669,12 +680,12 @@ test("business settlement failure rolls back review and all usage, returns a saf
       retryable: true,
     });
     assert.equal(
-      JSON.stringify(responseBody).includes("injected business usage"),
+      JSON.stringify(responseBody).includes("injected public review usage"),
       false,
     );
   } finally {
     await pool.query(
-      `DROP TRIGGER IF EXISTS ${triggerName} ON business_usage_reservations`,
+      `DROP TRIGGER IF EXISTS ${triggerName} ON public_review_usage_reservations`,
     );
     await pool.query(`DROP FUNCTION IF EXISTS ${functionName}()`);
   }
@@ -850,4 +861,46 @@ test("simultaneous requests cannot drive organization quota below zero", async (
     .where(eq(organizationsTable.id, orgId));
   assert.equal(organization.aiQuota, 0);
   assert.ok(organization.aiQuota >= 0);
+});
+
+test("the stable account enforces the 600-generation monthly allowance", async () => {
+  const summary = await getBusinessUsageSummary(orgId, businessId);
+  const usage = summary.find((item) => item.metric === "PUBLIC_AI_GENERATIONS");
+  assert.ok(usage);
+  const periodStart = new Date(usage.periodStart);
+  const [period] = await db.select().from(publicReviewUsagePeriodsTable).where(and(
+    eq(publicReviewUsagePeriodsTable.usageAccountId, usageAccountId),
+    eq(publicReviewUsagePeriodsTable.periodStart, periodStart),
+  )).limit(1);
+  assert.ok(period);
+  const previous = { used: period.used, reserved: period.reserved };
+  let providerCalls = 0;
+  openrouter.chat.completions.create = (async () => {
+    providerCalls += 1;
+    return { choices: [{ message: { content: "Must not be generated." } }] };
+  }) as unknown as typeof openrouter.chat.completions.create;
+  try {
+    await db.update(publicReviewUsagePeriodsTable).set({
+      used: 600,
+      reserved: 0,
+    }).where(eq(publicReviewUsagePeriodsTable.id, period.id));
+    await assert.rejects(
+      generatePublicReview(
+        `security-test-store-${runId}`,
+        `active-${runId}`,
+        testSessionId("monthly-account-limit"),
+        ["quick service"],
+        defaultGenerateOptions,
+      ),
+      (error: unknown) => error instanceof PublicReviewUsageLimitError,
+    );
+    assert.equal(providerCalls, 0);
+    const [after] = await db.select().from(publicReviewUsagePeriodsTable)
+      .where(eq(publicReviewUsagePeriodsTable.id, period.id));
+    assert.equal(after.used, 600);
+    assert.equal(after.reserved, 0);
+  } finally {
+    await db.update(publicReviewUsagePeriodsTable).set(previous)
+      .where(eq(publicReviewUsagePeriodsTable.id, period.id));
+  }
 });

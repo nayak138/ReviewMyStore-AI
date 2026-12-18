@@ -1,7 +1,7 @@
 import type { CafeProfile } from "@workspace/api-client-react";
 import { defaultGuestTheme } from "./guestTheme";
 
-export function cafeEditableForm(profile: Pick<CafeProfile, "displayName" | "slug" | "description" | "welcomeMessage" | "brandColor" | "guestTheme" | "xUrl" | "youtubeUrl" | "address" | "phone" | "website" | "instagramUrl" | "facebookUrl" | "whatsappNumber" | "googlePlaceId" | "features">) {
+export function cafeEditableForm(profile: Pick<CafeProfile, "displayName" | "slug" | "description" | "welcomeMessage" | "brandColor" | "guestTheme" | "xUrl" | "youtubeUrl" | "address" | "phone" | "website" | "instagramUrl" | "facebookUrl" | "whatsappNumber" | "googlePlaceId" | "features" | "operatingHours">) {
   return {
     displayName: profile.displayName,
     slug: profile.slug,
@@ -19,6 +19,7 @@ export function cafeEditableForm(profile: Pick<CafeProfile, "displayName" | "slu
     whatsappNumber: profile.whatsappNumber ?? "",
     googlePlaceId: profile.googlePlaceId ?? "",
     features: profile.features,
+    operatingHours: profile.operatingHours,
   };
 }
 

@@ -58,6 +58,7 @@ import type {
   CafeAssetFinalizeInput,
   CafeAssetUploadInput,
   CafeAssetUploadResult,
+  CafeAvailabilityInput,
   CafeChefSpecial,
   CafeChefSpecialInput,
   CafeEngagementManagement,
@@ -4518,6 +4519,78 @@ export const useUnpublishCafeRestaurantProfile = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUnpublishCafeRestaurantProfileMutationOptions(options));
+    }
+
+export const getUpdateCafeRestaurantAvailabilityUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/availability`
+}
+
+/**
+ * @summary Temporarily enable or disable a published Cafe page
+ */
+export const updateCafeRestaurantAvailability = async (profileId: string,
+    cafeAvailabilityInput: CafeAvailabilityInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
+
+  return customFetch<CafeProfile>(getUpdateCafeRestaurantAvailabilityUrl(profileId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeAvailabilityInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeRestaurantAvailabilityMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>, TError,{profileId: string;data: BodyType<CafeAvailabilityInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>, TError,{profileId: string;data: BodyType<CafeAvailabilityInput>}, TContext> => {
+
+const mutationKey = ['updateCafeRestaurantAvailability'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>, {profileId: string;data: BodyType<CafeAvailabilityInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  updateCafeRestaurantAvailability(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeRestaurantAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>>
+    export type UpdateCafeRestaurantAvailabilityMutationBody = BodyType<CafeAvailabilityInput>
+    export type UpdateCafeRestaurantAvailabilityMutationError = ErrorType<void>
+
+    /**
+ * @summary Temporarily enable or disable a published Cafe page
+ */
+export const useUpdateCafeRestaurantAvailability = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>, TError,{profileId: string;data: BodyType<CafeAvailabilityInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>,
+        TError,
+        {profileId: string;data: BodyType<CafeAvailabilityInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeRestaurantAvailabilityMutationOptions(options));
     }
 
 export const getListCafeRestaurantTeamUrl = (profileId: string,) => {

@@ -3770,6 +3770,34 @@ export interface CafeBusinessContact {
   googlePlaceId: string | null;
 }
 
+export type CafeOperatingHourDay = typeof CafeOperatingHourDay[keyof typeof CafeOperatingHourDay];
+
+
+export const CafeOperatingHourDay = {
+  MONDAY: 'MONDAY',
+  TUESDAY: 'TUESDAY',
+  WEDNESDAY: 'WEDNESDAY',
+  THURSDAY: 'THURSDAY',
+  FRIDAY: 'FRIDAY',
+  SATURDAY: 'SATURDAY',
+  SUNDAY: 'SUNDAY',
+} as const;
+
+export interface CafeOperatingHour {
+  day: CafeOperatingHourDay;
+  closed: boolean;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  opensAt: string | null;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  closesAt: string | null;
+}
+
 export interface CafeProfileCreateInput {
   /** @nullable */
   businessId?: string | null;
@@ -3855,6 +3883,11 @@ export interface CafeProfileCreateInput {
      * @maxLength 12
      */
   defaultLanguage?: string;
+  operatingHours?: CafeOperatingHour[] | null;
+}
+
+export interface CafeAvailabilityInput {
+  enabled: boolean;
 }
 
 export interface CafeProfileUpdateInput {
@@ -3954,6 +3987,7 @@ export interface CafeProfileUpdateInput {
      */
   defaultLanguage?: string;
   features?: CafeFeatureFlags;
+  operatingHours?: CafeOperatingHour[] | null;
 }
 
 export type CafeProfileGooglePlaceIdSource = typeof CafeProfileGooglePlaceIdSource[keyof typeof CafeProfileGooglePlaceIdSource];
@@ -4040,6 +4074,9 @@ export interface CafeProfile {
   defaultLanguage: string;
   features: CafeFeatureFlags;
   status: CafeProfileStatus;
+  /** @nullable */
+  disabledAt: string | null;
+  operatingHours: CafeOperatingHour[] | null;
   /** @nullable */
   publishedAt: string | null;
   canManage: boolean;
@@ -4845,6 +4882,7 @@ export interface PublicCafe {
   youtubeUrl: string | null;
   features: CafeFeatureFlags;
   businessContact: CafeBusinessContact;
+  operatingHours: CafeOperatingHour[] | null;
 }
 
 export type CafeAnalyticsEventType = typeof CafeAnalyticsEventType[keyof typeof CafeAnalyticsEventType];

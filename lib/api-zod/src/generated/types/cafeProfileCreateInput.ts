@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeOperatingHour } from './cafeOperatingHour';
 
 export interface CafeProfileCreateInput {
   /** @nullable */
@@ -91,4 +92,5 @@ export interface CafeProfileCreateInput {
      * @maxLength 12
      */
   defaultLanguage?: string;
+  operatingHours?: CafeOperatingHour[] | null;
 }

@@ -20,6 +20,8 @@ import {
   db,
   objectUploadsTable,
   organizationsTable,
+  publicReviewUsagePeriodsTable,
+  publicReviewUsageReservationsTable,
   sharedProviderUsagePeriodsTable,
   sharedProviderUsageReservationsTable,
   type BusinessUsageMetric,
@@ -949,6 +951,27 @@ export async function getBusinessUsageSummary(
 ): Promise<BusinessUsageSummaryItem[]> {
   await releaseExpiredMediaUploadReservations(now, businessId);
   return db.transaction(async (tx) => {
+    const [business] = await tx.select({
+      publicReviewUsageAccountId: businessesTable.publicReviewUsageAccountId,
+    }).from(businessesTable).where(and(
+      eq(businessesTable.id, businessId),
+      eq(businessesTable.organizationId, organizationId),
+    )).limit(1);
+    const publicPeriod = periodFor("PUBLIC_AI_GENERATIONS", now);
+    if (business?.publicReviewUsageAccountId) {
+      await tx.insert(publicReviewUsagePeriodsTable).values({
+        usageAccountId: business.publicReviewUsageAccountId,
+        organizationId,
+        periodStart: publicPeriod.start,
+        periodEnd: publicPeriod.end,
+        limit: BUSINESS_USAGE_CONFIG.PUBLIC_AI_GENERATIONS.limit,
+      }).onConflictDoNothing({
+        target: [
+          publicReviewUsagePeriodsTable.usageAccountId,
+          publicReviewUsagePeriodsTable.periodStart,
+        ],
+      });
+    }
     for (const metric of METRICS) {
       await ensurePeriod(tx, organizationId, businessId, metric, now);
     }
@@ -968,6 +991,13 @@ export async function getBusinessUsageSummary(
           })),
         ),
       );
+    const [stablePublicUsage] = business?.publicReviewUsageAccountId
+      ? await tx.select().from(publicReviewUsagePeriodsTable).where(and(
+          eq(publicReviewUsagePeriodsTable.usageAccountId, business.publicReviewUsageAccountId),
+          eq(publicReviewUsagePeriodsTable.organizationId, organizationId),
+          eq(publicReviewUsagePeriodsTable.periodStart, publicPeriod.start),
+        )).limit(1)
+      : [];
 
     return METRICS.map((metric) => {
       const period = periodFor(metric, now);
@@ -977,19 +1007,22 @@ export async function getBusinessUsageSummary(
           candidate.periodStart.getTime() === period.start.getTime(),
       );
       const config = BUSINESS_USAGE_CONFIG[metric];
-      const used = row?.used ?? 0;
-      const reserved = row?.reserved ?? 0;
+      const usage = metric === "PUBLIC_AI_GENERATIONS" && stablePublicUsage
+        ? stablePublicUsage
+        : row;
+      const used = usage?.used ?? 0;
+      const reserved = usage?.reserved ?? 0;
       return {
         metric,
         label: config.label,
         window: config.window,
         used,
         reserved,
-        limit: row?.limit ?? config.limit,
-        remaining: Math.max(0, (row?.limit ?? config.limit) - used - reserved),
+        limit: usage?.limit ?? config.limit,
+        remaining: Math.max(0, (usage?.limit ?? config.limit) - used - reserved),
         nearLimit:
           used + reserved >=
-          Math.ceil((row?.limit ?? config.limit) * 0.8),
+          Math.ceil((usage?.limit ?? config.limit) * 0.8),
         warningThresholdPercent: 80,
         periodStart: period.start.toISOString(),
         periodEnd: period.end.toISOString(),
@@ -1278,6 +1311,12 @@ export async function getBusinessUsageHistory(
   businessId: string,
   limit = 12,
 ): Promise<BusinessUsageHistoryItem[]> {
+  const [business] = await db.select({
+    publicReviewUsageAccountId: businessesTable.publicReviewUsageAccountId,
+  }).from(businessesTable).where(and(
+    eq(businessesTable.id, businessId),
+    eq(businessesTable.organizationId, organizationId),
+  )).limit(1);
   const rows = await db
     .select()
     .from(businessUsageReservationsTable)
@@ -1285,12 +1324,15 @@ export async function getBusinessUsageHistory(
       and(
         eq(businessUsageReservationsTable.organizationId, organizationId),
         eq(businessUsageReservationsTable.businessId, businessId),
+        business?.publicReviewUsageAccountId
+          ? sql`${businessUsageReservationsTable.metric} <> 'PUBLIC_AI_GENERATIONS'`
+          : undefined,
       ),
     )
     .orderBy(desc(businessUsageReservationsTable.createdAt))
     .limit(limit);
 
-  return rows.map((row) => {
+  const legacyHistory = rows.map((row) => {
     const config = BUSINESS_USAGE_CONFIG[row.metric];
     const period = periodFor(row.metric, row.periodStart);
     return {
@@ -1306,4 +1348,31 @@ export async function getBusinessUsageHistory(
       periodEnd: period.end.toISOString(),
     };
   });
+  if (!business?.publicReviewUsageAccountId) return legacyHistory;
+
+  const publicReservations = await db.select().from(publicReviewUsageReservationsTable)
+    .where(and(
+      eq(publicReviewUsageReservationsTable.organizationId, organizationId),
+      eq(publicReviewUsageReservationsTable.usageAccountId, business.publicReviewUsageAccountId),
+    ))
+    .orderBy(desc(publicReviewUsageReservationsTable.createdAt))
+    .limit(limit);
+  const publicHistory: BusinessUsageHistoryItem[] = publicReservations.map((row) => {
+    const period = periodFor("PUBLIC_AI_GENERATIONS", row.periodStart);
+    return {
+      id: row.id,
+      metric: "PUBLIC_AI_GENERATIONS",
+      label: BUSINESS_USAGE_CONFIG.PUBLIC_AI_GENERATIONS.label,
+      window: BUSINESS_USAGE_CONFIG.PUBLIC_AI_GENERATIONS.window,
+      amount: row.amount,
+      status: row.status,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      periodStart: period.start.toISOString(),
+      periodEnd: period.end.toISOString(),
+    };
+  });
+  return [...legacyHistory, ...publicHistory]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
 }

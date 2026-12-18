@@ -52,6 +52,21 @@ import {
 const MAX_CAFE_TEAM_SEATS = 5;
 const DEFAULT_INVITATION_DAYS = 14;
 const objectStorage = new ObjectStorageService();
+const CAFE_WEEKDAYS = [
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
+  "SUNDAY",
+] as const;
+type CafeOperatingHour = {
+  day: (typeof CAFE_WEEKDAYS)[number];
+  closed: boolean;
+  opensAt: string | null;
+  closesAt: string | null;
+};
 let invitationDeliveryOverride:
   | ((data: {
       to: string;
@@ -279,6 +294,8 @@ function profileDto(
     googleMetricsSource: profile.googleMetricsSource,
     googlePlaceVerifiedAt: profile.googlePlaceVerifiedAt?.toISOString() ?? null,
     defaultLanguage: profile.defaultLanguage,
+    disabledAt: profile.disabledAt?.toISOString() ?? null,
+    operatingHours: readOperatingHours(profile.operatingHours),
     features: safeFeatures(profile.features),
     status: profile.status,
     publishedAt: profile.publishedAt?.toISOString() ?? null,
@@ -286,6 +303,33 @@ function profileDto(
     canManageTeam: isOwner,
     businessContact: businessContact(business, profile),
   };
+}
+
+function readOperatingHours(value: unknown): CafeOperatingHour[] | null {
+  if (!Array.isArray(value) || value.length !== CAFE_WEEKDAYS.length) return null;
+  const hours = value as CafeOperatingHour[];
+  if (hours.some((hour, index) =>
+    !hour ||
+    hour.day !== CAFE_WEEKDAYS[index] ||
+    typeof hour.closed !== "boolean" ||
+    (hour.closed
+      ? hour.opensAt !== null || hour.closesAt !== null
+      : !/^([01]\d|2[0-3]):[0-5]\d$/.test(hour.opensAt ?? "") ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(hour.closesAt ?? "") ||
+        hour.opensAt === hour.closesAt),
+  )) return null;
+  return hours.map((hour) => ({ ...hour }));
+}
+
+function normalizeOperatingHours(value: unknown): CafeOperatingHour[] | null {
+  if (value === null) return null;
+  const normalized = readOperatingHours(value);
+  if (!normalized) {
+    throw new CafeInvalidInputError(
+      "Set exactly one valid opening-hours entry for each day, or clear the weekly hours.",
+    );
+  }
+  return normalized;
 }
 
 async function generateUniqueSlug(
@@ -514,6 +558,7 @@ export async function createCafeRestaurantProfile(
       .values({
         organizationId: owner.organizationId!,
         businessId: business?.id ?? null,
+        publicReviewUsageAccountId: business?.publicReviewUsageAccountId ?? null,
         slug,
         displayName,
         brandColor: validateBrandColor(input.brandColor) ?? business?.brandColor ?? "#06452f",
@@ -526,6 +571,7 @@ export async function createCafeRestaurantProfile(
         googleReviewCount: business?.googleReviewCount ?? null,
         googleMetricsSource: "LEGACY_UNVERIFIED",
         defaultLanguage: input.defaultLanguage ?? business?.defaultLanguage ?? "en",
+        operatingHours: normalizeOperatingHours(input.operatingHours ?? null),
       })
       .returning();
     await ensureCafeQrLinkInTransaction(tx, profile.id);
@@ -592,6 +638,9 @@ export async function updateCafeRestaurantProfile(
     update.googlePlaceVerifiedAt = null;
   }
   if (input.features !== undefined) update.features = safeFeatures(input.features);
+  if (input.operatingHours !== undefined) {
+    update.operatingHours = normalizeOperatingHours(input.operatingHours);
+  }
 
   try {
     const [profile] = await db
@@ -672,6 +721,7 @@ export async function publishCafeRestaurantProfile(
     googleDataObservedAt: access.profile.googleDataObservedAt?.toISOString() ?? null,
     googlePlaceVerifiedAt: access.profile.googlePlaceVerifiedAt?.toISOString() ?? null,
     defaultLanguage: access.profile.defaultLanguage,
+    operatingHours: readOperatingHours(access.profile.operatingHours),
     features: safeFeatures(access.profile.features),
     businessContact: businessContact(access.business, access.profile),
   };
@@ -731,6 +781,28 @@ export async function unpublishCafeRestaurantProfile(
         eq(cafeRestaurantProfilesTable.organizationId, user.organizationId!),
       ),
     )
+    .returning();
+  if (!updated) throw new CafeNotFoundError("Cafe profile not found.");
+  return profileDto(updated, access.business, access.permission, access.isOwner);
+}
+
+export async function updateCafeRestaurantAvailability(
+  profileId: string,
+  enabled: boolean,
+  user: User,
+) {
+  const access = await getCafeProfileAccess(profileId, user);
+  assertCanManage(access);
+  const [updated] = await db
+    .update(cafeRestaurantProfilesTable)
+    .set({
+      disabledAt: enabled ? null : new Date(),
+      updatedAt: new Date(),
+    })
+    .where(and(
+      eq(cafeRestaurantProfilesTable.id, profileId),
+      eq(cafeRestaurantProfilesTable.organizationId, user.organizationId!),
+    ))
     .returning();
   if (!updated) throw new CafeNotFoundError("Cafe profile not found.");
   return profileDto(updated, access.business, access.permission, access.isOwner);
@@ -853,6 +925,7 @@ export async function getPublicCafeRestaurant(slug: string) {
     xUrl: typeof snapshot.xUrl === "string" ? snapshot.xUrl : null,
     youtubeUrl: typeof snapshot.youtubeUrl === "string" ? snapshot.youtubeUrl : null,
     features: safeFeatures(snapshot.features as CafeFeatures | null),
+    operatingHours: readOperatingHours(snapshot.operatingHours),
     businessContact: contact,
   };
 }

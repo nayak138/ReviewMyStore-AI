@@ -13,6 +13,7 @@ import {
   businessesTable, campaignsTable, keywordsTable, organizationsTable, usersTable,
   platformBusinessWorkspaceTable, platformBusinessAuditTable, platformBusinessStaffTable,
   businessUsagePeriodsTable, reviewGenerationReservationsTable,
+  publicReviewUsagePeriodsTable,
 } from "@workspace/db";
 import { openrouter } from "@workspace/integrations-openrouter-ai";
 import type { ProductOrderInput, ProductCheckout, ProductOrderStatus } from "@workspace/api-zod";
@@ -1061,6 +1062,7 @@ test("paid lifetime AI exceeds monthly allowance and leaves organization quota u
   // Move only this test-created business into its isolated zero-quota fixture.
   await db.update(businessesTable).set({ organizationId: orgId }).where(eq(businessesTable.id, standee.order.id));
   const [business] = await db.select().from(businessesTable).where(eq(businessesTable.id, standee.order.id));
+  assert.ok(business.publicReviewUsageAccountId);
   const [campaign] = await db.select().from(campaignsTable).where(eq(campaignsTable.businessId, business.id));
   openrouter.chat.completions.create = (async (options: { max_tokens: number }) => {
     assert.equal(options.max_tokens, 800);
@@ -1068,13 +1070,18 @@ test("paid lifetime AI exceeds monthly allowance and leaves organization quota u
   }) as unknown as typeof openrouter.chat.completions.create;
   const generate = () => generatePublicReview(business.slug, campaign.slug, randomUUID(), ["local shop"], { rating: 5, tone: "SHORT_DIRECT" });
   await generate();
-  await db.update(businessUsagePeriodsTable).set({ used: 600 }).where(and(eq(businessUsagePeriodsTable.businessId, business.id), eq(businessUsagePeriodsTable.metric, "PUBLIC_AI_GENERATIONS")));
+  const [usagePeriod] = await db.select().from(publicReviewUsagePeriodsTable)
+    .where(eq(publicReviewUsagePeriodsTable.usageAccountId, business.publicReviewUsageAccountId));
+  assert.ok(usagePeriod);
+  await db.update(publicReviewUsagePeriodsTable).set({ used: 600 })
+    .where(eq(publicReviewUsagePeriodsTable.id, usagePeriod.id));
   await generate();
   openrouter.chat.completions.create = (async () => { throw new Error("fixture AI failure"); }) as unknown as typeof openrouter.chat.completions.create;
   await assert.rejects(generate());
   const [org] = await db.select().from(organizationsTable).where(eq(organizationsTable.id, orgId));
   assert.equal(org.aiQuota, 0);
-  const [usage] = await db.select().from(businessUsagePeriodsTable).where(and(eq(businessUsagePeriodsTable.businessId, business.id), eq(businessUsagePeriodsTable.metric, "PUBLIC_AI_GENERATIONS")));
+  const [usage] = await db.select().from(publicReviewUsagePeriodsTable)
+    .where(eq(publicReviewUsagePeriodsTable.id, usagePeriod.id));
   assert.equal(usage.used, 601); assert.equal(usage.reserved, 0);
 });
 

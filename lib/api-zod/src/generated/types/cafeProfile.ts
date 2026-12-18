@@ -8,6 +8,7 @@
 import type { CafeBusinessContact } from './cafeBusinessContact';
 import type { CafeFeatureFlags } from './cafeFeatureFlags';
 import type { CafeGuestTheme } from './cafeGuestTheme';
+import type { CafeOperatingHour } from './cafeOperatingHour';
 import type { CafeProfileGoogleMetricsSource } from './cafeProfileGoogleMetricsSource';
 import type { CafeProfileGooglePlaceIdSource } from './cafeProfileGooglePlaceIdSource';
 import type { CafeProfileStatus } from './cafeProfileStatus';
@@ -71,6 +72,9 @@ export interface CafeProfile {
   defaultLanguage: string;
   features: CafeFeatureFlags;
   status: CafeProfileStatus;
+  /** @nullable */
+  disabledAt: Date | null;
+  operatingHours: CafeOperatingHour[] | null;
   /** @nullable */
   publishedAt: Date | null;
   canManage: boolean;

@@ -2434,6 +2434,11 @@ export const listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneBackgrou
 export const listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneCoverPositionMin = 0;
 export const listCafeRestaurantProfilesResponseProfilesItemGuestThemeOneCoverPositionMax = 100;
 
+export const listCafeRestaurantProfilesResponseProfilesItemOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const listCafeRestaurantProfilesResponseProfilesItemOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const listCafeRestaurantProfilesResponseProfilesItemOperatingHoursOneMin = 7;
+export const listCafeRestaurantProfilesResponseProfilesItemOperatingHoursOneMax = 7;
+
 
 
 export const ListCafeRestaurantProfilesResponse = zod.object({
@@ -2484,6 +2489,13 @@ export const ListCafeRestaurantProfilesResponse = zod.object({
   "offers": zod.boolean()
 }),
   "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "disabledAt": zod.coerce.date().nullable(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(listCafeRestaurantProfilesResponseProfilesItemOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(listCafeRestaurantProfilesResponseProfilesItemOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(listCafeRestaurantProfilesResponseProfilesItemOperatingHoursOneMin).max(listCafeRestaurantProfilesResponseProfilesItemOperatingHoursOneMax),zod.null()]),
   "publishedAt": zod.coerce.date().nullable(),
   "canManage": zod.boolean(),
   "canManageTeam": zod.boolean(),
@@ -2540,6 +2552,11 @@ export const createCafeRestaurantProfileBodyGooglePlaceIdMax = 512;
 export const createCafeRestaurantProfileBodyDefaultLanguageMin = 2;
 export const createCafeRestaurantProfileBodyDefaultLanguageMax = 12;
 
+export const createCafeRestaurantProfileBodyOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const createCafeRestaurantProfileBodyOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const createCafeRestaurantProfileBodyOperatingHoursOneMin = 7;
+export const createCafeRestaurantProfileBodyOperatingHoursOneMax = 7;
+
 
 
 export const CreateCafeRestaurantProfileBody = zod.object({
@@ -2559,7 +2576,13 @@ export const CreateCafeRestaurantProfileBody = zod.object({
   "longitude": zod.number().min(createCafeRestaurantProfileBodyLongitudeMin).max(createCafeRestaurantProfileBodyLongitudeMax).nullish(),
   "placeImageUrl": zod.string().max(createCafeRestaurantProfileBodyPlaceImageUrlMax).nullish(),
   "googlePlaceId": zod.string().max(createCafeRestaurantProfileBodyGooglePlaceIdMax).nullish(),
-  "defaultLanguage": zod.string().min(createCafeRestaurantProfileBodyDefaultLanguageMin).max(createCafeRestaurantProfileBodyDefaultLanguageMax).optional()
+  "defaultLanguage": zod.string().min(createCafeRestaurantProfileBodyDefaultLanguageMin).max(createCafeRestaurantProfileBodyDefaultLanguageMax).optional(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(createCafeRestaurantProfileBodyOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(createCafeRestaurantProfileBodyOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(createCafeRestaurantProfileBodyOperatingHoursOneMin).max(createCafeRestaurantProfileBodyOperatingHoursOneMax),zod.null()]).optional()
 })
 
 export const createCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
@@ -2567,6 +2590,11 @@ export const createCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = new 
 export const createCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const createCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
 export const createCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+export const createCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const createCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const createCafeRestaurantProfileResponseOperatingHoursOneMin = 7;
+export const createCafeRestaurantProfileResponseOperatingHoursOneMax = 7;
 
 
 
@@ -2617,6 +2645,13 @@ export const CreateCafeRestaurantProfileResponse = zod.object({
   "offers": zod.boolean()
 }),
   "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "disabledAt": zod.coerce.date().nullable(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(createCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(createCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(createCafeRestaurantProfileResponseOperatingHoursOneMin).max(createCafeRestaurantProfileResponseOperatingHoursOneMax),zod.null()]),
   "publishedAt": zod.coerce.date().nullable(),
   "canManage": zod.boolean(),
   "canManageTeam": zod.boolean(),
@@ -2647,6 +2682,11 @@ export const getCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = new Reg
 export const getCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const getCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
 export const getCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+export const getCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getCafeRestaurantProfileResponseOperatingHoursOneMin = 7;
+export const getCafeRestaurantProfileResponseOperatingHoursOneMax = 7;
 
 
 
@@ -2697,6 +2737,13 @@ export const GetCafeRestaurantProfileResponse = zod.object({
   "offers": zod.boolean()
 }),
   "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "disabledAt": zod.coerce.date().nullable(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(getCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(getCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(getCafeRestaurantProfileResponseOperatingHoursOneMin).max(getCafeRestaurantProfileResponseOperatingHoursOneMax),zod.null()]),
   "publishedAt": zod.coerce.date().nullable(),
   "canManage": zod.boolean(),
   "canManageTeam": zod.boolean(),
@@ -2767,6 +2814,11 @@ export const updateCafeRestaurantProfileBodyGooglePlaceIdMax = 512;
 export const updateCafeRestaurantProfileBodyDefaultLanguageMin = 2;
 export const updateCafeRestaurantProfileBodyDefaultLanguageMax = 12;
 
+export const updateCafeRestaurantProfileBodyOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateCafeRestaurantProfileBodyOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateCafeRestaurantProfileBodyOperatingHoursOneMin = 7;
+export const updateCafeRestaurantProfileBodyOperatingHoursOneMax = 7;
+
 
 
 export const UpdateCafeRestaurantProfileBody = zod.object({
@@ -2803,7 +2855,13 @@ export const UpdateCafeRestaurantProfileBody = zod.object({
   "games": zod.boolean(),
   "googleReviews": zod.boolean(),
   "offers": zod.boolean()
-}).optional()
+}).optional(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(updateCafeRestaurantProfileBodyOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(updateCafeRestaurantProfileBodyOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(updateCafeRestaurantProfileBodyOperatingHoursOneMin).max(updateCafeRestaurantProfileBodyOperatingHoursOneMax),zod.null()]).optional()
 })
 
 export const updateCafeRestaurantProfileResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
@@ -2811,6 +2869,11 @@ export const updateCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = new 
 export const updateCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const updateCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
 export const updateCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+export const updateCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateCafeRestaurantProfileResponseOperatingHoursOneMin = 7;
+export const updateCafeRestaurantProfileResponseOperatingHoursOneMax = 7;
 
 
 
@@ -2861,6 +2924,13 @@ export const UpdateCafeRestaurantProfileResponse = zod.object({
   "offers": zod.boolean()
 }),
   "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "disabledAt": zod.coerce.date().nullable(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(updateCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(updateCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(updateCafeRestaurantProfileResponseOperatingHoursOneMin).max(updateCafeRestaurantProfileResponseOperatingHoursOneMax),zod.null()]),
   "publishedAt": zod.coerce.date().nullable(),
   "canManage": zod.boolean(),
   "canManageTeam": zod.boolean(),
@@ -2945,6 +3015,11 @@ export const publishCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp =
 export const publishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
 export const publishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
 
+export const publishCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const publishCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const publishCafeRestaurantProfileResponseOperatingHoursOneMin = 7;
+export const publishCafeRestaurantProfileResponseOperatingHoursOneMax = 7;
+
 
 
 export const PublishCafeRestaurantProfileResponse = zod.object({
@@ -2994,6 +3069,13 @@ export const PublishCafeRestaurantProfileResponse = zod.object({
   "offers": zod.boolean()
 }),
   "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "disabledAt": zod.coerce.date().nullable(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(publishCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(publishCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(publishCafeRestaurantProfileResponseOperatingHoursOneMin).max(publishCafeRestaurantProfileResponseOperatingHoursOneMax),zod.null()]),
   "publishedAt": zod.coerce.date().nullable(),
   "canManage": zod.boolean(),
   "canManageTeam": zod.boolean(),
@@ -3024,6 +3106,11 @@ export const unpublishCafeRestaurantProfileResponseGuestThemeOneAccentRegExp = n
 export const unpublishCafeRestaurantProfileResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const unpublishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMin = 0;
 export const unpublishCafeRestaurantProfileResponseGuestThemeOneCoverPositionMax = 100;
+
+export const unpublishCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const unpublishCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const unpublishCafeRestaurantProfileResponseOperatingHoursOneMin = 7;
+export const unpublishCafeRestaurantProfileResponseOperatingHoursOneMax = 7;
 
 
 
@@ -3074,6 +3161,109 @@ export const UnpublishCafeRestaurantProfileResponse = zod.object({
   "offers": zod.boolean()
 }),
   "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "disabledAt": zod.coerce.date().nullable(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(unpublishCafeRestaurantProfileResponseOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(unpublishCafeRestaurantProfileResponseOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(unpublishCafeRestaurantProfileResponseOperatingHoursOneMin).max(unpublishCafeRestaurantProfileResponseOperatingHoursOneMax),zod.null()]),
+  "publishedAt": zod.coerce.date().nullable(),
+  "canManage": zod.boolean(),
+  "canManageTeam": zod.boolean(),
+  "businessContact": zod.object({
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable()
+})
+})
+
+
+/**
+ * @summary Temporarily enable or disable a published Cafe page
+ */
+export const UpdateCafeRestaurantAvailabilityParams = zod.object({
+  "profileId": zod.uuid()
+})
+
+export const UpdateCafeRestaurantAvailabilityBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const updateCafeRestaurantAvailabilityResponseGuestThemeOneSecondaryRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantAvailabilityResponseGuestThemeOneAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantAvailabilityResponseGuestThemeOneBackgroundRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateCafeRestaurantAvailabilityResponseGuestThemeOneCoverPositionMin = 0;
+export const updateCafeRestaurantAvailabilityResponseGuestThemeOneCoverPositionMax = 100;
+
+export const updateCafeRestaurantAvailabilityResponseOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateCafeRestaurantAvailabilityResponseOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateCafeRestaurantAvailabilityResponseOperatingHoursOneMin = 7;
+export const updateCafeRestaurantAvailabilityResponseOperatingHoursOneMax = 7;
+
+
+
+export const UpdateCafeRestaurantAvailabilityResponse = zod.object({
+  "id": zod.uuid(),
+  "organizationId": zod.uuid(),
+  "businessId": zod.uuid().nullable(),
+  "businessName": zod.string().nullable(),
+  "displayName": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "brandColor": zod.string().nullable(),
+  "guestTheme": zod.union([zod.object({
+  "secondary": zod.string().regex(updateCafeRestaurantAvailabilityResponseGuestThemeOneSecondaryRegExp),
+  "accent": zod.string().regex(updateCafeRestaurantAvailabilityResponseGuestThemeOneAccentRegExp),
+  "background": zod.string().regex(updateCafeRestaurantAvailabilityResponseGuestThemeOneBackgroundRegExp),
+  "coverPosition": zod.int().min(updateCafeRestaurantAvailabilityResponseGuestThemeOneCoverPositionMin).max(updateCafeRestaurantAvailabilityResponseGuestThemeOneCoverPositionMax).optional()
+}),zod.null()]).optional(),
+  "welcomeMessage": zod.string().nullable(),
+  "logoObjectPath": zod.string().nullable(),
+  "coverObjectPath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "xUrl": zod.string().nullable(),
+  "youtubeUrl": zod.string().nullable(),
+  "address": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "website": zod.string().nullable(),
+  "instagramUrl": zod.string().nullable(),
+  "facebookUrl": zod.string().nullable(),
+  "whatsappNumber": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "placeImageUrl": zod.string().nullable(),
+  "googlePlaceId": zod.string().nullable(),
+  "googlePlaceIdSource": zod.enum(['MANUAL', 'GOOGLE_PLACES_RESPONSE', 'LEGACY_UNKNOWN']),
+  "googleRating": zod.number().nullable(),
+  "googleReviewCount": zod.int().nullable(),
+  "googleMetricsSource": zod.enum(['GOOGLE_PLACES_RESPONSE', 'LEGACY_UNVERIFIED']),
+  "googlePlaceVerifiedAt": zod.coerce.date().nullable(),
+  "defaultLanguage": zod.string(),
+  "features": zod.object({
+  "menu": zod.boolean(),
+  "surpriseMe": zod.boolean(),
+  "wifi": zod.boolean(),
+  "games": zod.boolean(),
+  "googleReviews": zod.boolean(),
+  "offers": zod.boolean()
+}),
+  "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "disabledAt": zod.coerce.date().nullable(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(updateCafeRestaurantAvailabilityResponseOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(updateCafeRestaurantAvailabilityResponseOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(updateCafeRestaurantAvailabilityResponseOperatingHoursOneMin).max(updateCafeRestaurantAvailabilityResponseOperatingHoursOneMax),zod.null()]),
   "publishedAt": zod.coerce.date().nullable(),
   "canManage": zod.boolean(),
   "canManageTeam": zod.boolean(),
@@ -3360,6 +3550,11 @@ export const finalizeCafeRestaurantAssetUploadResponseGuestThemeOneBackgroundReg
 export const finalizeCafeRestaurantAssetUploadResponseGuestThemeOneCoverPositionMin = 0;
 export const finalizeCafeRestaurantAssetUploadResponseGuestThemeOneCoverPositionMax = 100;
 
+export const finalizeCafeRestaurantAssetUploadResponseOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const finalizeCafeRestaurantAssetUploadResponseOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const finalizeCafeRestaurantAssetUploadResponseOperatingHoursOneMin = 7;
+export const finalizeCafeRestaurantAssetUploadResponseOperatingHoursOneMax = 7;
+
 
 
 export const FinalizeCafeRestaurantAssetUploadResponse = zod.object({
@@ -3409,6 +3604,13 @@ export const FinalizeCafeRestaurantAssetUploadResponse = zod.object({
   "offers": zod.boolean()
 }),
   "status": zod.enum(['DRAFT', 'PUBLISHED']),
+  "disabledAt": zod.coerce.date().nullable(),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(finalizeCafeRestaurantAssetUploadResponseOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(finalizeCafeRestaurantAssetUploadResponseOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(finalizeCafeRestaurantAssetUploadResponseOperatingHoursOneMin).max(finalizeCafeRestaurantAssetUploadResponseOperatingHoursOneMax),zod.null()]),
   "publishedAt": zod.coerce.date().nullable(),
   "canManage": zod.boolean(),
   "canManageTeam": zod.boolean(),
@@ -4840,6 +5042,11 @@ export const getPublicCafeRestaurantResponseGoogleRatingMax = 5;
 
 export const getPublicCafeRestaurantResponseGoogleReviewCountMin = 0;
 
+export const getPublicCafeRestaurantResponseOperatingHoursOneItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getPublicCafeRestaurantResponseOperatingHoursOneItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getPublicCafeRestaurantResponseOperatingHoursOneMin = 7;
+export const getPublicCafeRestaurantResponseOperatingHoursOneMax = 7;
+
 
 
 export const GetPublicCafeRestaurantResponse = zod.object({
@@ -4880,7 +5087,13 @@ export const GetPublicCafeRestaurantResponse = zod.object({
   "longitude": zod.number().nullable(),
   "placeImageUrl": zod.string().nullable(),
   "googlePlaceId": zod.string().nullable()
-})
+}),
+  "operatingHours": zod.union([zod.array(zod.object({
+  "day": zod.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']),
+  "closed": zod.boolean(),
+  "opensAt": zod.string().regex(getPublicCafeRestaurantResponseOperatingHoursOneItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(getPublicCafeRestaurantResponseOperatingHoursOneItemClosesAtRegExp).nullable()
+})).min(getPublicCafeRestaurantResponseOperatingHoursOneMin).max(getPublicCafeRestaurantResponseOperatingHoursOneMax),zod.null()])
 })
 
 

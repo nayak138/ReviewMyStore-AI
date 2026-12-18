@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { businessesTable } from "./businesses";
 import { campaignsTable } from "./campaigns";
+import { publicReviewUsageAccountsTable } from "./publicReviewUsage";
 
 // Private order snapshots. Never expose tokens, contacts or shipping in public
 // review APIs. Receipt IDs and prices are server-owned.
@@ -130,7 +131,8 @@ export const insertProductPaymentValidationAlertSchema = createInsertSchema(prod
 export type ProductPaymentValidationAlert = typeof productPaymentValidationAlertsTable.$inferSelect;
 
 export const productEntitlementsTable = pgTable("product_entitlements", {
-  businessId: text("business_id").primaryKey().references(() => businessesTable.id, { onDelete: "restrict" }),
+  usageAccountId: text("usage_account_id").primaryKey().references(() => publicReviewUsageAccountsTable.id, { onDelete: "cascade" }),
+  businessId: text("business_id").unique().references(() => businessesTable.id, { onDelete: "set null" }),
   orderId: text("order_id").notNull().unique().references(() => productOrdersTable.id, { onDelete: "restrict" }),
   mode: text("mode").notNull().$type<"TEST" | "LIVE">(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
