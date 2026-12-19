@@ -1,0 +1,86 @@
+/* Scoped guest promotion and review styles; use the published guest theme. */
+.gp-page .gu-shell{max-width:680px}
+.gp-header,.gp-hero,.gp-hero-copy{min-width:0}
+.gp-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:2px;padding:9px 0 14px}
+.gp-hero-copy{padding-left:4px;color:var(--gv-ink);z-index:1}
+.gp-hero-copy>svg{color:var(--gm-title,var(--gv-ink));margin-bottom:7px}
+.gp-hero h1{font-size:clamp(29px,8vw,44px);font-weight:820;letter-spacing:-.045em;line-height:1.06;margin:0 0 8px;color:var(--gm-title,var(--gv-ink));overflow-wrap:anywhere}
+.gp-hero-copy p{font-size:14px;line-height:1.4;margin:4px 0;color:var(--gv-ink)}
+.gp-hero-copy .gp-cafe-name{font-size:13px;font-weight:700;margin:4px 0 6px}
+.gp-gift-art,.gp-review-art{width:100%;height:auto;min-width:0;display:block;pointer-events:none}
+.gp-offer-filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.gp-offer-filters button,.gp-chips button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:44px;max-width:100%;padding:8px 12px;background:#fff;color:#14201b;border:1px solid #d6dcd5;border-radius:99px;font-size:13px;font-weight:650;text-align:center;line-height:1.3}
+.gp-offer-filters button[aria-pressed=true]{background:var(--gv-primary);color:var(--gv-on-primary);border-color:var(--gv-primary)}
+.gp-offer-filters button svg,.gp-chips button svg{flex-shrink:0}
+.gp-offers{display:grid;gap:13px;min-width:0}
+.gp-offers > article.gp-offer{min-width:0;border:6px solid #fff;border-radius:22px;background:#fff;color:#14201b;box-shadow:0 6px 18px #00000013;overflow:hidden}
+.gp-offer-body{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:center;gap:2px;padding:12px 6px 12px 12px;border-radius:15px 15px 0 0;min-width:0;background:color-mix(in srgb,var(--gv-accent) 10%,#fff3df)}
+.gp-offer-1 .gp-offer-body{background:color-mix(in srgb,var(--gv-secondary) 18%,#eef5e7)}
+.gp-offer-2 .gp-offer-body{background:color-mix(in srgb,var(--gv-secondary) 10%,#f6ecfa)}
+.gp-offer-copy{min-width:0}
+.gp-offer-tag{display:inline-flex;align-items:center;gap:5px;max-width:100%;background:#9c421b;color:#fff;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:750;line-height:1.3;margin-bottom:8px}
+.gp-offer-1 .gp-offer-tag{background:#305b43}.gp-offer-2 .gp-offer-tag{background:#67458b}
+.gp-offer-copy h2{font-size:clamp(22px,6vw,34px);font-weight:820;line-height:1.08;letter-spacing:-.035em;margin:0;color:#14201b;overflow-wrap:anywhere}
+.gp-offer-copy p{font-size:14px;line-height:1.42;color:#303a33;margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.gp-offer-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 8px;background:#fff}
+.gp-validity{display:flex;align-items:center;gap:6px;flex:1 1 135px;min-width:0;color:#303a33;font-size:12px;line-height:1.35}
+.gp-validity svg{flex-shrink:0;color:#14201b}
+.gp-offer-footer button{display:flex;align-items:center;justify-content:flex-end;min-height:44px;min-width:44px;gap:5px;padding:4px 6px;color:var(--gm-on-card,#14201b);font-size:13px;font-weight:750}
+.gp-offer-footer button svg{flex-shrink:0}
+.gp-terms{border-top:1px solid #dce1d9;padding:12px;color:#303a33;background:#fff;font-size:14px;line-height:1.55;white-space:pre-wrap}
+.gp-terms p{margin:0}.gp-terms p+p{margin-top:8px}
+.gp-empty{display:grid;gap:8px;justify-items:center;text-align:center;padding:22px;color:#14201b}
+.gp-empty h2{font-size:20px;font-weight:750;margin:0}.gp-empty p{font-size:14px;margin:0;color:#303a33}
+.gp-direct-top{display:flex;align-items:center;gap:7px;justify-content:center;width:100%;min-height:44px;color:var(--gv-ink);font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;margin:0 0 7px}
+.gp-review-card{padding:16px;min-width:0}
+.gp-review-card h2,.gp-review-card label,.gp-keywords legend{display:block;font-size:16px;font-weight:760;line-height:1.35;color:#14201b;margin:0;overflow-wrap:anywhere}
+.gp-keywords legend span,.gp-review-card label span{font-weight:500;font-size:13px;color:#414b45}
+.gp-stars{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:4px;max-width:340px;margin:9px auto 2px}
+.gp-stars button{display:grid;place-items:center;min-height:48px;min-width:44px;border-radius:10px;background:transparent}
+.gp-star-on{fill:#f3b323;color:#91620c}.gp-star-off{fill:none;color:#68736a}
+.gp-review-section{border-top:1px solid #dce1d9;margin-top:14px;padding-top:14px;min-width:0}
+.gp-keywords{min-width:0;padding:0;margin:0;border:0}
+.gp-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.gp-chips button[aria-pressed=true]{background:color-mix(in srgb,var(--gv-secondary) 25%,white);border:2px solid #14201b}
+.gp-review-card textarea{display:block;width:100%;min-width:0;max-width:100%;min-height:88px;resize:vertical;border:1px solid #c7cfc6;border-radius:13px;padding:10px 12px;background:#fff;color:#14201b;font-size:16px;line-height:1.5;margin-top:9px}
+.gp-review-card textarea::placeholder{color:#606963}
+.gp-counter{font-size:12px;color:#414b45;text-align:right;margin:4px 0 0}
+.gp-ai-panel{display:flex;flex-wrap:wrap;align-items:center;gap:9px;border-radius:13px;background:#f3ebfa;color:#462365;padding:11px;min-width:0}
+.gp-ai-panel>svg{flex-shrink:0}.gp-ai-panel>div{flex:1 1 120px;min-width:0}.gp-ai-panel h2{color:#462365}.gp-ai-panel p{font-size:12px;line-height:1.4;color:#414b45;margin:3px 0 0}
+.gp-generate{display:flex;justify-content:center;align-items:center;min-height:44px;min-width:44px;max-width:100%;border:1px solid #8051a7;color:#462365;background:#fff;border-radius:99px;padding:7px 12px;font-size:13px;font-weight:750}
+.gp-page .gp-generate:disabled{opacity:1;color:#57525b;background:#eee9f0;border-color:#aaa0b1}
+.gp-help,.gp-error{font-size:12px;line-height:1.5;color:#414b45;margin:7px 0 0}
+.gp-error{color:#852d23;background:#fcece7;border-radius:9px;padding:8px}
+.gp-draft{margin-top:13px;display:grid;gap:8px;min-width:0}.gp-draft textarea{min-height:125px;margin-top:0}
+.gp-review-actions{display:grid;gap:9px;margin-top:16px;min-width:0}
+.gp-google-disc{display:grid;place-items:center;flex:0 0 29px;width:29px;height:29px;background:#fff;border-radius:50%;padding:3px}
+.gp-google-mark{display:block;width:100%;height:100%}
+.gp-review-actions .gu-primary{min-height:51px}
+.gp-review-actions .gp-copy{background:color-mix(in srgb,var(--gv-secondary) 24%,white);color:#14201b}
+.gp-review-status,.gp-review-guidance{font-size:13px;line-height:1.5;text-align:center;color:var(--gv-ink);margin:1px 3px 0}
+@media(max-width:350px){.gp-page .gu-shell{padding-inline:9px}.gp-hero h1{font-size:28px}.gp-hero{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.gp-review-card{padding:11px}.gp-stars{gap:2px}.gp-offer-body{padding:10px 5px 10px 9px}.gp-offer-filters button{padding-inline:9px}.gp-review-actions .gu-primary{font-size:14px;padding-inline:10px}}
+@media(min-width:600px){.gp-hero{min-height:200px}.gp-hero>.gp-gift-art,.gp-hero>.gp-review-art{max-width:230px;justify-self:end}.gp-offer-body{padding:19px 12px 19px 19px;min-height:185px}.gp-offer-body>.gp-gift-art{max-width:190px;justify-self:center}.gp-review-card{padding:22px}}
+
+/* 6B: compact promotional headers and review form; never hide available keywords. */
+.gp-kind-offer .gp-hero{grid-template-columns:minmax(0,2.25fr) minmax(0,1fr);padding-block:4px 10px}
+.gp-kind-offer .gp-hero h1{font-size:clamp(23px,6.1vw,39px);letter-spacing:-.045em}
+.gp-kind-offer .gp-hero-copy>svg{margin-bottom:3px}
+.gp-kind-offer .gp-hero-copy p{margin-block:3px}
+.gp-offer-filters{gap:5px;margin-bottom:9px}
+.gp-offer-filters button{padding-inline:9px}
+.gp-offers{gap:10px}
+.gp-offer-body{padding-block:10px}
+.gp-offer-copy h2{font-size:clamp(21px,5.6vw,32px)}
+.gp-offer-copy p{margin-top:5px}
+.gp-kind-review .gp-hero{padding-block:5px 9px}
+.gp-kind-review .gp-review-card{padding:11px}
+.gp-kind-review .gp-review-section{margin-top:8px;padding-top:8px}
+.gp-kind-review .gp-chips{gap:4px;margin-top:5px}
+.gp-kind-review .gp-chips button{min-height:44px;min-width:44px;padding:5px 7px;font-size:12px}
+.gp-kind-review .gp-stars{margin-top:5px}
+.gp-kind-review .gp-review-card textarea:not(.gp-draft textarea){min-height:76px;margin-top:6px}
+.gp-kind-review .gp-ai-panel{gap:6px;padding:8px}
+.gp-kind-review .gp-review-actions{margin-top:10px;gap:7px}
+.gp-kind-review .gp-direct-top{margin-bottom:3px}
+.gp-hero-google{display:block;width:32px;height:32px;padding:3px;border-radius:8px;background:#fff;margin-bottom:5px}
+@media(min-width:600px){.gp-kind-review .gp-review-card{padding:20px}.gp-kind-review .gp-chips button{padding-inline:12px}.gp-kind-offer .gp-hero{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}

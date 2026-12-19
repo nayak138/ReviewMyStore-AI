@@ -82,6 +82,9 @@ const candidates: SurpriseCandidate[] = fixture.map((source, index) => {
     label: "Regular",
     pricePaise: source.price,
     sortOrder: 0,
+    servesPeopleMin: null,
+    servesPeopleMax: null,
+    servingNote: null,
   };
   const item: CafeMenuItem = {
     id: ids[index]!,
@@ -89,10 +92,15 @@ const candidates: SurpriseCandidate[] = fixture.map((source, index) => {
     name: source.name,
     description: null,
     diet: source.diet as CafeMenuItem["diet"],
+    dietConfirmed: true,
+    courseRole: source.course as CafeMenuItem["courseRole"],
     allergens: source.ingredients.some((ingredient) =>
       ["milk", "yogurt"].includes(ingredient),
     ) ? ["milk"] : [],
     portionLabel: null,
+    servesPeopleMin: null,
+    servesPeopleMax: null,
+    servingNote: null,
     badge: null,
     available: true,
     sortOrder: index,
@@ -109,9 +117,8 @@ const candidates: SurpriseCandidate[] = fixture.map((source, index) => {
     unitPricePaise: source.price,
     isChefSpecial: false,
     verifiedServing: {
-      itemId: item.id,
-      variantId: variant.id,
-      servesPeople: null,
+      servesPeopleMin: null,
+      servesPeopleMax: null,
       servingNote: null,
       ingredientListComplete: true,
       verifiedIngredients: [...source.ingredients],
@@ -218,7 +225,7 @@ function serverQuantity(
     return {
       ...selection,
       quantity: requested ?? (
-        candidate.verifiedServing?.servesPeople
+        candidate.verifiedServing?.servesPeopleMin
           ? calculateQuantity(candidate, request.partySize)
           : Math.min(selection.quantity, request.partySize)
       ),

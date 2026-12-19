@@ -65,6 +65,7 @@ const subscriptionStatuses: SubscriptionStatus[] = ["TRIALING", "ACTIVE", "PAST_
 const RESET_CONFIRMATION = "DELETE ALL AGENCIES";
 const MAX_AI_QUOTA = 1_000_000;
 const MAX_BUSINESSES_LIMIT = 10_000;
+const MAX_CAFE_RESTAURANTS_LIMIT = 10_000;
 
 function formatDate(value: string | null | undefined) {
   return value
@@ -356,13 +357,15 @@ function AgencyCard({
   const { toast } = useToast();
   const [quota, setQuota] = useState(String(agency.aiQuota));
   const [businessesLimit, setBusinessesLimit] = useState(String(agency.businessesLimit));
+  const [cafeRestaurantsLimit, setCafeRestaurantsLimit] = useState(String(agency.cafeRestaurantsLimit));
   const [inviteEmail, setInviteEmail] = useState(agency.owner?.email ?? "");
 
   useEffect(() => {
     setQuota(String(agency.aiQuota));
     setBusinessesLimit(String(agency.businessesLimit));
+    setCafeRestaurantsLimit(String(agency.cafeRestaurantsLimit));
     setInviteEmail(agency.owner?.email ?? "");
-  }, [agency.aiQuota, agency.businessesLimit, agency.owner?.email]);
+  }, [agency.aiQuota, agency.businessesLimit, agency.cafeRestaurantsLimit, agency.owner?.email]);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: getGetAdminPortalQueryKey() });
@@ -424,10 +427,12 @@ function AgencyCard({
       data: {
         aiQuota: Math.max(0, Number(quota) || 0),
         businessesLimit: Math.max(1, Number(businessesLimit) || 1),
+        cafeRestaurantsLimit: Math.max(0, Number(cafeRestaurantsLimit) || 0),
       },
     });
   const quotaValue = Number(quota);
   const businessesLimitValue = Number(businessesLimit);
+  const cafeRestaurantsLimitValue = Number(cafeRestaurantsLimit);
   const limitsInvalid =
     quota.trim() === "" ||
     !Number.isInteger(quotaValue) ||
@@ -436,7 +441,11 @@ function AgencyCard({
     businessesLimit.trim() === "" ||
     !Number.isInteger(businessesLimitValue) ||
     businessesLimitValue < 1 ||
-    businessesLimitValue > MAX_BUSINESSES_LIMIT;
+    businessesLimitValue > MAX_BUSINESSES_LIMIT ||
+    cafeRestaurantsLimit.trim() === "" ||
+    !Number.isInteger(cafeRestaurantsLimitValue) ||
+    cafeRestaurantsLimitValue < 0 ||
+    cafeRestaurantsLimitValue > MAX_CAFE_RESTAURANTS_LIMIT;
 
   return (
     <Card className="border-border shadow-sm">
@@ -499,7 +508,7 @@ function AgencyCard({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
           <label className="space-y-1.5 text-sm">
             <span className="font-medium text-foreground">AI generations remaining</span>
             <Input type="number" min={0} max={MAX_AI_QUOTA} value={quota} onChange={(event) => setQuota(event.target.value)} />
@@ -509,6 +518,11 @@ function AgencyCard({
             <span className="font-medium text-foreground">Business limit</span>
             <Input type="number" min={1} max={MAX_BUSINESSES_LIMIT} value={businessesLimit} onChange={(event) => setBusinessesLimit(event.target.value)} />
             <span className="block text-xs text-muted-foreground">Maximum {MAX_BUSINESSES_LIMIT.toLocaleString()}</span>
+          </label>
+          <label className="space-y-1.5 text-sm">
+            <span className="font-medium text-foreground">Cafe/restaurant allowance</span>
+            <Input type="number" min={0} max={MAX_CAFE_RESTAURANTS_LIMIT} value={cafeRestaurantsLimit} onChange={(event) => setCafeRestaurantsLimit(event.target.value)} />
+            <span className="block text-xs text-muted-foreground">Separate from the Business limit. Current Cafe count: {agency.cafeRestaurantCount}</span>
           </label>
           <Button className="self-end" variant="outline" onClick={saveLimits} disabled={update.isPending || limitsInvalid}>
             {update.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -778,6 +792,7 @@ export default function AdminPortal() {
     subscriptionStatus: "TRIALING" as SubscriptionStatus,
     aiQuota: "50",
     businessesLimit: "1",
+    cafeRestaurantsLimit: "0",
   });
 
   const { data: session, isLoading: sessionLoading } = useGetCurrentUser({
@@ -860,7 +875,7 @@ export default function AdminPortal() {
           delivery: result.invitation.delivery,
         });
         setCreateOpen(false);
-        setNewAgency({ name: "", email: "", plan: "STARTER", subscriptionStatus: "TRIALING", aiQuota: "50", businessesLimit: "1" });
+        setNewAgency({ name: "", email: "", plan: "STARTER", subscriptionStatus: "TRIALING", aiQuota: "50", businessesLimit: "1", cafeRestaurantsLimit: "0" });
         toast(
           result.invitation.delivery.sent
             ? {
@@ -937,6 +952,7 @@ export default function AdminPortal() {
   );
   const newAiQuotaValue = Number(newAgency.aiQuota);
   const newBusinessesLimitValue = Number(newAgency.businessesLimit);
+  const newCafeRestaurantsLimitValue = Number(newAgency.cafeRestaurantsLimit);
   const newAgencyLimitsInvalid =
     newAgency.aiQuota.trim() === "" ||
     !Number.isInteger(newAiQuotaValue) ||
@@ -945,7 +961,11 @@ export default function AdminPortal() {
     newAgency.businessesLimit.trim() === "" ||
     !Number.isInteger(newBusinessesLimitValue) ||
     newBusinessesLimitValue < 1 ||
-    newBusinessesLimitValue > MAX_BUSINESSES_LIMIT;
+    newBusinessesLimitValue > MAX_BUSINESSES_LIMIT ||
+    newAgency.cafeRestaurantsLimit.trim() === "" ||
+    !Number.isInteger(newCafeRestaurantsLimitValue) ||
+    newCafeRestaurantsLimitValue < 0 ||
+    newCafeRestaurantsLimitValue > MAX_CAFE_RESTAURANTS_LIMIT;
   const metrics: Array<[string, number, LucideIcon]> = [
     ["Agencies", data?.overview.totalOrganizations ?? 0, Building2],
     ["Owners", data?.overview.totalOwners ?? 0, Users],
@@ -1166,11 +1186,12 @@ export default function AdminPortal() {
               <label className="space-y-1.5 text-sm"><span className="font-medium">Subscription</span><Select value={newAgency.subscriptionStatus} onValueChange={(value) => setNewAgency({ ...newAgency, subscriptionStatus: value as SubscriptionStatus })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{subscriptionStatuses.map((status) => <SelectItem key={status} value={status}>{status.replace("_", " ")}</SelectItem>)}</SelectContent></Select></label>
                <label className="space-y-1.5 text-sm"><span className="font-medium">AI generations</span><Input type="number" min={0} max={MAX_AI_QUOTA} value={newAgency.aiQuota} onChange={(event) => setNewAgency({ ...newAgency, aiQuota: event.target.value })} /><span className="block text-xs text-muted-foreground">Maximum {MAX_AI_QUOTA.toLocaleString()}</span></label>
                <label className="space-y-1.5 text-sm"><span className="font-medium">Business limit</span><Input type="number" min={1} max={MAX_BUSINESSES_LIMIT} value={newAgency.businessesLimit} onChange={(event) => setNewAgency({ ...newAgency, businessesLimit: event.target.value })} /><span className="block text-xs text-muted-foreground">Maximum {MAX_BUSINESSES_LIMIT.toLocaleString()}</span>{newAgency.businessesLimit.trim() !== "" && newBusinessesLimitValue > MAX_BUSINESSES_LIMIT && <span className="block text-xs text-destructive">Business limit cannot exceed {MAX_BUSINESSES_LIMIT.toLocaleString()}.</span>}</label>
+                <label className="space-y-1.5 text-sm"><span className="font-medium">Cafe/restaurant allowance</span><Input type="number" min={0} max={MAX_CAFE_RESTAURANTS_LIMIT} value={newAgency.cafeRestaurantsLimit} onChange={(event) => setNewAgency({ ...newAgency, cafeRestaurantsLimit: event.target.value })} /><span className="block text-xs text-muted-foreground">Starts at 0; assign Cafe slots separately.</span>{newAgency.cafeRestaurantsLimit.trim() !== "" && newCafeRestaurantsLimitValue > MAX_CAFE_RESTAURANTS_LIMIT && <span className="block text-xs text-destructive">Cafe allowance cannot exceed {MAX_CAFE_RESTAURANTS_LIMIT.toLocaleString()}.</span>}</label>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-             <Button disabled={!newAgency.name.trim() || !newAgency.email.trim() || newAgencyLimitsInvalid || createAgency.isPending} onClick={() => createAgency.mutate({ data: { name: newAgency.name.trim(), email: newAgency.email.trim(), plan: newAgency.plan, subscriptionStatus: newAgency.subscriptionStatus, aiQuota: newAiQuotaValue, businessesLimit: newBusinessesLimitValue, expiresInDays: 14 } })}>
+              <Button disabled={!newAgency.name.trim() || !newAgency.email.trim() || newAgencyLimitsInvalid || createAgency.isPending} onClick={() => createAgency.mutate({ data: { name: newAgency.name.trim(), email: newAgency.email.trim(), plan: newAgency.plan, subscriptionStatus: newAgency.subscriptionStatus, aiQuota: newAiQuotaValue, businessesLimit: newBusinessesLimitValue, cafeRestaurantsLimit: newCafeRestaurantsLimitValue, expiresInDays: 14 } })}>
               {createAgency.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create agency
             </Button>
           </DialogFooter>

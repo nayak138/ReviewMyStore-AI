@@ -1,5 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
-import { db, businessesTable, type Business } from "@workspace/db";
+import {
+  db,
+  businessesTable,
+  publicReviewUsageAccountsTable,
+  type Business,
+} from "@workspace/db";
 import { normalizeBusinessUrls } from "./businessUrlValidation";
 import {
   deriveBusinessSubscriptionStatus,
@@ -151,10 +157,22 @@ export async function createBusiness(
 ): Promise<Business> {
   const normalizedInput = normalizeBusinessUrls(input);
   await ensureUniqueGooglePlace(organizationId, normalizedInput.googlePlaceId);
-  const [business] = await db
-    .insert(businessesTable)
-    .values({ organizationId, ...normalizedInput })
-    .returning();
+  const business = await db.transaction(async (tx) => {
+    const usageAccountId = randomUUID();
+    await tx.insert(publicReviewUsageAccountsTable).values({
+      id: usageAccountId,
+      organizationId,
+    });
+    const [created] = await tx
+      .insert(businessesTable)
+      .values({
+        organizationId,
+        publicReviewUsageAccountId: usageAccountId,
+        ...normalizedInput,
+      })
+      .returning();
+    return created;
+  });
   return withDerivedBusinessSubscriptionStatus(business);
 }
 

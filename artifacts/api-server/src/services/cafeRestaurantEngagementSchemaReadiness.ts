@@ -31,6 +31,10 @@ export async function isCafeEngagementSchemaReady(): Promise<boolean> {
         AND to_regclass('public.cafe_restaurant_game_settings') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_review_settings') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_review_keywords') IS NOT NULL
+        AND to_regclass('public.cafe_restaurant_review_sessions') IS NOT NULL
+        AND to_regclass('public.public_review_usage_accounts') IS NOT NULL
+        AND to_regclass('public.public_review_usage_periods') IS NOT NULL
+        AND to_regclass('public.public_review_usage_reservations') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_offer_settings') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_offers') IS NOT NULL AS ready
     `);

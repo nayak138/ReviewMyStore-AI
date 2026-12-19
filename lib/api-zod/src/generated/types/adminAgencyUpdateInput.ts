@@ -23,4 +23,9 @@ export interface AdminAgencyUpdateInput {
      * @maximum 10000
      */
   businessesLimit?: number;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  cafeRestaurantsLimit?: number;
 }

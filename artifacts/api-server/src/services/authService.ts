@@ -431,14 +431,16 @@ export async function getOrCreateUserForClerkId(
             )
             .innerJoin(
               cafeRestaurantProfilesTable,
-              eq(
-                cafeRestaurantProfilesTable.id,
-                cafeRestaurantInvitationsTable.profileId,
+              and(
+                eq(
+                  cafeRestaurantProfilesTable.id,
+                  cafeRestaurantInvitationsTable.profileId,
+                ),
+                eq(
+                  cafeRestaurantProfilesTable.organizationId,
+                  organizationsTable.id,
+                ),
               ),
-            )
-            .innerJoin(
-              businessesTable,
-              eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
             )
             .where(
               and(
@@ -450,9 +452,6 @@ export async function getOrCreateUserForClerkId(
                 eq(cafeRestaurantInvitationsTable.status, "PENDING"),
                 gt(cafeRestaurantInvitationsTable.expiresAt, new Date()),
                 eq(organizationsTable.status, "ACTIVE"),
-                eq(businessesTable.status, "ACTIVE"),
-                isNull(businessesTable.archivedAt),
-                isNull(businessesTable.deletedAt),
               ),
             )
             .limit(1);
@@ -547,16 +546,15 @@ export async function getOrCreateUserForClerkId(
             )
             .innerJoin(
               cafeRestaurantProfilesTable,
-              eq(
-                cafeRestaurantProfilesTable.id,
-                cafeRestaurantInvitationsTable.profileId,
-              ),
-            )
-            .innerJoin(
-              businessesTable,
-              eq(
-                businessesTable.id,
-                cafeRestaurantProfilesTable.businessId,
+              and(
+                eq(
+                  cafeRestaurantProfilesTable.id,
+                  cafeRestaurantInvitationsTable.profileId,
+                ),
+                eq(
+                  cafeRestaurantProfilesTable.organizationId,
+                  organizationsTable.id,
+                ),
               ),
             )
             .where(
@@ -565,9 +563,6 @@ export async function getOrCreateUserForClerkId(
                 eq(cafeRestaurantInvitationsTable.status, "PENDING"),
                 gt(cafeRestaurantInvitationsTable.expiresAt, new Date()),
                 eq(organizationsTable.status, "ACTIVE"),
-                eq(businessesTable.status, "ACTIVE"),
-                isNull(businessesTable.archivedAt),
-                isNull(businessesTable.deletedAt),
               ),
             )
             .limit(1);

@@ -209,10 +209,25 @@ export type PublicCafeEngagementGames = {
   memoryMatch: boolean;
 };
 
+export interface CafeGuestTheme {
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  secondary: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  accent: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  background: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  coverPosition?: number;
+}
+
 export interface PublicCafeEngagement {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   wifiEnabled: boolean;
   games: PublicCafeEngagementGames;
   reviewsEnabled: boolean;
@@ -228,6 +243,9 @@ export const PublicCafeWifiCredentialNetworkType = {
 } as const;
 
 export interface PublicCafeWifiCredential {
+  /** @nullable */
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   ssid: string;
   networkType: PublicCafeWifiCredentialNetworkType;
   /** @nullable */
@@ -238,8 +256,12 @@ export interface PublicCafeReviewSettings {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
-  businessSlug: string;
-  campaignSlug: string;
+  guestTheme?: CafeGuestTheme | null;
+  /** @nullable */
+  businessSlug: string | null;
+  /** @nullable */
+  campaignSlug: string | null;
+  aiDraftingAvailable: boolean;
   googleReviewUrl: string;
   productServiceKeywords: CafeEngagementKeyword[];
   experienceKeywords: CafeEngagementKeyword[];
@@ -275,6 +297,7 @@ export interface PublicCafeOffers {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   timeZone: string;
   offers: PublicCafeOffer[];
 }
@@ -1214,6 +1237,8 @@ export interface Organization {
   subscriptionStatus: SubscriptionStatus;
   aiQuota: number;
   businessesLimit: number;
+  /** @minimum 0 */
+  cafeRestaurantsLimit: number;
   /** @nullable */
   startDate: string | null;
   /** @nullable */
@@ -1424,6 +1449,8 @@ export interface AdminAgency {
   subscriptionStatus: SubscriptionStatus;
   aiQuota: number;
   businessesLimit: number;
+  /** @minimum 0 */
+  cafeRestaurantsLimit: number;
   /** @nullable */
   startDate: string | null;
   /** @nullable */
@@ -1434,6 +1461,7 @@ export interface AdminAgency {
   updatedAt: string;
   owner: AdminAgencyOwner | null;
   businessCount: number;
+  cafeRestaurantCount: number;
   pendingInvitation: AdminPendingInvitation | null;
 }
 
@@ -1649,6 +1677,11 @@ export interface AdminAgencyCreateInput {
      */
   businessesLimit: number;
   /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  cafeRestaurantsLimit?: number;
+  /**
      * @minimum 1
      * @maximum 90
      */
@@ -1699,6 +1732,11 @@ export interface AdminAgencyUpdateInput {
      * @maximum 10000
      */
   businessesLimit?: number;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  cafeRestaurantsLimit?: number;
 }
 
 export interface AdminInvitationCreateInput {
@@ -3728,10 +3766,128 @@ export interface CafeBusinessContact {
   longitude: number | null;
   /** @nullable */
   placeImageUrl: string | null;
+  /** @nullable */
+  googlePlaceId: string | null;
+}
+
+export type CafeOperatingHourDay = typeof CafeOperatingHourDay[keyof typeof CafeOperatingHourDay];
+
+
+export const CafeOperatingHourDay = {
+  MONDAY: 'MONDAY',
+  TUESDAY: 'TUESDAY',
+  WEDNESDAY: 'WEDNESDAY',
+  THURSDAY: 'THURSDAY',
+  FRIDAY: 'FRIDAY',
+  SATURDAY: 'SATURDAY',
+  SUNDAY: 'SUNDAY',
+} as const;
+
+export interface CafeOperatingHour {
+  day: CafeOperatingHourDay;
+  closed: boolean;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  opensAt: string | null;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  closesAt: string | null;
 }
 
 export interface CafeProfileCreateInput {
-  businessId: string;
+  /** @nullable */
+  businessId?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  displayName?: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  slug?: string;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  welcomeMessage?: string | null;
+  /**
+     * @nullable
+     * @pattern ^#[0-9a-fA-F]{6}$
+     */
+  brandColor?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  address?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  phone?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  website?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  instagramUrl?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  facebookUrl?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  placeImageUrl?: string | null;
+  /**
+     * @maxLength 512
+     * @nullable
+     */
+  googlePlaceId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 12
+     */
+  defaultLanguage?: string;
+  operatingHours?: CafeOperatingHour[] | null;
+}
+
+export interface CafeAvailabilityInput {
+  enabled: boolean;
 }
 
 export interface CafeProfileUpdateInput {
@@ -3755,6 +3911,9 @@ export interface CafeProfileUpdateInput {
      * @nullable
      */
   brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
+  clearCover?: boolean;
+  clearLogo?: boolean;
   /**
      * @maxLength 300
      * @nullable
@@ -3770,8 +3929,83 @@ export interface CafeProfileUpdateInput {
      * @nullable
      */
   youtubeUrl?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  address?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  phone?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  website?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  instagramUrl?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  facebookUrl?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  placeImageUrl?: string | null;
+  /**
+     * @maxLength 512
+     * @nullable
+     */
+  googlePlaceId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 12
+     */
+  defaultLanguage?: string;
   features?: CafeFeatureFlags;
+  operatingHours?: CafeOperatingHour[] | null;
 }
+
+export type CafeProfileGooglePlaceIdSource = typeof CafeProfileGooglePlaceIdSource[keyof typeof CafeProfileGooglePlaceIdSource];
+
+
+export const CafeProfileGooglePlaceIdSource = {
+  MANUAL: 'MANUAL',
+  GOOGLE_PLACES_RESPONSE: 'GOOGLE_PLACES_RESPONSE',
+  LEGACY_UNKNOWN: 'LEGACY_UNKNOWN',
+} as const;
+
+export type CafeProfileGoogleMetricsSource = typeof CafeProfileGoogleMetricsSource[keyof typeof CafeProfileGoogleMetricsSource];
+
+
+export const CafeProfileGoogleMetricsSource = {
+  GOOGLE_PLACES_RESPONSE: 'GOOGLE_PLACES_RESPONSE',
+  LEGACY_UNVERIFIED: 'LEGACY_UNVERIFIED',
+} as const;
 
 export type CafeProfileStatus = typeof CafeProfileStatus[keyof typeof CafeProfileStatus];
 
@@ -3784,14 +4018,17 @@ export const CafeProfileStatus = {
 export interface CafeProfile {
   id: string;
   organizationId: string;
-  businessId: string;
-  businessName: string;
+  /** @nullable */
+  businessId: string | null;
+  /** @nullable */
+  businessName: string | null;
   displayName: string;
   slug: string;
   /** @nullable */
   description: string | null;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   /** @nullable */
   welcomeMessage: string | null;
   /** @nullable */
@@ -3806,8 +4043,40 @@ export interface CafeProfile {
   xUrl: string | null;
   /** @nullable */
   youtubeUrl: string | null;
+  /** @nullable */
+  address: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  website: string | null;
+  /** @nullable */
+  instagramUrl: string | null;
+  /** @nullable */
+  facebookUrl: string | null;
+  /** @nullable */
+  whatsappNumber: string | null;
+  /** @nullable */
+  latitude: number | null;
+  /** @nullable */
+  longitude: number | null;
+  /** @nullable */
+  placeImageUrl: string | null;
+  /** @nullable */
+  googlePlaceId: string | null;
+  googlePlaceIdSource: CafeProfileGooglePlaceIdSource;
+  /** @nullable */
+  googleRating: number | null;
+  /** @nullable */
+  googleReviewCount: number | null;
+  googleMetricsSource: CafeProfileGoogleMetricsSource;
+  /** @nullable */
+  googlePlaceVerifiedAt: string | null;
+  defaultLanguage: string;
   features: CafeFeatureFlags;
   status: CafeProfileStatus;
+  /** @nullable */
+  disabledAt: string | null;
+  operatingHours: CafeOperatingHour[] | null;
   /** @nullable */
   publishedAt: string | null;
   canManage: boolean;
@@ -3817,6 +4086,19 @@ export interface CafeProfile {
 
 export interface CafeProfileList {
   profiles: CafeProfile[];
+}
+
+export interface CafeRestaurantQr {
+  profileId: string;
+  /**
+     * @minLength 10
+     * @maxLength 10
+     */
+  code: string;
+  redirectPath: string;
+  guestPath: string;
+  displayName: string;
+  slug: string;
 }
 
 export type CafePermission = typeof CafePermission[keyof typeof CafePermission];
@@ -4000,6 +4282,24 @@ export interface CafeMenuVariantInput {
      * @maximum 100000000
      */
   pricePaise: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMin?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMax?: number | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  servingNote?: string | null;
+  servingConfirmed?: boolean;
 }
 
 /**
@@ -4013,6 +4313,20 @@ export const CafeMenuItemInputDiet = {
   NON_VEG: 'NON_VEG',
   VEGAN: 'VEGAN',
   EGGETARIAN: 'EGGETARIAN',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CafeSurpriseMeCourse = typeof CafeSurpriseMeCourse[keyof typeof CafeSurpriseMeCourse] | null;
+
+
+export const CafeSurpriseMeCourse = {
+  STARTER: 'STARTER',
+  MAIN: 'MAIN',
+  SIDE: 'SIDE',
+  BEVERAGE: 'BEVERAGE',
+  DESSERT: 'DESSERT',
 } as const;
 
 export interface CafeMenuItemInput {
@@ -4029,6 +4343,8 @@ export interface CafeMenuItemInput {
   description: string | null;
   /** @nullable */
   diet: CafeMenuItemInputDiet;
+  dietConfirmed?: boolean;
+  courseRole?: CafeSurpriseMeCourse | null;
   /**
      * @maxItems 20
      * @items.minLength 1
@@ -4040,6 +4356,24 @@ export interface CafeMenuItemInput {
      * @nullable
      */
   portionLabel: string | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMin?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMax?: number | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  servingNote?: string | null;
+  servingConfirmed?: boolean;
   /**
      * @maxLength 40
      * @nullable
@@ -4071,6 +4405,12 @@ export interface CafeMenuVariant {
   label: string;
   pricePaise: number;
   sortOrder: number;
+  /** @nullable */
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
+  /** @nullable */
+  servingNote: string | null;
 }
 
 export interface CafeMenuItem {
@@ -4081,9 +4421,17 @@ export interface CafeMenuItem {
   description: string | null;
   /** @nullable */
   diet: CafeMenuItemDiet;
+  dietConfirmed: boolean;
+  courseRole: CafeSurpriseMeCourse | null;
   allergens: string[];
   /** @nullable */
   portionLabel: string | null;
+  /** @nullable */
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
+  /** @nullable */
+  servingNote: string | null;
   /** @nullable */
   badge: string | null;
   available: boolean;
@@ -4168,18 +4516,13 @@ export const CafeSurpriseMeMealStyle = {
   ANYTHING: 'ANYTHING',
 } as const;
 
-/**
- * @nullable
- */
-export type CafeSurpriseMeCourse = typeof CafeSurpriseMeCourse[keyof typeof CafeSurpriseMeCourse] | null;
+export type CafeSurpriseMeGuestGroup = typeof CafeSurpriseMeGuestGroup[keyof typeof CafeSurpriseMeGuestGroup];
 
 
-export const CafeSurpriseMeCourse = {
-  STARTER: 'STARTER',
-  MAIN: 'MAIN',
-  SIDE: 'SIDE',
-  BEVERAGE: 'BEVERAGE',
-  DESSERT: 'DESSERT',
+export const CafeSurpriseMeGuestGroup = {
+  ALL: 'ALL',
+  VEG: 'VEG',
+  NON_VEG: 'NON_VEG',
 } as const;
 
 export interface CafeSurpriseMeCategoryMetadataInput {
@@ -4197,17 +4540,6 @@ export interface CafeSurpriseMeItemMetadataInput {
   itemId: string;
   /** @nullable */
   variantId: string | null;
-  /**
-     * @minimum 1
-     * @maximum 50
-     * @nullable
-     */
-  servesPeople: number | null;
-  /**
-     * @maxLength 240
-     * @nullable
-     */
-  servingNote: string | null;
   ingredientListComplete: boolean;
   /**
      * @maxItems 40
@@ -4286,7 +4618,9 @@ export interface CafeSurpriseMeItemMetadata {
   /** @nullable */
   variantLabel: string | null;
   /** @nullable */
-  servesPeople: number | null;
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
   /** @nullable */
   servingNote: string | null;
   ingredientListComplete: boolean;
@@ -4316,6 +4650,9 @@ export interface CafeSurpriseMeManagement {
 }
 
 export interface PublicCafeSurpriseMeSettings {
+  /** @nullable */
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   cafeName: string;
   minPartySize: number;
   maxPartySize: number;
@@ -4364,6 +4701,18 @@ export interface CafeSurpriseMeRequest {
      * @nullable
      */
   previousRecommendationToken: string | null;
+  /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+  vegGuestCount?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+  nonVegGuestCount?: number | null;
 }
 
 export interface CafeSurpriseMeRevalidateInput {
@@ -4398,9 +4747,12 @@ export interface CafeSurpriseMeRecommendationItem {
   /** @nullable */
   servingNote: string | null;
   /** @nullable */
-  servesPeople: number | null;
+  servesPeopleMin: number | null;
+  /** @nullable */
+  servesPeopleMax: number | null;
   /** @nullable */
   imageUrl: string | null;
+  guestGroup: CafeSurpriseMeGuestGroup;
 }
 
 export type CafeSurpriseMeResultStatus = typeof CafeSurpriseMeResultStatus[keyof typeof CafeSurpriseMeResultStatus];
@@ -4427,6 +4779,8 @@ export interface CafeSurpriseMeResult {
   perPersonPaise: number;
   unresolvedRequirements: string[];
   taxInclusiveConfirmed: boolean;
+  isCompleteMeal: boolean;
+  portionCoverageConfirmed: boolean;
 }
 
 export interface CafeMenuDraft {
@@ -4487,6 +4841,9 @@ export interface CafeMenuImageResult {
 
 export interface PublicCafeMenu {
   displayName: string;
+  /** @nullable */
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   timeZone: string;
   categories: CafeMenuCategory[];
   chefSpecials: CafeChefSpecial[];
@@ -4499,6 +4856,20 @@ export interface PublicCafe {
   description: string | null;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
+  /**
+     * @minimum 1
+     * @maximum 5
+     * @nullable
+     */
+  googleRating: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  googleReviewCount: number | null;
+  googleVerified: boolean;
+  defaultLanguage: string;
   /** @nullable */
   welcomeMessage: string | null;
   /** @nullable */
@@ -4511,6 +4882,7 @@ export interface PublicCafe {
   youtubeUrl: string | null;
   features: CafeFeatureFlags;
   businessContact: CafeBusinessContact;
+  operatingHours: CafeOperatingHour[] | null;
 }
 
 export type CafeAnalyticsEventType = typeof CafeAnalyticsEventType[keyof typeof CafeAnalyticsEventType];

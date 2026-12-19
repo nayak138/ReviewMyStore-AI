@@ -1,0 +1,134 @@
+/* Surprise Me and Wi-Fi only. All restaurant colours are scoped to the published theme. */
+.gu-page{--gu-card:#fff;--gu-ink:#14201b;--gu-muted:#465049;--gu-line:#e0e3dc;--gu-tint:color-mix(in srgb,var(--gv-secondary) 30%,white);--gu-accent-tint:color-mix(in srgb,var(--gv-accent) 15%,white);background:var(--gv-bg);color:var(--gv-ink);min-height:100dvh;overflow-wrap:anywhere}
+.gu-page *,.gu-page *::before,.gu-page *::after{box-sizing:border-box}
+.gu-page :focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.gu-page button,.gu-page a,.gu-page summary{touch-action:manipulation}
+.gu-shell{width:100%;max-width:640px;min-width:0;margin-inline:auto;padding:10px 12px calc(16px + env(safe-area-inset-bottom,0px))}
+.gu-header{min-width:0;position:relative}
+.gu-back{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding-right:12px;color:var(--gv-ink);font-size:14px;font-weight:700;text-decoration:none}
+.gu-back svg{box-sizing:content-box;padding:9px;background:#fff;border:1px solid var(--gu-line);border-radius:50%;color:var(--gu-ink)}
+.gu-hero{position:relative;isolation:isolate;display:flex;align-items:center;min-width:0;min-height:150px;gap:0;padding:12px 0 18px}
+.gu-hero-copy{position:relative;flex:1 1 58%;min-width:0;z-index:1;padding:0 0 0 4px}
+.gu-hero-copy h1{font-size:clamp(30px,8.1vw,45px);line-height:1.03;font-weight:820;letter-spacing:-.04em;color:var(--gm-title,var(--gv-ink));margin:0 0 7px;overflow-wrap:anywhere}
+.gu-hero-copy p{font-size:clamp(14px,3.8vw,17px);line-height:1.42;max-width:28ch;color:var(--gv-ink);margin:0}
+.gu-hero-icon{color:var(--gm-title,var(--gv-ink));display:block;margin-bottom:8px}
+.gu-art{display:block;flex:0 1 42%;width:42%;max-width:238px;height:auto;min-width:0;align-self:flex-end;overflow:hidden;pointer-events:none}
+.gu-card,.gu-form,.gu-result{min-width:0;border:1px solid var(--gu-line);border-radius:22px;background:var(--gu-card);color:var(--gu-ink);box-shadow:0 7px 19px #0000000b}
+.gu-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px}
+.gu-block{min-width:0;border:1px solid var(--gu-line);border-radius:15px;padding:12px;background:#fff;margin:0}
+fieldset.gu-block{padding-top:8px}
+.gu-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--gu-ink);font-size:16px;font-weight:750;line-height:1.25;min-width:0}
+.gu-label svg{flex-shrink:0;color:var(--gm-on-card,var(--gu-ink))}
+.gu-label p{font-size:12px;font-weight:500;color:var(--gu-muted);margin:3px 0 0}
+.gu-party,.gu-budget-head{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.gu-stepper{display:flex;align-items:center;gap:6px;max-width:100%;flex-wrap:wrap}
+.gu-stepper button,.gu-stepper input{height:46px;min-width:44px;width:46px;border:1px solid var(--gu-line);border-radius:12px;background:#fff;color:var(--gu-ink);display:grid;place-items:center;font-size:17px;font-weight:750;text-align:center}
+.gu-stepper input{width:52px;background:var(--gu-tint);appearance:textfield;-moz-appearance:textfield}
+.gu-stepper input::-webkit-inner-spin-button,.gu-stepper input::-webkit-outer-spin-button{appearance:none;margin:0}
+.gu-page button:disabled{opacity:.48;cursor:not-allowed}
+.gu-diets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:7px}
+.gu-option{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;min-width:0;gap:5px;padding:8px 3px;border:1px solid var(--gu-line);border-radius:12px;font-weight:650;font-size:13px;line-height:1.3;text-align:center;color:var(--gu-ink);background:#fff}
+.gu-option svg{width:22px;height:22px;flex-shrink:0}
+.gu-option[aria-pressed=true],.gu-meals button[aria-pressed=true]{background:var(--gu-tint);border:2px solid var(--gu-ink);font-weight:750}
+.gu-segment{display:flex;flex-wrap:wrap;max-width:100%;border:1px solid var(--gu-line);border-radius:12px;padding:2px;background:var(--gu-tint);gap:2px}
+.gu-segment button{min-height:44px;border-radius:10px;padding:6px 9px;color:var(--gu-ink);font-size:12px;font-weight:650}
+.gu-segment button[aria-pressed=true],.gu-chips:not(.gu-meals) button[aria-pressed=true]{background:var(--gv-primary);color:var(--gv-on-primary);border-color:var(--gv-primary)}
+.gu-budget-input{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px;min-width:0}
+.gu-budget-input input,.gu-block textarea{width:100%;min-width:0;min-height:44px;max-width:100%;border:1px solid #c8cec6;border-radius:12px;background:#fff;padding:9px 12px;color:var(--gu-ink);font-size:16px}
+.gu-budget-input input{flex:1 1 110px;width:110px;font-weight:750}
+.gu-budget-input span,.gu-counter,.gu-optional{color:var(--gu-muted);font-size:12px;font-weight:500;line-height:1.4}
+.gu-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;min-width:0}
+.gu-chips button{min-height:44px;max-width:100%;padding:7px 11px;border:1px solid var(--gu-line);border-radius:99px;background:var(--gu-tint);font-size:12px;font-weight:650;color:var(--gu-ink);text-align:center;line-height:1.3}
+.gu-meals button{border-radius:12px;background:#fff}
+.gu-block textarea{min-height:76px;resize:vertical;line-height:1.45;margin-top:9px}
+.gu-block textarea::placeholder{color:#606963}
+.gu-counter{display:flex;justify-content:space-between;gap:6px;margin-top:4px}
+.gu-request-chips button{font-size:12px;font-weight:550}
+.gu-ingredients summary{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:750;cursor:pointer;list-style:none;color:var(--gu-ink)}
+.gu-ingredients summary::-webkit-details-marker{display:none}
+.gu-ingredients summary svg{flex-shrink:0;color:var(--gm-on-card,var(--gu-ink))}
+.gu-ingredients summary span{flex:1;min-width:0}
+.gu-ingredients[open] summary svg:last-child{transform:rotate(180deg)}
+.gu-allergen-options{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px}
+.gu-allergen-options label{display:flex;align-items:center;gap:7px;min-height:44px;min-width:44px;font-size:13px;cursor:pointer}
+.gu-allergen-options input{accent-color:var(--gv-primary);width:17px;height:17px;flex-shrink:0}
+.gu-ingredients p,.gu-note{font-size:12px;line-height:1.5;color:var(--gu-muted);margin:8px 0 0}
+.gu-note{margin:0;padding:10px;border-radius:10px;background:var(--gu-tint);color:var(--gu-ink)}
+.gu-primary,.gu-secondary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;min-width:44px;max-width:100%;border-radius:99px;padding:10px 14px;background:var(--gv-primary);color:var(--gv-on-primary);text-decoration:none;text-align:center;font-size:16px;font-weight:750;line-height:1.3;border:1px solid transparent}
+.gu-primary svg,.gu-secondary svg{flex-shrink:0}
+.gu-secondary{background:#fff;color:var(--gu-ink);border-color:#c8cec6;font-size:14px}
+.gu-action-wrap{position:relative;isolation:isolate;padding:8px 0}
+.gu-action-wrap::before,.gu-action-wrap::after{content:"";position:absolute;bottom:0;z-index:-1;width:42%;height:40px;background:color-mix(in srgb,var(--gv-secondary) 45%,transparent);pointer-events:none}.gu-action-wrap::before{left:0;border-radius:0 100% 0 0}.gu-action-wrap::after{right:0;border-radius:100% 0 0 0}
+.gu-action-wrap .gu-primary,.gu-wifi-card .gu-primary{width:100%}
+.gu-message{font-size:14px;line-height:1.5;color:var(--gu-ink);padding:8px 10px;background:var(--gu-tint);border-radius:10px;margin:0}
+.gu-result{margin-top:16px;overflow:hidden}
+.gu-result-header{padding:17px;background:var(--gu-tint);border-bottom:1px solid var(--gu-line)}
+.gu-result-header>p:not(.gu-unresolved){color:var(--gu-ink)}
+.gu-result-title{font-size:25px;font-weight:800;line-height:1.2;color:var(--gu-ink);margin:5px 0}
+.gu-result-item{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:13px 0;min-width:0}
+.gu-result-item img{max-width:64px}
+.gu-result-price{font-size:15px;font-weight:800;color:var(--gu-ink);max-width:100%;margin-left:auto;text-align:right}
+.gu-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:13px;border-top:1px solid var(--gu-line);font-size:13px}
+.gu-totals>div{min-width:0;background:var(--gu-tint);padding:9px;border-radius:10px}
+.gu-totals p{color:var(--gu-ink)}
+.gu-result-actions{display:flex;flex-wrap:wrap;gap:8px}
+.gu-result-actions button{flex:1 1 110px;min-height:44px;font-size:14px}
+.gu-result p,.gu-result h3{overflow-wrap:anywhere}
+.gu-wifi-card{padding:11px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.gu-credential{border:1px solid var(--gu-line);border-radius:16px;overflow:hidden;background:#fff}
+.gu-credential-row{display:flex;align-items:center;gap:11px;padding:14px 10px;min-width:0}
+.gu-credential-row+.gu-credential-row{border-top:1px solid var(--gu-line)}
+.gu-icon-box{flex:0 0 44px;min-width:44px;height:48px;display:grid;place-items:center;border-radius:11px;background:var(--gu-tint);color:var(--gu-ink)}
+.gu-credential-copy{min-width:0;flex:1}
+.gu-credential-copy>span,.gu-credential-copy>label{display:block;font-size:13px;line-height:1.35;font-weight:550;color:var(--gu-muted)}
+.gu-credential-copy p{font-size:20px;font-weight:800;line-height:1.25;margin:5px 0 0;overflow-wrap:anywhere;color:var(--gu-ink)}
+.gu-credential-copy input{width:100%;min-width:0;min-height:44px;font-size:16px;font-weight:700;color:var(--gu-ink);background:transparent;border:0}
+.gu-eye{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--gu-line);border-radius:12px;color:var(--gu-ink);background:#fff}
+.gu-open-network{font-size:15px;font-weight:700;padding:9px;background:var(--gu-tint);border-radius:10px;color:var(--gu-ink);text-align:center;margin:0}
+.gu-connect{padding:17px 4px 5px;min-width:0}
+.gu-connect h2{font-size:25px;line-height:1.15;font-weight:800;color:var(--gm-title,var(--gv-ink));letter-spacing:-.025em;margin:0 0 13px}
+.gu-connect ol{display:grid;gap:15px;padding:0;margin:0;list-style:none}
+.gu-connect li{display:grid;grid-template-columns:24px 44px minmax(0,1fr);gap:8px;align-items:center;min-width:0}
+.gu-step-number{align-self:start;display:grid;place-items:center;min-height:24px;border-radius:99px;background:var(--gv-primary);color:var(--gv-on-primary);font-weight:750;font-size:13px}
+.gu-connect strong{font-size:15px;line-height:1.35;color:var(--gv-ink)}
+.gu-connect p{font-size:13px;line-height:1.4;color:var(--gv-ink);margin:3px 0 0}
+.gu-copy-feedback{display:flex;align-items:center;gap:8px;border:1px solid var(--gu-line);background:var(--gu-tint);color:var(--gu-ink);font-size:14px;line-height:1.45;font-weight:650;border-radius:15px;padding:9px 12px;margin:15px 0;min-width:0}
+.gu-copy-feedback>span{flex:1;min-width:0}
+.gu-copy-feedback>svg{flex-shrink:0}
+.gu-copy-feedback button{min-width:44px;min-height:44px;display:grid;place-items:center}
+.gu-feedback-idle{height:0;padding:0;margin:0;border:0}
+.gu-waves{position:relative;height:44px;isolation:isolate;margin-top:12px;pointer-events:none}
+.gu-waves::before,.gu-waves::after{content:"";position:absolute;bottom:0;height:44px;width:46%;background:color-mix(in srgb,var(--gv-secondary) 55%,transparent)}
+.gu-waves::before{left:0;border-radius:0 100% 0 0}
+.gu-waves::after{right:0;border-radius:100% 0 0 0}
+.gu-loading{padding:15px;display:grid;gap:12px;color:var(--gu-ink)}
+.gu-loading div{height:52px;border-radius:12px;background:var(--gu-tint)}
+.gu-page [data-testid="error-cafe-utility"],.gu-page [data-testid="status-cafe-utility-unavailable"]{color:var(--gu-ink);background:white;border-color:var(--gu-line)}
+.gu-page [data-testid="button-back-to-cafe"],.gu-page [data-testid="button-retry-cafe-utility"]{min-height:44px}
+@media(max-width:350px){.gu-shell{padding-inline:9px}.gu-form{padding:8px}.gu-block{padding:9px}.gu-hero-copy h1{font-size:29px}.gu-credential-row{gap:7px;padding:10px 8px}.gu-stepper{gap:4px}.gu-diets{gap:5px}}
+@media(min-width:600px){.gu-shell{padding-inline:22px}.gu-hero{min-height:200px}.gu-form{padding:15px}.gu-block{padding:15px}.gu-totals{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.gu-spinner{animation:gu-spin 1s linear infinite}@keyframes gu-spin{to{transform:rotate(360deg)}}.gu-page button{transition:background-color 140ms,transform 140ms}.gu-page button:active:not(:disabled){transform:scale(.99)}}
+
+/* 6B: compact guest form; the 44px hit areas and natural wrapping remain intact. */
+.cafe-page.gu-page{color:var(--gv-ink)}
+.gu-surprise .gu-hero{min-height:132px;padding-block:6px 11px}
+.gu-surprise .gu-form{gap:7px;padding:9px}
+.gu-surprise .gu-block{padding:9px}
+.gu-surprise fieldset.gu-block{padding-top:5px}
+.gu-surprise .gu-diets{margin-top:4px;gap:5px}
+.gu-surprise .gu-option{min-height:49px;gap:3px;padding:4px 3px}
+.gu-surprise .gu-budget-input{margin-top:6px}
+.gu-surprise .gu-chips{margin-top:5px;gap:4px}
+.gu-surprise .gu-chips button{padding:5px 7px;font-size:12px;min-width:44px;min-height:44px}
+.gu-surprise .gu-budget-shortcuts,.gu-surprise .gu-meals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.gu-surprise :is(.gu-budget-shortcuts,.gu-meals) button{min-width:0;overflow-wrap:anywhere;padding-inline:2px}
+.gu-surprise .gu-request-chips button{padding-inline:6px}
+.gu-surprise .gu-block textarea{margin-top:5px;min-height:70px}
+.gu-surprise .gu-note{padding:8px}
+.gu-surprise .gu-action-wrap{padding-block:3px}
+.gu-connect .gu-icon-box{background:color-mix(in srgb,var(--gv-secondary) 20%,white);border:1px solid color-mix(in srgb,var(--gv-secondary) 25%,#e0e3dc);color:#14201b;border-radius:12px}
+.gu-page .gu-waves{height:44px;overflow:hidden;background:radial-gradient(ellipse at 11% 132%,color-mix(in srgb,var(--gv-secondary) 60%,transparent) 0 54%,transparent 55%),radial-gradient(ellipse at 91% 140%,color-mix(in srgb,var(--gv-secondary) 55%,transparent) 0 55%,transparent 56%)}
+.gu-page .gu-waves::before{width:69%;height:28px;background:color-mix(in srgb,var(--gv-secondary) 35%,transparent);border-radius:0 100% 0 0}
+.gu-page .gu-waves::after{width:65%;height:22px;background:color-mix(in srgb,var(--gv-secondary) 30%,transparent);border-radius:100% 0 0 0}
+@media(max-width:359px){.gu-surprise .gu-budget-shortcuts,.gu-surprise .gu-meals{grid-template-columns:repeat(2,minmax(44px,1fr))}}
+@media(min-width:600px){.gu-surprise .gu-block{padding:13px}.gu-surprise .gu-form{padding:13px}}

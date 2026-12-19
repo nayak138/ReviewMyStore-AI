@@ -316,6 +316,14 @@ async function applyPlan(client: Queryable, profileId: string, jobId: string, pl
       `UPDATE cafe_restaurant_menu_items
           SET description = COALESCE($3, description),
               diet = COALESCE($4::cafe_menu_diet, diet),
+              diet_verified_by_user_id = CASE
+                WHEN $4::cafe_menu_diet IS NOT NULL AND $4::cafe_menu_diet IS DISTINCT FROM diet THEN NULL
+                ELSE diet_verified_by_user_id
+              END,
+              diet_verified_at = CASE
+                WHEN $4::cafe_menu_diet IS NOT NULL AND $4::cafe_menu_diet IS DISTINCT FROM diet THEN NULL
+                ELSE diet_verified_at
+              END,
               allergens = CASE WHEN cardinality($5::text[]) > 0
                                THEN ARRAY(SELECT DISTINCT unnest(allergens || $5::text[])) ELSE allergens END,
               portion_label = COALESCE($6, portion_label),

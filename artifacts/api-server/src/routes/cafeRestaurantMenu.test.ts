@@ -1,3 +1,4 @@
+import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
@@ -59,6 +60,8 @@ type TestChefSpecial = {
   items: Array<{ itemId: string; specialPricePaise: number | null }>;
 };
 type TestMenu = {
+  brandColor?: string | null;
+  guestTheme?: { secondary: string; accent: string; background: string; coverPosition?: number } | null;
   timeZone: string;
   categories: TestMenuCategory[];
   publication: { revision: number } | null;
@@ -69,19 +72,10 @@ async function readJson<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
+let verifiedTarget = false;
 before(async () => {
-  const identity = await pool.query<{ name: string; oid: string }>(`
-    SELECT current_database() AS name,
-           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid
-  `);
-  if (
-    identity.rows[0]?.name !== "heliumdb" ||
-    identity.rows[0]?.oid !== "16384"
-  ) {
-    throw new Error(
-      `Refusing Cafe menu API tests on ${identity.rows[0]?.name ?? "unknown"} (OID ${identity.rows[0]?.oid ?? "unknown"}); expected verified Development database heliumdb (OID 16384).`,
-    );
-  }
+  await assertIsolatedTestDatabase(pool);
+  verifiedTarget = true;
 
   const [organization] = await db
     .insert(organizationsTable)
@@ -89,6 +83,7 @@ before(async () => {
       name: `Cafe Menu Test ${runId}`,
       slug: `cafe-menu-test-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   organizationId = organization.id;
@@ -177,6 +172,7 @@ before(async () => {
       name: `Other Cafe Menu Test ${runId}`,
       slug: `other-cafe-menu-test-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   otherOrganizationId = otherOrganization.id;
@@ -219,13 +215,22 @@ before(async () => {
 });
 
 after(async () => {
+  if (!verifiedTarget) return;
   server?.close();
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);
   setCafeMenuSchemaReadinessProbeForTests(undefined);
   if (organizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [organizationId],
+    );
     await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
   }
   if (otherOrganizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [otherOrganizationId],
+    );
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, otherOrganizationId));
@@ -411,6 +416,9 @@ test("Cafe menu CRUD, permissions, one-time specials, and publication are tenant
   );
   assert.equal(oversizedUpload.status, 400);
 
+  const publishedTheme = { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc", coverPosition: 50 };
+  const { updateCafeRestaurantProfile } = await import("../services/cafeRestaurantService.ts");
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#253c68", guestTheme: publishedTheme }, owner);
   const profilePublish = await request(
     `/v1/cafe-restaurant/profiles/${profileId}/publish`,
     { user: ownerClerkId, method: "POST", body: {} },
@@ -433,6 +441,12 @@ test("Cafe menu CRUD, permissions, one-time specials, and publication are tenant
   assert.equal(publicMenu.categories[0].items[0].description, itemBody.description);
   assert.equal(publicMenu.categories[0].items[0].imageUrl, null);
   assert.equal(publicMenu.chefSpecials.length, 0);
+  assert.equal(publicMenu.brandColor, "#253c68");
+  assert.deepEqual(publicMenu.guestTheme, publishedTheme);
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#80365f", guestTheme: { ...publishedTheme, accent: "#bf6c90" } }, owner);
+  const draftThemeHidden = await readJson<TestMenu>(await request(publicPath));
+  assert.equal(draftThemeHidden.brandColor, "#253c68");
+  assert.deepEqual(draftThemeHidden.guestTheme, publishedTheme);
 
   const draftEdit = await request(`${menuPath()}/items/${item.id}`, {
     user: ownerClerkId,
@@ -759,4 +773,321 @@ test("photo replacement, deletion, orphan cleanup, and server-side >20KB finaliz
     user: ownerClerkId,
     method: "DELETE",
   });
+});
+
+test("verified serving ranges, diet/course confirmation, fingerprint invalidation, duplicate clearing, and legacy backfill", async () => {
+  const {
+    cafeRestaurantMenuItemsTable,
+    cafeRestaurantMenuVariantsTable,
+    cafeRestaurantSurpriseMeItemMetadataTable,
+  } = await import("@workspace/db");
+  const { backfillCafeServingFacts } = await import(
+    "../services/cafeServingBackfill.ts"
+  );
+  const { itemSourceFingerprint } = await import(
+    "../services/cafeSurpriseMeLogic.ts"
+  );
+
+  const catRes = await request(`${menuPath()}/categories`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: { name: "Sharing Plates" },
+  });
+  assert.equal(catRes.status, 201);
+  const cat = await readJson<{ id: string; name: string }>(catRes);
+
+  // 1) Invalid serving ranges are rejected
+  for (const badRange of [
+    { servesPeopleMin: 2, servesPeopleMax: null, servingConfirmed: true },
+    { servesPeopleMin: null, servesPeopleMax: 4, servingConfirmed: true },
+    { servesPeopleMin: 5, servesPeopleMax: 2, servingConfirmed: true },
+    { servesPeopleMin: 0, servesPeopleMax: 2, servingConfirmed: true },
+    { servesPeopleMin: 1, servesPeopleMax: 51, servingConfirmed: true },
+  ]) {
+    const bad = await request(`${menuPath()}/items`, {
+      user: ownerClerkId,
+      method: "POST",
+      body: {
+        categoryId: cat.id,
+        name: "Invalid Range Dish",
+        description: null,
+        diet: "VEG",
+        dietConfirmed: true,
+        courseRole: "STARTER",
+        allergens: [],
+        portionLabel: null,
+        ...badRange,
+        badge: null,
+        available: true,
+        variants: [{ label: "Regular", pricePaise: 15_000 }],
+      },
+    });
+    assert.equal(bad.status, 400);
+  }
+
+  // 2) Confirmed serving range, diet, and course role persist and publish
+  const createRes = await request(`${menuPath()}/items`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      categoryId: cat.id,
+      name: "Mezze Platter",
+      description: "Hummus, pita, falafel.",
+      diet: "VEG",
+      dietConfirmed: true,
+      courseRole: "STARTER",
+      allergens: ["sesame"],
+      portionLabel: "Large platter",
+      servesPeopleMin: 2,
+      servesPeopleMax: 4,
+      servingNote: "Six pita triangles",
+      servingConfirmed: true,
+      badge: null,
+      available: true,
+      variants: [
+        {
+          label: "Half",
+          pricePaise: 24_000,
+          servesPeopleMin: 1,
+          servesPeopleMax: 2,
+          servingNote: "Three pita triangles",
+          servingConfirmed: true,
+        },
+        {
+          label: "Full",
+          pricePaise: 42_000,
+        },
+      ],
+    },
+  });
+  assert.equal(createRes.status, 201);
+  const created = await readJson<{
+    id: string;
+    diet: string | null;
+    dietConfirmed: boolean;
+    courseRole: string | null;
+    servesPeopleMin: number | null;
+    servesPeopleMax: number | null;
+    servingNote: string | null;
+    variants: Array<{
+      id: string;
+      label: string;
+      servesPeopleMin: number | null;
+      servesPeopleMax: number | null;
+      servingNote: string | null;
+    }>;
+  }>(createRes);
+  assert.equal(created.diet, "VEG");
+  assert.equal(created.dietConfirmed, true);
+  assert.equal(created.courseRole, "STARTER");
+  assert.equal(created.servesPeopleMin, 2);
+  assert.equal(created.servesPeopleMax, 4);
+  assert.equal(created.servingNote, "Six pita triangles");
+  assert.equal(created.variants[0]?.servesPeopleMin, 1);
+  assert.equal(created.variants[0]?.servesPeopleMax, 2);
+  assert.equal(created.variants[1]?.servesPeopleMin, null);
+
+  // 3) Unconfirmed diet (e.g. AI-imported row) is hidden from published public menu
+  const unconfirmedRes = await request(`${menuPath()}/items`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      categoryId: cat.id,
+      name: "Imported Soup",
+      description: null,
+      diet: "VEG",
+      dietConfirmed: false,
+      allergens: [],
+      portionLabel: null,
+      badge: null,
+      available: true,
+      variants: [{ label: "Bowl", pricePaise: 12_000 }],
+    },
+  });
+  assert.equal(unconfirmedRes.status, 201);
+  const unconfirmed = await readJson<{ id: string }>(unconfirmedRes);
+  await db
+    .update(cafeRestaurantMenuItemsTable)
+    .set({ diet: "VEG", dietVerifiedAt: null, dietVerifiedByUserId: null })
+    .where(eq(cafeRestaurantMenuItemsTable.id, unconfirmed.id));
+
+  // 4) Duplicate dish clears confirmation so confirmed facts are not silently copied
+  const dupRes = await request(`${menuPath()}/items/${created.id}/duplicate`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {},
+  });
+  assert.equal(dupRes.status, 201);
+  const duplicated = await readJson<{
+    id: string;
+    dietConfirmed: boolean;
+    courseRole: string | null;
+    servesPeopleMin: number | null;
+    servesPeopleMax: number | null;
+    variants: Array<{ servesPeopleMin: number | null; servesPeopleMax: number | null }>;
+  }>(dupRes);
+  assert.equal(duplicated.dietConfirmed, false);
+  assert.equal(duplicated.courseRole, null);
+  assert.equal(duplicated.servesPeopleMin, null);
+  assert.equal(duplicated.servesPeopleMax, null);
+  assert.ok(duplicated.variants.every((v) => v.servesPeopleMin === null && v.servesPeopleMax === null));
+
+  // Publish and verify public menu exposes confirmed facts and hides unconfirmed ones
+  const pubRes = await request(`${menuPath()}/publish`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {},
+  });
+  assert.equal(pubRes.status, 200);
+  const publicMenu = await readJson<{
+    categories: Array<{
+      id: string;
+      items: Array<{
+        id: string;
+        diet: string | null;
+        dietConfirmed: boolean;
+        courseRole: string | null;
+        servesPeopleMin: number | null;
+        servesPeopleMax: number | null;
+        servingNote: string | null;
+        portionLabel: string | null;
+      }>;
+    }>;
+  }>(await request(`/v1/public/cafes/${encodeURIComponent(profileSlug)}/menu`));
+  const publicItems = publicMenu.categories.flatMap((c) => c.items);
+  const pubMezze = publicItems.find((i) => i.id === created.id);
+  const pubImported = publicItems.find((i) => i.id === unconfirmed.id);
+  const pubDup = publicItems.find((i) => i.id === duplicated.id);
+  assert.equal(pubMezze?.servesPeopleMin, 2);
+  assert.equal(pubMezze?.servesPeopleMax, 4);
+  assert.equal(pubMezze?.portionLabel, "Large platter");
+  assert.equal(pubMezze?.courseRole, "STARTER");
+  assert.equal(pubImported?.diet, null);
+  assert.equal(pubImported?.dietConfirmed, false);
+  assert.equal(pubDup?.diet, null);
+  assert.equal(pubDup?.courseRole, null);
+  assert.equal(pubDup?.servesPeopleMin, null);
+
+  // 5) Renaming the category invalidates source fingerprints so stale serving facts are hidden
+  const renameRes = await request(`${menuPath()}/categories/${cat.id}`, {
+    user: ownerClerkId,
+    method: "PATCH",
+    body: { name: "Renamed Sharing Plates" },
+  });
+  assert.equal(renameRes.status, 200);
+  const draftAfterRename = await readJson<{
+    categories: Array<{
+      id: string;
+      items: Array<{
+        id: string;
+        servesPeopleMin: number | null;
+        servesPeopleMax: number | null;
+        variants: Array<{ servesPeopleMin: number | null }>;
+      }>;
+    }>;
+  }>(await request(menuPath(), { user: ownerClerkId }));
+  const staleMezze = draftAfterRename.categories
+    .flatMap((c) => c.items)
+    .find((i) => i.id === created.id);
+  assert.equal(staleMezze?.servesPeopleMin, null);
+  assert.equal(staleMezze?.servesPeopleMax, null);
+  assert.ok(staleMezze?.variants.every((v) => v.servesPeopleMin === null));
+
+  // 6) Legacy backfill migrates only fingerprint-current, staff-verified rows and is idempotent
+  const legacyDishRes = await request(`${menuPath()}/items`, {
+    user: ownerClerkId,
+    method: "POST",
+    body: {
+      categoryId: cat.id,
+      name: "Legacy Biryani",
+      description: "Aromatic rice.",
+      diet: "VEG",
+      dietConfirmed: true,
+      courseRole: "MAIN",
+      allergens: [],
+      portionLabel: "Handi",
+      badge: null,
+      available: true,
+      variants: [{ label: "Full", pricePaise: 32_000 }],
+    },
+  });
+  assert.equal(legacyDishRes.status, 201);
+  const legacyDish = await readJson<{
+    id: string;
+    variants: Array<{ id: string; label: string; pricePaise: number }>;
+  }>(legacyDishRes);
+  const legacyVariant = legacyDish.variants[0]!;
+  const currentFp = itemSourceFingerprint(
+    {
+      id: legacyDish.id,
+      name: "Legacy Biryani",
+      description: "Aromatic rice.",
+      diet: "VEG",
+      allergens: [],
+      portionLabel: "Handi",
+      available: true,
+      variants: [legacyVariant],
+    },
+    { id: cat.id, name: "Renamed Sharing Plates" },
+    legacyVariant,
+  );
+  const verifiedAt = new Date("2026-11-01T10:00:00Z");
+  await db.insert(cafeRestaurantSurpriseMeItemMetadataTable).values([
+    {
+      profileId,
+      itemId: legacyDish.id,
+      variantId: legacyVariant.id,
+      sourceFingerprint: currentFp,
+      servesPeople: 3,
+      servingNote: "Served with raita",
+      ingredientListComplete: false,
+      verifiedIngredients: [],
+      verifiedAllergenAbsence: [],
+      verifiedByUserId: owner.id,
+      verifiedAt,
+    },
+    {
+      profileId,
+      itemId: unconfirmed.id,
+      variantId: null,
+      sourceFingerprint: "stale-fingerprint",
+      servesPeople: 2,
+      servingNote: "Should not migrate",
+      ingredientListComplete: false,
+      verifiedIngredients: [],
+      verifiedAllergenAbsence: [],
+      verifiedByUserId: owner.id,
+      verifiedAt,
+    },
+  ]);
+
+  const firstBackfill = await backfillCafeServingFacts();
+  assert.equal(firstBackfill.migrated, 1);
+  assert.equal(firstBackfill.stale, 1);
+
+  const [migratedVariant] = await db
+    .select()
+    .from(cafeRestaurantMenuVariantsTable)
+    .where(eq(cafeRestaurantMenuVariantsTable.id, legacyVariant.id));
+  assert.equal(migratedVariant?.servesPeopleMin, 3);
+  assert.equal(migratedVariant?.servesPeopleMax, 3);
+  assert.equal(migratedVariant?.servingNote, "Served with raita");
+  assert.equal(migratedVariant?.servingVerifiedByUserId, owner.id);
+  assert.equal(migratedVariant?.servingVerifiedAt?.toISOString(), verifiedAt.toISOString());
+
+  const [unmigratedItem] = await db
+    .select()
+    .from(cafeRestaurantMenuItemsTable)
+    .where(eq(cafeRestaurantMenuItemsTable.id, unconfirmed.id));
+  assert.equal(unmigratedItem?.servesPeopleMin, null);
+  assert.equal(unmigratedItem?.servingVerifiedAt, null);
+
+  const secondBackfill = await backfillCafeServingFacts();
+  assert.equal(secondBackfill.migrated, 0);
+  assert.equal(secondBackfill.alreadyPresent, 1);
+
+  for (const id of [created.id, unconfirmed.id, duplicated.id, legacyDish.id]) {
+    await request(`${menuPath()}/items/${id}`, { user: ownerClerkId, method: "DELETE" });
+  }
+  await request(`${menuPath()}/categories/${cat.id}`, { user: ownerClerkId, method: "DELETE" });
 });

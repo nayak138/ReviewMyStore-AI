@@ -1,3 +1,4 @@
+import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -33,21 +34,16 @@ let profileSlug = "";
 let server: Server;
 let base = "";
 
+let verifiedTarget = false;
 before(async () => {
-  const identity = await pool.query<{ name: string; oid: string }>(`
-    SELECT current_database() AS name,
-           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid
-  `);
-  if (identity.rows[0]?.name !== "heliumdb" || identity.rows[0]?.oid !== "16384") {
-    throw new Error(
-      `Refusing spreadsheet route tests on ${identity.rows[0]?.name ?? "unknown"} (OID ${identity.rows[0]?.oid ?? "unknown"}); expected Development heliumdb (OID 16384).`,
-    );
-  }
+  await assertIsolatedTestDatabase(pool);
+  verifiedTarget = true;
 
   const [org] = await db.insert(organizationsTable).values({
     name: `Cafe Sheet Test ${runId}`,
     slug: `cafe-sheet-test-${runId}`,
     status: "ACTIVE",
+    cafeRestaurantsLimit: 10,
   }).returning();
   organizationId = org.id;
 
@@ -55,6 +51,7 @@ before(async () => {
     name: `Cafe Sheet Other ${runId}`,
     slug: `cafe-sheet-other-${runId}`,
     status: "ACTIVE",
+    cafeRestaurantsLimit: 10,
   }).returning();
   otherOrganizationId = otherOrg.id;
 
@@ -144,15 +141,24 @@ before(async () => {
 });
 
 after(async () => {
+  if (!verifiedTarget) return;
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);
   setCafeMenuSchemaReadinessProbeForTests(undefined);
   if (server) {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
   if (organizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [organizationId],
+    );
     await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
   }
   if (otherOrganizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [otherOrganizationId],
+    );
     await db.delete(organizationsTable).where(eq(organizationsTable.id, otherOrganizationId));
   }
 });

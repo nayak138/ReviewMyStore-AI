@@ -5,9 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { PublicCafeWifiCredentialNetworkType } from './publicCafeWifiCredentialNetworkType';
 
 export interface PublicCafeWifiCredential {
+  /** @nullable */
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   ssid: string;
   networkType: PublicCafeWifiCredentialNetworkType;
   /** @nullable */

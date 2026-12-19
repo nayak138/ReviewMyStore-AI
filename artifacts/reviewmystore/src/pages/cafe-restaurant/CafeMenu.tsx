@@ -1,10 +1,14 @@
+import { servingFact } from "./menuServing";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
+import { guestThemeStyle } from "./guestTheme";
+import { forgetGuestMenu, getGuestMenuReturn, rememberGuestMenu } from "./guestMenuState";
+import "./guest-menu-v3.css";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, Clock3, Copy, ImagePlus, LoaderCircle,
-  Plus, Search, Trash2, Utensils, X,
+  Plus, Search, Trash2, Utensils, X, ChevronRight, ChevronDown, Leaf, Coffee, Soup, Salad, CakeSlice, Pizza, ConciergeBell, Fish, Sandwich, CupSoda,
 } from "lucide-react";
 import {
   getGetCafeRestaurantMenuQueryKey, getGetPublicCafeMenuQueryKey,
@@ -58,8 +62,8 @@ function MenuPhoto({ profileId, item, publicSlug, context }: { profileId?: strin
   const imageClass =
     context === "public-detail"
       ? "mt-5 h-56 w-full max-w-sm rounded-2xl object-cover"
-      : "h-16 w-16 shrink-0 rounded-xl object-cover";
-  return <img src={url} alt={item.name} onError={() => setFailed(true)} className={imageClass} data-testid={`img-menu-item-photo-${context}-${item.id}`} />;
+      : context === "public-list" ? "gm-photo" : "h-16 w-16 shrink-0 rounded-xl object-cover";
+  return <img src={url} alt={item.name} loading={context === "public-list" ? "lazy" : undefined} decoding="async" onError={() => setFailed(true)} className={imageClass} data-testid={`img-menu-item-photo-${context}-${item.id}`} />;
 }
 
 function itemOrderData(categories: CafeMenuCategory[]) {
@@ -70,6 +74,21 @@ function itemOrderData(categories: CafeMenuCategory[]) {
       itemIds: category.items.map((item) => item.id),
     })),
   };
+}
+
+function servingRangeLabel(min: number | null | undefined, max: number | null | undefined) {
+  if (min == null || max == null) return null;
+  return `Serves ${min === max ? min : `${min}–${max}`} ${min === 1 && max === 1 ? "person" : "people"}`;
+}
+
+function menuServingSummary(item: CafeMenuItem) {
+  const labels = (item.variants.length ? item.variants : [null]).map(v => {
+    const fact = servingFact(item, v);
+    const range = servingRangeLabel(fact.servesPeopleMin, fact.servesPeopleMax);
+    return [range, fact.servingNote].filter(Boolean).join(" · ");
+  });
+  if (new Set(labels).size === 1) return labels[0];
+  return item.variants.map((v,i) => labels[i] ? `${v.label}: ${labels[i]}` : null).filter(Boolean).join(" · ");
 }
 
 export function CafeMenuManager({ profileId, slug, canManage }: { profileId: string; slug: string; canManage: boolean }) {
@@ -83,12 +102,25 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   const [itemEdit, setItemEdit] = useState<CafeMenuItem | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [diet, setDiet] = useState<CafeMenuItemInput["diet"]>("VEG");
+  const [diet, setDiet] = useState<CafeMenuItemInput["diet"]>(null);
+  const [dietConfirmed, setDietConfirmed] = useState(false);
+  const [courseRole, setCourseRole] = useState<CafeMenuItemInput["courseRole"]>(null);
   const [allergens, setAllergens] = useState("");
   const [portion, setPortion] = useState("");
+  const [servesMin, setServesMin] = useState("");
+  const [servesMax, setServesMax] = useState("");
+  const [servingNote, setServingNote] = useState("");
+  const [servingConfirmed, setServingConfirmed] = useState(false);
   const [badge, setBadge] = useState("");
   const [available, setAvailable] = useState(true);
-  const [variants, setVariants] = useState<{ label: string; price: string }[]>([{ label: "Regular", price: "" }]);
+  const [variants, setVariants] = useState<{
+    label: string;
+    price: string;
+    servesMin: string;
+    servesMax: string;
+    servingNote: string;
+    servingConfirmed: boolean;
+  }[]>([{ label: "Regular", price: "", servesMin: "", servesMax: "", servingNote: "", servingConfirmed: false }]);
   const [filter, setFilter] = useState("");
   const [draftPreview, setDraftPreview] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -96,6 +128,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   const [dragItemId, setDragItemId] = useState("");
   const [prepared, setPrepared] = useState<{ itemId: string; sourceName: string; image: CafeMenuCompressedImage } | null>(null);
   const [photoError, setPhotoError] = useState("");
+  const [servingError, setServingError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
   const [finalizedPhoto, setFinalizedPhoto] = useState<{ itemId: string; storedBytes: number; width: number; height: number } | null>(null);
   const previewUrl = useBlobUrl(prepared?.image.file);
@@ -153,12 +186,25 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
     setItemCategory("");
     setName("");
     setDescription("");
-    setDiet("VEG");
+    setDiet(null);
+    setDietConfirmed(false);
+    setCourseRole(null);
     setAllergens("");
     setPortion("");
+    setServesMin("");
+    setServesMax("");
+    setServingNote("");
+    setServingConfirmed(false);
     setBadge("");
     setAvailable(true);
-    setVariants([{ label: "Regular", price: "" }]);
+    setVariants([{ label: "Regular", price: "", servesMin: "", servesMax: "", servingNote: "", servingConfirmed: false }]);
+  }
+
+  function invalidateServingFacts() {
+    setServingConfirmed(false);
+    setVariants((current) =>
+      current.map((entry) => ({ ...entry, servingConfirmed: false })),
+    );
   }
 
   function clearSpecialForm() {
@@ -177,30 +223,75 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
     setItemCategory(categoryId);
     setName(item.name);
     setDescription(item.description ?? "");
-    setDiet(item.diet ?? "VEG");
+    setDiet(item.diet ?? null);
+    setDietConfirmed(item.dietConfirmed);
+    setCourseRole(item.courseRole);
     setAllergens(item.allergens.join(", "));
     setPortion(item.portionLabel ?? "");
+    setServesMin(item.servesPeopleMin == null ? "" : String(item.servesPeopleMin));
+    setServesMax(item.servesPeopleMax == null ? "" : String(item.servesPeopleMax));
+    setServingNote(item.servingNote ?? "");
+    setServingConfirmed(item.servesPeopleMin != null || item.servingNote != null);
     setBadge(item.badge ?? "");
     setAvailable(item.available);
     setVariants(item.variants.length
-      ? item.variants.map((variant) => ({ label: variant.label, price: String(variant.pricePaise / 100) }))
-      : [{ label: "Regular", price: "" }]);
+      ? item.variants.map((variant) => ({
+          label: variant.label,
+          price: String(variant.pricePaise / 100),
+          servesMin: variant.servesPeopleMin == null ? "" : String(variant.servesPeopleMin),
+          servesMax: variant.servesPeopleMax == null ? "" : String(variant.servesPeopleMax),
+          servingNote: variant.servingNote ?? "",
+          servingConfirmed: variant.servesPeopleMin != null || variant.servingNote != null,
+        }))
+      : [{ label: "Regular", price: "", servesMin: "", servesMax: "", servingNote: "", servingConfirmed: false }]);
   }
 
   function saveItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const validVariants = variants.filter((variant) => variant.label.trim() && Number(variant.price) > 0);
     if (!itemCategory || !name.trim() || !validVariants.length) return;
+    const validRange = (min: string, max: string) =>
+      (!min && !max) ||
+      (Number.isInteger(Number(min)) &&
+        Number.isInteger(Number(max)) &&
+        Number(min) >= 1 &&
+        Number(max) >= Number(min) &&
+        Number(max) <= 50);
+    if (
+      (servingConfirmed && !validRange(servesMin, servesMax)) ||
+      validVariants.some(
+        (variant) =>
+          variant.servingConfirmed &&
+          !validRange(variant.servesMin, variant.servesMax),
+      )
+    ) {
+      setServingError("Enter both serving numbers, from 1 to 50, with the minimum no greater than the maximum.");
+      return;
+    }
+    setServingError("");
     const data: CafeMenuItemInput = {
       categoryId: itemCategory,
       name: name.trim(),
       description: description.trim() || null,
       diet,
+      dietConfirmed,
+      courseRole: courseRole ?? null,
       allergens: allergens.split(",").map((value) => value.trim()).filter(Boolean),
       portionLabel: portion.trim() || null,
+      servesPeopleMin: servingConfirmed && servesMin ? Number(servesMin) : null,
+      servesPeopleMax: servingConfirmed && servesMax ? Number(servesMax) : null,
+      servingNote: servingConfirmed ? servingNote.trim() || null : null,
+      servingConfirmed: Boolean(servingConfirmed && (servesMin || servesMax || servingNote.trim())),
       badge: badge.trim() || null,
       available,
-      variants: validVariants.map((variant) => ({ label: variant.label.trim(), pricePaise: Math.round(Number(variant.price) * 100) })),
+      variants: validVariants.map((variant) => ({
+        label: variant.label.trim(),
+        pricePaise: Math.round(Number(variant.price) * 100),
+        servesPeopleMin: variant.servingConfirmed && variant.servesMin ? Number(variant.servesMin) : null,
+        servesPeopleMax: variant.servingConfirmed && variant.servesMax ? Number(variant.servesMax) : null,
+        servingNote: variant.servingConfirmed ? variant.servingNote.trim() || null : null,
+        servingConfirmed: Boolean(variant.servingConfirmed && (variant.servesMin || variant.servesMax || variant.servingNote.trim())),
+      })),
     };
     if (itemEdit) updateItem.mutate({ profileId, itemId: itemEdit.id, data });
     else addItem.mutate({ profileId, data });
@@ -361,7 +452,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
       {draftPreview && <section className="mt-5 rounded-xl border border-[#d4ded2] bg-[#f4f6ef] p-4 sm:p-6" aria-label="Private draft preview" data-testid="panel-private-menu-draft-preview">
         <p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#819187]">Private draft preview</p>
         <h3 className="cafe-display mt-1 text-2xl">{draft.categories.length ? "Your menu as it stands" : "The draft is ready for its first section"}</h3>
-        {draft.categories.map((category) => <div key={category.id} className="mt-4 border-t border-[#dfe6dc] pt-3" data-testid={`draft-preview-category-${category.id}`}><h4 className="cafe-display text-xl">{category.name}</h4>{category.items.map((item) => <div key={item.id} className="flex items-center gap-3 border-b border-[#e5eae2] py-3" data-testid={`draft-preview-item-${item.id}`}><MenuPhoto profileId={profileId} item={item} context="draft-preview" /><div className="min-w-0 flex-1"><p className="font-semibold" data-testid={`draft-preview-item-name-${item.id}`}>{item.name}</p><p className="text-xs text-[#78877f]">{item.description}</p></div><span className="text-sm font-semibold">{item.variants[0] ? money(item.variants[0].pricePaise) : ""}</span></div>)}</div>)}
+        {draft.categories.map((category) => <div key={category.id} className="mt-4 border-t border-[#dfe6dc] pt-3" data-testid={`draft-preview-category-${category.id}`}><h4 className="cafe-display text-xl">{category.name}</h4>{category.items.map((item) => <div key={item.id} className="flex items-center gap-3 border-b border-[#e5eae2] py-3" data-testid={`draft-preview-item-${item.id}`}><MenuPhoto profileId={profileId} item={item} context="draft-preview" /><div className="min-w-0 flex-1"><p className="font-semibold" data-testid={`draft-preview-item-name-${item.id}`}>{item.name}</p><p className="text-xs text-[#78877f]">{item.description}</p>{menuServingSummary(item) && <p className="mt-1 text-xs text-[#527a70]">{menuServingSummary(item)}</p>}</div><span className="text-sm font-semibold">{item.variants[0] ? money(item.variants[0].pricePaise) : ""}</span></div>)}</div>)}
         {!draft.categories.length && <p className="mt-2 text-sm text-[#71827b]">Create sections and dishes below. This preview uses your authorized draft data and is not public.</p>}
       </section>}
 
@@ -413,7 +504,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
                   setDragItemId("");
                 }} className="flex flex-wrap items-center gap-3 py-3" data-testid={`menu-item-${item.id}`}>
                   <MenuPhoto profileId={profileId} item={item} context="manager-list" />
-                  <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-[#304842]" data-testid={`text-menu-item-name-${item.id}`}>{item.name}</span>{item.diet && <span className="rounded-full bg-[#e8f0e6] px-2 py-0.5 text-[10px] font-bold uppercase text-[#557168]" data-testid={`text-menu-item-diet-${item.id}`}>{item.diet.replace("_", " ")}</span>}{!item.available && <span className="text-xs text-[#9b6a52]" data-testid={`status-menu-item-unavailable-${item.id}`}>Unavailable</span>}</div><p className="mt-1 line-clamp-2 text-xs leading-5 text-[#7b8981]" data-testid={`text-menu-item-description-${item.id}`}>{item.description || item.portionLabel || ""}</p></div>
+                  <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-[#304842]" data-testid={`text-menu-item-name-${item.id}`}>{item.name}</span>{item.diet && <span className="rounded-full bg-[#e8f0e6] px-2 py-0.5 text-[10px] font-bold uppercase text-[#557168]" data-testid={`text-menu-item-diet-${item.id}`}>{item.diet.replace("_", " ")}{item.dietConfirmed ? "" : " · unconfirmed"}</span>}{item.courseRole && <span className="rounded-full bg-[#f1eee2] px-2 py-0.5 text-[10px] font-bold uppercase text-[#776542]" data-testid={`text-menu-item-course-${item.id}`}>{item.courseRole.replace("_", " ")}</span>}{!item.available && <span className="text-xs text-[#9b6a52]" data-testid={`status-menu-item-unavailable-${item.id}`}>Unavailable</span>}</div><p className="mt-1 line-clamp-2 text-xs leading-5 text-[#7b8981]" data-testid={`text-menu-item-description-${item.id}`}>{item.description || item.portionLabel || ""}</p>{menuServingSummary(item) && <p className="mt-1 text-xs font-medium text-[#527a70]" data-testid={`text-menu-item-serving-${item.id}`}>{menuServingSummary(item)}</p>}</div>
                   <strong className="text-sm text-[#36564e]" data-testid={`text-menu-item-price-${item.id}`}>{item.variants[0] ? money(item.variants[0].pricePaise) : ""}</strong>
                   {canManage && <div className="flex flex-wrap items-center gap-1">
                     <button className={secondary} disabled={itemIndex === 0 || reorder.isPending} aria-label={`Move ${item.name} up`} onClick={() => moveItem(item.id, -1)} data-testid={`button-move-menu-item-up-${item.id}`}><ArrowUp className="h-4 w-4" /></button>
@@ -471,17 +562,19 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
         <form className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-[#fbfaf5] p-5 shadow-xl sm:rounded-2xl sm:p-7" onSubmit={saveItem}>
           <div className="flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]" data-testid="text-menu-item-editor-mode">{itemEdit ? "Edit dish" : "Add to menu"}</p><h3 id="dish-editor-title" className="cafe-display mt-1 text-3xl">Dish details</h3></div><button type="button" className={secondary} onClick={closeItemForm} aria-label="Close dish editor" data-testid="button-close-menu-item-editor"><X className="h-4 w-4" /></button></div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <label className="text-xs font-semibold">Dish name<input className={`${inputClass} mt-1`} required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} data-testid="input-menu-item-name" /></label>
-            <label className="text-xs font-semibold">Description<textarea className={`${inputClass} mt-1 h-20 py-2`} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} data-testid="input-menu-item-description" /></label>
-            <label className="text-xs font-semibold">Diet<select className={`${inputClass} mt-1`} value={diet ?? ""} onChange={(event) => setDiet(event.target.value as CafeMenuItemInput["diet"])} data-testid="select-menu-item-diet"><option value="VEG">Vegetarian</option><option value="NON_VEG">Non-vegetarian</option><option value="VEGAN">Vegan</option><option value="EGGETARIAN">Eggetarian</option></select></label>
-            <label className="text-xs font-semibold">Portion<input className={`${inputClass} mt-1`} placeholder="e.g. serves 2" value={portion} onChange={(event) => setPortion(event.target.value)} data-testid="input-menu-item-portion" /></label>
+            <label className="text-xs font-semibold">Dish name<input className={`${inputClass} mt-1`} required maxLength={120} value={name} onChange={(event) => { setName(event.target.value); invalidateServingFacts(); }} data-testid="input-menu-item-name" /></label>
+            <label className="text-xs font-semibold">Description<textarea className={`${inputClass} mt-1 h-20 py-2`} maxLength={500} value={description} onChange={(event) => { setDescription(event.target.value); invalidateServingFacts(); }} data-testid="input-menu-item-description" /></label>
+            <div className="text-xs font-semibold"><label className="block">Staff-confirmed diet<select className={`${inputClass} mt-1`} value={diet ?? ""} onChange={(event) => { const value = event.target.value as CafeMenuItemInput["diet"]; setDiet(value || null); setDietConfirmed(Boolean(value)); invalidateServingFacts(); }} data-testid="select-menu-item-diet"><option value="">Not specified</option><option value="VEG">Vegetarian</option><option value="NON_VEG">Non-vegetarian</option><option value="VEGAN">Vegan</option><option value="EGGETARIAN">Eggetarian</option></select></label>{diet && <label className="mt-1.5 flex items-center gap-2 text-[11px] font-medium text-[#527a70]"><input type="checkbox" checked={dietConfirmed} onChange={(event) => setDietConfirmed(event.target.checked)} className="accent-[#36564e]" data-testid="checkbox-menu-item-diet-confirmed" /><span>{dietConfirmed ? "Diet confirmed for public menus" : "Unconfirmed — check to publish this diet"}</span></label>}</div>
+            <label className="text-xs font-semibold">Course role<select className={`${inputClass} mt-1`} value={courseRole ?? ""} onChange={(event) => setCourseRole((event.target.value || null) as CafeMenuItemInput["courseRole"])} data-testid="select-menu-item-course-role"><option value="">Not specified</option>{["STARTER", "MAIN", "SIDE", "BEVERAGE", "DESSERT"].map((role) => <option key={role} value={role}>{role[0] + role.slice(1).toLowerCase()}</option>)}</select></label>
+            <label className="text-xs font-semibold">Portion label<input className={`${inputClass} mt-1`} placeholder="e.g. large bowl" value={portion} onChange={(event) => { setPortion(event.target.value); invalidateServingFacts(); }} data-testid="input-menu-item-portion" /></label>
             <label className="text-xs font-semibold">Badge<input className={`${inputClass} mt-1`} placeholder="Chef’s pick" value={badge} onChange={(event) => setBadge(event.target.value)} data-testid="input-menu-item-badge" /></label>
-            <label className="text-xs font-semibold">Allergens, comma separated<input className={`${inputClass} mt-1`} value={allergens} onChange={(event) => setAllergens(event.target.value)} data-testid="input-menu-item-allergens" /></label>
+            <label className="text-xs font-semibold">Allergens, comma separated<input className={`${inputClass} mt-1`} value={allergens} onChange={(event) => { setAllergens(event.target.value); invalidateServingFacts(); }} data-testid="input-menu-item-allergens" /></label>
           </div>
-          <div className="mt-5"><div className="mb-2 flex items-center justify-between"><h4 className="text-sm font-semibold">Variants and prices</h4><button type="button" className={secondary} disabled={variants.length >= 12} onClick={() => setVariants((current) => [...current, { label: "", price: "" }])} data-testid="button-add-menu-item-variant"><Plus className="h-4 w-4" />Add variant</button></div>
-            <div className="space-y-2">{variants.map((variant, index) => <div key={index} className="grid grid-cols-[1fr_125px_auto] gap-2" data-testid={`row-menu-item-variant-${itemEdit?.id ?? `new-${itemCategory}`}-${index}`}><label className="sr-only" htmlFor={`variant-label-${index}`}>Variant name</label><input id={`variant-label-${index}`} className={inputClass} required placeholder={index === 0 ? "Regular" : "e.g. Large"} value={variant.label} onChange={(event) => setVariants((current) => current.map((entry, position) => position === index ? { ...entry, label: event.target.value } : entry))} data-testid={`input-menu-item-variant-name-${itemEdit?.id ?? `new-${itemCategory}`}-${index}`} /><label className="sr-only" htmlFor={`variant-price-${index}`}>Price in rupees</label><input id={`variant-price-${index}`} className={inputClass} required type="number" min="1" step="0.01" placeholder="Price ₹" value={variant.price} onChange={(event) => setVariants((current) => current.map((entry, position) => position === index ? { ...entry, price: event.target.value } : entry))} data-testid={`input-menu-item-variant-price-${itemEdit?.id ?? `new-${itemCategory}`}-${index}`} />{variants.length > 1 && <button type="button" className="rounded-lg p-2 text-[#9a6658] hover:bg-[#f8ebe5]" aria-label={`Remove variant ${variant.label || index + 1}`} onClick={() => setVariants((current) => current.filter((_, position) => position !== index))} data-testid={`button-remove-menu-item-variant-${itemEdit?.id ?? `new-${itemCategory}`}-${index}`}><Trash2 className="h-4 w-4" /></button>}</div>)}</div>
+          <div className="mt-5 rounded-xl border border-[#e2e7df] bg-[#f7f8f2] p-4"><h4 className="text-sm font-semibold">Dish-level serving range</h4><p className="mt-1 text-xs text-[#71827b]">Used when this dish has no variant-specific range. Leave both numbers blank if unknown.</p><div className="mt-3 grid grid-cols-2 gap-2"><label className="text-xs font-semibold">Minimum people<input className={`${inputClass} mt-1`} type="number" min={1} max={50} value={servesMin} onChange={(event) => { setServesMin(event.target.value); setServingConfirmed(Boolean(event.target.value || servesMax || servingNote.trim())); }} data-testid="input-menu-item-serves-min" /></label><label className="text-xs font-semibold">Maximum people<input className={`${inputClass} mt-1`} type="number" min={1} max={50} value={servesMax} onChange={(event) => { setServesMax(event.target.value); setServingConfirmed(Boolean(servesMin || event.target.value || servingNote.trim())); }} data-testid="input-menu-item-serves-max" /></label></div><label className="mt-3 block text-xs font-semibold">Serving note<input className={`${inputClass} mt-1`} maxLength={240} value={servingNote} onChange={(event) => { setServingNote(event.target.value); setServingConfirmed(Boolean(servesMin || servesMax || event.target.value.trim())); }} placeholder="e.g. includes six pieces" data-testid="input-menu-item-serving-note" /></label>{(servesMin || servesMax || servingNote.trim()) && <label className={`mt-2 flex items-center gap-2 text-xs font-medium ${servingConfirmed ? "text-[#527a70]" : "text-[#9b6a52]"}`}><input type="checkbox" checked={servingConfirmed} onChange={(event) => setServingConfirmed(event.target.checked)} className="accent-[#36564e]" data-testid="checkbox-menu-item-serving-confirmed" /><span>{servingConfirmed ? "Serving range confirmed for this dish" : "Dish details changed — re-confirm to save this serving range"}</span></label>}{servingError && <p className="mt-2 text-xs text-[#a34f42]" role="alert" data-testid="status-menu-serving-error">{servingError}</p>}</div>
+          <div className="mt-5"><div className="mb-2 flex items-center justify-between"><h4 className="text-sm font-semibold">Variants and prices</h4><button type="button" className={secondary} disabled={variants.length >= 12} onClick={() => { setVariants((current) => [...current, { label: "", price: "", servesMin: "", servesMax: "", servingNote: "", servingConfirmed: false }]); setServingConfirmed(false); }} data-testid="button-add-menu-item-variant"><Plus className="h-4 w-4" />Add variant</button></div>
+            <div className="space-y-3">{variants.map((variant, index) => <div key={index} className="rounded-lg border border-[#e2e7df] p-3" data-testid={`row-menu-item-variant-${itemEdit?.id ?? `new-${itemCategory}`}-${index}`}><div className="grid grid-cols-[1fr_125px_auto] gap-2"><label className="sr-only" htmlFor={`variant-label-${index}`}>Variant name</label><input id={`variant-label-${index}`} className={inputClass} required placeholder={index === 0 ? "Regular" : "e.g. Large"} value={variant.label} onChange={(event) => { setVariants((current) => current.map((entry, position) => position === index ? { ...entry, label: event.target.value, servingConfirmed: false } : entry)); setServingConfirmed(false); }} data-testid={`input-menu-item-variant-name-${itemEdit?.id ?? `new-${itemCategory}`}-${index}`} /><label className="sr-only" htmlFor={`variant-price-${index}`}>Price in rupees</label><input id={`variant-price-${index}`} className={inputClass} required type="number" min="1" step="0.01" placeholder="Price ₹" value={variant.price} onChange={(event) => { setVariants((current) => current.map((entry, position) => position === index ? { ...entry, price: event.target.value, servingConfirmed: false } : entry)); setServingConfirmed(false); }} data-testid={`input-menu-item-variant-price-${itemEdit?.id ?? `new-${itemCategory}`}-${index}`} />{variants.length > 1 && <button type="button" className="rounded-lg p-2 text-[#9a6658] hover:bg-[#f8ebe5]" aria-label={`Remove variant ${variant.label || index + 1}`} onClick={() => { setVariants((current) => current.filter((_, position) => position !== index)); setServingConfirmed(false); }} data-testid={`button-remove-menu-item-variant-${itemEdit?.id ?? `new-${itemCategory}`}-${index}`}><Trash2 className="h-4 w-4" /></button>}</div><div className="mt-3 grid grid-cols-2 gap-2"><label className="text-xs font-semibold">Serves minimum<input className={`${inputClass} mt-1`} type="number" min={1} max={50} value={variant.servesMin} onChange={(event) => setVariants((current) => current.map((entry, position) => position === index ? { ...entry, servesMin: event.target.value, servingConfirmed: Boolean(event.target.value || entry.servesMax || entry.servingNote.trim()) } : entry))} data-testid={`input-menu-item-variant-serves-min-${index}`} /></label><label className="text-xs font-semibold">Serves maximum<input className={`${inputClass} mt-1`} type="number" min={1} max={50} value={variant.servesMax} onChange={(event) => setVariants((current) => current.map((entry, position) => position === index ? { ...entry, servesMax: event.target.value, servingConfirmed: Boolean(entry.servesMin || event.target.value || entry.servingNote.trim()) } : entry))} data-testid={`input-menu-item-variant-serves-max-${index}`} /></label></div><label className="mt-2 block text-xs font-semibold">Serving note<input className={`${inputClass} mt-1`} maxLength={240} value={variant.servingNote} onChange={(event) => setVariants((current) => current.map((entry, position) => position === index ? { ...entry, servingNote: event.target.value, servingConfirmed: Boolean(entry.servesMin || entry.servesMax || event.target.value.trim()) } : entry))} placeholder="Optional" data-testid={`input-menu-item-variant-serving-note-${index}`} /></label>{(variant.servesMin || variant.servesMax || variant.servingNote.trim()) && <label className={`mt-2 flex items-center gap-2 text-xs font-medium ${variant.servingConfirmed ? "text-[#527a70]" : "text-[#9b6a52]"}`}><input type="checkbox" checked={variant.servingConfirmed} onChange={(event) => setVariants((current) => current.map((entry, position) => position === index ? { ...entry, servingConfirmed: event.target.checked } : entry))} className="accent-[#36564e]" data-testid={`checkbox-menu-item-variant-serving-confirmed-${index}`} /><span>{variant.servingConfirmed ? "Serving range confirmed for this variant" : "Details changed — re-confirm to save this serving range"}</span></label>}</div>)}</div>
           </div>
-          <label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={available} onChange={(event) => setAvailable(event.target.checked)} className="accent-[#36564e]" data-testid="checkbox-menu-item-available" />Available to order</label>
+          <label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={available} onChange={(event) => { setAvailable(event.target.checked); invalidateServingFacts(); }} className="accent-[#36564e]" data-testid="checkbox-menu-item-available" />Available to order</label>
           <div className="mt-6 flex justify-end gap-2"><button type="button" className={secondary} onClick={closeItemForm} data-testid="button-cancel-menu-item-editor">Cancel</button><button className={primary} disabled={addItem.isPending || updateItem.isPending} data-testid="button-save-menu-item">{(addItem.isPending || updateItem.isPending) && <LoaderCircle className="h-4 w-4 animate-spin" />}Save dish</button></div>
         </form>
       </div>}
@@ -489,81 +582,142 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   );
 }
 
-function PublicMenuItem({ slug, item, menu }: { slug: string; item: CafeMenuItem; menu: PublicCafeMenu }) {
-  return <Link href={`/cafe/${slug}/menu/${item.id}`} aria-label={`View ${item.name} on ${menu.displayName} menu`} className="group flex items-start gap-4 border-b border-[#e8ebe4] py-5 last:border-0" data-testid={`link-public-menu-item-${item.id}`}>
-    <MenuPhoto publicSlug={slug} item={item} context="public-list" />
-    <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2 font-semibold text-[#304842] group-hover:text-[#527a70]" data-testid={`text-public-menu-item-name-${item.id}`}>{item.name}{item.badge && <span className="rounded-full bg-[#f3ead5] px-2 py-0.5 text-[10px] font-semibold text-[#8a7048]" data-testid={`text-public-menu-item-badge-${item.id}`}>{item.badge}</span>}{!item.available && <span className="text-xs font-medium text-[#9b6a52]" data-testid={`status-public-menu-item-unavailable-${item.id}`}>Currently unavailable</span>}</span><span className="mt-1 block text-sm leading-5 text-[#75847b]" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</span>{item.portionLabel && <span className="mt-1 block text-xs text-[#89958d]" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</span>}</span><span className="shrink-0 text-sm font-semibold text-[#36564e]" data-testid={`text-public-menu-item-price-${item.id}`}>{item.variants[0] ? money(item.variants[0].pricePaise) : ""}</span>
+const guestMoney = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: paise % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(paise / 100);
+const guestDietLabels = { VEG: "Vegetarian", VEGAN: "Vegan", NON_VEG: "Non-vegetarian", EGGETARIAN: "Eggetarian" } as const;
+const shortDiet = { VEG:"Veg", VEGAN:"Vegan", NON_VEG:"Non-veg", EGGETARIAN:"Egg" } as const;
+function CategoryArt({name, all=false}:{name:string;all?:boolean}) {
+  const n=name.toLowerCase();
+  const Icon=all ? ConciergeBell : /coffee|tea|chai|espresso/.test(n) ? Coffee : /drink|beverage|juice|mocktail|shake|soda/.test(n) ? CupSoda : /dessert|sweet|cake|ice.?cream/.test(n) ? CakeSlice : /pizza/.test(n) ? Pizza : /salad|starter|appeti[sz]er/.test(n) ? Salad : /fish|seafood/.test(n) ? Fish : /sandwich|burger|wrap/.test(n) ? Sandwich : /soup|noodle|chinese|main|rice|biryani|curry/.test(n) ? Soup : Utensils;
+  return <Icon size={28} strokeWidth={1.7} aria-hidden="true" className="gm-category-icon"/>;
+}
+function DietMark({diet,full=false}:{diet:NonNullable<CafeMenuItem["diet"]>;full?:boolean}) {
+  return <span className={`gm-diet gm-diet-${diet.toLowerCase()}`} aria-label={guestDietLabels[diet]}>{diet==="VEGAN"?<Leaf size={13} aria-hidden="true"/>:<span className="gm-diet-dot" aria-hidden="true"/>}{full?guestDietLabels[diet]:shortDiet[diet]}</span>;
+}
+function PublicMenuItem({slug,item,menu,onOpen}:{slug:string;item:CafeMenuItem;menu:PublicCafeMenu;onOpen:()=>void}) {
+  return <Link href={`/cafe/${slug}/menu/${item.id}`} onClick={onOpen} aria-label={`View ${item.name} on ${menu.displayName} menu`} className="gm-dish" data-testid={`link-public-menu-item-${item.id}`}>
+    <MenuPhoto publicSlug={slug} item={item} context="public-list"/>
+    <div className="gm-dish-copy">
+      <div className="gm-dish-title">
+        <span data-testid={`text-public-menu-item-name-${item.id}`}>{item.name}</span>
+        <span className="gm-price" data-testid={`text-public-menu-item-price-${item.id}`}>{item.variants.length>1&&<small>From</small>}{item.variants.length?guestMoney(Math.min(...item.variants.map(v=>v.pricePaise))):""}</span>
+      </div>
+      <div className="gm-dish-meta-row">
+        <div className="gm-dish-meta-copy">
+          <div className="gm-badges">{item.diet&&<DietMark diet={item.diet}/>}
+            {item.courseRole&&<span className="gm-badge" data-testid={`text-public-menu-item-course-${item.id}`}>{item.courseRole.replace("_"," ")}</span>}
+            {item.badge&&<span className="gm-badge" data-testid={`text-public-menu-item-badge-${item.id}`}>{item.badge}</span>}
+            {!item.available&&<span className="gm-unavailable" data-testid={`status-public-menu-item-unavailable-${item.id}`}>Currently unavailable</span>}
+          </div>
+          {item.description&&<p className="gm-description" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</p>}
+          {item.portionLabel&&<p className="gm-portion" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</p>}
+          {menuServingSummary(item)&&<p className="gm-portion" data-testid={`text-public-menu-item-serving-${item.id}`}>{menuServingSummary(item)}</p>}
+        </div>
+        <span className="gm-dish-open" aria-hidden="true"><ChevronRight size={20}/></span>
+      </div>
+    </div>
   </Link>;
 }
 
-export function PublicCafeMenu({ detail = false }: { detail?: boolean }) {
-  const { slug = "", itemId = "" } = useParams<{ slug: string; itemId?: string }>();
-  const query = useGetPublicCafeMenu(slug, { query: { enabled: !!slug, queryKey: getGetPublicCafeMenuQueryKey(slug) } });
-  const [search, setSearch] = useState("");
-  const [diet, setDiet] = useState("ALL");
-  const [category, setCategory] = useState("ALL");
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
-  const menu = query.data;
-  const items = menu?.categories.flatMap((entry) => entry.items) ?? [];
-  const selected = items.find((item) => item.id === itemId);
-  const trackedKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!slug || !menu) return;
-    if (detail) {
-      if (selected) {
-        const key = `item:${slug}:${selected.id}`;
-        if (trackedKeyRef.current !== key) {
-          trackedKeyRef.current = key;
-          trackCafeAnalyticsEvent(slug, "menu_item_view");
-        }
-      }
-      return;
-    }
-    const key = `menu:${slug}`;
-    if (trackedKeyRef.current !== key) {
-      trackedKeyRef.current = key;
-      trackCafeAnalyticsEvent(slug, "feature_open", "menu");
-    }
-  }, [slug, menu, detail, selected]);
-  const special = menu?.chefSpecials.find((entry) => entry.enabled && now >= new Date(entry.startsAt).getTime() && now <= new Date(entry.endsAt).getTime());
-  if (query.isLoading) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] p-5" role="status" aria-label="Loading published menu" data-testid="status-public-menu-loading"><div className="mx-auto max-w-3xl animate-pulse"><div className="h-36 rounded-2xl bg-[#e2e8df]" /><div className="mt-6 h-8 w-1/2 rounded bg-[#e2e8df]" /><div className="mt-4 h-52 rounded-2xl bg-[#e2e8df]" /></div></main>;
-  if (query.isError || !menu) {
-    const err = query.error as { status?: number; data?: { code?: string; message?: string } } | null;
-    const isUnavailable = err?.status === 404 || err?.data?.code === "NOT_FOUND";
-    return (
-      <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] p-5">
-        <section className={`${panel} max-w-md p-8 text-center`} role={isUnavailable ? "status" : "alert"} data-testid="status-public-menu-error">
-          <h1 className="cafe-display text-3xl">Menu not available</h1>
-          <p className="mt-2 text-sm text-[#71827b]">
-            {isUnavailable
-              ? err?.data?.message || "This menu is currently unavailable at this Cafe."
-              : "This menu could not be loaded right now."}
-          </p>
-          {isUnavailable ? (
-            <Link href={`/cafe/${slug}`} className={`${secondary} mt-5 inline-flex`} data-testid="button-back-to-cafe">
-              <ArrowLeft className="h-4 w-4" />
-              Back to Cafe
-            </Link>
-          ) : (
-            <button className={`${secondary} mt-5`} onClick={() => query.refetch()} data-testid="button-retry-public-menu">
-              Try again
-            </button>
-          )}
-        </section>
-      </main>
-    );
+export function PublicCafeMenu({detail=false}:{detail?:boolean}) {
+  const {slug="",itemId=""}=useParams<{slug:string;itemId?:string}>();
+  // Key by restaurant so state cannot leak across direct SPA navigation.
+  return <PublicMenuExperience key={slug} slug={slug} itemId={itemId} detail={detail}/>;
+}
+function PublicMenuExperience({slug,itemId,detail}:{slug:string;itemId:string;detail:boolean}) {
+  const query=useGetPublicCafeMenu(slug,{query:{enabled:!!slug,queryKey:getGetPublicCafeMenuQueryKey(slug)}});
+  const [initial]=useState(()=>getGuestMenuReturn(slug));
+  const [search,setSearch]=useState(initial.search);
+  const [diet,setDiet]=useState(initial.diet);
+  const [category,setCategory]=useState(initial.category);
+  const [directory,setDirectory]=useState(false);
+  const [categorySearch,setCategorySearch]=useState("");
+  const [now,setNow]=useState(Date.now());
+  const directoryButton=useRef<HTMLButtonElement>(null);
+  const categoryInput=useRef<HTMLInputElement>(null);
+  const restored=useRef(false);
+  const menu=query.data;
+  const style=guestThemeStyle(menu?.brandColor,menu?.guestTheme);
+  const items=menu?.categories.flatMap(entry=>entry.items)??[];
+  const selected=items.find(item=>item.id===itemId);
+  const activeCategory=menu?.categories.some(entry=>entry.id===category)?category:"ALL";
+  const trackedKeyRef=useRef<string|null>(null);
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),30_000);return()=>window.clearInterval(timer)},[]);
+  useEffect(()=>{
+    if (!menu||!slug) return;
+    const key=detail?(selected?`item:${slug}:${selected.id}`:null):`menu:${slug}`;
+    if(!key||trackedKeyRef.current===key)return;
+    trackedKeyRef.current=key;
+    if(detail)trackCafeAnalyticsEvent(slug,"menu_item_view");
+    else trackCafeAnalyticsEvent(slug,"feature_open","menu");
+  },[slug,menu,detail,selected]);
+  useEffect(()=>{
+    if(detail){restored.current=false;window.scrollTo(0,0);return;}
+    if(!menu||restored.current)return;
+    restored.current=true;
+    const position=getGuestMenuReturn(slug).scroll;
+    if(position<=0)return;
+    let second=0;
+    const first=window.requestAnimationFrame(()=>{second=window.requestAnimationFrame(()=>window.scrollTo(0,position))});
+    return()=>{window.cancelAnimationFrame(first);if(second)window.cancelAnimationFrame(second);};
+  },[slug,detail,!!menu]);
+  useEffect(()=>{if(directory)categoryInput.current?.focus()},[directory]);
+  const remember=()=>rememberGuestMenu(slug,{search,diet,category:activeCategory,scroll:window.scrollY});
+  const reset=()=>{setSearch("");setDiet("ALL");setCategory("ALL");forgetGuestMenu(slug)};
+  const chooseCategory=(id:string)=>{setCategory(id);setDirectory(false);setCategorySearch("");directoryButton.current?.focus()};
+  const backToCafe=()=>forgetGuestMenu(slug);
+  const special=menu?.chefSpecials.find(entry=>entry.enabled&&now>=new Date(entry.startsAt).getTime()&&now<new Date(entry.endsAt).getTime());
+  if(query.isLoading)return <main className="cafe-page gm-page" style={style} role="status" aria-label="Loading published menu" data-testid="status-public-menu-loading"><div className="gm-shell gm-loading"><div/><div/><div/><span>Loading menu…</span></div></main>;
+  if(query.isError||!menu){
+    const err=query.error as {status?:number;data?:{code?:string;message?:string}}|null;
+    const isUnavailable=err?.status===404||err?.data?.code==="NOT_FOUND";
+    return <main className="cafe-page gm-page" style={style}><div className="gm-shell"><section className="gm-state" role={isUnavailable?"status":"alert"} data-testid="status-public-menu-error"><Utensils size={30} aria-hidden="true"/><h1>Menu not available</h1><p>{isUnavailable?err?.data?.message||"This menu is currently unavailable at this Cafe.":"This menu could not be loaded right now."}</p>{isUnavailable?<Link href={`/cafe/${slug}`} className="gm-primary" data-testid="button-back-to-cafe">Back to Cafe</Link>:<button className="gm-primary" onClick={()=>query.refetch()} data-testid="button-retry-public-menu">Try again</button>}</section></div></main>;
   }
-  if (detail && !selected) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] p-5"><div className="mx-auto max-w-2xl"><Link href={`/cafe/${slug}/menu`} className={secondary} data-testid="link-back-to-public-menu"><ArrowLeft className="h-4 w-4" />Back to menu</Link><section className={`${panel} mt-5 p-7`} role="status" data-testid={`status-public-menu-item-not-found-${itemId}`}>This dish is not available.</section></div></main>;
-  if (detail && selected) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 py-6 sm:py-10"><article className={`${panel} mx-auto max-w-2xl p-6 sm:p-9`} data-testid={`article-public-menu-item-${selected.id}`}><Link href={`/cafe/${slug}/menu`} className="inline-flex items-center gap-2 text-sm font-semibold text-[#567268]" data-testid={`link-back-to-public-menu-item-${selected.id}`}><ArrowLeft className="h-4 w-4" />Back to {menu.displayName} menu</Link><h1 className="cafe-display mt-7 text-4xl text-[#263b3a]" data-testid={`text-public-menu-item-detail-name-${selected.id}`}>{selected.name}</h1><MenuPhoto publicSlug={slug} item={selected} context="public-detail" /><p className="mt-4 text-base leading-7 text-[#687a72]" data-testid={`text-public-menu-item-detail-description-${selected.id}`}>{selected.description}</p><p className="mt-3 text-sm text-[#77877e]" data-testid={`text-public-menu-item-detail-information-${selected.id}`}>{selected.portionLabel}{selected.diet ? ` · ${selected.diet.replace("_", " ")}` : ""}{selected.available ? "" : " · Currently unavailable"}</p><div className="mt-6 divide-y divide-[#e7ebe3] border-y border-[#e7ebe3]" data-testid={`list-public-menu-item-variants-${selected.id}`}>{selected.variants.map((variant) => <div key={variant.id} className="flex justify-between py-3 text-sm" data-testid={`row-public-menu-item-variant-${variant.id}`}><span>{variant.label}</span><strong className="text-[#36564e]">{money(variant.pricePaise)}</strong></div>)}</div>{selected.allergens.length > 0 && <p className="mt-5 text-xs leading-5 text-[#8a7562]" data-testid={`text-public-menu-item-allergens-${selected.id}`}>Contains: {selected.allergens.join(", ")}</p>}</article></main>;
-  return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] pb-16">
-    <header className="border-b border-[#dce2d9] bg-[#e9eee5]"><div className="mx-auto max-w-4xl px-4 py-8 sm:px-7 sm:py-12"><Link href={`/cafe/${slug}`} className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.12em] text-[#688078]" data-testid="link-public-menu-to-cafe"><ArrowLeft className="h-4 w-4" />Cafe page</Link><p className="mt-7 text-[10px] font-bold uppercase tracking-[.19em] text-[#849389]">A seat at the table</p><h1 className="cafe-display mt-2 text-5xl font-medium text-[#263b3a] sm:text-6xl" data-testid="text-public-menu-title">{menu.displayName}<span className="block text-2xl text-[#789185] sm:text-3xl">Menu</span></h1><p className="mt-3 text-sm text-[#71827b]" data-testid="text-public-menu-currency-note">Prices in Indian rupees · Updated for today</p></div></header>
-    <div className="mx-auto max-w-4xl px-4 sm:px-7"><div className="sticky top-0 z-10 -mx-4 border-b border-[#dce2d9] bg-[#f4f3ec]/95 px-4 py-3 backdrop-blur sm:-mx-7 sm:px-7"><div className="flex flex-col gap-3 sm:flex-row"><label className="flex h-10 items-center gap-2 rounded-lg border border-[#dce2d9] bg-[#fbfaf5] px-3 sm:flex-1"><Search className="h-4 w-4 text-[#829389]" /><input className="min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Search dishes" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search published menu" data-testid="input-search-public-menu" /></label><select aria-label="Filter by diet" className={`${inputClass} sm:w-44`} value={diet} onChange={(event) => setDiet(event.target.value)} data-testid="select-filter-public-menu-diet"><option value="ALL">All diets</option><option value="VEG">Vegetarian</option><option value="VEGAN">Vegan</option><option value="NON_VEG">Non-vegetarian</option><option value="EGGETARIAN">Eggetarian</option></select></div><div className="cafe-action-scroll mt-3 flex gap-2 overflow-x-auto pb-1"><button className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${category === "ALL" ? "bg-[#36564e] text-white" : "bg-[#e8ece4] text-[#65766d]"}`} onClick={() => setCategory("ALL")} data-testid="button-filter-public-menu-all-categories">All sections</button>{menu.categories.map((entry) => <button key={entry.id} onClick={() => setCategory(entry.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${category === entry.id ? "bg-[#36564e] text-white" : "bg-[#e8ece4] text-[#65766d]"}`} data-testid={`button-filter-public-menu-category-${entry.id}`}>{entry.name}</button>)}</div></div>
-      {special && <section className="mt-6 rounded-2xl border border-[#e8d9b9] bg-[#fbf5e7] p-5 sm:p-6" data-testid={`section-public-active-chef-special-${special.id}`}><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#95784d]"><Clock3 className="h-4 w-4" />Chef’s Special · On now</div>{special.description && <p className="cafe-display mt-2 text-xl text-[#4b5144]" data-testid={`text-public-chef-special-description-${special.id}`}>{special.description}</p>}<div className="mt-2 grid sm:grid-cols-2 sm:gap-x-6">{special.items.map((specialItem) => { const dish = items.find((item) => item.id === specialItem.itemId); return dish ? <div key={specialItem.itemId} className="flex items-center justify-between gap-3 border-t border-[#eadfc9] py-3" data-testid={`row-public-chef-special-item-${specialItem.itemId}`}><Link className="font-semibold text-[#36564e] underline-offset-2 hover:underline" href={`/cafe/${slug}/menu/${dish.id}`} data-testid={`link-public-chef-special-item-${specialItem.itemId}`}>{dish.name}</Link><span className="font-bold text-[#36564e]" data-testid={`text-public-chef-special-price-${specialItem.itemId}`}>{specialItem.specialPricePaise ? money(specialItem.specialPricePaise) : money(dish.variants[0]?.pricePaise ?? 0)}</span></div> : null; })}</div></section>}
-      <div className="pb-8">{menu.categories.filter((entry) => category === "ALL" || entry.id === category).map((entry) => {
-        const visible = entry.items.filter((item) => `${item.name} ${item.description ?? ""}`.toLowerCase().includes(search.toLowerCase()) && (diet === "ALL" || item.diet === diet));
-        return visible.length ? <section key={entry.id} className="mt-7" data-testid={`section-public-menu-category-${entry.id}`}><div className="mb-2 flex items-baseline justify-between border-b border-[#dce2d9] pb-3"><h2 className="cafe-display text-3xl text-[#36564e]" data-testid={`text-public-menu-category-name-${entry.id}`}>{entry.name}</h2><span className="text-xs text-[#8b9a90]" data-testid={`status-public-menu-category-count-${entry.id}`}>{visible.length} dishes</span></div><div>{visible.map((item) => <PublicMenuItem key={item.id} slug={slug} item={item} menu={menu} />)}</div></section> : null;
-      })}</div>
+  if(detail&&!selected)return <main className="cafe-page gm-page" style={style}><div className="gm-shell"><Link href={`/cafe/${slug}/menu`} className="gm-back" data-testid="link-back-to-public-menu"><ArrowLeft size={20}/>Back to menu</Link><section className="gm-state" role="status" data-testid={`status-public-menu-item-not-found-${itemId}`}>This dish is not available.</section></div></main>;
+  if(detail&&selected)return <main className="cafe-page gm-page gm-detail" style={style}>
+    <div className="gm-shell">
+      <header className="gm-detail-header"><Link href={`/cafe/${slug}/menu`} className="gm-back" data-testid={`link-back-to-public-menu-item-${selected.id}`}><ArrowLeft size={20} aria-hidden="true"/> Back to menu</Link><p>{menu.displayName}</p></header>
+      <article className="gm-detail-card" data-testid={`article-public-menu-item-${selected.id}`}>
+        <MenuPhoto publicSlug={slug} item={selected} context="public-detail"/>
+        <h1 data-testid={`text-public-menu-item-detail-name-${selected.id}`}>{selected.name}</h1>
+        <div className="gm-badges" data-testid={`text-public-menu-item-detail-information-${selected.id}`}>{selected.diet&&<DietMark diet={selected.diet} full/>}{selected.courseRole&&<span className="gm-badge" data-testid={`text-public-menu-item-detail-course-${selected.id}`}>{selected.courseRole.replace("_"," ")}</span>}{selected.portionLabel&&<span className="gm-meta">{selected.portionLabel}</span>}{selected.badge&&<span className="gm-badge">{selected.badge}</span>}{!selected.available&&<span className="gm-unavailable">Currently unavailable</span>}</div>
+        {selected.description&&<p className="gm-detail-description" data-testid={`text-public-menu-item-detail-description-${selected.id}`}>{selected.description}</p>}
+        {menuServingSummary(selected) && <p className="gm-meta mt-2" data-testid={`text-public-menu-item-detail-serving-${selected.id}`}>{menuServingSummary(selected)}</p>}
+        {selected.variants.length>0&&<section className="gm-prices"><h2>Sizes &amp; prices</h2><div data-testid={`list-public-menu-item-variants-${selected.id}`}>{selected.variants.map(v=>{const {servesPeopleMin:min,servesPeopleMax:max,servingNote:note}=servingFact(selected,v);return <div key={v.id} className="gm-variant" data-testid={`row-public-menu-item-variant-${v.id}`}><span>{v.label}{(min != null && max != null || note) && <small className="ml-2 block text-xs text-[#71827b]" data-testid={`text-public-menu-item-variant-serving-${v.id}`}>{[servingRangeLabel(min,max), note].filter(Boolean).join(" · ")}</small>}</span><strong>{guestMoney(v.pricePaise)}</strong></div>})}</div></section>}
+        {selected.allergens.length>0&&<section className="gm-allergen" data-testid={`text-public-menu-item-allergens-${selected.id}`}><h2>Allergen information</h2><p>Contains: {selected.allergens.join(", ")}</p><p>Confirm with restaurant staff if you have an allergy.</p></section>}
+      </article>
+      <Link href={`/cafe/${slug}/menu`} className="gm-primary gm-return"><ArrowLeft size={18} aria-hidden="true"/> Continue browsing menu</Link>
+    </div>
+  </main>;
+  const filtered=menu.categories.filter(entry=>activeCategory==="ALL"||entry.id===activeCategory).map(entry=>({...entry,items:entry.items.filter(item=>`${item.name} ${item.description??""}`.toLowerCase().includes(search.trim().toLowerCase())&&(diet==="ALL"||item.diet===diet))}));
+  const matchCount=filtered.reduce((sum,entry)=>sum+entry.items.length,0);
+  const filteredMode=search.trim()!==""||diet!=="ALL"||activeCategory!=="ALL";
+  const categoryName=menu.categories.find(entry=>entry.id===activeCategory)?.name??"All categories";
+  return <main className="cafe-page gm-page" style={style}>
+    <div className="gm-shell">
+      <header className="gm-heading">
+        <div className="gm-heading-nav"><Link href={`/cafe/${slug}`} onClick={backToCafe} className="gm-back" data-testid="link-public-menu-to-cafe"><ArrowLeft size={20} aria-hidden="true"/> Cafe home</Link><span className="gm-currency" data-testid="text-public-menu-currency-note">INR · ₹</span></div>
+        <div className="gm-heading-copy"><div><h1 data-testid="text-public-menu-title">Our Menu</h1><p>{menu.displayName}</p></div></div>
+        <svg viewBox="0 0 120 100" className="gm-leaf-art" aria-hidden="true"><path d="M120 0C42 3 8 42 0 100H120Z" fill="var(--gv-secondary)" opacity=".45"/><path d="M111 93Q75 42 71 10M85 48Q49 46 36 22Q73 20 85 48M94 63Q108 32 93 12Q76 39 94 63" fill="none" stroke="var(--gv-ink)" strokeOpacity=".25" strokeWidth="2" strokeLinecap="round"/></svg>
+      </header>
+      <div className="gm-toolbar">
+        <div className="gm-search"><Search size={20} aria-hidden="true"/><input placeholder="Search dishes…" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search published menu" data-testid="input-search-public-menu"/>{search&&<button type="button" onClick={()=>setSearch("")} aria-label="Clear search"><X size={19}/></button>}</div>
+        <div className="gm-filter-row"><label className="gm-select"><Utensils size={17} aria-hidden="true"/><select value={diet} onChange={e=>setDiet(e.target.value)} aria-label="Filter by diet" data-testid="select-filter-public-menu-diet"><option value="ALL">All diets</option><option value="VEG">Vegetarian</option><option value="VEGAN">Vegan</option><option value="NON_VEG">Non-vegetarian</option><option value="EGGETARIAN">Eggetarian</option></select></label>
+          <button type="button" ref={directoryButton} className="gm-directory-trigger" aria-expanded={directory} aria-controls="gm-category-directory" onClick={()=>{setDirectory(v=>!v);setCategorySearch("")}}><span>{categoryName}</span><ChevronDown size={17} aria-hidden="true"/></button></div>
+      </div>
+      {directory&&<section id="gm-category-directory" className="gm-directory" aria-label="Searchable category directory" onKeyDown={e=>{if(e.key==="Escape"){setDirectory(false);directoryButton.current?.focus()}}}>
+        <label className="gm-search"><Search size={18} aria-hidden="true"/><input ref={categoryInput} value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Find a category" aria-label="Find a category"/></label>
+        <div className="gm-directory-list"><button type="button" aria-pressed={activeCategory==="ALL"} onClick={()=>chooseCategory("ALL")}>All categories</button>{menu.categories.filter(entry=>entry.name.toLowerCase().includes(categorySearch.trim().toLowerCase())).map(entry=><button key={entry.id} type="button" aria-pressed={activeCategory===entry.id} onClick={()=>chooseCategory(entry.id)}>{entry.name}<ChevronRight size={16} aria-hidden="true"/></button>)}</div>
+        {categorySearch.trim()&&!menu.categories.some(entry=>entry.name.toLowerCase().includes(categorySearch.trim().toLowerCase()))&&<p>No matching categories.</p>}
+      </section>}
+      <div className="gm-categories" aria-label="Menu sections">
+        <button type="button" aria-pressed={activeCategory==="ALL"} onClick={()=>setCategory("ALL")} data-testid="button-filter-public-menu-all-categories"><CategoryArt name="All" all/><span>All</span></button>
+        {menu.categories.map(entry=><button key={entry.id} type="button" aria-pressed={activeCategory===entry.id} onClick={()=>setCategory(entry.id)} data-testid={`button-filter-public-menu-category-${entry.id}`}><CategoryArt name={entry.name}/><span>{entry.name}</span></button>)}
+      </div>
+      <div className="gm-results"><h2>{activeCategory==="ALL"?"All dishes":categoryName}</h2><span role="status">{matchCount} {matchCount===1?"dish":"dishes"}</span></div>
+      {matchCount===0&&<section className="gm-state" data-testid="status-public-menu-no-results"><Utensils size={32} aria-hidden="true"/><h2>No dishes found</h2><p>{filteredMode?"Try a different search or clear your filters.":"The restaurant has not published dishes yet."}</p>{filteredMode&&<button type="button" onClick={reset} className="gm-primary" data-testid="button-reset-public-menu-filters">Clear filters</button>}</section>}
+      {special&&!filteredMode&&<section className="gm-special" data-testid={`section-public-active-chef-special-${special.id}`}><div className="gm-special-title"><Clock3 size={18} aria-hidden="true"/> Chef’s Special · On now</div>{special.description&&<p data-testid={`text-public-chef-special-description-${special.id}`}>{special.description}</p>}{special.items.map(si=>{const dish=items.find(item=>item.id===si.itemId);return dish&&dish.available?<div className="gm-special-row" key={si.itemId} data-testid={`row-public-chef-special-item-${si.itemId}`}><Link onClick={remember} href={`/cafe/${slug}/menu/${dish.id}`} data-testid={`link-public-chef-special-item-${si.itemId}`}>{dish.name}</Link><strong data-testid={`text-public-chef-special-price-${si.itemId}`}>{si.specialPricePaise!=null?guestMoney(si.specialPricePaise):dish.variants.length?guestMoney(Math.min(...dish.variants.map(v=>v.pricePaise))):""}</strong></div>:null})}</section>}
+      <div className="gm-sections">{filtered.map(entry=>entry.items.length?<section className="gm-section" key={entry.id} data-testid={`section-public-menu-category-${entry.id}`}><div className="gm-section-heading"><h2 data-testid={`text-public-menu-category-name-${entry.id}`}>{entry.name}</h2><span data-testid={`status-public-menu-category-count-${entry.id}`}>{entry.items.length} {entry.items.length===1?"dish":"dishes"}</span></div><div className="gm-dish-list">{entry.items.map(item=><PublicMenuItem key={item.id} slug={slug} item={item} menu={menu} onOpen={remember}/>)}</div></section>:null)}</div>
+      {matchCount>0&&<div className="gm-bottom"><button className="gm-primary" type="button" onClick={()=>{if(filteredMode)reset();window.scrollTo(0,0)}}>{filteredMode?<Utensils size={20} aria-hidden="true"/>:<ArrowUp size={20} aria-hidden="true"/>}{filteredMode?"View full menu":"Back to top"}</button></div>}
     </div>
   </main>;
 }

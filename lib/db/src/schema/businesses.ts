@@ -8,11 +8,13 @@ import {
   integer,
   date,
   check,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { sql } from "drizzle-orm";
 import { organizationsTable } from "./organizations";
+import { publicReviewUsageAccountsTable } from "./publicReviewUsage";
 
 // Active: operates normally, public review pages (added in a later sprint) are live.
 // Suspended: owner can still log in and the business stays visible in the dashboard,
@@ -46,6 +48,10 @@ export const businessesTable = pgTable(
     organizationId: text("organization_id")
       .notNull()
       .references(() => organizationsTable.id, { onDelete: "cascade" }),
+    publicReviewUsageAccountId: text("public_review_usage_account_id").references(
+      () => publicReviewUsageAccountsTable.id,
+      { onDelete: "set null" },
+    ),
     name: text("name").notNull(),
     category: text("category").notNull(),
     businessCategory: text("business_category"),
@@ -113,6 +119,9 @@ export const businessesTable = pgTable(
   },
   (table) => [
     index("businesses_organization_id_idx").on(table.organizationId),
+    uniqueIndex("businesses_public_review_usage_account_uidx")
+      .on(table.publicReviewUsageAccountId)
+      .where(sql`${table.publicReviewUsageAccountId} IS NOT NULL`),
     check(
       "businesses_renewal_reminder_days_check",
       sql`${table.renewalReminderDays} IN (7, 14, 30, 60)`,
@@ -122,6 +131,7 @@ export const businessesTable = pgTable(
 
 export const insertBusinessSchema = createInsertSchema(businessesTable).omit({
   id: true,
+  publicReviewUsageAccountId: true,
   organizationId: true,
   archivedAt: true,
   deletedAt: true,

@@ -15,6 +15,7 @@ import {
   usersTable,
   type User,
 } from "@workspace/db";
+import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 import { setCafeRestaurantSchemaReadinessProbeForTests } from "../services/cafeRestaurantSchemaReadiness";
 import { setCafeMenuSchemaReadinessProbeForTests } from "../services/cafeMenuSchemaReadiness";
 import { setCafeSurpriseMeSchemaReadinessProbeForTests } from "../services/cafeSurpriseMeSchemaReadiness";
@@ -61,6 +62,7 @@ let manager: User;
 let viewer: User;
 
 const memoryCache = new Map<string, string>();
+const requestCacheReads: Array<{ key: string; hit: boolean }> = [];
 let aiCalls: SurpriseMeAiRequest[] = [];
 let aiHandler: SurpriseMeAiClient["complete"] = async () => ({
   content: JSON.stringify({
@@ -96,30 +98,10 @@ function authHeaders(clerkUserId: string, extra: Record<string, string> = {}) {
   };
 }
 
+let targetVerified = false;
 before(async () => {
-  const identity = await pool.query<{
-    name: string;
-    oid: string;
-    system_identifier: string;
-  }>(`
-    SELECT current_database() AS name,
-           (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid,
-           (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier
-  `);
-  const row = identity.rows[0];
-  const host = new URL(
-    process.env.DATABASE_URL ?? "postgres://invalid/invalid",
-  ).hostname.toLowerCase();
-  if (
-    row?.name !== "heliumdb" ||
-    row.oid !== "16384" ||
-    row.system_identifier !== "7669936998506754068" ||
-    host !== "helium"
-  ) {
-    throw new Error(
-      "Refusing Surprise Me route tests outside verified Development database heliumdb.",
-    );
-  }
+  await assertIsolatedTestDatabase(pool);
+  targetVerified = true;
 
   setCafeRestaurantSchemaReadinessProbeForTests(async () => true);
   setCafeMenuSchemaReadinessProbeForTests(async () => true);
@@ -127,7 +109,9 @@ before(async () => {
   setSurpriseMePlatformScopeNamespaceForTests(platformNamespace);
   setSurpriseMeCacheAdapterForTests({
     async get(key) {
-      return memoryCache.get(key) ?? null;
+      const value = memoryCache.get(key) ?? null;
+      if (key.startsWith("cafe-surprise-me:request:")) requestCacheReads.push({ key, hit: value !== null });
+      return value;
     },
     async set(key, value) {
       memoryCache.set(key, value);
@@ -147,6 +131,7 @@ before(async () => {
       name: `Surprise Me Org ${runId}`,
       slug: `surprise-me-org-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   organizationId = organization.id;
@@ -157,6 +142,7 @@ before(async () => {
       name: `Other Org ${runId}`,
       slug: `other-org-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   otherOrganizationId = otherOrg.id;
@@ -270,6 +256,8 @@ before(async () => {
     { organizationId, profileId, userId: viewer.id, permission: "VIEW" },
   ]);
 
+  const { updateCafeRestaurantProfile } = await import("../services/cafeRestaurantService.ts");
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#253c68", guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" } }, owner);
   const pubProfile = await fetch(
     `${base}/cafe-restaurant/profiles/${profileId}/publish`,
     { method: "POST", headers: authHeaders(ownerClerkId) },
@@ -298,6 +286,8 @@ before(async () => {
     name: string,
     diet: "VEG" | "NON_VEG",
     pricePaise: number,
+    courseRole: "STARTER" | "MAIN" | "BEVERAGE",
+    serving?: { min: number; max: number; note?: string | null },
   ) => {
     const res = await fetch(
       `${base}/cafe-restaurant/profiles/${profileId}/menu/items`,
@@ -309,11 +299,26 @@ before(async () => {
           name,
           description: null,
           diet,
+          dietConfirmed: true,
+          courseRole,
           allergens: [],
           portionLabel: null,
           badge: null,
           available: true,
-          variants: [{ label: "Regular", pricePaise }],
+          variants: [
+            {
+              label: "Regular",
+              pricePaise,
+              ...(serving
+                ? {
+                    servesPeopleMin: serving.min,
+                    servesPeopleMax: serving.max,
+                    servingNote: serving.note ?? null,
+                    servingConfirmed: true,
+                  }
+                : {}),
+            },
+          ],
         }),
       },
     );
@@ -330,24 +335,31 @@ before(async () => {
     "Tandoori Paneer Tikka",
     "VEG",
     24_000,
+    "STARTER",
+    { min: 2, max: 3, note: "Six pieces" },
   ));
   ({ itemId: chickenItemId, variantId: chickenVariantId } = await makeItem(
     mainsCategoryId,
     "Butter Chicken",
     "NON_VEG",
     34_000,
+    "MAIN",
   ));
   ({ itemId: dalItemId, variantId: dalVariantId } = await makeItem(
     mainsCategoryId,
     "Dal Tadka",
     "VEG",
     22_000,
+    "MAIN",
+    { min: 2, max: 2 },
   ));
   ({ itemId: mocktailItemId, variantId: mocktailVariantId } = await makeItem(
     drinksCategoryId,
     "Mango Mocktail",
     "VEG",
     10_000,
+    "BEVERAGE",
+    { min: 1, max: 1 },
   ));
 
   const pubMenu = await fetch(
@@ -358,6 +370,7 @@ before(async () => {
 });
 
 after(async () => {
+  if (!targetVerified) return;
   setSurpriseMeAiClientForTests(undefined);
   setSurpriseMeCacheAdapterForTests(undefined);
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);
@@ -369,6 +382,8 @@ after(async () => {
   testPlatformScopeKeys.add(surpriseMePlatformScopeKey(new Date().toISOString().slice(0, 10)));
   setSurpriseMePlatformScopeNamespaceForTests(undefined);
   for (const scopeKey of testPlatformScopeKeys) {
+    // Never delete the genuine shared allowance, even if setup failed or the test override was lost.
+    if (!scopeKey.startsWith(`PLATFORM-TEST:${platformNamespace}:`)) continue;
     await db
       .delete(cafeRestaurantSurpriseMeUsagePeriodsTable)
       .where(eq(cafeRestaurantSurpriseMeUsagePeriodsTable.scopeKey, scopeKey));
@@ -382,11 +397,19 @@ after(async () => {
       .where(eq(cafeRestaurantSurpriseMeUsagePeriodsTable.profileId, profileId));
   }
   if (organizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [organizationId],
+    );
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, organizationId));
   }
   if (otherOrganizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [otherOrganizationId],
+    );
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, otherOrganizationId));
@@ -483,8 +506,6 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
           {
             itemId: paneerItemId,
             variantId: paneerVariantId,
-            servesPeople: 2,
-            servingNote: "Six pieces",
             ingredientListComplete: true,
             verifiedIngredients: ["paneer", "yogurt", "spices"],
             verifiedAllergenAbsence: ["peanut"],
@@ -492,8 +513,6 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
           {
             itemId: dalItemId,
             variantId: dalVariantId,
-            servesPeople: 2,
-            servingNote: null,
             ingredientListComplete: true,
             verifiedIngredients: ["lentils", "tomato", "spices"],
             verifiedAllergenAbsence: ["peanut", "milk"],
@@ -501,8 +520,6 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
           {
             itemId: mocktailItemId,
             variantId: mocktailVariantId,
-            servesPeople: 1,
-            servingNote: null,
             ingredientListComplete: true,
             verifiedIngredients: ["mango", "lime", "water"],
             verifiedAllergenAbsence: ["peanut", "milk"],
@@ -570,10 +587,20 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
     `${base}/public/cafes/${profileSlug}/surprise-me/settings`,
   );
   assert.equal(afterPublic.status, 200);
+  const theme = { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" };
+  const publicSettings = await readJson<{ brandColor: string; guestTheme: typeof theme }>(afterPublic);
+  assert.equal(publicSettings.brandColor, "#253c68");
+  assert.deepEqual(publicSettings.guestTheme, theme);
+  const { updateCafeRestaurantProfile } = await import("../services/cafeRestaurantService.ts");
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#80365f", guestTheme: { ...theme, accent: "#bf6c90" } }, owner);
+  const afterDraft = await readJson<{ brandColor: string; guestTheme: typeof theme }>(await fetch(`${base}/public/cafes/${profileSlug}/surprise-me/settings`));
+  assert.equal(afterDraft.brandColor, "#253c68");
+  assert.deepEqual(afterDraft.guestTheme, theme);
 });
 
 test("public recommendation enforces cache isolation, deterministic fallback, try-another diversity, and staff revalidation staleness", async () => {
   memoryCache.clear();
+  requestCacheReads.length = 0;
   aiCalls = [];
   aiHandler = async () => {
     throw new SurpriseMeAiCallError(
@@ -624,6 +651,10 @@ test("public recommendation enforces cache isolation, deterministic fallback, tr
   assert.ok(firstBody.subtotalPaise <= 100_000);
   const callsAfterFirst = aiCalls.length;
   assert.ok(callsAfterFirst <= 2, "at most 2 AI calls per recommendation");
+  assert.equal(requestCacheReads.length, 1);
+  const firstCacheKey = requestCacheReads[0]!.key;
+  assert.equal(requestCacheReads[0]!.hit, false);
+  assert.ok(memoryCache.has(firstCacheKey), "successful recommendation must be cached");
 
   // Repeat identical request hits cache with 0 additional AI calls
   const cached = await fetch(
@@ -636,24 +667,54 @@ test("public recommendation enforces cache isolation, deterministic fallback, tr
   );
   assert.equal(cached.status, 200);
   assert.equal(aiCalls.length, callsAfterFirst, "identical request must hit cache");
+  assert.deepEqual(requestCacheReads.slice(1), [{ key: firstCacheKey, hit: true }]);
+  const cachedBody = await readJson<typeof firstBody>(cached);
+  assert.equal(cachedBody.status, "RECOMMENDED");
+  assert.deepEqual(cachedBody.items, firstBody.items);
+  assert.equal(cachedBody.subtotalPaise, firstBody.subtotalPaise);
 
-  // Different custom request does NOT hit the prior cache entry
+  // A distinct request must miss the original cache even when the quota or
+  // deterministic path avoids another provider call.
+  const changedRequest = { ...reqBody, customRequest: "No rice; include one mocktail" };
   const differentCustom = await fetch(
     `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
     {
       method: "POST",
       headers: { "content-type": "application/json", cookie: sessionCookie },
-      body: JSON.stringify({
-        ...reqBody,
-        customRequest: "No rice; include one mocktail",
-      }),
+      body: JSON.stringify(changedRequest),
     },
   );
   assert.equal(differentCustom.status, 200);
-  assert.ok(
-    aiCalls.length > callsAfterFirst,
-    "different custom request must be isolated in cache",
+  assert.equal(requestCacheReads.length, 3);
+  const changedRead = requestCacheReads[2]!;
+  assert.notEqual(changedRead.key, firstCacheKey, "changed custom request must use a distinct cache key");
+  assert.equal(changedRead.hit, false, "new request must miss the cache");
+  assert.ok(aiCalls.length - callsAfterFirst <= 2, "provider calls must remain bounded");
+  const changedBody = await readJson<typeof firstBody>(differentCustom);
+  if (changedBody.status === "RECOMMENDED") {
+    assert.ok(changedBody.recommendationToken);
+    assert.ok(memoryCache.has(changedRead.key));
+    assert.equal(changedBody.items.filter(item => item.itemId === mocktailItemId).reduce((sum, item) => sum + item.quantity, 0), 1, "changed request must honor its own beverage count");
+    assert.ok(changedBody.subtotalPaise <= reqBody.budgetPaise);
+  } else {
+    assert.equal(changedBody.status, "ADJUSTMENT_REQUIRED");
+    assert.equal(changedBody.items.length, 0);
+    assert.equal(changedBody.recommendationToken, null);
+  }
+
+  // A token from the first request is not reusable with different preferences.
+  const mismatchedToken = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/revalidate`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionCookie },
+      body: JSON.stringify({ recommendationToken: firstBody.recommendationToken, request: changedRequest }),
+    },
   );
+  assert.equal(mismatchedToken.status, 200);
+  const mismatchedBody = await readJson<{status: string; items: unknown[]}>(mismatchedToken);
+  assert.equal(mismatchedBody.status, "STALE");
+  assert.equal(mismatchedBody.items.length, 0);
 
   // Staff revalidation succeeds while menu & settings are unchanged
   const revalOk = await fetch(
@@ -723,6 +784,186 @@ test("anonymous session rate limit blocks the 6th request within 10 minutes", as
   }
   assert.deepEqual(statuses.slice(0, 5), [200, 200, 200, 200, 200]);
   assert.equal(statuses[5], 429);
+});
+
+test("mixed-party validation, conservative serving disclosure, infeasible budget, and cross-session Try Another isolation", async () => {
+  memoryCache.clear();
+  requestCacheReads.length = 0;
+  aiCalls = [];
+  aiHandler = async () => {
+    throw new SurpriseMeAiCallError(
+      "RECOVERABLE",
+      "AI_TIMEOUT",
+      false,
+      "Simulated timeout",
+    );
+  };
+
+  const sessionA = `surprise_me_session=${randomUUID()}`;
+  const sessionB = `surprise_me_session=${randomUUID()}`;
+
+  // Mixed diet requires explicit vegGuestCount + nonVegGuestCount summing to partySize
+  const missingCounts = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionA },
+      body: JSON.stringify({
+        partySize: 4,
+        diet: "BOTH",
+        budgetMode: "TOTAL",
+        budgetPaise: 200_000,
+        mealStyle: "FULL_MEAL",
+        allergenExclusions: [],
+        customRequest: "",
+        previousRecommendationToken: null,
+      }),
+    },
+  );
+  assert.equal(missingCounts.status, 400);
+
+  // Non-mixed diet rejects guest-group counts
+  const extraCounts = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionA },
+      body: JSON.stringify({
+        partySize: 2,
+        diet: "VEG",
+        vegGuestCount: 2,
+        nonVegGuestCount: null,
+        budgetMode: "TOTAL",
+        budgetPaise: 100_000,
+        mealStyle: "FULL_MEAL",
+        allergenExclusions: [],
+        customRequest: "",
+        previousRecommendationToken: null,
+      }),
+    },
+  );
+  assert.equal(extraCounts.status, 400);
+
+  // Valid mixed-party FULL_MEAL request (2 veg + 2 non-veg = 4 guests, per-person budget)
+  const mixedReq = {
+    partySize: 4,
+    diet: "BOTH",
+    vegGuestCount: 2,
+    nonVegGuestCount: 2,
+    budgetMode: "PER_PERSON",
+    budgetPaise: 50_000,
+    mealStyle: "FULL_MEAL",
+    allergenExclusions: [],
+    customRequest: "",
+    previousRecommendationToken: null,
+  };
+  const mixedRes = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionA },
+      body: JSON.stringify(mixedReq),
+    },
+  );
+  assert.equal(mixedRes.status, 200);
+  const mixedBody = await readJson<{
+    status: string;
+    recommendationToken: string | null;
+    isCompleteMeal: boolean;
+    portionCoverageConfirmed: boolean;
+    tableBudgetPaise: number;
+    subtotalPaise: number;
+    items: Array<{ itemId: string; quantity: number; guestGroup: string }>;
+  }>(mixedRes);
+  assert.equal(mixedBody.status, "RECOMMENDED");
+  assert.ok(mixedBody.recommendationToken);
+  assert.equal(mixedBody.tableBudgetPaise, 200_000);
+  assert.ok(mixedBody.subtotalPaise <= 200_000);
+  assert.ok(
+    mixedBody.items.some((i) => i.itemId === dalItemId && i.guestGroup === "VEG" && i.quantity === 1),
+    "veg main must be sized to vegGuestCount=2",
+  );
+  assert.ok(
+    mixedBody.items.some((i) => i.itemId === chickenItemId && i.guestGroup === "NON_VEG"),
+    "non-veg main must be assigned to NON_VEG guestGroup",
+  );
+  // Butter Chicken has no verified serving range, so portion coverage cannot be claimed confirmed
+  assert.equal(mixedBody.portionCoverageConfirmed, false);
+  assert.equal(mixedBody.isCompleteMeal, false);
+
+  // Cross-session token reuse is rejected
+  const crossSession = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/revalidate`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionB },
+      body: JSON.stringify({
+        recommendationToken: mixedBody.recommendationToken,
+        request: mixedReq,
+      }),
+    },
+  );
+  assert.equal(crossSession.status, 400);
+
+  // Infeasible budget returns honest ADJUSTMENT_REQUIRED without claiming complete meal
+  const infeasibleRes = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionB },
+      body: JSON.stringify({
+        ...mixedReq,
+        budgetMode: "TOTAL",
+        budgetPaise: 15_000,
+      }),
+    },
+  );
+  assert.equal(infeasibleRes.status, 200);
+  const infeasibleBody = await readJson<{
+    status: string;
+    items: unknown[];
+    isCompleteMeal: boolean;
+    portionCoverageConfirmed: boolean;
+  }>(infeasibleRes);
+  assert.equal(infeasibleBody.status, "ADJUSTMENT_REQUIRED");
+  assert.equal(infeasibleBody.items.length, 0);
+  assert.equal(infeasibleBody.isCompleteMeal, false);
+  assert.equal(infeasibleBody.portionCoverageConfirmed, false);
+
+  // Try Another on a constrained menu does not cycle and reports NO_DIFFERENT_SPREAD when exhausted
+  const sessionC = `surprise_me_session=${randomUUID()}`;
+  const firstMixed = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionC },
+      body: JSON.stringify(mixedReq),
+    },
+  );
+  const firstMixedBody = await readJson<typeof mixedBody>(firstMixed);
+  assert.equal(firstMixedBody.status, "RECOMMENDED");
+
+  const secondMixed = await fetch(
+    `${base}/public/cafes/${profileSlug}/surprise-me/recommendations`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: sessionC },
+      body: JSON.stringify({
+        ...mixedReq,
+        previousRecommendationToken: firstMixedBody.recommendationToken,
+      }),
+    },
+  );
+  const secondMixedBody = await readJson<typeof mixedBody>(secondMixed);
+  assert.ok(
+    secondMixedBody.status === "RECOMMENDED" ||
+      secondMixedBody.status === "NO_DIFFERENT_SPREAD",
+  );
+  if (secondMixedBody.status === "RECOMMENDED") {
+    const firstIds = firstMixedBody.items.map((i) => `${i.itemId}:${i.quantity}`).sort();
+    const secondIds = secondMixedBody.items.map((i) => `${i.itemId}:${i.quantity}`).sort();
+    assert.notDeepEqual(secondIds, firstIds, "Try Another must not repeat the previous spread");
+  }
 });
 
 test("public Surprise Me returns 404 when all published menu items are excluded", async () => {

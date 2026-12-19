@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CafeFeatureFlags } from './cafeFeatureFlags';
+import type { CafeGuestTheme } from './cafeGuestTheme';
+import type { CafeOperatingHour } from './cafeOperatingHour';
 
 export interface CafeProfileUpdateInput {
   /**
@@ -28,6 +30,9 @@ export interface CafeProfileUpdateInput {
      * @nullable
      */
   brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
+  clearCover?: boolean;
+  clearLogo?: boolean;
   /**
      * @maxLength 300
      * @nullable
@@ -43,5 +48,63 @@ export interface CafeProfileUpdateInput {
      * @nullable
      */
   youtubeUrl?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  address?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  phone?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  website?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  instagramUrl?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  facebookUrl?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  placeImageUrl?: string | null;
+  /**
+     * @maxLength 512
+     * @nullable
+     */
+  googlePlaceId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 12
+     */
+  defaultLanguage?: string;
   features?: CafeFeatureFlags;
+  operatingHours?: CafeOperatingHour[] | null;
 }

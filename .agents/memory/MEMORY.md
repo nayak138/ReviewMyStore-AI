@@ -1,5 +1,7 @@
 # Memory Index
 
+- [Cafe release scope](cafe-release-boundaries.md) — deferred AI changes and approval gates for shared environments.
+
 - [Sprint-gated build process](sprint-gated-builds.md) — this project requires explicit user approval between sprints; never start next-sprint scope without sign-off.
 - [Clerk JIT provisioning + SUPER_ADMIN](clerk-jit-provisioning.md) — local User/Organization rows are created on first authenticated request; SUPER_ADMIN has no organization.
 - [Orval generated schema naming](orval-schema-naming.md) — runtime zod schemas are named after the operationId, not the OpenAPI component ref name.
@@ -58,4 +60,4 @@
 - [AI menu import constraints](menu-import-constraints.md) — text and facts only, never dish photos; autoscale stalls background work, so import jobs must be resumable from the database.
 - [Razorpay extra account offers](razorpay-extra-account-offers.md) — orders may carry dashboard offers we didn't request; validate our offers as a subset, keep amount checks strict.
 - [Menu import model selection](menu-import-model-benchmarks.md) — retain Haiku 5.5/Sonnet 5.5 and all price safeguards; 99% price target OPEN, no held-out set exists.
-- [Menu import test isolation](menu-import-test-isolation.md) — fake AI/storage seams, Development-only DB guard, dev worker can race test jobs; publicReview rate tests are flaky.
+- [Menu import test isolation](menu-import-test-isolation.md) — fake AI/storage seams, disposable DB only, dev worker can race test jobs; publicReview rate tests are flaky.

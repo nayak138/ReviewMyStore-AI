@@ -5,12 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { PublicCafeEngagementGames } from './publicCafeEngagementGames';
 
 export interface PublicCafeEngagement {
   cafeName: string;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   wifiEnabled: boolean;
   games: PublicCafeEngagementGames;
   reviewsEnabled: boolean;

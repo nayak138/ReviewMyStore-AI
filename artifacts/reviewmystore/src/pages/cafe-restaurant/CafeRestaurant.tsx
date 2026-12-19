@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cafeEditableForm, cafeFormSignature } from "./guestProfileForm";
+import { defaultGuestTheme, guestPresets, guestThemeStyle } from "./guestTheme";
+import "./guest-v3.css";
 import { Link, useParams, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,14 +38,15 @@ import {
 } from "lucide-react";
 import {
   getGetCafeRestaurantProfileQueryKey,
-  getListBusinessesQueryKey,
+  getGetCafeRestaurantQrQueryKey,
   getListCafeRestaurantProfilesQueryKey,
   getListCafeRestaurantTeamQueryKey,
   useCreateCafeRestaurantInvitation,
   useCreateCafeRestaurantProfile,
+  useDeleteCafeRestaurantProfile,
   useFinalizeCafeRestaurantAssetUpload,
   useGetCafeRestaurantProfile,
-  useListBusinesses,
+  useGetCafeRestaurantQr,
   useListCafeRestaurantProfiles,
   useListCafeRestaurantTeam,
   usePublishCafeRestaurantProfile,
@@ -51,6 +55,7 @@ import {
   useResendCafeRestaurantInvitation,
   useRevokeCafeRestaurantInvitation,
   useUnpublishCafeRestaurantProfile,
+  useUpdateCafeRestaurantAvailability,
   useUpdateCafeRestaurantInvitation,
   useUpdateCafeRestaurantMember,
   useUpdateCafeRestaurantProfile,
@@ -58,6 +63,7 @@ import {
   useGetCurrentUser,
   type CafeFeatureFlags,
   type CafePermission,
+  type CafeOperatingHour,
   type CafeProfile,
 } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -84,6 +90,25 @@ const FEATURE_TILES: {
   { key: "googleReviews", label: "Google Reviews", icon: Star },
   { key: "offers", label: "Offers & Discounts", icon: Tag },
 ];
+
+const CAFE_WEEK_DAYS = [
+  ["MONDAY", "Monday"],
+  ["TUESDAY", "Tuesday"],
+  ["WEDNESDAY", "Wednesday"],
+  ["THURSDAY", "Thursday"],
+  ["FRIDAY", "Friday"],
+  ["SATURDAY", "Saturday"],
+  ["SUNDAY", "Sunday"],
+] as const;
+
+function emptyCafeWeek(): CafeOperatingHour[] {
+  return CAFE_WEEK_DAYS.map(([day]) => ({
+    day,
+    closed: true,
+    opensAt: null,
+    closesAt: null,
+  }));
+}
 
 const initialFeatures: CafeFeatureFlags = {
   menu: true,
@@ -171,7 +196,12 @@ export default function CafeRestaurant() {
   });
   const role = sessionQuery.data?.user.role;
   const isCafeTeamMember = role === "CAFE_TEAM_MEMBER";
-  const [selectedBusinessId, setSelectedBusinessId] = useState("");
+  const [newCafe, setNewCafe] = useState({
+    displayName: "",
+    googlePlaceId: "",
+    address: "",
+    phone: "",
+  });
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [invitePermission, setInvitePermission] = useState<CafePermission>("VIEW");
@@ -185,22 +215,25 @@ export default function CafeRestaurant() {
     slug: "",
     description: "",
     welcomeMessage: "",
-    brandColor: "#527a70",
+    brandColor: "#06452f",
+    guestTheme: { ...defaultGuestTheme },
     xUrl: "",
     youtubeUrl: "",
+    address: "",
+    phone: "",
+    website: "",
+    instagramUrl: "",
+    facebookUrl: "",
+    whatsappNumber: "",
+    googlePlaceId: "",
     features: initialFeatures,
+    operatingHours: null as CafeProfile["operatingHours"],
   });
 
   const profileList = useListCafeRestaurantProfiles({
     query: {
       enabled: !!role,
       queryKey: getListCafeRestaurantProfilesQueryKey(),
-    },
-  });
-  const businessesQuery = useListBusinesses(undefined, {
-    query: {
-      enabled: !profileId && role === "OWNER",
-      queryKey: getListBusinessesQueryKey(),
     },
   });
   const profileQuery = useGetCafeRestaurantProfile(profileId ?? "", {
@@ -210,6 +243,12 @@ export default function CafeRestaurant() {
     },
   });
   const profile = profileQuery.data;
+  const qrQuery = useGetCafeRestaurantQr(profileId ?? "", {
+    query: {
+      enabled: !!profileId && !!role,
+      queryKey: getGetCafeRestaurantQrQueryKey(profileId ?? ""),
+    },
+  });
   const teamQuery = useListCafeRestaurantTeam(profileId ?? "", {
     query: {
       enabled: !!profileId && !!profile?.canManageTeam,
@@ -228,7 +267,7 @@ export default function CafeRestaurant() {
     mutation: {
       onSuccess: (created) => {
         queryClient.invalidateQueries({ queryKey: getListCafeRestaurantProfilesQueryKey() });
-        toast({ title: "Cafe profile created", description: `${created.businessName} is ready to shape.` });
+        toast({ title: "Cafe profile created", description: `${created.displayName} is ready to shape.` });
         setLocation(`/cafe-restaurant/${created.id}`);
       },
       onError: (error) => toast({ title: "Could not create profile", description: error.message, variant: "destructive" }),
@@ -248,6 +287,25 @@ export default function CafeRestaurant() {
   });
   const unpublishProfile = useUnpublishCafeRestaurantProfile({
     mutation: { onSuccess: invalidateProfiles, onError: (error) => toast({ title: "Could not unpublish", description: error.message, variant: "destructive" }) },
+  });
+  const updateAvailability = useUpdateCafeRestaurantAvailability({
+    mutation: {
+      onSuccess: () => {
+        invalidateProfiles();
+        toast({ title: "Cafe availability updated" });
+      },
+      onError: (error) => toast({ title: "Availability could not be changed", description: error.message, variant: "destructive" }),
+    },
+  });
+  const deleteProfile = useDeleteCafeRestaurantProfile({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListCafeRestaurantProfilesQueryKey() });
+        toast({ title: "Cafe profile deleted", description: "Its QR code has been retired and cannot be reused." });
+        setLocation("/cafe-restaurant");
+      },
+      onError: (error) => toast({ title: "Cafe profile could not be deleted", description: error.message, variant: "destructive" }),
+    },
   });
   const createInvitation = useCreateCafeRestaurantInvitation({
     mutation: {
@@ -313,18 +371,16 @@ export default function CafeRestaurant() {
     mutation: { onSuccess: invalidateProfiles, onError: (error) => toast({ title: "Image could not be attached", description: error.message, variant: "destructive" }) },
   });
 
+  const lastLoadedForm = useRef<string | null>(null);
   useEffect(() => {
     if (!profile) return;
-    setForm({
-      displayName: profile.displayName,
-      slug: profile.slug,
-      description: profile.description ?? "",
-      welcomeMessage: profile.welcomeMessage ?? "",
-      brandColor: profile.brandColor || "#527a70",
-      xUrl: profile.xUrl ?? "",
-      youtubeUrl: profile.youtubeUrl ?? "",
-      features: profile.features,
-    });
+    const next = cafeEditableForm(profile);
+    const signature = cafeFormSignature(profile.id, next);
+    // Asset changes and publishing refetch the profile without changing editable fields.
+    // Keep unsaved colours, text, crop and feature edits in that case.
+    if (lastLoadedForm.current === signature) return;
+    lastLoadedForm.current = signature;
+    setForm(next);
   }, [profile]);
 
   const saveProfile = () => {
@@ -337,9 +393,18 @@ export default function CafeRestaurant() {
         description: form.description.trim() || null,
         welcomeMessage: form.welcomeMessage.trim() || null,
         brandColor: form.brandColor,
+        guestTheme: form.guestTheme,
         xUrl: form.xUrl.trim() || null,
         youtubeUrl: form.youtubeUrl.trim() || null,
+        address: form.address.trim() || null,
+        phone: form.phone.trim() || null,
+        website: form.website.trim() || null,
+        instagramUrl: form.instagramUrl.trim() || null,
+        facebookUrl: form.facebookUrl.trim() || null,
+        whatsappNumber: form.whatsappNumber.trim() || null,
+        googlePlaceId: form.googlePlaceId.trim() || null,
         features: form.features,
+        operatingHours: form.operatingHours,
       },
     });
   };
@@ -380,8 +445,6 @@ export default function CafeRestaurant() {
 
   if (!profileId) {
     const profiles = profileList.data?.profiles ?? [];
-    const ownedBusinessIds = new Set(profiles.map((item) => item.businessId));
-    const availableBusinesses = (businessesQuery.data?.businesses ?? []).filter((business) => !ownedBusinessIds.has(business.id));
     return (
       <CafeWorkspaceFrame title="Cafe & Restaurant" role={role}>
         <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec]">
@@ -399,7 +462,7 @@ export default function CafeRestaurant() {
               </div>
             </header>
 
-            {profileList.isLoading || businessesQuery.isLoading ? (
+            {profileList.isLoading ? (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-52 rounded-2xl" />)}
               </div>
@@ -429,7 +492,7 @@ export default function CafeRestaurant() {
                           <div className="relative h-28 overflow-hidden bg-[#dfe7de]">
                             {item.coverUrl ? <img src={item.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="cafe-soft-grid h-full w-full" />}
                             <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[.12em] ${item.status === "PUBLISHED" ? "bg-[#e8f1e8] text-[#426c5a]" : "bg-[#f7ead9] text-[#94693e]"}`} data-testid={`status-cafe-profile-${item.id}`}>
-                              {item.status === "PUBLISHED" ? "Published" : "Draft"}
+                              {item.disabledAt ? "Disabled" : item.status === "PUBLISHED" ? "Published" : "Draft"}
                             </span>
                             <span className="absolute bottom-3 left-4 flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border-2 border-[#fbfaf5] bg-[#fbfaf5] text-[#527a70] shadow-sm">
                               {item.logoUrl ? <img src={item.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-5 w-5" />}
@@ -438,7 +501,7 @@ export default function CafeRestaurant() {
                           <div className="flex items-center justify-between gap-3 p-4 pt-5">
                             <div className="min-w-0">
                               <h3 className="truncate text-base font-semibold text-[#263b3a]" data-testid={`text-cafe-profile-name-${item.id}`}>{item.displayName}</h3>
-                              <p className="mt-1 truncate text-xs text-[#778780]">{item.businessName} <span className="mx-1 text-[#b1bbb3]">·</span> /cafe/{item.slug}</p>
+                              <p className="mt-1 truncate text-xs text-[#778780]">{item.businessName ?? "Independent Cafe"} <span className="mx-1 text-[#b1bbb3]">·</span> /cafe/{item.slug}</p>
                             </div>
                             <ChevronRight className="h-4 w-4 shrink-0 text-[#8c9c92] transition-transform group-hover:translate-x-1" />
                           </div>
@@ -449,42 +512,43 @@ export default function CafeRestaurant() {
                     <div className="cafe-soft-grid rounded-2xl border border-dashed border-[#cbd6cb] bg-[#f8f8f1] px-6 py-11 text-center">
                       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e3ebe1] text-[#527a70]"><Store className="h-6 w-6" /></div>
                       <h3 className="mt-4 text-lg font-semibold">{isCafeTeamMember ? "No Cafe workspace is assigned yet" : "Your first Cafe profile starts here"}</h3>
-                      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#71827b]">{isCafeTeamMember ? "Ask the agency owner to invite you to a Cafe workspace." : "Choose one of your businesses below to create its own welcoming public page."}</p>
+                      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#71827b]">{isCafeTeamMember ? "Ask the agency owner to invite you to a Cafe workspace." : "Create a Cafe directly. It does not need a general Business record."}</p>
                     </div>
                   )}
                 </section>
-                {!isCafeTeamMember && !businessesQuery.isError && availableBusinesses.length > 0 && (
+                {!isCafeTeamMember && (
                   <section className="mt-9" aria-labelledby="add-cafe-heading">
                     <div className="mb-4 flex items-center gap-2">
                       <Plus className="h-4 w-4 text-[#527a70]" />
                       <h2 id="add-cafe-heading" className="text-sm font-semibold uppercase tracking-[.15em] text-[#6f817c]">Add a Cafe profile</h2>
                     </div>
-                    <div className="flex flex-col gap-3 rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-4 sm:flex-row sm:items-end">
-                      <div className="min-w-0 flex-1">
-                        <label htmlFor="business-to-profile" className="mb-2 block text-xs font-semibold text-[#657771]">Business</label>
-                        <select id="business-to-profile" value={selectedBusinessId} onChange={(event) => setSelectedBusinessId(event.target.value)} className="h-10 w-full rounded-lg border border-[#d4ddd4] bg-[#fffefa] px-3 text-sm text-[#263b3a] outline-none focus:ring-2 focus:ring-[#527a70]/30" data-testid="select-cafe-business">
-                          <option value="">Choose a business…</option>
-                          {availableBusinesses.map((business) => <option key={business.id} value={business.id}>{business.name}</option>)}
-                        </select>
+                    <div className="grid gap-3 rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-4 sm:grid-cols-2">
+                      <Field label="Cafe name" id="new-cafe-name">
+                        <Input id="new-cafe-name" value={newCafe.displayName} onChange={(event) => setNewCafe((current) => ({ ...current, displayName: event.target.value }))} maxLength={160} data-testid="input-new-cafe-name" />
+                      </Field>
+                      <Field label="Phone (optional)" id="new-cafe-phone">
+                        <Input id="new-cafe-phone" value={newCafe.phone} onChange={(event) => setNewCafe((current) => ({ ...current, phone: event.target.value }))} maxLength={80} data-testid="input-new-cafe-phone" />
+                      </Field>
+                      <div className="sm:col-span-2">
+                        <Field label="Address (optional)" id="new-cafe-address">
+                          <Input id="new-cafe-address" value={newCafe.address} onChange={(event) => setNewCafe((current) => ({ ...current, address: event.target.value }))} maxLength={500} data-testid="input-new-cafe-address" />
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Field label="Google Place ID (optional)" id="new-cafe-place-id" hint="Manual entry only. It enables the review destination but does not verify ratings.">
+                          <Input id="new-cafe-place-id" value={newCafe.googlePlaceId} onChange={(event) => setNewCafe((current) => ({ ...current, googlePlaceId: event.target.value }))} maxLength={512} data-testid="input-new-cafe-place-id" />
+                        </Field>
                       </div>
                       <Button
-                        disabled={!selectedBusinessId || createProfile.isPending}
-                        onClick={() => createProfile.mutate({ data: { businessId: selectedBusinessId } })}
-                        className="h-10 shrink-0 bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]"
+                        disabled={!newCafe.displayName.trim() || createProfile.isPending}
+                        onClick={() => createProfile.mutate({ data: { displayName: newCafe.displayName.trim(), address: newCafe.address.trim() || null, phone: newCafe.phone.trim() || null, googlePlaceId: newCafe.googlePlaceId.trim() || null } })}
+                        className="h-10 shrink-0 self-end bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]"
                         data-testid="button-create-cafe-profile"
                       >
                         {createProfile.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />} Create profile
                       </Button>
                     </div>
                   </section>
-                )}
-                {!isCafeTeamMember && businessesQuery.isError && <p className="mt-5 text-sm text-[#a34f42]" role="alert" data-testid="error-cafe-business-list">Businesses could not be loaded. Try again to choose a profile.</p>}
-                {!isCafeTeamMember && businessesQuery.isError && <Button variant="outline" size="sm" onClick={() => businessesQuery.refetch()} className="mt-2" data-testid="button-retry-cafe-businesses">Retry business list</Button>}
-                {!isCafeTeamMember && !businessesQuery.isLoading && !businessesQuery.isError && profiles.length === 0 && availableBusinesses.length === 0 && (
-                  <p className="mt-5 text-sm text-[#7d8d86]" data-testid="text-no-businesses-for-cafe">There are no businesses available for a Cafe profile yet.</p>
-                )}
-                {!isCafeTeamMember && profiles.length > 0 && availableBusinesses.length === 0 && (
-                  <p className="mt-5 text-sm text-[#7d8d86]" data-testid="text-no-unprofiled-businesses">Every available business already has a Cafe profile.</p>
                 )}
               </>
             )}
@@ -523,18 +587,19 @@ export default function CafeRestaurant() {
                   <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-white/70 bg-[#fbfaf5] text-[#527a70] shadow-sm">
                     {profile.logoUrl ? <img src={profile.logoUrl} alt={`${profile.displayName} logo`} className="h-full w-full object-cover" /> : <Coffee className="h-6 w-6" />}
                   </div>
-                  <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] ${profile.status === "PUBLISHED" ? "bg-[#e8f1e8] text-[#426c5a]" : "bg-[#f7ead9] text-[#94693e]"}`} data-testid="status-cafe-publish">{profile.status === "PUBLISHED" ? "Published" : "Draft"}</span>
+                  <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] ${profile.status === "PUBLISHED" ? "bg-[#e8f1e8] text-[#426c5a]" : "bg-[#f7ead9] text-[#94693e]"}`} data-testid="status-cafe-publish">{profile.status === "PUBLISHED" ? (profile.disabledAt ? "Disabled" : "Published") : "Draft"}</span>
                 </div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[.2em] text-[#687d73]">{profile.businessName}</p>
+                 <p className="mb-2 text-xs font-semibold uppercase tracking-[.2em] text-[#687d73]">{profile.businessName ?? "Independent Cafe"}</p>
                 <h1 className="cafe-display text-4xl font-medium leading-tight text-[#263b3a] md:text-5xl" data-testid="text-cafe-workspace-name">{profile.displayName}</h1>
                 <p className="mt-3 max-w-lg text-sm leading-6 text-[#60756d]">{canManage ? "A dedicated page for your guests to discover your cafe." : "Your assigned Cafe workspace. You can view the page, but profile changes are managed by the owner."}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {profile.status === "PUBLISHED" && (
+                {!profile.disabledAt && profile.status === "PUBLISHED" && (
                   <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#cbd8cd] bg-[#fbfaf5]/80 px-4 text-sm font-semibold text-[#35584e] hover:bg-[#fbfaf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#527a70]" data-testid="link-view-public-cafe">
                     View public page <ArrowUpRight className="h-4 w-4" />
                   </a>
                 )}
+                {canManage && profile.status === "PUBLISHED" && <Button variant="outline" disabled={publishProfile.isPending || updateProfile.isPending} onClick={()=>publishProfile.mutate({profileId})} data-testid="button-republish-cafe">Publish saved changes</Button>}
                 {canManage && (
                   <Button
                     onClick={() => profile.status === "PUBLISHED" ? unpublishProfile.mutate({ profileId }) : publishProfile.mutate({ profileId })}
@@ -546,9 +611,90 @@ export default function CafeRestaurant() {
                     {profile.status === "PUBLISHED" ? "Unpublish" : "Publish page"}
                   </Button>
                 )}
+                {canManage && (profile.disabledAt || profile.status === "PUBLISHED") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={updateAvailability.isPending}
+                    onClick={() => {
+                      const enabled = Boolean(profile.disabledAt);
+                      if (!enabled && !window.confirm("Disable this Cafe page for guests? The QR code will remain reserved and work again when you re-enable it.")) return;
+                      updateAvailability.mutate({ profileId, data: { enabled } });
+                    }}
+                    data-testid="button-toggle-cafe-availability"
+                  >
+                    {profile.disabledAt ? "Re-enable guest page" : "Disable guest page"}
+                  </Button>
+                )}
+                {profile.canManageTeam && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={deleteProfile.isPending}
+                    onClick={() => {
+                      if (!window.confirm(`Permanently delete ${profile.displayName}? This removes its menu, settings and staff access, and permanently retires its QR code. This cannot be undone.`)) return;
+                      deleteProfile.mutate({ profileId });
+                    }}
+                    data-testid="button-delete-cafe-profile"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" /> Delete Cafe
+                  </Button>
+                )}
               </div>
             </div>
           </header>
+
+          <section className="mt-6 rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-6" aria-labelledby="cafe-qr-heading">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <div className="flex min-h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-[#e1e6de] bg-white p-3">
+                {qrQuery.isLoading ? (
+                  <Skeleton className="h-32 w-32" />
+                ) : qrQuery.data ? (
+                  <img
+                    src={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/v1/cafe-restaurant/profiles/${encodeURIComponent(profileId)}/qr/preview`}
+                    alt={`${profile.displayName} guest-entry QR code`}
+                    className="h-32 w-32"
+                    data-testid="img-cafe-guest-qr"
+                  />
+                ) : (
+                  <p className="px-2 text-center text-xs text-muted-foreground" role="status">QR preview is unavailable.</p>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">Guest access</p>
+                <h2 id="cafe-qr-heading" className="cafe-display text-2xl font-medium">Cafe QR code</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[#73837b]">This stable QR opens the current published Cafe Lobby. It is separate from the Google Reviews destination and stays the same when you change the Cafe name or page address.</p>
+                {qrQuery.data && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <a href={qrQuery.data.redirectPath} target="_blank" rel="noreferrer" className="max-w-full break-all rounded-md bg-[#f1f4ed] px-3 py-2 font-mono text-xs text-[#35584e]" data-testid="link-cafe-qr-short-url">{new URL(qrQuery.data.redirectPath, window.location.origin).toString()}</a>
+                    <Button type="button" variant="outline" size="sm" onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(new URL(qrQuery.data!.redirectPath, window.location.origin).toString());
+                        toast({ title: "Cafe QR link copied" });
+                      } catch {
+                        toast({ title: "Could not copy QR link", description: "Select and copy the short link shown above.", variant: "destructive" });
+                      }
+                    }} data-testid="button-copy-cafe-qr-link"><Copy className="mr-2 h-4 w-4" />Copy link</Button>
+                  </div>
+                )}
+                {profile.canManage && qrQuery.data && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {(["png", "svg", "pdf"] as const).map((format) => (
+                      <a
+                        key={format}
+                        href={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/v1/cafe-restaurant/profiles/${encodeURIComponent(profileId)}/qr/download/${format}`}
+                        className="inline-flex h-9 items-center rounded-lg border border-[#cbd8cd] bg-[#fbfaf5] px-3 text-xs font-semibold uppercase text-[#35584e] hover:bg-[#f0f4ec]"
+                        data-testid={`link-download-cafe-qr-${format}`}
+                      >
+                        Download {format.toUpperCase()}
+                      </a>
+                    ))}
+                  </div>
+                )}
+                {qrQuery.isError && <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => qrQuery.refetch()} data-testid="button-retry-cafe-qr">Retry QR</Button>}
+              </div>
+            </div>
+          </section>
 
           <CafeAnalyticsDashboard profileId={profileId} canManage={canManage} />
 
@@ -586,23 +732,91 @@ export default function CafeRestaurant() {
                         <Input id="cafe-welcome" value={form.welcomeMessage} onChange={(event) => setForm((prev) => ({ ...prev, welcomeMessage: event.target.value }))} maxLength={300} placeholder="A little note for your guests…" data-testid="input-cafe-welcome-message" />
                       </Field>
                     </div>
-                    <Field label="Brand colour" id="cafe-brand-color">
-                      <div className="flex h-10 items-center gap-3 rounded-lg border border-input bg-background px-3">
-                        <input id="cafe-brand-color" type="color" value={form.brandColor} onChange={(event) => setForm((prev) => ({ ...prev, brandColor: event.target.value }))} className="h-7 w-8 cursor-pointer rounded border-0 bg-transparent p-0" aria-label="Choose brand colour" data-testid="input-cafe-brand-color" />
-                        <span className="font-mono text-xs uppercase text-muted-foreground">{form.brandColor}</span>
-                      </div>
-                    </Field>
-                    <div />
+                    <section className="sm:col-span-2 space-y-4 rounded-xl border border-input p-4" aria-labelledby="cafe-appearance-heading">
+                      <h3 id="cafe-appearance-heading" className="text-base font-semibold">Appearance &amp; Theme</h3>
+                      <p className="text-sm text-muted-foreground">Choose a preset or make it your own. Save changes, then publish the draft to update your guest page.</p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{guestPresets.map(({name,primary,secondary,accent,background})=><button type="button" key={name} onClick={()=>setForm(prev=>({...prev,brandColor:primary,guestTheme:{...prev.guestTheme,secondary,accent,background}}))} className="min-h-14 rounded-lg border border-input p-2 text-left text-xs font-medium"><span className="mb-1 flex h-5 overflow-hidden rounded">{[primary,secondary,accent,background].map((color,index)=><span key={index} className="flex-1" style={{background:color}}/>)}</span>{name}</button>)}</div>
+                      <div className="grid grid-cols-2 gap-3">{([{key:"primary",label:"Primary",value:form.brandColor},{key:"secondary",label:"Secondary",value:form.guestTheme.secondary},{key:"accent",label:"Accent",value:form.guestTheme.accent},{key:"background",label:"Background",value:form.guestTheme.background}] as const).map(({key,label,value})=><label key={key} className="space-y-1 text-sm font-medium">{label}<span className="flex min-h-11 items-center gap-2 rounded border border-input px-2"><input type="color" value={value} data-testid={key==="primary"?"input-cafe-brand-color":`input-cafe-theme-${key}`} onChange={event=>{const color=event.target.value;setForm(prev=>key==="primary"?{...prev,brandColor:color}:{...prev,guestTheme:{...prev.guestTheme,[key]:color}})}}/><span className="font-mono text-xs">{value}</span></span></label>)}</div>
+                      <label className="block text-sm font-medium">Header image vertical position: {form.guestTheme.coverPosition ?? 50}%<input className="block w-full" type="range" min={0} max={100} value={form.guestTheme.coverPosition ?? 50} onChange={e=>{const position=Number(e.target.value);setForm(prev=>({...prev,guestTheme:{...prev.guestTheme,coverPosition:position}}))}} data-testid="input-cafe-cover-position"/></label>
+                      <button type="button" className="min-h-11 text-sm underline" onClick={()=>setForm(prev=>({...prev,brandColor:"#06452f",guestTheme:{...defaultGuestTheme}}))}>Reset appearance</button>
+                    </section>
                     <Field label="X / Twitter URL" id="cafe-x-url">
                       <Input id="cafe-x-url" type="url" value={form.xUrl} onChange={(event) => setForm((prev) => ({ ...prev, xUrl: event.target.value }))} placeholder="https://x.com/yourcafe" data-testid="input-cafe-x-url" />
                     </Field>
                     <Field label="YouTube URL" id="cafe-youtube-url">
                       <Input id="cafe-youtube-url" type="url" value={form.youtubeUrl} onChange={(event) => setForm((prev) => ({ ...prev, youtubeUrl: event.target.value }))} placeholder="https://youtube.com/@yourcafe" data-testid="input-cafe-youtube-url" />
                     </Field>
+                    <Field label="Address" id="cafe-address">
+                      <Input id="cafe-address" value={form.address} onChange={(event) => setForm((prev) => ({ ...prev, address: event.target.value }))} maxLength={500} data-testid="input-cafe-address" />
+                    </Field>
+                    <Field label="Phone" id="cafe-phone">
+                      <Input id="cafe-phone" value={form.phone} onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))} maxLength={80} data-testid="input-cafe-phone" />
+                    </Field>
+                    <Field label="Website" id="cafe-website">
+                      <Input id="cafe-website" type="url" value={form.website} onChange={(event) => setForm((prev) => ({ ...prev, website: event.target.value }))} maxLength={500} data-testid="input-cafe-website" />
+                    </Field>
+                    <Field label="Instagram URL" id="cafe-instagram-url">
+                      <Input id="cafe-instagram-url" type="url" value={form.instagramUrl} onChange={(event) => setForm((prev) => ({ ...prev, instagramUrl: event.target.value }))} maxLength={500} data-testid="input-cafe-instagram-url" />
+                    </Field>
+                    <Field label="Facebook URL" id="cafe-facebook-url">
+                      <Input id="cafe-facebook-url" type="url" value={form.facebookUrl} onChange={(event) => setForm((prev) => ({ ...prev, facebookUrl: event.target.value }))} maxLength={500} data-testid="input-cafe-facebook-url" />
+                    </Field>
+                    <Field label="WhatsApp number" id="cafe-whatsapp-number">
+                      <Input id="cafe-whatsapp-number" value={form.whatsappNumber} onChange={(event) => setForm((prev) => ({ ...prev, whatsappNumber: event.target.value }))} maxLength={80} data-testid="input-cafe-whatsapp-number" />
+                    </Field>
+                    <div className="sm:col-span-2">
+                      <Field label="Google Place ID" id="cafe-google-place-id" hint="Manual entry enables a Google destination only. It does not verify this location or its ratings.">
+                        <Input id="cafe-google-place-id" value={form.googlePlaceId} onChange={(event) => setForm((prev) => ({ ...prev, googlePlaceId: event.target.value }))} maxLength={512} data-testid="input-cafe-google-place-id" />
+                      </Field>
+                    </div>
+                    <section className="sm:col-span-2 rounded-xl border border-[#e3e7df] bg-[#fcfbf7] p-4" aria-labelledby="cafe-hours-heading">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h3 id="cafe-hours-heading" className="text-sm font-semibold text-[#263b3a]">Weekly opening hours</h3>
+                          <p className="mt-1 text-xs leading-5 text-[#778780]">Optional. These hours appear on the published guest page. Closing earlier than opening means the Cafe closes the next day.</p>
+                        </div>
+                        {form.operatingHours ? (
+                          <Button type="button" variant="outline" size="sm" onClick={() => setForm((current) => ({ ...current, operatingHours: null }))} data-testid="button-clear-cafe-hours">Clear hours</Button>
+                        ) : (
+                          <Button type="button" variant="outline" size="sm" onClick={() => setForm((current) => ({ ...current, operatingHours: emptyCafeWeek() }))} data-testid="button-configure-cafe-hours">Configure hours</Button>
+                        )}
+                      </div>
+                      {form.operatingHours ? (
+                        <div className="mt-4 divide-y divide-[#e7e9e1]">
+                          {form.operatingHours.map((hours, index) => (
+                            <div key={hours.day} className="grid gap-3 py-3 sm:grid-cols-[7rem_7rem_1fr] sm:items-center">
+                              <span className="text-sm font-medium">{CAFE_WEEK_DAYS[index]?.[1] ?? hours.day}</span>
+                              <label className="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={hours.closed}
+                                  onChange={({ target: { checked } }) => setForm((current) => ({
+                                    ...current,
+                                    operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index
+                                      ? { ...day, closed: checked, opensAt: checked ? null : day.opensAt, closesAt: checked ? null : day.closesAt }
+                                      : day) ?? null,
+                                  }))}
+                                  data-testid={`checkbox-cafe-hours-closed-${hours.day.toLowerCase()}`}
+                                />
+                                Closed
+                              </label>
+                              {!hours.closed && (
+                                <div className="flex flex-wrap items-center gap-2 text-sm">
+                                  <label className="flex items-center gap-2">Opens <Input type="time" value={hours.opensAt ?? ""} onChange={(event) => setForm((current) => ({ ...current, operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index ? { ...day, opensAt: event.target.value || null } : day) ?? null }))} data-testid={`input-cafe-hours-open-${hours.day.toLowerCase()}`} /></label>
+                                  <label className="flex items-center gap-2">Closes <Input type="time" value={hours.closesAt ?? ""} onChange={(event) => setForm((current) => ({ ...current, operatingHours: current.operatingHours?.map((day, dayIndex) => dayIndex === index ? { ...day, closesAt: event.target.value || null } : day) ?? null }))} data-testid={`input-cafe-hours-close-${hours.day.toLowerCase()}`} /></label>
+                                  {(!hours.opensAt || !hours.closesAt) && <span className="text-xs text-amber-800">Set both times before saving.</span>}
+                                  {hours.opensAt && hours.opensAt === hours.closesAt && <span role="alert">Choose different opening and closing times.</span>}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : <p className="mt-3 text-sm text-[#87968d]">No opening hours are configured.</p>}
+                    </section>
                   </div>
                   <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#e7e9e1] pt-5 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs text-[#87968d]" data-testid="text-profile-publish-tip">Publish when your page feels ready. You can unpublish at any time.</p>
-                    <Button onClick={saveProfile} disabled={updateProfile.isPending || !form.displayName.trim() || !form.slug.trim()} className="bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-save-cafe-profile">
+                    <Button onClick={saveProfile} disabled={updateProfile.isPending || !form.displayName.trim() || !form.slug.trim() || !!form.operatingHours?.some(h => !h.closed && (!h.opensAt || !h.closesAt || h.opensAt === h.closesAt))} className="bg-[#36564e] text-[#fbfaf5] hover:bg-[#29463f]" data-testid="button-save-cafe-profile">
                       {updateProfile.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Save changes
                     </Button>
                   </div>
@@ -631,11 +845,13 @@ export default function CafeRestaurant() {
                   <div className="mb-5">
                     <p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">A recognizable first impression</p>
                     <h2 id="cafe-images-heading" className="cafe-display text-2xl font-medium">Cafe imagery</h2>
-                    <p className="mt-2 text-sm text-[#73837b]">JPG, PNG or WebP. Your saved business imagery appears when available.</p>
+                    <p className="mt-2 text-sm text-[#73837b]">JPG, PNG or WebP. Upload your own header photograph. Without one, the guest page uses a themed background.</p>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <AssetUpload label="Logo" imageUrl={profile.logoUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "logo")} testId="cafe-logo" />
-                    <AssetUpload label="Cover image" imageUrl={profile.coverUrl ?? profile.businessContact.placeImageUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "cover")} testId="cafe-cover" wide />
+                    <AssetUpload label="Header image" imageUrl={profile.coverUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "cover")} testId="cafe-cover" wide />
+                    {profile.coverUrl && <Button variant="outline" disabled={updateProfile.isPending} onClick={()=>updateProfile.mutate({profileId,data:{clearCover:true}})}>Remove header image</Button>}
+                    {profile.logoUrl && <Button variant="outline" disabled={updateProfile.isPending} onClick={()=>updateProfile.mutate({profileId,data:{clearLogo:true}})}>Remove logo</Button>}
                   </div>
                 </section>
               </div>
@@ -646,17 +862,9 @@ export default function CafeRestaurant() {
                     <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">Guest view</p><h2 id="cafe-preview-heading" className="cafe-display text-xl">Page preview</h2></div>
                     <Eye className="h-4 w-4 text-[#8b9d91]" />
                   </div>
-                  <div className="overflow-hidden rounded-xl border border-[#dce2d9] bg-[#f6f5ef]">
-                    <div className="relative h-28 bg-[#dfe7de]">{profile.coverUrl ? <img src={profile.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="cafe-soft-grid h-full" />}</div>
-                    <div className="px-4 pb-4">
-                      <div className="-mt-7 flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#f6f5ef] bg-[#fbfaf5] text-[#527a70]">{profile.logoUrl ? <img src={profile.logoUrl} alt="" className="h-full w-full object-cover" /> : <Coffee className="h-6 w-6" />}</div>
-                      <h3 className="cafe-display mt-3 text-xl font-medium" data-testid="text-preview-cafe-name">{form.displayName || "Your Cafe name"}</h3>
-                      <p className="mt-1 text-xs text-[#778780]">{profile.businessName}</p>
-                      <p className="mt-3 line-clamp-3 text-sm leading-5 text-[#657771]">{form.welcomeMessage || form.description || "A welcoming note for guests will appear here."}</p>
-                      <div className="mt-4 flex flex-wrap gap-1.5">
-                        {FEATURE_TILES.filter(({ key }) => form.features[key]).map(({ key, label }) => <span key={key} className="rounded-full bg-[#e5ece2] px-2.5 py-1 text-[10px] font-medium text-[#557168]" data-testid={`status-preview-cafe-feature-${key}`}>{label} · {key === "menu" ? "Configured" : key === "surpriseMe" ? "Active" : "Guest feature"}</span>)}
-                      </div>
-                    </div>
+                  <div className="gv-preview" style={guestThemeStyle(form.brandColor,form.guestTheme)} data-testid="cafe-theme-preview">
+                    <div className="gv-hero">{profile.coverUrl && <div className="guest-cover gv-cover"><img src={profile.coverUrl} alt=""/></div>}<div className="gv-identity">{profile.logoUrl && <img src={profile.logoUrl} alt="" className="gv-logo"/>}<h3 className="text-2xl font-bold" data-testid="text-preview-cafe-name">{form.displayName || "Your Cafe name"}</h3><p>{form.welcomeMessage || form.description}</p></div></div>
+                    <div className="gv-body">{form.features.menu && <div className="gv-menu-banner" data-testid="status-preview-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div></div>}<div className="gv-grid">{FEATURE_TILES.filter(({key})=>key!=="menu"&&key!=="googleReviews"&&form.features[key]).map(({key,label,icon:Icon})=><div key={key} className={`gv-tile gv-${key==="wifi"?"utility":key==="surpriseMe"?"discover":key==="games"?"play":"offer"}`} data-testid={`status-preview-cafe-feature-${key}`}><Icon size={20}/>{label}</div>)}</div>{form.features.googleReviews && <div className="gv-review" data-testid="status-preview-cafe-feature-googleReviews">Share your experience</div>}</div>
                   </div>
                 </section>
 
@@ -740,7 +948,7 @@ export default function CafeRestaurant() {
                   </section>
                 )}
                 <section className="rounded-2xl border border-[#dce2d9] bg-[#e9eee6] p-5">
-                  <div className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#527a70]" /><div><h3 className="text-sm font-semibold">Business contact details</h3><p className="mt-1 text-xs leading-5 text-[#73837b]">Public contact actions use the saved details from your business profile. Update those details in Businesses.</p>{profile.businessContact.address && <p className="mt-3 text-xs leading-5 text-[#52675f]" data-testid="text-cafe-contact-address">{profile.businessContact.address}</p>}</div></div>
+                  <div className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#527a70]" /><div><h3 className="text-sm font-semibold">Cafe contact details</h3><p className="mt-1 text-xs leading-5 text-[#73837b]">Public contact actions use this Cafe profile’s saved information.</p>{profile.businessContact.address && <p className="mt-3 text-xs leading-5 text-[#52675f]" data-testid="text-cafe-contact-address">{profile.businessContact.address}</p>}</div></div>
                 </section>
               </aside>
             </div>
@@ -754,7 +962,7 @@ export default function CafeRestaurant() {
                   <span className="shrink-0 rounded-full bg-[#e6eee5] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#557168]" data-testid="status-cafe-teammate-permission">View access</span>
                 </div>
                 <p className="mt-5 text-sm leading-6 text-[#73837b]">{profile.description || "The Cafe owner has not added a description yet."}</p>
-                {profile.status === "PUBLISHED" && <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#426a5d] hover:underline" data-testid="link-teammate-public-cafe">Open the public page <ArrowUpRight className="h-4 w-4" /></a>}
+                {!profile.disabledAt && profile.status === "PUBLISHED" && <a href={`/cafe/${profile.slug}`} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#426a5d] hover:underline" data-testid="link-teammate-public-cafe">Open the public page <ArrowUpRight className="h-4 w-4" /></a>}
               </section>
               <section className="min-w-0 rounded-2xl border border-[#dce2d9] bg-[#e9eee6] p-5 sm:p-6">
                 <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#527a70]" /><div className="min-w-0"><h2 className="text-sm font-semibold">View-only access</h2><p className="mt-2 text-sm leading-6 text-[#687b72]">You can review this Cafe’s workspace and public page. Profile editing and team actions are reserved for a Cafe manager.</p></div></div>

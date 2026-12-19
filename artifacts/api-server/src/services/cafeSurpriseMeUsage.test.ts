@@ -8,6 +8,7 @@ import {
   db,
   pool,
 } from "@workspace/db";
+import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 import {
   CafeSurpriseMeQuotaError,
   reserveSurpriseMeRequest,
@@ -18,47 +19,20 @@ import {
 const profileId = randomUUID();
 const spendProfileId = randomUUID();
 const periodDay = new Date().toISOString().slice(0, 10);
-let verifiedDevelopment = false;
+let verifiedIsolatedTestDatabase = false;
 // Never reserve against the genuine shared PLATFORM:{day} spending row.
 const testPlatformNamespace = `usage-${randomUUID()}`;
 setSurpriseMePlatformScopeNamespaceForTests(testPlatformNamespace);
 const testPlatformScopeKey = surpriseMePlatformScopeKey(periodDay);
 
-async function assertVerifiedDevelopment() {
-  if (
-    process.env.NODE_ENV === "production" ||
-    process.env.REPLIT_DEPLOYMENT === "1"
-  ) {
-    throw new Error("Surprise Me usage tests cannot run in a deployed environment.");
-  }
-  const result = await pool.query<{
-    name: string;
-    oid: string;
-    system_identifier: string;
-  }>(`
-    SELECT
-      current_database() AS name,
-      (SELECT oid FROM pg_database WHERE datname = current_database())::text AS oid,
-      (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier
-  `);
-  const row = result.rows[0];
-  const connectionHost = new URL(process.env.DATABASE_URL ?? "postgres://invalid/invalid")
-    .hostname.toLowerCase();
-  if (
-    row?.name !== "heliumdb" ||
-    row.oid !== "16384" ||
-    row.system_identifier !== "7669936998506754068" ||
-    connectionHost !== "helium" ||
-    new URL(process.env.DATABASE_URL ?? "postgres://invalid/invalid").pathname !== "/heliumdb"
-  ) {
-    throw new Error("Refusing to run Surprise Me usage tests outside the verified Development database.");
-  }
-  verifiedDevelopment = true;
+async function assertVerifiedIsolatedTestDatabase() {
+  await assertIsolatedTestDatabase(pool);
+  verifiedIsolatedTestDatabase = true;
 }
 
 after(async () => {
   setSurpriseMePlatformScopeNamespaceForTests(undefined);
-  if (!verifiedDevelopment) return;
+  if (!verifiedIsolatedTestDatabase) return;
   await db
     .delete(cafeRestaurantSurpriseMeUsagePeriodsTable)
     .where(eq(cafeRestaurantSurpriseMeUsagePeriodsTable.scopeKey, testPlatformScopeKey));
@@ -108,7 +82,7 @@ test(
   "concurrent daily reservations allow exactly 200 Cafe requests and reject the rest",
   { timeout: 60_000 },
   async () => {
-    await assertVerifiedDevelopment();
+    await assertVerifiedIsolatedTestDatabase();
     const attempts = await Promise.all(
       Array.from({ length: 205 }, async () => {
         try {
@@ -133,7 +107,7 @@ test(
   "concurrent monetary spending cap ($1.00/Cafe/day) rejects excess spend independently of the 200-request quota",
   { timeout: 60_000 },
   async () => {
-    await assertVerifiedDevelopment();
+    await assertVerifiedIsolatedTestDatabase();
     const tenCentsEach = 10_000_000; // $0.01 per request; 100 requests = $1.00 cap
     const attempts = await Promise.all(
       Array.from({ length: 115 }, async () => {

@@ -15,7 +15,7 @@ const mocked = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("wouter", () => ({ useParams: () => ({ slug: "willow-room" }) }));
+vi.mock("wouter", () => ({ useParams: () => ({ slug: "willow-room" }), Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocked.toast }) }));
 vi.mock("@workspace/api-client-react", () => ({
   CafeEngagementKeywordCategory: { PRODUCT_SERVICE: "PRODUCT_SERVICE", EXPERIENCE: "EXPERIENCE" },
@@ -73,7 +73,7 @@ describe("Cafe guest engagement", () => {
 
   afterEach(() => cleanup());
 
-  it("shows the SSID on entry and copies the password when the SSID is tapped", async () => {
+  it("shows a selectable SSID without copying and copies only through the primary button", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<CafeWifiPage />);
@@ -82,8 +82,13 @@ describe("Cafe guest engagement", () => {
       request: { cache: "no-store" },
     }));
     expect(screen.queryByTestId("button-open-wifi-details")).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
-    expect(screen.getByTestId("button-copy-password-from-ssid")).toHaveValue("Willow Guest");
+    const network = screen.getByTestId("text-wifi-network-name");
+    expect(network).toHaveTextContent("Willow Guest");
+    await userEvent.click(network);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("button-copy-wifi-password-from-ssid")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("button-copy-password-from-ssid")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("button-copy-wifi-primary"));
     expect(screen.getByTestId("input-wifi-password-manual")).toHaveAttribute("type", "password");
     expect(writeText).toHaveBeenCalledWith("tea-table-42");
     expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent("Password copied");
@@ -92,21 +97,36 @@ describe("Cafe guest engagement", () => {
   it("uses an explicit manual-copy fallback when clipboard access fails", async () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
     render(<CafeWifiPage />);
-    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
+    await userEvent.click(await screen.findByTestId("button-copy-wifi-primary"));
     expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent(/password is revealed and selected above so you can copy it manually/i);
     expect(screen.getByTestId("button-toggle-wifi-password")).toBeEnabled();
     expect(screen.getByTestId("input-wifi-password-manual")).toHaveAttribute("type", "text");
     expect(screen.getByTestId("status-wifi-copy")).not.toHaveTextContent("Password copied");
   });
 
-  it("copies only the SSID for an open network without claiming a password was copied", async () => {
+  it("uses the published Wi-Fi theme, renders three steps and keeps the header logo-free", () => {
+    mocked.useGetPublicCafeWifiCredential.mockReturnValue({ data: { ssid: "Willow Guest", networkType: "SECURED", password: "tea-table-42", brandColor: "#253c68", guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" } }, isLoading: false, isError: false, refetch: vi.fn() });
+    const { container } = render(<CafeWifiPage />);
+    expect(container.querySelector(".gu-page")).toHaveStyle({ "--gv-primary": "#253c68", "--gv-bg": "#f5f7fc" });
+    expect(container.querySelector(".gu-header img")).toBeNull();
+    expect(container.querySelector(".gu-art")).toBeInTheDocument();
+    expect(container.querySelectorAll(".gu-connect li")).toHaveLength(3);
+    expect(screen.getByTestId("status-wifi-copy")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("input-wifi-password-manual")).toHaveAttribute("type", "password");
+  });
+
+  it("shows open network instructions without a password or copy control", async () => {
     mocked.useGetPublicCafeWifiCredential.mockReturnValue({ data: { ssid: "Willow Open", networkType: "OPEN", password: null }, isLoading: false, isError: false, refetch: vi.fn() });
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<CafeWifiPage />);
-    await userEvent.click(await screen.findByTestId("button-copy-password-from-ssid"));
-    expect(writeText).toHaveBeenCalledWith("Willow Open");
-    expect(await screen.findByTestId("status-wifi-copy")).toHaveTextContent("Network name copied");
+    const network = screen.getByTestId("text-wifi-network-name");
+    expect(network).toHaveTextContent("Willow Open");
+    await userEvent.click(network);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.getByTestId("text-wifi-open-network")).toHaveTextContent("No password required.");
+    expect(screen.queryByTestId("button-copy-wifi-primary")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("input-wifi-password-manual")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-toggle-wifi-password")).not.toBeInTheDocument();
   });
 
@@ -128,6 +148,48 @@ describe("Cafe guest engagement", () => {
     expect(screen.getByTestId("textarea-review-note")).not.toBeRequired();
     expect(screen.getByTestId("button-generate-cafe-review")).toBeInTheDocument();
     expect(screen.getByTestId("button-write-own-google")).toBeInTheDocument();
+  });
+
+  it("uses the published review theme and allows keyboard rating without preselection", () => {
+    mocked.useGetPublicCafeReviewSettings.mockReturnValue({data:{...reviewSettings,brandColor:"#253c68",guestTheme:{secondary:"#e0e7f5",accent:"#d7a64a",background:"#f5f7fc"}},isLoading:false,isError:false,refetch:vi.fn()});
+    mocked.useGeneratePublicCafeReviewDraft.mockReturnValue({mutate:vi.fn(),isPending:false,isError:false});
+    const {container}=render(<CafeReviewsPage/>);
+    expect(container.querySelector(".gp-page")).toHaveStyle({"--gv-primary":"#253c68","--gv-bg":"#f5f7fc"});
+    expect(container.querySelector(".gp-header img")).toBeNull();
+    expect(screen.queryByTestId("button-copy-review-text")).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId("button-review-rating-1"),{key:"ArrowRight"});
+    expect(screen.getByTestId("button-review-rating-2")).toHaveAttribute("aria-checked","true");
+    expect(screen.getByTestId("button-review-rating-2")).toHaveFocus();
+    expect(screen.getByTestId("button-write-own-google")).toBeEnabled();
+  });
+
+  it("keeps dark Offers page theme separate from the white offer card styling", () => {
+    mocked.useGetPublicCafeOffers.mockReturnValue({data:{cafeName:"The Willow Room",brandColor:"#ffffff",guestTheme:{secondary:"#000000",accent:"#d7a64a",background:"#000000"},timeZone:"Asia/Kolkata",offers:[{id:"dark",title:"Tea hour",summary:"Ask staff",terms:"One per table",startsAt:null,endsAt:null}]},isLoading:false,isError:false,refetch:vi.fn()});
+    const {container}=render(<CafeOffersPage/>);
+    const page=container.querySelector("main.gp-page");
+    expect(page).toHaveClass("gp-kind-offer");
+    expect(page).not.toHaveClass("gp-offer");
+    expect(page).toHaveStyle({"--gv-bg":"#000000","--gv-ink":"#ffffff"});
+    const card=screen.getByTestId("card-cafe-offer-dark");
+    expect(card.matches(".gp-offers > article.gp-offer")).toBe(true);
+    expect(card).not.toHaveClass("gp-kind-offer");
+  });
+
+  it("filters actual published offers by validity and does not invent expiry dates", () => {
+    mocked.useGetPublicCafeOffers.mockReturnValue({data:{cafeName:"The Willow Room",brandColor:"#253c68",guestTheme:{secondary:"#e0e7f5",accent:"#d7a64a",background:"#f5f7fc"},timeZone:"Asia/Kolkata",offers:[{id:"ongoing",title:"Tea hour",summary:"A tea on us",terms:"One per table",startsAt:null,endsAt:null},{id:"limited",title:"Lunch offer",summary:"See staff",terms:"Dine in",startsAt:null,endsAt:"2027-01-02T12:00:00.000Z"}]},isLoading:false,isError:false,refetch:vi.fn()});
+    const {container}=render(<CafeOffersPage/>);
+    expect(container.querySelector(".gp-page")).toHaveStyle({"--gv-primary":"#253c68"});
+    expect(screen.getByTestId("card-cafe-offer-ongoing")).not.toHaveTextContent("Valid until");
+    expect(screen.getByTestId("card-cafe-offer-limited")).toHaveTextContent("Valid until");
+    expect(screen.getByTestId("card-cafe-offer-limited").querySelector("time")).toHaveAttribute("datetime","2027-01-02T12:00:00.000Z");
+    expect(screen.getByTestId("card-cafe-offer-limited")).toHaveTextContent(/5:30\s*pm/i);
+    fireEvent.click(screen.getByTestId("button-offer-filter-limited"));
+    expect(screen.queryByTestId("card-cafe-offer-ongoing")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-cafe-offer-details-limited"));
+    expect(screen.getByTestId("panel-cafe-offer-details-limited")).toHaveTextContent("Dine in");
+    fireEvent.click(screen.getByTestId("button-offer-filter-ongoing"));
+    expect(screen.queryByTestId("card-cafe-offer-limited")).not.toBeInTheDocument();
+    expect(screen.getByTestId("card-cafe-offer-ongoing")).toBeInTheDocument();
   });
 
   it("opens the direct Google review path without a rating, note, or keyword selection even when draft generation fails", async () => {
@@ -168,6 +230,10 @@ describe("Cafe guest engagement", () => {
     }
     await screen.findByTestId("textarea-review-draft");
     expect(mutate.mock.calls[0][0].data).not.toHaveProperty("note");
+    fireEvent.change(screen.getByTestId("textarea-review-draft"), { target: { value: "" } });
+    expect(screen.getByTestId("textarea-review-draft")).toHaveValue("");
+    expect(screen.getByTestId("button-copy-review-text")).toBeDisabled();
+    expect(screen.getByTestId("button-copy-and-open-google")).toBeDisabled();
     fireEvent.change(screen.getByTestId("textarea-review-draft"), { target: { value: "My edited words" } });
     expect(screen.getByTestId("textarea-review-draft")).toHaveValue("My edited words");
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -178,6 +244,10 @@ describe("Cafe guest engagement", () => {
     await waitFor(() => expect(reservedTab.location.href).toBe(reviewSettings.googleReviewUrl));
     expect(writeText).toHaveBeenCalledWith("My edited words");
     expect(await screen.findByTestId("status-review-draft-copy")).toHaveTextContent("Draft copied");
+    const openCalls = open.mock.calls.length;
+    await userEvent.click(screen.getByTestId("button-copy-review-text"));
+    await waitFor(()=>expect(writeText).toHaveBeenCalledTimes(2));
+    expect(open.mock.calls).toHaveLength(openCalls);
     await userEvent.click(screen.getByTestId("button-generate-cafe-review"));
     expect(mutate).toHaveBeenCalledTimes(6);
     expect(mutate.mock.calls[5][0].data.rating).toBe(5);
@@ -209,14 +279,22 @@ describe("Cafe guest engagement", () => {
 
   it("offers only the two local games and keeps Memory Match on a 4 by 4 board", async () => {
     render(<CafeGamesPage />);
+    const play = await screen.findByTestId("button-play-memory-match");
+    expect(screen.getByTestId("button-play-tic-tac-toe")).toBeInTheDocument();
+    expect(screen.queryByTestId("button-tic-tac-toe-square-0")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("button-memory-card-0")).not.toBeInTheDocument();
+    fireEvent.click(play);
     const cards = await screen.findAllByTestId(/^button-memory-card-/);
     expect(cards).toHaveLength(16);
-    expect(screen.getByTestId("button-tic-tac-toe-square-0")).toBeInTheDocument();
+    expect(screen.queryByTestId("button-tic-tac-toe-square-0")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-back-to-arcade"));
+    expect(screen.getByTestId("button-play-memory-match")).toHaveFocus();
     expect(screen.queryByText(/surprise/i)).not.toBeInTheDocument();
   });
 
   it("wires Tic-tac-toe play and reset locally", async () => {
     render(<CafeGamesPage />);
+    fireEvent.click(await screen.findByTestId("button-play-tic-tac-toe"));
     const square = await screen.findByTestId("button-tic-tac-toe-square-0");
     await userEvent.click(square);
     expect(square).toHaveTextContent("X");
@@ -226,8 +304,9 @@ describe("Cafe guest engagement", () => {
     expect(screen.getByTestId("status-tic-tac-toe")).toHaveTextContent("X to play");
   });
 
-  it("alternates Tic-tac-toe turns even when two moves arrive in one render batch", () => {
+  it("alternates Tic-tac-toe turns even when two moves arrive in one render batch", async () => {
     render(<CafeGamesPage />);
+    fireEvent.click(await screen.findByTestId("button-play-tic-tac-toe"));
     const square0 = screen.getByTestId("button-tic-tac-toe-square-0");
     const square1 = screen.getByTestId("button-tic-tac-toe-square-1");
     act(() => {
@@ -240,6 +319,7 @@ describe("Cafe guest engagement", () => {
 
   it("blocks a rapid third Memory Match reveal until the pair resolves", async () => {
     render(<CafeGamesPage />);
+    fireEvent.click(await screen.findByTestId("button-play-memory-match"));
     await screen.findByTestId("button-memory-card-0");
     const card0 = screen.getByTestId("button-memory-card-0");
     const card1 = screen.getByTestId("button-memory-card-1");
@@ -248,6 +328,15 @@ describe("Cafe guest engagement", () => {
     fireEvent.click(card1);
     fireEvent.click(card2);
     expect(card2).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows only enabled games and applies the published guest theme", async () => {
+    mocked.useGetPublicCafeEngagement.mockReturnValue({data:{cafeName:"The Willow Room",brandColor:"#253c68",guestTheme:{secondary:"#e0e7f5",accent:"#d7a64a",background:"#f5f7fc"},games:{ticTacToe:false,memoryMatch:true}},isLoading:false,isError:false,refetch:vi.fn()});
+    const {container}=render(<CafeGamesPage/>);
+    expect(await screen.findByTestId("button-play-memory-match")).toBeInTheDocument();
+    expect(screen.queryByTestId("button-play-tic-tac-toe")).not.toBeInTheDocument();
+    expect(container.querySelector(".ga-page")).toHaveStyle({"--gv-primary":"#253c68","--gv-bg":"#f5f7fc"});
+    expect(container.querySelector(".gu-header img")).toBeNull();
   });
 
   it("keeps management fields disabled for VIEW and lets OWNER/MANAGE choose password actions", async () => {

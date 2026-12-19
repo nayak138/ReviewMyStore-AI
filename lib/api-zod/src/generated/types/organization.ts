@@ -18,6 +18,8 @@ export interface Organization {
   subscriptionStatus: SubscriptionStatus;
   aiQuota: number;
   businessesLimit: number;
+  /** @minimum 0 */
+  cafeRestaurantsLimit: number;
   /** @nullable */
   startDate: Date | null;
   /** @nullable */

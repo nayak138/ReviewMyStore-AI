@@ -69,16 +69,16 @@ function readCookie(req: Request, name: string): string | null {
 }
 
 function ensureAnonymousSession(req: Request, res: Response, next: () => void) {
-  if (readCookie(req, SESSION_COOKIE)) {
-    next();
-    return;
+  const current = readCookie(req, SESSION_COOKIE);
+  const session = current ?? randomUUID();
+  res.locals.surpriseMeSessionId = session;
+  if (!current) {
+    const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+    res.append(
+      "Set-Cookie",
+      `${SESSION_COOKIE}=${session}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`,
+    );
   }
-  const session = randomUUID();
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  res.append(
-    "Set-Cookie",
-    `${SESSION_COOKIE}=${session}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure}`,
-  );
   next();
 }
 
@@ -303,7 +303,12 @@ router.post(
       const result = await runCafeOperationWithAuthoritativeAnalytics(
         params.slug,
         "surprise_result",
-        () => createCafeSurpriseMeRecommendation(params.slug, body),
+        () =>
+          createCafeSurpriseMeRecommendation(
+            params.slug,
+            body,
+            res.locals.surpriseMeSessionId,
+          ),
         (recommendation) => recommendation.status === "RECOMMENDED",
       );
       res.json(
@@ -341,6 +346,7 @@ router.post(
             params.slug,
             body.recommendationToken,
             body.request,
+            res.locals.surpriseMeSessionId,
           ),
         ),
       );

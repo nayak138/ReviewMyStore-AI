@@ -20,6 +20,8 @@ export interface AdminAgency {
   subscriptionStatus: SubscriptionStatus;
   aiQuota: number;
   businessesLimit: number;
+  /** @minimum 0 */
+  cafeRestaurantsLimit: number;
   /** @nullable */
   startDate: Date | null;
   /** @nullable */
@@ -30,5 +32,6 @@ export interface AdminAgency {
   updatedAt: Date;
   owner: AdminAgencyOwner | null;
   businessCount: number;
+  cafeRestaurantCount: number;
   pendingInvitation: AdminPendingInvitation | null;
 }

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -47,6 +48,31 @@ export const cafeRestaurantReviewSettingsTable = pgTable(
     campaignId: text("campaign_id").references(() => campaignsTable.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
+);
+
+export const cafeRestaurantReviewSessionsTable = pgTable(
+  "cafe_restaurant_review_sessions",
+  {
+    id: text("id").primaryKey(),
+    profileId: text("profile_id")
+      .notNull()
+      .references(() => cafeRestaurantProfilesTable.id, { onDelete: "cascade" }),
+    generationCount: integer("generation_count").notNull().default(0),
+    lastReviewText: text("last_review_text"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("cafe_restaurant_review_sessions_profile_idx").on(table.profileId),
+    check(
+      "cafe_restaurant_review_sessions_generation_count_check",
+      sql`${table.generationCount} >= 0 AND ${table.generationCount} <= 3`,
+    ),
+  ],
 );
 
 export const cafeRestaurantReviewKeywordsTable = pgTable(

@@ -46,6 +46,32 @@ async function queryReadiness(): Promise<boolean> {
           WHERE t.typname = 'cafe_menu_diet'
             AND e.enumlabel = 'VEG'
         )
+        AND EXISTS (
+          SELECT 1 FROM pg_type t
+          JOIN pg_enum e ON e.enumtypid = t.oid
+          WHERE t.typname = 'cafe_menu_course'
+            AND e.enumlabel = 'MAIN'
+        )
+        AND (
+          SELECT count(*)
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND (
+              (table_name = 'cafe_restaurant_menu_items' AND column_name IN (
+                'diet_verified_by_user_id', 'diet_verified_at', 'course_role',
+                'course_role_verified_by_user_id', 'course_role_verified_at',
+                'serves_people_min', 'serves_people_max', 'serving_note',
+                'serving_source_fingerprint', 'serving_verified_by_user_id',
+                'serving_verified_at'
+              ))
+              OR
+              (table_name = 'cafe_restaurant_menu_variants' AND column_name IN (
+                'serves_people_min', 'serves_people_max', 'serving_note',
+                'serving_source_fingerprint', 'serving_verified_by_user_id',
+                'serving_verified_at'
+              ))
+            )
+        ) = 17
         AS ready
     `);
     cachedReady = result.rows[0]?.ready === true;

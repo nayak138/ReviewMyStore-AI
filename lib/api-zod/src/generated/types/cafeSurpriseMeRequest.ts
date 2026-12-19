@@ -36,4 +36,16 @@ export interface CafeSurpriseMeRequest {
      * @nullable
      */
   previousRecommendationToken: string | null;
+  /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+  vegGuestCount?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+  nonVegGuestCount?: number | null;
 }

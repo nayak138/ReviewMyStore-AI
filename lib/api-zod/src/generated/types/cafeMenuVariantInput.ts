@@ -17,4 +17,22 @@ export interface CafeMenuVariantInput {
      * @maximum 100000000
      */
   pricePaise: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMin?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 50
+     * @nullable
+     */
+  servesPeopleMax?: number | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  servingNote?: string | null;
+  servingConfirmed?: boolean;
 }

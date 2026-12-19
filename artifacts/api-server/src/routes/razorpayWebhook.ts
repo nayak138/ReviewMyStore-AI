@@ -1,10 +1,13 @@
 import type { RequestHandler } from "express";
 import { createHash } from "node:crypto";
-import { db, productOrdersTable, productPaymentEventsTable } from "@workspace/db";
+import { db, productPaymentEventsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { validSignature, razorpayRequest, type RazorpayPayment } from "../services/razorpayService";
 import { getRazorpayCredentials } from "../services/razorpayConfig";
-import { applyVerifiedPayment } from "../services/productOrderService";
+import {
+  applyVerifiedPayment,
+  findProductOrderForRazorpayOrder,
+} from "../services/productOrderService";
 
 /** Mounted with express.raw BEFORE JSON/Clerk. Store no provider PII or raw payload. */
 export const razorpayWebhook: RequestHandler = async (req, res) => {
@@ -34,7 +37,7 @@ export const razorpayWebhook: RequestHandler = async (req, res) => {
   }
   // API lookup, rather than taking amounts/order IDs from the event snapshot.
   const payment = await razorpayRequest<RazorpayPayment>(`payments/${paymentId}`);
-  const [order] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.razorpayOrderId, payment.order_id));
+  const order = await findProductOrderForRazorpayOrder(payment.order_id);
   if (order) await applyVerifiedPayment(order.id, paymentId, type.startsWith("payment.dispute."));
   await db.insert(productPaymentEventsTable).values({ id: eventId, bodyHash }).onConflictDoNothing();
   res.json({ received: true });

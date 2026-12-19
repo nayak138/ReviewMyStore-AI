@@ -798,3 +798,525 @@ mtime_ms = 1797496526407
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/7ea9af4d-7665-4686-bfc1-e5420d26be25/1a7685d5-f7b2-49f7-ab2a-a07b3c1877e4"
 storage_version_token = "1797496529138355"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "4MQZlm6hzGKFPGSvlaTLS"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/side-by-side-reference-vs-botanical-390.png"
+type = "image"
+title = "Side-by-side: Reference vs Botanical Menu (390px)"
+description = "Approved Saffron Courtyard menu reference alongside the rendered Botanical menu at 390px."
+logical_id = "123a84d5-d335-4f3b-834c-62feabc256e2"
+content_hash = "sha256:e57afd1543286d3705385b8351b09b58403dd481410039cd585b849136f8bf04"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/123a84d5-d335-4f3b-834c-62feabc256e2/53ba6589-7775-4f0f-8164-8a3a38bb8922"
+storage_version_token = "1797523683044065"
+content_type = "image/png"
+
+[[outputs]]
+id = "YUWvi1L6rhyR1HJbp2fQc"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/menu-botanical-390.png"
+type = "image"
+title = "Botanical Menu (390px, full page)"
+description = "Published Botanical theme with actual dish photographs, Chef's Special, and bottom CTA."
+logical_id = "cfad6cc1-43ef-43b0-be32-1f9eff5a0194"
+content_hash = "sha256:413e73243f380f4a92e88a92ad26ccd1b107ed1259cfea64ec470560df177ca8"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/cfad6cc1-43ef-43b0-be32-1f9eff5a0194/e61ba1b0-5530-4924-90d0-b25bf83d3fdb"
+storage_version_token = "1797523684384200"
+content_type = "image/png"
+
+[[outputs]]
+id = "CEgl1--hHQaNOMrb70DAT"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/menu-midnight-390.png"
+type = "image"
+title = "Midnight Menu (390px, full page)"
+description = "Published Midnight theme with actual dish photographs."
+logical_id = "616fe313-4916-4006-b570-7b0daa537264"
+content_hash = "sha256:5f5f6ba1d3f00bd4fd32463385e9aa4afe6b8197e88a333f0e8188de6370f2d6"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/616fe313-4916-4006-b570-7b0daa537264/8b4f8c65-3fa7-46eb-b168-939d9e3cdacb"
+storage_version_token = "1797523685706973"
+content_type = "image/png"
+
+[[outputs]]
+id = "ndtUr_Iy6v9gxsa-nPldt"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/menu-terracotta-390.png"
+type = "image"
+title = "Terracotta Menu (390px, full page)"
+description = "Published Terracotta theme with actual dish photographs."
+logical_id = "05392b6d-8cba-4e08-84c0-ee1e4ba873ed"
+content_hash = "sha256:eabe55febda0ab3bb697ce88384a0274785b869640d2b7383b16982a20763547"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/05392b6d-8cba-4e08-84c0-ee1e4ba873ed/4444b364-6d46-43ef-b77d-4bf4b043ae29"
+storage_version_token = "1797523687044503"
+content_type = "image/png"
+
+[[outputs]]
+id = "nwqkro5a_ZvXjDvSU9wMU"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/menu-no-photos-390.png"
+type = "image"
+title = "Menu without photographs (390px)"
+description = "Confirms photo-free dishes use the full row with no blank placeholder."
+logical_id = "0e65ca5d-9ae5-433e-8c50-49a2ecb00fd2"
+content_hash = "sha256:a25e37adcd472646aade896f8db0d69af4ea59988ef68e2c13496003f1f6b259"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0e65ca5d-9ae5-433e-8c50-49a2ecb00fd2/a66460ef-4aae-4bd9-a916-22149ee157ca"
+storage_version_token = "1797523688335026"
+content_type = "image/png"
+
+[[outputs]]
+id = "Px_O5l2ItnZmhYYbQjc8B"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/menu-mixed-photos-390.png"
+type = "image"
+title = "Menu with mixed photographs (390px)"
+description = "Confirms mixed photo and photo-free dishes align cleanly."
+logical_id = "afaee862-11e3-4771-8d91-68c486e48300"
+content_hash = "sha256:03e4321e30f4035a51a7556a1f58b08b2c22224182e3ba0d63d3863ec6db2a65"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/afaee862-11e3-4771-8d91-68c486e48300/1bf4c444-0144-4c21-939b-f67bb54934c2"
+storage_version_token = "1797523689678607"
+content_type = "image/png"
+
+[[outputs]]
+id = "ISOyo2kT7ojASXHD3q5x6"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/menu-category-directory-390-viewport.png"
+type = "image"
+title = "Searchable Category Directory (390px)"
+description = "Open searchable category directory filtered by query."
+logical_id = "122970cc-b7f8-4118-9cef-46317c1e5415"
+content_hash = "sha256:c7ea1805d5b88c3a87dd367a8984e17cc9828172d1b2f819b40186e31b4d128a"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/122970cc-b7f8-4118-9cef-46317c1e5415/faa00b7d-ba9f-45cf-a84a-f856b1182396"
+storage_version_token = "1797523691023157"
+content_type = "image/png"
+
+[[outputs]]
+id = "1ITe5Z-iVqXf68nWtqekF"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/dish-detail-with-photo-390.png"
+type = "image"
+title = "Dish Details with photograph (390px)"
+description = "Dish detail view with photo, variants, dietary label, and allergens."
+logical_id = "0e67aef4-9143-4fe3-9714-20205c6f11be"
+content_hash = "sha256:de389c44eddac023270452578ed272c989477314f8a19b1c0f2bb0e532432677"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0e67aef4-9143-4fe3-9714-20205c6f11be/226b96b3-b124-4853-8225-791b36b14646"
+storage_version_token = "1797523692371201"
+content_type = "image/png"
+
+[[outputs]]
+id = "nSJN33ruKkVBmp52fFQPf"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/screenshots/dish-detail-without-photo-390.png"
+type = "image"
+title = "Dish Details without photograph (390px)"
+description = "Dish detail view without photo showing no empty placeholder."
+logical_id = "3640078c-e5d1-4aeb-8d9b-a8e79ea6df94"
+content_hash = "sha256:f28ebd65b68c8553f91ecee5fde407673700ce3aaa912f87f83144822deb53cb"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/3640078c-e5d1-4aeb-8d9b-a8e79ea6df94/ec32af26-ea77-434b-845f-6d49cb13c624"
+storage_version_token = "1797523693703012"
+content_type = "image/png"
+
+[[outputs]]
+id = "By9Nm1xS2JHzgCQGo6xmt"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2/marathon-2-qa-report-and-screenshots.zip"
+type = "unspecified"
+title = "Marathon 2 QA Report & Screenshots (ZIP)"
+description = "Includes QA_REPORT.md, structured JSON results, and all 16 Marathon 2 verification screenshots including the side-by-side comparison."
+logical_id = "d9903d1b-82e1-45da-9f95-d6b72ed8e336"
+content_hash = "sha256:435e5ce0159592c80e2e426ea52aab753c50ee207e5b4c4a2e3ca93d0e2ab1b5"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/d9903d1b-82e1-45da-9f95-d6b72ed8e336/e1c870c9-bbdb-4e54-84ca-e7de0e3dd45e"
+storage_version_token = "1797523794979285"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "zctZ3oNtVbaDd-kk_WQF8"
+uri = "file://generated-artifacts/cafe-guest-experience-v3-marathon-2-corrective/marathon-2-corrective-qa-report-and-screenshots.zip"
+type = "unspecified"
+title = "Marathon 2 Corrective QA Report & Screenshots (ZIP)"
+description = "Corrective QA report, structured Playwright measurements, and fresh Botanical, Midnight, no-photo, mixed-photo, category-search, Dish Details, and reference comparison screenshots."
+logical_id = "1534a40a-d13c-410d-917d-821b49bc3d93"
+content_hash = "sha256:75f3cdc9ff301e046f331a70449540a41f424e5c6ca246e57979c6c366ba661a"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/1534a40a-d13c-410d-917d-821b49bc3d93/a5a046ae-b041-4720-965b-d37226e6c795"
+storage_version_token = "1797525245091842"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ObOHbW0KR18xCjKeAUzrv"
+uri = "file://generated-artifacts/cafe-guest-experience-v2/home-390.jpg"
+type = "image"
+title = "Public Cafe Lobby (390px)"
+description = "Redesigned public cafe lobby at 390px width on feature/cafe-guest-experience-v2."
+logical_id = "485edbb5-1d8d-44b9-b099-ac0c43cc88c2"
+content_hash = "sha256:a196b87319d1d1142e31f04890a25f97c9a4a813ee59f1404c38daaeb99dd0f7"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/485edbb5-1d8d-44b9-b099-ac0c43cc88c2/6da3a66f-884c-472d-a225-59e36a100f98"
+storage_version_token = "1797511019104299"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Paekryz7bLjv7wj8rD2eu"
+uri = "file://generated-artifacts/cafe-guest-experience-v2/menu-390.jpg"
+type = "image"
+title = "Public Cafe Menu (390px)"
+description = "Redesigned public cafe menu with search, diet/section filters, and category tabs at 390px width."
+logical_id = "5b3416ed-ea4e-4e35-8a84-e60bbe0b5200"
+content_hash = "sha256:24df0cd8f317350150219f948fe9d1b430e1fdfd10e4ea1b8538e87e945955b2"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/5b3416ed-ea4e-4e35-8a84-e60bbe0b5200/1495a9a4-6a21-4cef-9969-9d5016d2e6e3"
+storage_version_token = "1797511020401966"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "AWqO-m85wPFhKeRl8Quk5"
+uri = "file://generated-artifacts/cafe-guest-experience-v2/dish-detail-390.jpg"
+type = "image"
+title = "Dish Detail (390px)"
+description = "Public dish detail screen at 390px width showing legacy panel styling and compact back link."
+logical_id = "c2f0aae2-514b-44ae-b22c-3f96cb8019d3"
+content_hash = "sha256:33ccdd6360afc503b8c53846aed45aa4506ddad8bb53cab043e2c24556bebb75"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/c2f0aae2-514b-44ae-b22c-3f96cb8019d3/135646e9-c78f-44db-9f9e-d71224c05783"
+storage_version_token = "1797511021690870"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "9IJfk9uO_ZciYPVL9j5ES"
+uri = "file://generated-artifacts/cafe-guest-experience-v2/surprise-me-390.jpg"
+type = "image"
+title = "Surprise Me (390px)"
+description = "Redesigned Surprise Me discovery form at 390px width."
+logical_id = "9c63688d-15d9-413b-b14a-facff0dd19b2"
+content_hash = "sha256:3ae16918c91c349cd4702042ff2be73218827e78baedf9b645199cad2aad4782"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9c63688d-15d9-413b-b14a-facff0dd19b2/92741bfa-5cf8-4b62-97b8-c1af0e0c9fc8"
+storage_version_token = "1797511023665060"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Om1uemJHkVy7Pi6FnTsD4"
+uri = "file://generated-artifacts/cafe-guest-experience-v2/wifi-390.jpg"
+type = "image"
+title = "Guest Wi-Fi (390px)"
+description = "Redesigned Guest Wi-Fi utility screen at 390px width."
+logical_id = "5fa29d6e-d947-486a-8896-a7e052925308"
+content_hash = "sha256:b7bfcbd921fa569c1779cde8d9640139b736a5b60407b2c35efacee2ee14e914"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/5fa29d6e-d947-486a-8896-a7e052925308/406cc9e2-e6b6-4acb-be7b-9f2c9f2fc9b5"
+storage_version_token = "1797511024980006"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "IOSLZ6hfsuuEPCfhy7qpr"
+uri = "file://generated-artifacts/cafe-guest-experience-v2/games-390.jpg"
+type = "image"
+title = "Table Arcade / Games (390px)"
+description = "Redesigned Table Arcade (Tic-tac-toe and Memory Match) at 390px width."
+logical_id = "27eec6b7-93cb-4d88-ae0e-4001fbd56ef7"
+content_hash = "sha256:47f4f769b91b56dbb01da83ec8c6a35df58adada1bb273bc16ddbe4844427e48"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/27eec6b7-93cb-4d88-ae0e-4001fbd56ef7/56b80c5f-1db1-46b0-803f-e4d6e62e83f3"
+storage_version_token = "1797511026316143"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "WQxTV2gm57Wd4tCyPydDI"
+uri = "file://generated-artifacts/cafe-guest-experience-v2/reviews-390.jpg"
+type = "image"
+title = "Google Reviews (390px)"
+description = "Google Reviews utility screen in the new frame at 390px width."
+logical_id = "75e75676-f6b4-4aec-a2fe-aad9c905ed09"
+content_hash = "sha256:2d9e14871d7b2b34d343750efe2b680c0717752eea29e55e262c318eb8bfb23b"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/75e75676-f6b4-4aec-a2fe-aad9c905ed09/567f0c0e-7da7-4dcb-9c9d-9349bcb10d74"
+storage_version_token = "1797511027667619"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Fis93VAlkJb8fln9xa-q4"
+uri = "file://generated-artifacts/cafe-guest-experience-v2/offers-390.jpg"
+type = "image"
+title = "Offers & Discounts (390px)"
+description = "Redesigned Offers & Discounts ticket layout at 390px width."
+logical_id = "1c388c83-98bf-4763-82e3-07bc70f1bb18"
+content_hash = "sha256:7691c18b6c139cf7825e839e702a38a7537724001145bf4cf9577a5862d23709"
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/1c388c83-98bf-4763-82e3-07bc70f1bb18/eb7faa97-b214-4dbb-a954-aeb80182035c"
+storage_version_token = "1797511028958572"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "QLWgOXYjuriaTg8xrkz4L"
+uri = "file://generated-artifacts/Marathon-5-Corrective-QA-Evidence.zip"
+type = "unspecified"
+title = "Marathon 5 Corrective QA Evidence (ZIP)"
+description = "Complete Marathon 5 corrective theme QA report, 12-theme contrast measurements, audited diff, automated test results, and screenshots."
+logical_id = "9db98a1b-60d2-4da4-9dae-65243e266057"
+content_hash = "sha256:d22a9af0c5b40df83cdb31f765a1ad2c4c515cbeaa35d13f8c58b457acb8cd2a"
+size = 7777061
+mtime_ms = 1797540988100
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9db98a1b-60d2-4da4-9dae-65243e266057/5cb4e4f3-05f5-477f-9686-20872465f752"
+storage_version_token = "1797543273804491"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "igTmHBMKd9TEOU0EJ9dMw"
+uri = "file://generated-artifacts/Marathon-6A-Visual-Audit-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6A Visual Audit Evidence (ZIP)"
+description = "Read-only Marathon 6A visual fidelity audit report, 77 screenshots (including 8 side-by-side reference comparisons, states, responsive widths, and themes), raw measurements, manifest, and before/after Git snapshots."
+logical_id = "7e63aff7-10b1-42f1-a772-2cb469f0e82a"
+content_hash = "sha256:f6ae08418fff1455be84a8861eaecd6ac2fdf622faff1431ed0cf47cb2049509"
+size = 10667767
+mtime_ms = 1797545668567
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/7e63aff7-10b1-42f1-a772-2cb469f0e82a/d30dca71-c8ed-488d-a63b-428c273df62a"
+storage_version_token = "1797545683955372"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_NJzb67Q48u4PJbwamkxW"
+uri = "file://generated-artifacts/Marathon-6B-QA-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6B Visual QA Evidence (ZIP)"
+description = "Complete Marathon 6B corrective visual QA report (verdict: GO), 94 screenshots (including 8 Before/After/Reference comparison sheets, Lobby edge cases, dark-theme captures, and responsive views), raw contrast/responsive measurements, 4 full test/build logs, manifest, and Git status."
+logical_id = "19b48704-2b4f-4785-bec1-46ace4e80b50"
+content_hash = "sha256:67fc8e0dc83fff096f1978316f3f9b4d52e60c0eb1756247b5796436d38cdc0a"
+size = 16950987
+mtime_ms = 1797549115956
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/19b48704-2b4f-4785-bec1-46ace4e80b50/f4146db9-0868-4d2b-8370-7e6ffcc662a4"
+storage_version_token = "1797549130884470"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "w-eNS8Tj0Wvtk9eFU45O9"
+uri = "file://generated-artifacts/Marathon-6C-Final-Release-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C — Final Release Evidence (NO-GO)"
+description = "Verified 29-file archive with report, checklist, rollback plan, logs, schema comparison, Git evidence and 6B corrections. No published café screenshots or full API run; both blocked."
+logical_id = "5c0ecf7e-5c2b-4eb9-b76b-761f0cf9d2a1"
+content_hash = "sha256:8b43640d27e78028ce4df35eec302130958855409c95f075549ac1330e129c75"
+size = 69909
+mtime_ms = 1797571765601
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/5c0ecf7e-5c2b-4eb9-b76b-761f0cf9d2a1/db97210b-e7ae-4a0d-969f-11b420b478c7"
+storage_version_token = "1797571776683400"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "e6q4QskUC5zkBKOIDbFQM"
+uri = "file://generated-artifacts/Marathon-6C-Final-Release-Evidence-Corrective.zip"
+type = "unspecified"
+title = "Marathon 6C — Corrective release evidence"
+description = "NO-GO report, eight real Development screenshots, redacted test logs, schema and revision checks, and the original 6C archive."
+logical_id = "19de73ad-1c22-487c-9c53-4c55224ace19"
+content_hash = "sha256:45d5375995ff51f9e99b7997236751d41666f1eb3ab6b46b4ff872ea08ef25fb"
+size = 523959
+mtime_ms = 1797575478698
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/19de73ad-1c22-487c-9c53-4c55224ace19/3b02cb1f-0607-4bb5-8926-cfa23e1fe20b"
+storage_version_token = "1797575489309047"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "yltTUlYK89XMpqrcmyKUX"
+uri = "file://generated-artifacts/Marathon-6C-API-Isolation-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C — API isolation evidence"
+description = "Verified API-only archive: full regression logs, focused checks, negative controls, file list and test infrastructure patch."
+logical_id = "151709d5-3275-4a04-b94c-10cb7398c456"
+content_hash = "sha256:02800089652f2c82b4ba74ff914f39bfcc8499df312eb354753ae3730b8319dd"
+size = 70025
+mtime_ms = 1797580771773
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/151709d5-3275-4a04-b94c-10cb7398c456/fceded24-4891-4998-8c75-fbb7d864aa21"
+storage_version_token = "1797580785661052"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_fwhs4RGpMgj1iuqst1dn"
+uri = "file://generated-artifacts/Marathon-6C-Schema-Initialization-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C — schema initialization evidence"
+description = "Fresh-cluster root-cause reproduction, passing fresh/repeat PostgreSQL initialization, regression logs, exact changed-file list and patch."
+logical_id = "9f6997b5-97ae-4fea-9b79-fca99bb3a6cb"
+content_hash = "sha256:c040c86c6c12d9c9314aa7dba0b46678f5d347314055889ae4b90834edc1d55c"
+size = 35773
+mtime_ms = 1797581695385
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9f6997b5-97ae-4fea-9b79-fca99bb3a6cb/922d9583-9e2a-443c-bef4-8c7372337c80"
+storage_version_token = "1797581704315446"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Rgx8v4BOdsRTikry0qPan"
+uri = "file://generated-artifacts/Marathon-6C-Guest-Verification-Evidence.zip"
+type = "unspecified"
+title = "Updated Marathon 6C Guest Verification Evidence"
+description = "Updated Development-only screenshots and logs. The report records the incorrect cafe path supplied for QR verification and keeps production release at NO-GO."
+logical_id = "9b4440dc-247e-4470-952a-1bf6f3750f3f"
+content_hash = "sha256:b776028dca5dec89e133378b5d37f3ed1df18f9ac8b00af742bfb74bdcd2cfa0"
+size = 1377070
+mtime_ms = 1797583526451
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9b4440dc-247e-4470-952a-1bf6f3750f3f/4bb5b4c4-6c59-461f-9180-0c15473d4ce6"
+storage_version_token = "1797583533369603"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "X47wgpZhrzsZXKBWrlJGT"
+uri = "file://generated-artifacts/Marathon-6C-Final-Closure-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C Final Closure Evidence"
+description = "Complete redacted logs for full isolated API runs, consecutive frontend runs, desktop/tablet/mobile browser suites, TypeScript, production builds, schema initialization, Development restaurant smoke checks, Git diff, and release/rollback documentation."
+logical_id = "0661a437-8c35-42ed-a1b2-6190d3181a42"
+content_hash = "sha256:969c04aad2fdc01b0ff0bc84dc120e55c962ee62fb03ef09eb4d70e411953396"
+size = 1463797
+mtime_ms = 1797584498477
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0661a437-8c35-42ed-a1b2-6190d3181a42/3c020f38-917c-4d40-9f89-52e6f00ccac8"
+storage_version_token = "1797584523677147"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "z-sVBlFC966OGNLrWGQD5"
+uri = "file://generated-artifacts/Marathon-6C-Final-Signoff-Evidence.zip"
+type = "unspecified"
+title = "Marathon 6C Final Sign-Off Evidence"
+description = "Sign-off addendum, authenticated Development QR screenshots, settled tile-driven mobile/tablet/desktop screenshots and logs, API production build log, and all three isolated API suite logs."
+logical_id = "eb0fcdee-015a-4e99-830c-a13b0e3d4024"
+content_hash = "sha256:712a90eebf3b16f803e82d0eba03147c84324e44e8c0e121b7aca3d8b0e44fa2"
+size = 1675177
+mtime_ms = 1797585958577
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/eb0fcdee-015a-4e99-830c-a13b0e3d4024/57c949c9-e138-4d9b-a4fc-cc060b00a582"
+storage_version_token = "1797585974839508"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ukxvQX_M-7rl-tI9tgK1E"
+uri = "file://generated-artifacts/Cafe-Production-Release-Readiness-Evidence.zip"
+type = "unspecified"
+title = "Cafe Production Release Readiness Evidence"
+description = "Final report, source diffs, sanitized test logs, responsive Development QR screenshots, and preserved prior Marathon evidence."
+logical_id = "36d6eda7-58f9-4756-8a2b-a170e77f920e"
+content_hash = "sha256:262db6458434ee993d3e014d8e65490ea3757e6009f6dbb0d0b78f9c5dd3feda"
+size = 49469585
+mtime_ms = 1797588573241
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/36d6eda7-58f9-4756-8a2b-a170e77f920e/58b6b550-5c01-4baf-bb73-fa297d161e0e"
+storage_version_token = "1797588651688981"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "f4S5vVoeR9rRWp_s0ZGNE"
+uri = "file://generated-artifacts/cafe-production-release-readiness/screenshots/google-reviews-qr-desktop.png"
+type = "image"
+title = "Development Google Reviews QR — Desktop"
+description = "Settled synthetic Development campaign page after resolving the restaurant QR."
+logical_id = "54ea3084-ae13-44f8-ae79-bd59561576c0"
+content_hash = "sha256:30278d048b10b020d7d0dd35229e79d7dd704a41f8eb36fcde2c279e7be9f4ab"
+size = 764944
+mtime_ms = 1797588059785
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/54ea3084-ae13-44f8-ae79-bd59561576c0/602efcd1-3b74-467e-95b4-4b4856f79a86"
+storage_version_token = "1797588653060347"
+content_type = "image/png"
+
+[[outputs]]
+id = "GAXxL9dvz8LZ3NparqiOe"
+uri = "file://generated-artifacts/cafe-production-release-readiness/screenshots/google-reviews-qr-tablet.png"
+type = "image"
+title = "Development Google Reviews QR — Tablet"
+description = "Settled synthetic Development campaign page at tablet viewport."
+logical_id = "2e979abc-f028-4b43-a23b-357ce5472f99"
+content_hash = "sha256:672586784fa0a920c8c90db8d3b064c241619cb0a8cd5e1c2d9867f6aa160057"
+size = 473385
+mtime_ms = 1797588060121
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/2e979abc-f028-4b43-a23b-357ce5472f99/e6907fca-1b8f-48f4-9eb4-dea6e7a72810"
+storage_version_token = "1797588654411230"
+content_type = "image/png"
+
+[[outputs]]
+id = "yFTxWWR0wd1Zu4WOvRgqb"
+uri = "file://generated-artifacts/cafe-production-release-readiness/screenshots/google-reviews-qr-mobile.png"
+type = "image"
+title = "Development Google Reviews QR — Mobile"
+description = "Settled synthetic Development campaign page at mobile viewport."
+logical_id = "05cc58b3-54ec-4d29-aaea-e8b04ba53fef"
+content_hash = "sha256:b82e1b0b6fa6421a9edd809127321d211b7b4209f69d533fb2a0a8e95b662ae8"
+size = 249576
+mtime_ms = 1797588060369
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/05cc58b3-54ec-4d29-aaea-e8b04ba53fef/9bcc4bc7-5a85-410d-a992-5406bcd80c79"
+storage_version_token = "1797588655844945"
+content_type = "image/png"
+
+[[outputs]]
+id = "hvCYuIwl7X1_n3AR5aEwW"
+uri = "file://generated-artifacts/Cafe-Independence-Architecture-Plan.md"
+type = "text"
+title = "Cafe Independence Architecture Plan"
+description = "Review-only schema, migration, API, authorization, usage-account, QR, menu, Surprise Me, and rollback proposal for Task #437."
+logical_id = "09fe44cc-a87b-4dca-8898-bac195978aeb"
+content_hash = "sha256:6c1a1364bf724de1301d055a1aa6a4b85dc0fcc0fed73c052507139f4cb5f989"
+size = 31237
+mtime_ms = 1797591443125
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/09fe44cc-a87b-4dca-8898-bac195978aeb/e7406606-b101-47dd-9aaa-23548139ecf8"
+storage_version_token = "1797591461606888"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "DPQQpv-sGipCOSwayq0Z8"
+uri = "file://generated-artifacts/cafe-independence-corrective/Cafe-Independence-Corrective-Implementation-Evidence.zip"
+type = "unspecified"
+title = "Cafe Independence — Corrective Implementation Evidence"
+description = "Verified commit 2f5214b. Start with Final-Report.md; includes architecture, migration SQL, recovery plan, measured meals, screenshots and test logs."
+logical_id = "0fb9e3b5-6df0-4a8d-8e13-d3629e920016"
+content_hash = "sha256:9210a0d80b5ba225b53fd3d0a3280a58656fbbe5f404829e0f286bf74e58a4e7"
+size = 1327217
+mtime_ms = 1797605504549
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0fb9e3b5-6df0-4a8d-8e13-d3629e920016/e9fc7c89-bb23-4079-ac6f-676b24a5f326"
+storage_version_token = "1797605515476085"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "JLXqT-bu2y0bYAXvvL7cP"
+uri = "file://generated-artifacts/cafe-independence-dev-qa/Cafe-Independence-Development-Integration-Evidence.zip"
+type = "unspecified"
+title = "Cafe Independence — Shared Development Rollout & Integration QA Evidence"
+description = "Verified shared Development rollout and authenticated browser QA for commit 2f5214b35595b5e0e80ec1952d1ddaecb3901ec1. Start with Development-Integration-Report.md."
+logical_id = "cc29a48f-74cb-412d-8011-cf74f6a7911f"
+content_hash = "sha256:95551d1c42bb9a1cd19afadb7c0e5fc364d218375442e20c59b5791e0c052bbd"
+size = 908172
+mtime_ms = 1797607960333
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/cc29a48f-74cb-412d-8011-cf74f6a7911f/bc89af4a-a9a1-4a7e-8f22-88b9f22555bf"
+storage_version_token = "1797607980657439"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "yZ5aCsBNZ5NWtQSRFO-YL"
+uri = "file://generated-artifacts/cafe-independence-dev-qa-closure/Cafe-Independence-Development-Closure-Evidence.zip"
+type = "unspecified"
+title = "Cafe Independence — Targeted Development Closure Evidence"
+description = "Closure evidence for Surprise Me 500 investigation, migrated Cafe published Place ID fix, standalone Cafe invitation fix, 8x3 guest viewport matrix, live media lifecycle, and RBAC/cross-org browser QA. Start with Closure-Report.md."
+logical_id = "182000c7-3b41-4454-800d-0dfa83093969"
+content_hash = "sha256:e3b86fe25aeca7c86b8b03b64d8a9928f1e8da8025f5894079a574167efcb0e8"
+size = 1660213
+mtime_ms = 1797612987077
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/182000c7-3b41-4454-800d-0dfa83093969/30f04317-6a3f-421b-9ea8-4ac98bec8c43"
+storage_version_token = "1797612999574153"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "hu7S6z-oCfVbfFxTws8Vx"
+uri = "file://generated-artifacts/Cafe-Independence-Final-Signoff-Evidence.zip"
+type = "unspecified"
+title = "Cafe Independence Final Sign-Off Evidence Archive"
+description = "Consolidated evidence archive including the Admin Portal concurrent-deletion fix diff, focused concurrency test log, two consecutive 480/480 clean full isolated API runs, workspace typecheck and API build logs, accepted Super Admin browser verification screenshots, Place ID repair evidence, live /reviews verification, and SHA-256 manifest."
+logical_id = "0f502ffb-ea3a-4db2-92fa-b31790630762"
+content_hash = "sha256:8d174843ea3415bfd6c99601cbab463810003b7fa0f273cedd5c172beec14ef4"
+size = 1145303
+mtime_ms = 1797661547789
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0f502ffb-ea3a-4db2-92fa-b31790630762/97a0718d-9905-431e-88d4-a213ab206440"
+storage_version_token = "1797661560082279"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "kuGD_vRdm87hdGC3X_fgn"
+uri = "file://generated-artifacts/Cafe-Production-Release-Runbook-452.zip"
+type = "unspecified"
+title = "Cafe Production Release Runbook — Task 452"
+description = "Complete review-only report, staged release runbook, schema comparison, read-only catalog checks, and warning-labeled SQL references. Production verdict: NO-GO."
+logical_id = "9cb59a47-d0eb-4636-9006-0c3bea71a599"
+content_hash = "sha256:ba6351c9fb76e26cbabf14609375da3938f8e9d76618a7893b7ce54b85e2f2da"
+size = 36147
+mtime_ms = 1797663701417
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9cb59a47-d0eb-4636-9006-0c3bea71a599/9aed8f09-0eee-46a5-88e4-f9050d2954a0"
+storage_version_token = "1797663757531656"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "nNaSUnZgv-2uU1eq4-gaC"
+uri = "file://generated-artifacts/Cafe-Production-Migration-Rehearsal.zip"
+type = "unspecified"
+title = "Cafe Production Migration Rehearsal"
+description = "Operator runbook, staged SQL, catalog comparisons, test logs, patch, manifest and verified checksums."
+logical_id = "2a193d23-9b9b-43cc-9d42-d6b38c93e2fd"
+content_hash = "sha256:0d29ff513e3ba199e3ec879bc7bf6be3f2205a21aac29b6869c1222dc5d03a6f"
+size = 96631
+mtime_ms = 1797665159130
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/2a193d23-9b9b-43cc-9d42-d6b38c93e2fd/42d6e1e8-fbfe-4525-94bd-1e88163d57cf"
+storage_version_token = "1797665167999630"
+content_type = "application/octet-stream"

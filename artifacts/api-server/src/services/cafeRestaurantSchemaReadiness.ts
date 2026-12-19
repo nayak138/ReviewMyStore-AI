@@ -34,6 +34,19 @@ async function queryReadiness(): Promise<boolean> {
     const result = await pool.query<{ ready: boolean }>(`
       SELECT
         to_regclass('public.cafe_restaurant_profiles') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cafe_restaurant_profiles' AND column_name = 'guest_theme' AND data_type = 'jsonb')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cafe_restaurant_profiles' AND column_name = 'business_id' AND is_nullable = 'YES')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cafe_restaurant_profiles' AND column_name = 'google_place_id' AND data_type = 'text')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cafe_restaurant_profiles' AND column_name = 'published_google_place_id' AND data_type = 'text')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cafe_restaurant_profiles' AND column_name = 'disabled_at')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cafe_restaurant_profiles' AND column_name = 'operating_hours')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cafe_restaurant_profiles' AND column_name = 'public_review_usage_account_id')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'businesses' AND column_name = 'public_review_usage_account_id')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'organizations' AND column_name = 'cafe_restaurants_limit')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'redirect_links' AND column_name = 'cafe_profile_id')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'redirect_links' AND column_name = 'retired_at')
+        AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'redirect_links_target_check')
+        AND to_regclass('public.cafe_restaurant_qr_events') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_memberships') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_invitations') IS NOT NULL
         AND EXISTS (

@@ -96,6 +96,7 @@ try {
       "display_name" text NOT NULL,
       "description" text,
       "brand_color" text,
+      "guest_theme" jsonb,
       "welcome_message" text,
       "logo_object_path" text,
       "cover_object_path" text,
@@ -109,6 +110,7 @@ try {
       "created_at" timestamp with time zone NOT NULL DEFAULT now(),
       "updated_at" timestamp with time zone NOT NULL DEFAULT now()
     );
+    ALTER TABLE "cafe_restaurant_profiles" ADD COLUMN IF NOT EXISTS "guest_theme" jsonb;
     CREATE UNIQUE INDEX IF NOT EXISTS "cafe_restaurant_profiles_slug_uidx"
       ON "cafe_restaurant_profiles" ("slug");
     CREATE UNIQUE INDEX IF NOT EXISTS "cafe_restaurant_profiles_business_uidx"

@@ -25,4 +25,6 @@ export interface CafeBusinessContact {
   longitude: number | null;
   /** @nullable */
   placeImageUrl: string | null;
+  /** @nullable */
+  googlePlaceId: string | null;
 }

@@ -8,21 +8,25 @@ import type { CafeEngagementManagementInput } from "@workspace/api-zod";
 import { openrouter } from "@workspace/integrations-openrouter-ai";
 import {
   businessesTable,
-  businessUsageReservationsTable,
   campaignsTable,
   cafeRestaurantMembershipsTable,
   db,
   keywordsTable,
   organizationsTable,
   pool,
+  cafeRestaurantReviewSessionsTable,
+  cafeRestaurantProfilesTable, publicReviewUsagePeriodsTable,
+  productOrdersTable, productEntitlementsTable,
+  publicReviewUsageAccountsTable,
+  publicReviewUsageReservationsTable,
   reviewGenerationReservationsTable,
-  reviewSessionsTable,
   usersTable,
   type User,
 } from "@workspace/db";
 import {
   createCafeRestaurantProfile,
   publishCafeRestaurantProfile,
+  updateCafeRestaurantProfile,
 } from "./cafeRestaurantService";
 import {
   getCafeEngagementManagement,
@@ -42,6 +46,7 @@ let secondOrganizationId = "";
 let profileId = "";
 let otherProfileId = "";
 let businessId = "";
+let usageAccountId = "";
 let campaignId = "";
 let otherCampaignId = "";
 let owner: User;
@@ -58,12 +63,14 @@ before(async () => {
     name: `Engagement test ${runId}`,
     slug: `engagement-test-${runId}`,
     status: "ACTIVE",
+    cafeRestaurantsLimit: 10,
   }).returning();
   organizationId = organization.id;
   const [otherOrganization] = await db.insert(organizationsTable).values({
     name: `Other engagement test ${runId}`,
     slug: `other-engagement-test-${runId}`,
     status: "ACTIVE",
+    cafeRestaurantsLimit: 10,
   }).returning();
   secondOrganizationId = otherOrganization.id;
 
@@ -100,9 +107,15 @@ before(async () => {
     status: "ACTIVE",
   }).returning();
 
+  const [usageAccount, otherUsageAccount] = await db.insert(publicReviewUsageAccountsTable).values([
+    { organizationId },
+    { organizationId },
+  ]).returning();
+  usageAccountId = usageAccount.id;
   const [business, otherBusiness] = await Promise.all([
     db.insert(businessesTable).values({
       organizationId,
+      publicReviewUsageAccountId: usageAccount.id,
       name: `Test Cafe ${runId}`,
       category: "Cafe",
       slug: `test-cafe-${runId}`,
@@ -111,6 +124,7 @@ before(async () => {
     }).returning(),
     db.insert(businessesTable).values({
       organizationId,
+      publicReviewUsageAccountId: otherUsageAccount.id,
       name: `Other Cafe ${runId}`,
       category: "Cafe",
       slug: `other-cafe-${runId}`,
@@ -151,6 +165,7 @@ before(async () => {
     { organizationId, profileId, userId: manager.id, permission: "MANAGE" },
     { organizationId, profileId, userId: viewer.id, permission: "VIEW" },
   ]);
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#253c68", guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" } }, owner);
   await publishCafeRestaurantProfile(profileId, owner);
   await publishCafeRestaurantProfile(otherProfileId, owner);
 
@@ -176,9 +191,17 @@ before(async () => {
 after(async () => {
   await new Promise<void>((resolve) => server?.close(() => resolve()));
   if (organizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [organizationId],
+    );
     await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
   }
   if (secondOrganizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [secondOrganizationId],
+    );
     await db.delete(organizationsTable).where(eq(organizationsTable.id, secondOrganizationId));
   }
   await pool.end();
@@ -220,9 +243,12 @@ test("engagement utilities default off and manager responses never expose the Wi
   });
   const updated = await updateCafeEngagementManagement(profileId, input, owner);
   assert.equal(updated.wifi.hasPassword, true);
+  await updateCafeRestaurantProfile(profileId, { brandColor: "#80365f" }, owner);
   assert.equal(JSON.stringify(updated).includes(secretGuestPassword), false);
   assert.equal(JSON.stringify(await getCafeEngagementManagement(profileId, manager)).includes(secretGuestPassword), false);
   assert.deepEqual(await getPublicCafeWifiCredential(`test-cafe-${runId}`), {
+    brandColor: "#253c68",
+    guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" },
     ssid: "Guest House",
     networkType: "SECURED",
     password: secretGuestPassword,
@@ -257,6 +283,8 @@ test("review settings, Cafe keywords, and offers stay scoped and honor one-time 
   });
   await updateCafeEngagementManagement(profileId, input, manager);
   const publicSettings = await getPublicCafeReviewSettings(`test-cafe-${runId}`);
+  assert.equal(publicSettings.brandColor, "#253c68");
+  assert.deepEqual(publicSettings.guestTheme, { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" });
   assert.equal(publicSettings.googleReviewUrl, `https://search.google.com/local/writereview?placeid=test-place-${runId}`);
   assert.deepEqual(publicSettings.productServiceKeywords.map((keyword) => keyword.label), ["Masala chai"]);
   assert.deepEqual(publicSettings.experienceKeywords.map((keyword) => keyword.label), ["Quiet corner"]);
@@ -284,12 +312,16 @@ test("review settings, Cafe keywords, and offers stay scoped and honor one-time 
 
   const availability = await getPublicCafeEngagement(`test-cafe-${runId}`);
   assert.equal(availability.wifiEnabled, true);
+  assert.equal(availability.brandColor, "#253c68");
+  assert.deepEqual(availability.guestTheme, { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" });
   assert.equal(availability.games.ticTacToe, true);
   assert.equal(availability.games.memoryMatch, true);
   assert.equal(availability.reviewsEnabled, true);
   assert.equal(availability.offersEnabled, true);
   const publicOffers = await getPublicCafeOffers(`test-cafe-${runId}`, now);
   assert.deepEqual(publicOffers.offers.map((offer) => offer.title), ["Today"]);
+  assert.equal(publicOffers.brandColor, "#253c68");
+  assert.deepEqual(publicOffers.guestTheme, { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" });
 
   const sharedKeywordsAfter = await db.select().from(keywordsTable).where(eq(keywordsTable.campaignId, campaignId));
   assert.deepEqual(sharedKeywordsAfter.map((keyword) => keyword.id), sharedKeywordsBefore.map((keyword) => keyword.id));
@@ -305,6 +337,8 @@ test("VIEW cannot edit, cross-organization owners cannot read, and open networks
   const updated = await updateCafeEngagementManagement(profileId, valid, owner);
   assert.equal(updated.wifi.hasPassword, false);
   assert.deepEqual(await getPublicCafeWifiCredential(`test-cafe-${runId}`), {
+    brandColor: "#253c68",
+    guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" },
     ssid: "Open Guest",
     networkType: "OPEN",
     password: null,
@@ -409,18 +443,102 @@ test("Cafe review generation uses one shared reservation and preserves the factu
     assert.match(capturedPrompt, /The tea arrived cold/);
     assert.doesNotMatch(capturedPrompt, /a positive overall experience|friendly staff/i);
 
-    const [session] = await db.select().from(reviewSessionsTable).where(eq(reviewSessionsTable.id, sessionId));
+    const [session] = await db.select().from(cafeRestaurantReviewSessionsTable).where(eq(cafeRestaurantReviewSessionsTable.id, sessionId));
     assert.equal(session?.generationCount, 1);
     const generationReservations = await db.select().from(reviewGenerationReservationsTable).where(eq(reviewGenerationReservationsTable.sessionId, sessionId));
     assert.equal(generationReservations.length, 1);
     assert.equal(generationReservations[0]?.status, "SUCCEEDED");
-    const usageReservations = await db.select().from(businessUsageReservationsTable).where(eq(businessUsageReservationsTable.businessId, businessId));
-    assert.equal(usageReservations.length, 1);
-    assert.equal(usageReservations[0]?.metric, "PUBLIC_AI_GENERATIONS");
-    assert.equal(usageReservations[0]?.status, "SUCCEEDED");
+    const [usageReservations] = await db.select().from(publicReviewUsageReservationsTable)
+      .where(eq(publicReviewUsageReservationsTable.id, generationReservations[0]!.id));
+    assert.equal(usageReservations?.usageAccountId, usageAccountId);
+    assert.equal(usageReservations?.status, "SUCCEEDED");
     const [afterQuota] = await db.select({ aiQuota: organizationsTable.aiQuota }).from(organizationsTable).where(eq(organizationsTable.id, organizationId));
     assert.equal(afterQuota.aiQuota, beforeQuota - 1);
   } finally {
     openrouter.chat.completions.create = originalOpenrouterCreate;
   }
+});
+
+test("Cafe and campaign share the final monthly slot; deletion preserves the Cafe account", async () => {
+  const { generatePublicReview, generatePublicCafeReview } = await import("./publicReviewService");
+  const slug = `test-cafe-${runId}`;
+  const { cafe } = await validatePublicCafeReviewSelection(slug, [], []);
+  const options = { rating: 2, tone: "WARM" as const };
+  const [period] = await db.update(publicReviewUsagePeriodsTable).set({ used: 599 })
+    .where(eq(publicReviewUsagePeriodsTable.usageAccountId, usageAccountId)).returning();
+  let calls = 0;
+  openrouter.chat.completions.create = (async () => {
+    calls++;
+    return { choices: [{ message: { content: "Tea was cold." } }] };
+  }) as unknown as typeof originalOpenrouterCreate;
+  try {
+    const results = await Promise.allSettled([
+      generatePublicReview(slug, `cafe-review-${runId}`, randomUUID(), ["Tea"], options),
+      generatePublicCafeReview({ ...cafe, lifetime:false }, randomUUID(), ["Tea"], options),
+    ]);
+    assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
+    assert.ok(results.some(r => r.status === "rejected" && r.reason.name === "PublicReviewUsageLimitError"));
+    assert.equal(calls, 1);
+    await db.delete(campaignsTable).where(eq(campaignsTable.id, campaignId));
+    assert.equal((await getPublicCafeReviewSettings(slug)).aiDraftingAvailable, true);
+    await db.delete(businessesTable).where(eq(businessesTable.id, businessId));
+    const detached = (await validatePublicCafeReviewSelection(slug, [], [])).cafe;
+    assert.equal(detached.businessId, null);
+    assert.equal(detached.usageAccountId, usageAccountId);
+    const session = randomUUID();
+    const run = () => generatePublicCafeReview({ ...detached, lifetime:false }, session, ["Tea"], options);
+    await assert.rejects(run(), /limit reached/);
+    await db.update(publicReviewUsagePeriodsTable).set({ used: 0 }).where(eq(publicReviewUsagePeriodsTable.id, period.id));
+    const outcomes = await Promise.allSettled(Array.from({length:5}, run));
+    assert.equal(outcomes.filter(r => r.status === "fulfilled").length, 3);
+    assert.equal(outcomes.filter(r => r.status === "rejected" && r.reason.name === "RegenerationLimitReachedError").length, 2);
+    const manual = await createCafeRestaurantProfile({displayName:`Manual ${runId}`,googlePlaceId:`manual-${runId}`},owner);
+    await publishCafeRestaurantProfile(manual.id,owner);
+    await updateCafeEngagementManagement(manual.id,fullInput({reviews:{enabled:true,campaignId:null}}),owner);
+    assert.equal((await getPublicCafeReviewSettings(manual.slug)).aiDraftingAvailable,false);
+    // Synthetic administrator allocation only; no automatic grant in onboarding.
+    const [account] = await db.insert(publicReviewUsageAccountsTable).values({organizationId}).returning();
+    await db.update(cafeRestaurantProfilesTable).set({publicReviewUsageAccountId:account.id}).where(eq(cafeRestaurantProfilesTable.id,manual.id));
+    const independent = (await validatePublicCafeReviewSelection(manual.slug,[],[])).cafe;
+    assert.equal(independent.businessId,null);
+    await assert.rejects(generatePublicCafeReview({...independent,lifetime:false},session,[],options), /not valid/);
+    const attempt = () => generatePublicCafeReview({...independent,lifetime:false},manual.id,["Tea"],options);
+    const success = openrouter.chat.completions.create;
+    openrouter.chat.completions.create = (async () => {throw new Error("fixture failure")}) as unknown as typeof success;
+    await assert.rejects(attempt(), /temporarily unavailable/);
+    openrouter.chat.completions.create = success;
+    assert.equal((await attempt()).remainingGenerations,2);
+    const [manualUsage] = await db.select().from(publicReviewUsagePeriodsTable).where(eq(publicReviewUsagePeriodsTable.usageAccountId,account.id));
+    assert.deepEqual([manualUsage.used,manualUsage.reserved],[1,0]);
+    await assert.rejects(
+      generatePublicCafeReview({...independent,organizationId:secondOrganizationId,lifetime:false},randomUUID(),[],options),
+      /unavailable in this organization/,
+    );
+
+    const orderId = randomUUID();
+    await db.insert(productOrdersTable).values({
+      id:orderId, requestId:randomUUID(), productId:"QR_PDF", productName:"Fixture",
+      amount:99900, shippingAmount:0, mode:"TEST", termsVersion:"fixture", paymentStatus:"PAID",
+    });
+    try {
+      await db.insert(productEntitlementsTable).values({orderId,usageAccountId,mode:"TEST",businessId:null});
+      await db.update(organizationsTable).set({aiQuota:0}).where(eq(organizationsTable.id,organizationId));
+      await db.update(publicReviewUsagePeriodsTable).set({used:600}).where(eq(publicReviewUsagePeriodsTable.id,period.id));
+      const settings = await getPublicCafeReviewSettings(slug);
+      const response = await fetch(`${baseUrl}/v1/public/cafes/${slug}/reviews`, {
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({sessionId:randomUUID(),rating:1,
+          productServiceKeywordIds:[settings.productServiceKeywords[0].id],
+          experienceKeywordIds:[settings.experienceKeywords[0].id]}),
+      });
+      assert.equal(response.status,200);
+      const [paid] = await db.select().from(publicReviewUsagePeriodsTable).where(eq(publicReviewUsagePeriodsTable.id,period.id));
+      assert.deepEqual([paid.used,paid.reserved],[601,0]);
+      const [org] = await db.select().from(organizationsTable).where(eq(organizationsTable.id,organizationId));
+      assert.equal(org.aiQuota,0);
+    } finally {
+      await db.delete(productEntitlementsTable).where(eq(productEntitlementsTable.orderId,orderId));
+      await db.delete(productOrdersTable).where(eq(productOrdersTable.id,orderId));
+    }
+  } finally { openrouter.chat.completions.create = originalOpenrouterCreate; }
 });

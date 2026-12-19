@@ -14,7 +14,7 @@ const mocked = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("wouter", () => ({ useParams: () => ({ slug: "saffron-courtyard" }) }));
+vi.mock("wouter", () => ({ useParams: () => ({ slug: "saffron-courtyard" }), Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocked.toast }) }));
 vi.mock("@workspace/api-client-react", () => ({
   CafeEngagementKeywordCategory: { PRODUCT_SERVICE: "PRODUCT_SERVICE", EXPERIENCE: "EXPERIENCE" },
@@ -222,7 +222,7 @@ describe("CafeAnalyticsDashboard and event instrumentation", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
 
     render(<CafeWifiPage />);
-    fireEvent.click(screen.getByTestId("button-copy-password-from-ssid"));
+    fireEvent.click(screen.getByTestId("button-copy-wifi-primary"));
     await waitFor(() => expect(screen.getByTestId("status-wifi-copy").textContent).toContain("Could not copy automatically"));
     expect(mocked.recordPublicCafeAnalyticsEvent).not.toHaveBeenCalledWith(
       "saffron-courtyard",
@@ -230,8 +230,8 @@ describe("CafeAnalyticsDashboard and event instrumentation", () => {
       { keepalive: true },
     );
 
-    fireEvent.click(screen.getByTestId("button-copy-password-from-ssid"));
-    await waitFor(() => expect(screen.getByTestId("status-wifi-copy").textContent).toBe("Password copied"));
+    fireEvent.click(screen.getByTestId("button-copy-wifi-primary"));
+    await waitFor(() => expect(screen.getByTestId("status-wifi-copy").textContent).toBe("Password copied!"));
     expect(mocked.recordPublicCafeAnalyticsEvent).toHaveBeenCalledWith(
       "saffron-courtyard",
       { eventType: "wifi_copy" },
@@ -243,6 +243,9 @@ describe("CafeAnalyticsDashboard and event instrumentation", () => {
     const onStart = vi.fn();
     const onComplete = vi.fn();
     render(<CafeLocalGames ticTacToe memoryMatch={false} onGameStart={onStart} onGameComplete={onComplete} />);
+    fireEvent.click(screen.getByTestId("button-play-tic-tac-toe"));
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId("button-tic-tac-toe-square-0")); // X
     expect(onStart).toHaveBeenCalledTimes(1);

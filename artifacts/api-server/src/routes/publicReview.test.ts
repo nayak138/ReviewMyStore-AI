@@ -116,29 +116,44 @@ function postTrackAction(xff: string) {
 
 test("31st GET /public/review/:biz/:campaign from the same IP returns 429", async () => {
   const ip = "10.3.0.1";
-  for (let i = 0; i < 30; i++) {
-    const res = await getReviewPage(ip);
-    assert.notEqual(
-      res.status,
-      429,
-      `Request ${i + 1} should not be rate-limited yet`,
+  const realDateNow = Date.now;
+  const fixedNow = realDateNow();
+
+  try {
+    // Keep all 31 requests in one fixed window even if the test runner pauses
+    // across a wall-clock minute boundary. Restore the clock on every exit.
+    Date.now = () => fixedNow;
+
+    for (let i = 0; i < 30; i++) {
+      const res = await getReviewPage(ip);
+      assert.notEqual(
+        res.status,
+        429,
+        `Request ${i + 1} should not be rate-limited yet`,
+      );
+    }
+    const blocked = await getReviewPage(ip);
+    assert.equal(blocked.status, 429);
+    const json = (await blocked.json()) as { code: string };
+    assert.equal(json.code, "RATE_LIMITED");
+    assert.ok(
+      blocked.headers.get("retry-after"),
+      "Retry-After header should be set on 429",
     );
+  } finally {
+    Date.now = realDateNow;
   }
-  const blocked = await getReviewPage(ip);
-  assert.equal(blocked.status, 429);
-  const json = (await blocked.json()) as { code: string };
-  assert.equal(json.code, "RATE_LIMITED");
-  assert.ok(
-    blocked.headers.get("retry-after"),
-    "Retry-After header should be set on 429",
-  );
 });
 
 // ---------------------------------------------------------------------------
 // Rate-limit tests — AI generate (10 req/min)
 // ---------------------------------------------------------------------------
 
-test("11th POST /public/review/:biz/:campaign/generate from the same IP returns 429", async () => {
+// Keep same-window assertions independent of wall-clock minute boundaries.
+// Node restores the per-test mock; expiry tests advance their own clocks.
+test("11th POST /public/review/:biz/:campaign/generate from the same IP returns 429", async (t) => {
+  const fixedNow = Date.now();
+  t.mock.method(Date, "now", () => fixedNow);
   const ip = "10.3.0.2";
   for (let i = 0; i < 10; i++) {
     const res = await postGenerate(ip);
@@ -162,7 +177,9 @@ test("11th POST /public/review/:biz/:campaign/generate from the same IP returns 
 // Rate-limit tests — tap / track-redirect (20 req/min)
 // ---------------------------------------------------------------------------
 
-test("21st POST /public/review/:biz/:campaign/track-redirect from the same IP returns 429", async () => {
+test("21st POST /public/review/:biz/:campaign/track-redirect from the same IP returns 429", async (t) => {
+  const fixedNow = Date.now();
+  t.mock.method(Date, "now", () => fixedNow);
   const ip = "10.3.0.3";
   for (let i = 0; i < 20; i++) {
     const res = await postTrackRedirect(ip);
@@ -182,7 +199,9 @@ test("21st POST /public/review/:biz/:campaign/track-redirect from the same IP re
   );
 });
 
-test("Google redirect and customer-action tracking have independent 20/min budgets", async () => {
+test("Google redirect and customer-action tracking have independent 20/min budgets", async (t) => {
+  const fixedNow = Date.now();
+  t.mock.method(Date, "now", () => fixedNow);
   const ip = "10.3.0.30";
 
   for (let i = 0; i < 20; i++) {

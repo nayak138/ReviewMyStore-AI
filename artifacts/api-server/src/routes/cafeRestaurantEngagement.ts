@@ -19,19 +19,21 @@ import {
 } from "@workspace/api-zod";
 import { requireCafeAuth } from "../middlewares/requireAuth";
 import { rateLimit } from "../middlewares/rateLimit";
-import { requestMeta } from "../services/scanEventService";
+import { lifetimeGlobalRateLimit } from "../middlewares/lifetimeReviewLimit";
+import { hasAccountLifetimeReviews } from "../services/productEntitlementService";
 import {
   AIGenerationError,
 } from "../services/aiService";
 import {
-  BusinessUsageLimitError,
-} from "../services/businessUsageService";
+  PublicReviewUsageLimitError,
+} from "../services/publicReviewUsageService";
 import {
   OrganizationQuotaExhaustedError,
   PublicCampaignNotFoundError,
+  PublicReviewUsageAccountUnavailableError,
   RegenerationLimitReachedError,
   SessionCampaignMismatchError,
-  generatePublicReview,
+  generatePublicCafeReview,
 } from "../services/publicReviewService";
 import {
   CafeConflictError,
@@ -43,6 +45,7 @@ import {
   CafeEngagementSchemaNotReadyError,
 } from "../services/cafeRestaurantEngagementSchemaReadiness";
 import {
+  CafeReviewDraftUnavailableError,
   getCafeEngagementManagement,
   getPublicCafeEngagement,
   getPublicCafeOffers,
@@ -92,6 +95,10 @@ function sendError(res: Response, error: unknown) {
     res.status(403).json({ success: false, code: "CAFE_FORBIDDEN", message: error.message });
     return;
   }
+  if (error instanceof CafeReviewDraftUnavailableError) {
+    res.status(403).json({ success: false, code: "AI_DRAFTING_UNAVAILABLE", message: error.message });
+    return;
+  }
   if (error instanceof CafeNotFoundError) {
     res.status(404).json({ success: false, code: "NOT_FOUND", message: error.message });
     return;
@@ -132,8 +139,16 @@ function sendError(res: Response, error: unknown) {
     });
     return;
   }
-  if (error instanceof BusinessUsageLimitError) {
+  if (error instanceof PublicReviewUsageLimitError) {
     res.status(error.status).json({ success: false, code: error.code, message: error.message });
+    return;
+  }
+  if (error instanceof PublicReviewUsageAccountUnavailableError) {
+    res.status(503).json({
+      success: false,
+      code: "AI_DRAFTING_UNAVAILABLE",
+      message: "Review drafting is temporarily unavailable. You can still write your review directly on Google.",
+    });
     return;
   }
   if (error instanceof AIGenerationError) {
@@ -262,28 +277,32 @@ router.post(
       return;
     }
     try {
-      const { business, campaign, keywords } = await validatePublicCafeReviewSelection(
+      const { cafe, keywords } = await validatePublicCafeReviewSelection(
         slugParam(req),
         body.data.productServiceKeywordIds,
         body.data.experienceKeywordIds,
       );
+      const lifetime = await hasAccountLifetimeReviews(cafe.usageAccountId);
+      if (lifetime) {
+        let allowed = false;
+        await lifetimeGlobalRateLimit(req, res, () => { allowed = true; });
+        if (!allowed) return;
+      }
       const result = await runCafeOperationWithAuthoritativeAnalytics(
         slugParam(req),
         "review_draft_generated",
         () =>
-          generatePublicReview(
-            business.slug,
-            campaign.slug,
+          generatePublicCafeReview(
+            { ...cafe, lifetime },
             body.data.sessionId,
             keywords,
             {
               rating: body.data.rating,
               tone: "WARM",
-              language: business.defaultLanguage,
+              language: cafe.defaultLanguage,
               mentionDetail: body.data.note ?? null,
               promptProfile: "CAFE_FACTUAL",
             },
-            requestMeta(req),
           ),
       );
       res.json(GeneratePublicCafeReviewDraftResponse.parse(result));

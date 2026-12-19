@@ -15,12 +15,14 @@ import {
   accountDeactivationRequestsTable,
   agencyInvitationsTable,
   businessesTable,
+  cafeRestaurantProfilesTable,
   campaignsTable,
   db,
   organizationsTable,
   privateFeedbackTable,
   platformBusinessWorkspaceTable,
   productEntitlementsTable,
+  redirectLinksTable,
   reviewGenerationReservationsTable,
   scanEventsTable,
   usersTable,
@@ -29,6 +31,7 @@ import { generateUniqueOrgSlug } from "./authService";
 import { isPlatformBusinessOrganization } from "./platformBusinessAccess";
 import { sendAgencyOwnerInvitationEmail } from "./notificationService";
 import {
+  BusinessUsageBusinessNotFoundError,
   getBusinessUsageBilling,
   listStaleUncertainSharedReviewImportReservations,
 } from "./businessUsageService";
@@ -45,6 +48,44 @@ function hashToken(token: string): string {
 
 function iso(value: Date | null): string | null {
   return value?.toISOString() ?? null;
+}
+
+export async function buildAdminPortalBusinessRows<
+  TBusiness extends {
+    id: string;
+    organizationId: string;
+    archivedAt: Date | null;
+    createdAt: Date;
+  },
+>(
+  businesses: TBusiness[],
+  getOwner: (organizationId: string | null) =>
+    | { name: string | null; email: string | null }
+    | undefined,
+  loadUsageBilling: typeof getBusinessUsageBilling = getBusinessUsageBilling,
+) {
+  const rows = await Promise.all(
+    businesses.map(async (business) => {
+      try {
+        const owner = getOwner(business.organizationId);
+        return {
+          ...business,
+          archivedAt: iso(business.archivedAt),
+          createdAt: business.createdAt.toISOString(),
+          ownerName: owner?.name ?? null,
+          ownerEmail: owner?.email ?? null,
+          usageBilling: await loadUsageBilling(
+            business.organizationId,
+            business.id,
+          ),
+        };
+      } catch (error) {
+        if (error instanceof BusinessUsageBusinessNotFoundError) return null;
+        throw error;
+      }
+    }),
+  );
+  return rows.filter((row) => row !== null);
 }
 
 export class AdminAgencyNotFoundError extends Error {
@@ -186,7 +227,7 @@ export async function getAdminPortal() {
     };
   }
 
-  const [owners, businesses, invitations] = await Promise.all([
+  const [owners, businesses, invitations, cafeProfiles] = await Promise.all([
     db
       .select({
         organizationId: usersTable.organizationId,
@@ -232,6 +273,14 @@ export async function getAdminPortal() {
         ),
       )
       .orderBy(desc(agencyInvitationsTable.createdAt)),
+    db
+      .select({
+        organizationId: cafeRestaurantProfilesTable.organizationId,
+        value: count(),
+      })
+      .from(cafeRestaurantProfilesTable)
+      .where(inArray(cafeRestaurantProfilesTable.organizationId, organizationIds))
+      .groupBy(cafeRestaurantProfilesTable.organizationId),
   ]);
 
   const ownerByOrg = new Map(
@@ -244,6 +293,9 @@ export async function getAdminPortal() {
       (businessesByOrg.get(business.organizationId) ?? 0) + 1,
     );
   }
+  const cafesByOrg = new Map(
+    cafeProfiles.map((row) => [row.organizationId, Number(row.value)]),
+  );
   const inviteByOrg = new Map<string, (typeof invitations)[number]>();
   for (const invitation of invitations) {
     if (!inviteByOrg.has(invitation.organizationId)) {
@@ -251,21 +303,9 @@ export async function getAdminPortal() {
     }
   }
 
-  const businessRows = await Promise.all(
-    businesses.map(async (business) => {
-      const owner = ownerByOrg.get(business.organizationId);
-      return {
-        ...business,
-        archivedAt: iso(business.archivedAt),
-        createdAt: business.createdAt.toISOString(),
-        ownerName: owner?.name ?? null,
-        ownerEmail: owner?.email ?? null,
-        usageBilling: await getBusinessUsageBilling(
-          business.organizationId,
-          business.id,
-        ),
-      };
-    }),
+  const businessRows = await buildAdminPortalBusinessRows(
+    businesses,
+    (organizationId) => ownerByOrg.get(organizationId),
   );
   const usageTierAlerts = businessRows.flatMap((business) =>
     business.usageBilling.categories
@@ -309,6 +349,7 @@ export async function getAdminPortal() {
             }
           : null,
         businessCount: businessesByOrg.get(organization.id) ?? 0,
+        cafeRestaurantCount: cafesByOrg.get(organization.id) ?? 0,
         pendingInvitation: invitation
           ? {
               id: invitation.id,
@@ -542,6 +583,35 @@ export async function resetPlatformTenantData() {
     // reset is different: all tenant state is being deliberately removed.
     await tx.delete(reviewGenerationReservationsTable).where(notInArray(reviewGenerationReservationsTable.organizationId,
       tx.select({ id: platformBusinessWorkspaceTable.organizationId }).from(platformBusinessWorkspaceTable)));
+    await tx
+      .update(redirectLinksTable)
+      .set({
+        active: false,
+        cafeProfileId: null,
+        campaignId: null,
+        retiredAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(redirectLinksTable.targetType, "CAFE"),
+          isNull(redirectLinksTable.retiredAt),
+          inArray(
+            redirectLinksTable.cafeProfileId,
+            tx
+              .select({ id: cafeRestaurantProfilesTable.id })
+              .from(cafeRestaurantProfilesTable)
+              .where(
+                notInArray(
+                  cafeRestaurantProfilesTable.organizationId,
+                  tx
+                    .select({ id: platformBusinessWorkspaceTable.organizationId })
+                    .from(platformBusinessWorkspaceTable),
+                ),
+              ),
+          ),
+        ),
+      );
     await tx.delete(organizationsTable).where(agencyOrganizations());
     // Remove any malformed/orphaned Owner rows that were not attached to an
     // organization. SUPER_ADMIN rows are deliberately preserved.
@@ -690,6 +760,7 @@ export async function createAgency(input: {
   subscriptionStatus: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED";
   aiQuota: number;
   businessesLimit: number;
+  cafeRestaurantsLimit?: number;
   createdByUserId: string;
   expiresInDays?: number;
   publicOrigin?: string;
@@ -713,6 +784,7 @@ export async function createAgency(input: {
         subscriptionStatus: input.subscriptionStatus,
         aiQuota: input.aiQuota,
         businessesLimit: input.businessesLimit,
+        cafeRestaurantsLimit: input.cafeRestaurantsLimit ?? 0,
         startDate: new Date(),
       })
       .returning();
@@ -770,6 +842,7 @@ export async function updateAgency(
     subscriptionStatus: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED";
     aiQuota: number;
     businessesLimit: number;
+    cafeRestaurantsLimit: number;
   }>,
 ) {
   if (await isPlatformBusinessOrganization(id)) throw new AdminAgencyNotFoundError(id);

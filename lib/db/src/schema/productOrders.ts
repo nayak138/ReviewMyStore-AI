@@ -1,8 +1,9 @@
-import { pgTable, text, integer, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp, jsonb, index, uniqueIndex, foreignKey } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { businessesTable } from "./businesses";
 import { campaignsTable } from "./campaigns";
+import { publicReviewUsageAccountsTable } from "./publicReviewUsage";
 
 // Private order snapshots. Never expose tokens, contacts or shipping in public
 // review APIs. Receipt IDs and prices are server-owned.
@@ -130,10 +131,17 @@ export const insertProductPaymentValidationAlertSchema = createInsertSchema(prod
 export type ProductPaymentValidationAlert = typeof productPaymentValidationAlertsTable.$inferSelect;
 
 export const productEntitlementsTable = pgTable("product_entitlements", {
-  businessId: text("business_id").primaryKey().references(() => businessesTable.id, { onDelete: "restrict" }),
+  usageAccountId: text("usage_account_id").primaryKey().references(() => publicReviewUsageAccountsTable.id, { onDelete: "restrict" }),
+  businessId: text("business_id").unique(),
   orderId: text("order_id").notNull().unique().references(() => productOrdersTable.id, { onDelete: "restrict" }),
   mode: text("mode").notNull().$type<"TEST" | "LIVE">(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  foreignKey({
+    name: "product_entitlements_business_id_fkey",
+    columns: [table.businessId],
+    foreignColumns: [businessesTable.id],
+  }).onDelete("set null"),
+]);
 export const insertProductEntitlementSchema = createInsertSchema(productEntitlementsTable);
 export type ProductEntitlement = typeof productEntitlementsTable.$inferSelect;

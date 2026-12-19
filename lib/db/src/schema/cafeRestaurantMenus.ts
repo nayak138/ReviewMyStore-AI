@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   foreignKey,
   index,
   integer,
@@ -23,11 +24,22 @@ export const cafeMenuDietEnum = pgEnum("cafe_menu_diet", [
   "EGGETARIAN",
 ]);
 
+export const cafeMenuCourseEnum = pgEnum("cafe_menu_course", [
+  "STARTER",
+  "MAIN",
+  "SIDE",
+  "BEVERAGE",
+  "DESSERT",
+]);
+
 export type CafeMenuVariantSnapshot = {
   id: string;
   label: string;
   pricePaise: number;
   sortOrder: number;
+  servesPeopleMin: number | null;
+  servesPeopleMax: number | null;
+  servingNote: string | null;
 };
 
 export type CafeMenuItemSnapshot = {
@@ -36,8 +48,13 @@ export type CafeMenuItemSnapshot = {
   name: string;
   description: string | null;
   diet: "VEG" | "NON_VEG" | "VEGAN" | "EGGETARIAN" | null;
+  courseRole: "STARTER" | "MAIN" | "SIDE" | "BEVERAGE" | "DESSERT" | null;
+  dietConfirmed: boolean;
   allergens: string[];
   portionLabel: string | null;
+  servesPeopleMin: number | null;
+  servesPeopleMax: number | null;
+  servingNote: string | null;
   badge: string | null;
   available: boolean;
   sortOrder: number;
@@ -187,8 +204,32 @@ export const cafeRestaurantMenuItemsTable = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     diet: cafeMenuDietEnum("diet"),
+    dietVerifiedByUserId: text("diet_verified_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    dietVerifiedAt: timestamp("diet_verified_at", { withTimezone: true }),
+    courseRole: cafeMenuCourseEnum("course_role"),
+    courseRoleVerifiedByUserId: text("course_role_verified_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    courseRoleVerifiedAt: timestamp("course_role_verified_at", {
+      withTimezone: true,
+    }),
     allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
     portionLabel: text("portion_label"),
+    servesPeopleMin: integer("serves_people_min"),
+    servesPeopleMax: integer("serves_people_max"),
+    servingNote: text("serving_note"),
+    servingSourceFingerprint: text("serving_source_fingerprint"),
+    servingVerifiedByUserId: text("serving_verified_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    servingVerifiedAt: timestamp("serving_verified_at", {
+      withTimezone: true,
+    }),
     badge: text("badge"),
     available: boolean("available").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -202,6 +243,10 @@ export const cafeRestaurantMenuItemsTable = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    check(
+      "cafe_restaurant_menu_items_serves_range_check",
+      sql`(${table.servesPeopleMin} IS NULL AND ${table.servesPeopleMax} IS NULL) OR (${table.servesPeopleMin} IS NOT NULL AND ${table.servesPeopleMax} IS NOT NULL AND ${table.servesPeopleMin} BETWEEN 1 AND 50 AND ${table.servesPeopleMax} BETWEEN ${table.servesPeopleMin} AND 50)`,
+    ),
     index("cafe_restaurant_menu_items_profile_category_sort_idx").on(
       table.profileId,
       table.categoryId,
@@ -236,6 +281,17 @@ export const cafeRestaurantMenuVariantsTable = pgTable(
     label: text("label").notNull(),
     pricePaise: integer("price_paise").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
+    servesPeopleMin: integer("serves_people_min"),
+    servesPeopleMax: integer("serves_people_max"),
+    servingNote: text("serving_note"),
+    servingSourceFingerprint: text("serving_source_fingerprint"),
+    servingVerifiedByUserId: text("serving_verified_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    servingVerifiedAt: timestamp("serving_verified_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -245,6 +301,10 @@ export const cafeRestaurantMenuVariantsTable = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    check(
+      "cafe_restaurant_menu_variants_serves_range_check",
+      sql`(${table.servesPeopleMin} IS NULL AND ${table.servesPeopleMax} IS NULL) OR (${table.servesPeopleMin} IS NOT NULL AND ${table.servesPeopleMax} IS NOT NULL AND ${table.servesPeopleMin} BETWEEN 1 AND 50 AND ${table.servesPeopleMax} BETWEEN ${table.servesPeopleMin} AND 50)`,
+    ),
     uniqueIndex("cafe_restaurant_menu_variants_item_label_uidx").on(
       table.itemId,
       table.label,

@@ -7,6 +7,8 @@
  */
 import type { CafeBusinessContact } from './cafeBusinessContact';
 import type { CafeFeatureFlags } from './cafeFeatureFlags';
+import type { CafeGuestTheme } from './cafeGuestTheme';
+import type { CafeOperatingHour } from './cafeOperatingHour';
 
 export interface PublicCafe {
   displayName: string;
@@ -14,6 +16,20 @@ export interface PublicCafe {
   description: string | null;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
+  /**
+     * @minimum 1
+     * @maximum 5
+     * @nullable
+     */
+  googleRating: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  googleReviewCount: number | null;
+  googleVerified: boolean;
+  defaultLanguage: string;
   /** @nullable */
   welcomeMessage: string | null;
   /** @nullable */
@@ -26,4 +42,5 @@ export interface PublicCafe {
   youtubeUrl: string | null;
   features: CafeFeatureFlags;
   businessContact: CafeBusinessContact;
+  operatingHours: CafeOperatingHour[] | null;
 }

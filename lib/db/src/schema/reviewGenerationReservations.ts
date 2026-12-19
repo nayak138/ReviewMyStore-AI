@@ -1,4 +1,12 @@
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 export type ReviewGenerationReservationStatus =
   "PENDING" | "SUCCEEDED" | "FAILED";
@@ -18,7 +26,8 @@ export const reviewGenerationReservationsTable = pgTable(
   {
     id: text("id").primaryKey(),
     sessionId: text("session_id").notNull(),
-    campaignId: text("campaign_id").notNull(),
+    campaignId: text("campaign_id"),
+    cafeProfileId: text("cafe_profile_id"),
     organizationId: text("organization_id").notNull(),
     organizationQuotaDebited: boolean("organization_quota_debited").notNull().default(true),
     status: text("status")
@@ -41,6 +50,10 @@ export const reviewGenerationReservationsTable = pgTable(
     index("review_generation_reservations_cleanup_idx").on(
       table.status,
       table.updatedAt,
+    ),
+    check(
+      "review_generation_reservations_exactly_one_target_check",
+      sql`(${table.campaignId} IS NOT NULL AND ${table.cafeProfileId} IS NULL) OR (${table.campaignId} IS NULL AND ${table.cafeProfileId} IS NOT NULL)`,
     ),
   ],
 );

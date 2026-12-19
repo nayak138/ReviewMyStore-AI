@@ -8,6 +8,7 @@ import {
   CreateCafeRestaurantInvitationResponse,
   CreateCafeRestaurantProfileBody,
   CreateCafeRestaurantProfileResponse,
+  GetCafeRestaurantQrResponse,
   FinalizeCafeRestaurantAssetUploadBody,
   FinalizeCafeRestaurantAssetUploadParams,
   FinalizeCafeRestaurantAssetUploadResponse,
@@ -33,6 +34,9 @@ import {
   RevokeCafeRestaurantInvitationResponse,
   UnpublishCafeRestaurantProfileParams,
   UnpublishCafeRestaurantProfileResponse,
+  UpdateCafeRestaurantAvailabilityBody,
+  UpdateCafeRestaurantAvailabilityParams,
+  UpdateCafeRestaurantAvailabilityResponse,
   UpdateCafeRestaurantInvitationBody,
   UpdateCafeRestaurantInvitationParams,
   UpdateCafeRestaurantInvitationResponse,
@@ -59,6 +63,8 @@ import {
   createCafeRestaurantProfile,
   finalizeCafeAssetUpload,
   getCafeProfileAsset,
+  deleteCafeRestaurantProfile,
+  getCafeProfileAccess,
   getCafeRestaurantProfile,
   getPublicCafeAsset,
   getPublicCafeRestaurant,
@@ -71,10 +77,14 @@ import {
   resendCafeRestaurantInvitation,
   revokeCafeRestaurantInvitation,
   unpublishCafeRestaurantProfile,
+  updateCafeRestaurantAvailability,
   updateCafeRestaurantInvitation,
   updateCafeRestaurantMember,
   updateCafeRestaurantProfile,
 } from "../services/cafeRestaurantService";
+import { ensureCafeQrLink, redirectPathForCode } from "../services/redirectService";
+import { generateQrAsset, type QrFormat } from "../services/qrService";
+import { getConfiguredPublicAppOrigin } from "../lib/publicAppOrigin";
 import {
   CafeRestaurantSchemaNotReadyError,
   CAFE_RESTAURANT_SCHEMA_NOT_READY_CODE,
@@ -268,6 +278,128 @@ router.patch(
   },
 );
 
+router.get(
+  "/cafe-restaurant/profiles/:profileId/qr",
+  requireCafeAuth,
+  async (req, res): Promise<void> => {
+    const params = parseParams(GetCafeRestaurantProfileParams, req.params, res);
+    if (!params) return;
+    try {
+      const access = await getCafeRestaurantProfile(params.profileId, req.appUser!);
+      const link = await ensureCafeQrLink(params.profileId);
+      res.json(GetCafeRestaurantQrResponse.parse({
+        profileId: access.id,
+        code: link.code,
+        redirectPath: redirectPathForCode(link.code),
+        guestPath: `/cafe/${access.slug}`,
+        displayName: access.displayName,
+        slug: access.slug,
+      }));
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
+router.get(
+  "/cafe-restaurant/profiles/:profileId/qr/download/:format",
+  requireCafeAuth,
+  async (req, res): Promise<void> => {
+    const params = parseParams(GetCafeRestaurantProfileParams, req.params, res);
+    if (!params) return;
+    const formatParam = Array.isArray(req.params.format)
+      ? req.params.format[0]
+      : req.params.format;
+    if (formatParam !== "png" && formatParam !== "svg" && formatParam !== "pdf") {
+      res.status(400).json({
+        success: false,
+        code: "INVALID_FORMAT",
+        message: "format must be one of: png, svg, pdf",
+      });
+      return;
+    }
+    try {
+      const access = await getCafeProfileAccess(params.profileId, req.appUser!);
+      if (!access.isOwner && access.permission !== "MANAGE") {
+        throw new CafeForbiddenError("Cafe manager permission is required.");
+      }
+      const link = await ensureCafeQrLink(params.profileId);
+      const publicOrigin = getConfiguredPublicAppOrigin();
+      if (!publicOrigin) {
+        res.status(503).json({
+          success: false,
+          code: "PUBLIC_APP_ORIGIN_NOT_CONFIGURED",
+          message: "QR downloads are unavailable until the public app origin is configured.",
+        });
+        return;
+      }
+      const asset = await generateQrAsset(formatParam as QrFormat, {
+        url: `${publicOrigin}${redirectPathForCode(link.code)}`,
+        businessName: access.profile.displayName,
+        campaignName: "Cafe guest entry",
+      });
+      res.setHeader("Content-Type", asset.contentType);
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="cafe-${access.profile.slug}-guest-qr.${asset.extension}"`,
+      );
+      res.send(asset.body);
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
+router.get(
+  "/cafe-restaurant/profiles/:profileId/qr/preview",
+  requireCafeAuth,
+  async (req, res): Promise<void> => {
+    const params = parseParams(GetCafeRestaurantProfileParams, req.params, res);
+    if (!params) return;
+    try {
+      const access = await getCafeProfileAccess(params.profileId, req.appUser!);
+      const link = await ensureCafeQrLink(params.profileId);
+      const publicOrigin = getConfiguredPublicAppOrigin();
+      if (!publicOrigin) {
+        res.status(503).json({
+          success: false,
+          code: "PUBLIC_APP_ORIGIN_NOT_CONFIGURED",
+          message: "QR previews are unavailable until the public app origin is configured.",
+        });
+        return;
+      }
+      const asset = await generateQrAsset("svg", {
+        url: `${publicOrigin}${redirectPathForCode(link.code)}`,
+        businessName: access.profile.displayName,
+        campaignName: "Cafe guest entry",
+      });
+      res.setHeader("Content-Type", asset.contentType);
+      res.setHeader("Content-Disposition", "inline");
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(asset.body);
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
+router.delete(
+  "/cafe-restaurant/profiles/:profileId",
+  requireCafeAuth,
+  requireRole("OWNER"),
+  async (req, res): Promise<void> => {
+    const params = parseParams(GetCafeRestaurantProfileParams, req.params, res);
+    if (!params) return;
+    try {
+      await deleteCafeRestaurantProfile(params.profileId, req.appUser!);
+      res.status(204).end();
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
 router.post(
   "/cafe-restaurant/profiles/:profileId/publish",
   requireCafeAuth,
@@ -298,6 +430,35 @@ router.post(
           await unpublishCafeRestaurantProfile(params.profileId, req.appUser!),
         ),
       );
+    } catch (error) {
+      sendError(res, error);
+    }
+  },
+);
+
+router.patch(
+  "/cafe-restaurant/profiles/:profileId/availability",
+  requireCafeAuth,
+  async (req, res) => {
+    const params = parseParams(UpdateCafeRestaurantAvailabilityParams, req.params, res);
+    const parsed = UpdateCafeRestaurantAvailabilityBody.safeParse(req.body);
+    if (!params || !parsed.success) {
+      if (parsed.success) return;
+      res.status(400).json({
+        success: false,
+        code: "INVALID_INPUT",
+        message: parsed.error.message,
+      });
+      return;
+    }
+    try {
+      res.json(UpdateCafeRestaurantAvailabilityResponse.parse(
+        await updateCafeRestaurantAvailability(
+          params.profileId,
+          parsed.data.enabled,
+          req.appUser!,
+        ),
+      ));
     } catch (error) {
       sendError(res, error);
     }

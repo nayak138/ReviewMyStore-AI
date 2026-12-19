@@ -205,7 +205,14 @@ export function CafeEngagementManager({ profileId, canManage }: { profileId: str
       <section aria-labelledby="cafe-reviews-settings-heading">
         <SectionTitle icon={Star} title="Google Reviews" id="cafe-reviews-settings-heading" />
         {toggleField("Enable Cafe review journey", draft.reviews.enabled, "toggle-cafe-reviews-enabled", (enabled) => patchReviews({ enabled }))}
-        <label className="mt-3 block text-xs font-semibold text-[#657771]">Active same-Cafe campaign<select value={draft.reviews.campaignId ?? ""} disabled={!editable} onChange={(event) => patchReviews({ campaignId: event.target.value || null })} className={fieldClass} data-testid="select-cafe-review-campaign"><option value="">Choose a campaign</option>{reviewCampaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></label>
+        <p className="mt-2 text-xs text-[#73837b]">
+          {query.data?.reviews.googleReviewUrl
+            ? "Uses this Cafe’s saved Google Place ID for the Google Reviews destination."
+            : "Add a Google Place ID in Cafe page details before enabling Google Reviews."}
+        </p>
+        {(reviewCampaigns.length > 0 || draft.reviews.campaignId) && (
+          <label className="mt-3 block text-xs font-semibold text-[#657771]">Active same-Cafe campaign (optional legacy link)<select value={draft.reviews.campaignId ?? ""} disabled={!editable} onChange={(event) => patchReviews({ campaignId: event.target.value || null })} className={fieldClass} data-testid="select-cafe-review-campaign"><option value="">No linked campaign</option>{reviewCampaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></label>
+        )}
         {renderKeywordGroup(CafeEngagementKeywordCategory.PRODUCT_SERVICE, "Product / Service", "product-service")}
         {renderKeywordGroup(CafeEngagementKeywordCategory.EXPERIENCE, "Experience", "experience")}
       </section>

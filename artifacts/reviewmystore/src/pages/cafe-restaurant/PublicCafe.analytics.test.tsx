@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import PublicCafe from "./PublicCafe";
 
 const mocked = vi.hoisted(() => ({
@@ -53,6 +53,18 @@ describe("PublicCafe cafe_open instrumentation", () => {
   });
   afterEach(() => cleanup());
 
+  it("only shows published hours and identifies overnight closing times", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());
+    const view = render(<PublicCafe />);
+    expect(screen.queryByLabelText("Opening hours")).toBeNull();
+    const operatingHours = ["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"]
+      .map((day, index) => ({day, closed: index !== 0, opensAt: index ? null : "21:30", closesAt: index ? null : "01:00"}));
+    mocked.useGetPublicCafeRestaurant.mockReturnValue({...loaded(), data:{...cafeData(), operatingHours}});
+    view.rerender(<PublicCafe />);
+    expect(screen.getByText("9:30 PM – 1:00 AM (next day)")).toBeInTheDocument();
+    expect(screen.getAllByText("Closed")).toHaveLength(6);
+  });
+
   it("does not count while loading or on error, and counts once after the page loads", () => {
     mocked.useGetPublicCafeRestaurant.mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() });
     const view = render(<PublicCafe />);
@@ -76,6 +88,34 @@ describe("PublicCafe cafe_open instrumentation", () => {
       view.rerender(<PublicCafe />);
     }
     expect(cafeOpenCalls()).toHaveLength(1);
+  });
+
+  it("removes the cover container when the image fails", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({ ...cafeData(), coverUrl: "/broken.jpg" } as unknown as ReturnType<typeof cafeData>));
+    const { container } = render(<PublicCafe />);
+    const image = container.querySelector(".guest-cover img");
+    expect(image).not.toBeNull();
+    fireEvent.error(image!);
+    expect(container.querySelector(".guest-cover")).toBeNull();
+    expect(screen.getByTestId("tile-public-cafe-feature-menu")).toBeInTheDocument();
+    expect(cafeOpenCalls()).toHaveLength(1);
+  });
+
+  it("keeps the lower menu action in document flow after the contact region", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());
+    const {container}=render(<PublicCafe/>);
+    const body=container.querySelector(".gv-body");
+    const dock=screen.getByRole("navigation",{name:"Guest navigation"});
+    expect(body).toContainElement(dock);
+    expect(dock.querySelector("a")).toHaveAttribute("href","/cafe/saffron-courtyard/menu");
+  });
+
+  it("uses only uploaded covers and does not invent ratings", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({...cafeData(),businessContact:{address:null,placeImageUrl:"/place.jpg"}} as unknown as ReturnType<typeof cafeData>));
+    const {container}=render(<PublicCafe/>);
+    expect(container.querySelector(".guest-cover")).toBeNull();
+    expect(screen.queryByTestId("text-cafe-google-rating")).toBeNull();
+    expect(screen.getByTestId("cafe-guest-hero")).toBeInTheDocument();
   });
 
   it("counts a new open when the guest navigates to a different Cafe", () => {

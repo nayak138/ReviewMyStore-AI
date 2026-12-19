@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import {
   businessesTable,
   cafeRestaurantMembershipsTable,
+  cafeRestaurantProfilesTable,
   db,
   type User,
   organizationsTable,
@@ -54,6 +55,7 @@ before(async () => {
       name: `Cafe Module Test ${runId}`,
       slug: `cafe-module-test-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   organizationId = organization.id;
@@ -158,6 +160,7 @@ before(async () => {
       name: `Other Cafe Agency ${runId}`,
       slug: `other-cafe-agency-${runId}`,
       status: "ACTIVE",
+      cafeRestaurantsLimit: 10,
     })
     .returning();
   otherOrganizationId = otherOrganization.id;
@@ -214,11 +217,19 @@ after(async () => {
   setCafeInvitationDeliveryForTests(undefined);
   setCafeRestaurantSchemaReadinessProbeForTests(undefined);
   if (organizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [organizationId],
+    );
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, organizationId));
   }
   if (otherOrganizationId) {
+    await pool.query(
+      "UPDATE redirect_links SET active = false, cafe_profile_id = NULL, campaign_id = NULL, retired_at = NOW() WHERE cafe_profile_id IN (SELECT id FROM cafe_restaurant_profiles WHERE organization_id = $1)",
+      [otherOrganizationId],
+    );
     await db
       .delete(organizationsTable)
       .where(eq(organizationsTable.id, otherOrganizationId));
@@ -304,6 +315,22 @@ test("Cafe permissions separate profile management from team administration", as
     { user: managerClerkId },
   );
   assert.equal(managerTeamList.status, 403);
+  const path = `/v1/cafe-restaurant/profiles/${firstProfileId}`;
+  process.env.PUBLIC_APP_ORIGIN = "https://cafe-qr.example.test";
+  for (const user of [managerClerkId, viewerClerkId]) {
+    assert.equal((await request(path, { user, method: "DELETE" })).status, 403);
+    assert.equal((await request(`${path}/availability`, { user, method: "PATCH", body: { enabled: true } })).status,
+      user === managerClerkId ? 200 : 403);
+    for (const format of ["png", "svg", "pdf"]) {
+      const file = await request(`${path}/qr/download/${format}`, { user });
+      assert.equal(file.status, user === managerClerkId ? 200 : 403);
+      if (file.ok) {
+        assert.ok(file.headers.get("content-disposition")?.includes(`.${format}`));
+        assert.ok((await file.arrayBuffer()).byteLength > 100);
+      }
+    }
+  }
+  assert.equal((await request(`${path}/qr/preview`, { user: managerClerkId })).status, 200);
 });
 
 test("agency owners have separate five-seat limits for each Cafe", async () => {
@@ -396,9 +423,47 @@ test("Cafe invitation acceptance creates an isolated membership", async () => {
 });
 
 test("published Cafe pages expose a snapshot and unpublish hides it", async () => {
+  const theme = { secondary: "#e8efdd", accent: "#f6a500", background: "#faf9f5", coverPosition: 75 };
+  await updateCafeRestaurantProfile(firstProfileId, { guestTheme: theme }, owner);
+  await assert.rejects(() => updateCafeRestaurantProfile(firstProfileId, { guestTheme: { ...theme, accent: "not-a-colour" } }, owner));
+  await assert.rejects(() => updateCafeRestaurantProfile(firstProfileId, { guestTheme: { ...theme, coverPosition: 101 } }, owner));
   const profile = await publishCafeRestaurantProfile(firstProfileId, owner);
   assert.equal(profile.status, "PUBLISHED");
   const publicCafe = await getPublicCafeRestaurant(profile.slug);
+  const hours = (["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"] as const)
+    .map((day, i) => ({ day, closed: i > 0, opensAt: i ? null : "21:30", closesAt: i ? null : "01:00" }));
+  assert.equal(publicCafe.operatingHours, null);
+  for (const invalid of [hours.slice(1), hours.map(() => hours[0]), hours.map(h => ({...h, closesAt:h.opensAt}))]) {
+    await assert.rejects(updateCafeRestaurantProfile(firstProfileId, { operatingHours: invalid }, manager), /opening-hours/);
+  }
+  await updateCafeRestaurantProfile(firstProfileId, { operatingHours: hours }, manager);
+  assert.equal((await getPublicCafeRestaurant(profile.slug)).operatingHours, null);
+  await publishCafeRestaurantProfile(firstProfileId, owner);
+  await updateCafeRestaurantProfile(firstProfileId, { operatingHours: null }, manager);
+  assert.deepEqual((await getPublicCafeRestaurant(profile.slug)).operatingHours, hours);
+  assert.deepEqual(publicCafe.guestTheme, theme);
+  // Updating the legacy business row alone must not confer verified Google ratings on the Cafe page.
+  await db.update(businessesTable).set({ googleRating: 4.6, googleReviewCount: 328 }).where(eq(businessesTable.id, firstBusinessId));
+  const unverified = await getPublicCafeRestaurant(profile.slug);
+  assert.equal(unverified.googleRating, null);
+  assert.equal(unverified.googleReviewCount, null);
+  // Only genuine Google-data provenance on the Cafe profile itself is displayed after publish.
+  await db
+    .update(cafeRestaurantProfilesTable)
+    .set({
+      googleRating: 4.6,
+      googleReviewCount: 328,
+      googleMetricsSource: "GOOGLE_PLACES_RESPONSE",
+      googlePlaceVerifiedAt: new Date(),
+    })
+    .where(eq(cafeRestaurantProfilesTable.id, firstProfileId));
+  await publishCafeRestaurantProfile(firstProfileId, owner);
+  const rated = await getPublicCafeRestaurant(profile.slug);
+  assert.equal(rated.googleRating, 4.6);
+  assert.equal(rated.googleReviewCount, 328);
+  assert.equal(rated.googleVerified, true);
+  await updateCafeRestaurantProfile(firstProfileId, { guestTheme: { ...theme, accent: "#aabbcc" } }, owner);
+  assert.deepEqual((await getPublicCafeRestaurant(profile.slug)).guestTheme, theme);
   assert.equal(publicCafe.displayName, "Manager Updated Cafe");
 
   await updateCafeRestaurantProfile(
@@ -411,6 +476,24 @@ test("published Cafe pages expose a snapshot and unpublish hides it", async () =
     "Manager Updated Cafe",
   );
 
+  const [stored] = await db.select().from(cafeRestaurantProfilesTable).where(eq(cafeRestaurantProfilesTable.id, firstProfileId));
+  assert.ok(stored.publishedSnapshot);
+  try {
+    await db.update(cafeRestaurantProfilesTable).set({
+      coverObjectPath: "/objects/test-draft-cover",
+      logoObjectPath: "/objects/test-draft-logo",
+      publishedSnapshot: { ...stored.publishedSnapshot, coverObjectPath: "/objects/test-published-cover", logoObjectPath: "/objects/test-published-logo" },
+    }).where(eq(cafeRestaurantProfilesTable.id, firstProfileId));
+    await assert.rejects(() => updateCafeRestaurantProfile(firstProfileId, { clearCover: true, clearLogo: true }, viewer));
+    const cleared = await updateCafeRestaurantProfile(firstProfileId, { clearCover: true, clearLogo: true }, owner);
+    assert.equal(cleared.coverUrl, null);
+    assert.equal(cleared.logoUrl, null);
+    const stillPublished = await getPublicCafeRestaurant(profile.slug);
+    assert.ok(stillPublished.coverUrl);
+    assert.ok(stillPublished.logoUrl);
+  } finally {
+    await db.update(cafeRestaurantProfilesTable).set({ coverObjectPath: stored.coverObjectPath, logoObjectPath: stored.logoObjectPath, publishedSnapshot: stored.publishedSnapshot }).where(eq(cafeRestaurantProfilesTable.id, firstProfileId));
+  }
   await unpublishCafeRestaurantProfile(firstProfileId, owner);
   await assert.rejects(
     () => getPublicCafeRestaurant(profile.slug),

@@ -1,8 +1,12 @@
+import { servingFact } from "./menuServing";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
+import { guestThemeStyle } from "./guestTheme";
+import { GuestFeatureHeader } from "./GuestFeatureArt";
+import "./guest-feature-v3.css";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
-import { ArrowLeft, Check, ChevronDown, CircleHelp, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed, Users, Coins, ConciergeBell, PenLine } from "lucide-react";
 import {
   getGetCafeSurpriseMeSettingsQueryKey,
   getGetPublicCafeSurpriseMeSettingsQueryKey,
@@ -18,7 +22,6 @@ import {
   type CafeSurpriseMeResult,
   type CafeSurpriseMeDiet,
   type CafeSurpriseMeMealStyle,
-  type CafeSurpriseMeCourse,
 } from "@workspace/api-client-react";
 import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
@@ -96,7 +99,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
   };
   const updateItemMeta = (itemId: string, variantId: string | null, patch: Partial<CafeSurpriseMeManagementInput["itemMetadata"][number]>) => {
     const existing = itemMeta(itemId, variantId);
-    const next = existing ? form.itemMetadata.map((entry) => entry.itemId === itemId && entry.variantId === variantId ? { ...entry, ...patch } : entry) : [...form.itemMetadata, { itemId, variantId, servesPeople: null, servingNote: null, ingredientListComplete: false, verifiedIngredients: [], verifiedAllergenAbsence: [], ...patch }];
+    const next = existing ? form.itemMetadata.map((entry) => entry.itemId === itemId && entry.variantId === variantId ? { ...entry, ...patch } : entry) : [...form.itemMetadata, { itemId, variantId, ingredientListComplete: false, verifiedIngredients: [], verifiedAllergenAbsence: [], ...patch }];
     change({ itemMetadata: next });
   };
   const saveDisabled = !canManage || save.isPending || !form.allowedDiets.length || !form.mealStyles.length || form.minPartySize > form.maxPartySize || form.minBudgetPaise > form.maxBudgetPaise;
@@ -141,26 +144,26 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
     <details className="mt-5 rounded-xl border border-[#e2e7df] bg-[#fffefa]">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-semibold text-[#36564e]"><span>Optional menu details</span><ChevronDown className="h-4 w-4" /></summary>
       <div className="space-y-5 border-t border-[#e9ede6] p-4">
-        <p className="text-xs leading-5 text-[#7b8981]">These details are optional. Ingredient and allergen statements are only treated as verified when a manager explicitly confirms them.</p>
+        <p className="text-xs leading-5 text-[#7b8981]">Serving ranges, staff-confirmed diet and course roles come from the menu editor. Ingredient and allergen statements are only treated as verified when a manager explicitly confirms them.</p>
         {categories.map((category) => {
           const meta = categoryMeta(category.id);
           return <div key={category.id} className="rounded-lg border border-[#e5eae2] p-3">
             <h4 className="text-sm font-semibold">{category.name}</h4>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               <label className="text-xs font-semibold text-[#64766d]">Cuisine tags, comma separated<input className={field} disabled={!canManage} value={meta?.cuisineTags.join(", ") ?? ""} onChange={(event) => updateCategoryMeta(category.id, { cuisineTags: event.target.value.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 10) })} placeholder="North Indian, Punjabi" data-testid={`input-category-cuisine-${category.id}`} /></label>
-              <label className="text-xs font-semibold text-[#64766d]">Course<select className={field} disabled={!canManage} value={meta?.course ?? ""} onChange={(event) => updateCategoryMeta(category.id, { course: (event.target.value || null) as CafeSurpriseMeCourse })} data-testid={`select-category-course-${category.id}`}><option value="">Not specified</option>{["STARTER", "MAIN", "SIDE", "BEVERAGE", "DESSERT"].map((course) => <option key={course} value={course}>{course[0] + course.slice(1).toLowerCase()}</option>)}</select></label>
             </div>
-            {category.items.map((item) => item.variants.map((variant) => {
-              const itemData = itemMeta(item.id, variant.id);
-              return <div key={`${item.id}-${variant.id}`} className="mt-3 rounded-lg bg-[#f6f7f1] p-3">
-                <p className="text-xs font-semibold text-[#36564e]">{item.name} · {variant.label}</p>
+            {category.items.map((item) => (item.variants.length ? item.variants : [null]).map((variant) => {
+              const variantId = variant?.id ?? null;
+              const {servesPeopleMin: servesMin, servesPeopleMax: servesMax, servingNote} = servingFact(item, variant);
+              const itemData = itemMeta(item.id, variantId);
+              return <div key={`${item.id}-${variantId ?? "item"}`} className="mt-3 rounded-lg bg-[#f6f7f1] p-3">
+                <p className="text-xs font-semibold text-[#36564e]">{item.name}{variant ? ` · ${variant.label}` : ""}{item.diet && ` · ${item.diet.replace("_", " ")}`}{item.courseRole && ` · ${item.courseRole.toLowerCase()}`}</p>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs font-semibold text-[#64766d]">Serves (people)<input className={field} type="number" min={1} max={50} disabled={!canManage} value={itemData?.servesPeople ?? ""} onChange={(event) => updateItemMeta(item.id, variant.id, { servesPeople: event.target.value ? Number(event.target.value) : null })} data-testid={`input-item-serves-${item.id}-${variant.id}`} /></label>
-                  <label className="text-xs font-semibold text-[#64766d]">Serving note<input className={field} maxLength={240} disabled={!canManage} value={itemData?.servingNote ?? ""} onChange={(event) => updateItemMeta(item.id, variant.id, { servingNote: event.target.value || null })} placeholder="e.g. small plates for sharing" data-testid={`input-item-serving-note-${item.id}-${variant.id}`} /></label>
+                  <p className="text-xs font-semibold text-[#64766d]" data-testid={`text-surprise-menu-serving-${item.id}-${variantId ?? "item"}`}>{servesMin != null && servesMax != null ? `Verified serves ${servesMin === servesMax ? servesMin : `${servesMin}–${servesMax}`} ${servesMin === 1 && servesMax === 1 ? "person" : "people"}` : "Serving range not specified"}{servingNote ? ` · ${servingNote}` : ""}</p>
                 </div>
-                <ToggleRow title="Ingredient list is complete" checked={itemData?.ingredientListComplete ?? false} disabled={!canManage} onChange={(ingredientListComplete) => updateItemMeta(item.id, variant.id, { ingredientListComplete })} testId={`toggle-item-ingredients-complete-${item.id}-${variant.id}`} />
-                <label className="mt-1 block text-xs font-semibold text-[#64766d]">Verified ingredients, comma separated<input className={field} disabled={!canManage} value={itemData?.verifiedIngredients.join(", ") ?? ""} onChange={(event) => updateItemMeta(item.id, variant.id, { verifiedIngredients: event.target.value.split(",").map((value) => value.trim()).filter(Boolean).slice(0, 40) })} placeholder="Only enter ingredients you have checked" data-testid={`input-item-verified-ingredients-${item.id}-${variant.id}`} /></label>
-                <label className="mt-2 block text-xs font-semibold text-[#64766d]">Verified allergen absences, comma separated<input className={field} disabled={!canManage} value={itemData?.verifiedAllergenAbsence.join(", ") ?? ""} onChange={(event) => updateItemMeta(item.id, variant.id, { verifiedAllergenAbsence: event.target.value.split(",").map((value) => value.trim()).filter(Boolean).slice(0, 24) })} placeholder="Only confirm absences you have checked" data-testid={`input-item-verified-allergen-absence-${item.id}-${variant.id}`} /></label>
+                <ToggleRow title="Ingredient list is complete" checked={itemData?.ingredientListComplete ?? false} disabled={!canManage} onChange={(ingredientListComplete) => updateItemMeta(item.id, variantId, { ingredientListComplete })} testId={`toggle-item-ingredients-complete-${item.id}-${variantId ?? "item"}`} />
+                <label className="mt-1 block text-xs font-semibold text-[#64766d]">Verified ingredients, comma separated<input className={field} disabled={!canManage} value={itemData?.verifiedIngredients.join(", ") ?? ""} onChange={(event) => updateItemMeta(item.id, variantId, { verifiedIngredients: event.target.value.split(",").map((value) => value.trim()).filter(Boolean).slice(0, 40) })} placeholder="Only enter ingredients you have checked" data-testid={`input-item-verified-ingredients-${item.id}-${variantId ?? "item"}`} /></label>
+                <label className="mt-2 block text-xs font-semibold text-[#64766d]">Verified allergen absences, comma separated<input className={field} disabled={!canManage} value={itemData?.verifiedAllergenAbsence.join(", ") ?? ""} onChange={(event) => updateItemMeta(item.id, variantId, { verifiedAllergenAbsence: event.target.value.split(",").map((value) => value.trim()).filter(Boolean).slice(0, 24) })} placeholder="Only confirm absences you have checked" data-testid={`input-item-verified-allergen-absence-${item.id}-${variantId ?? "item"}`} /></label>
               </div>;
             }))}
           </div>;
@@ -175,13 +178,17 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
   </section>;
 }
 
-type GuestForm = { partySize: number; diet: CafeSurpriseMeDiet; budgetMode: "TOTAL" | "PER_PERSON"; budgetPaise: number; mealStyle: CafeSurpriseMeMealStyle; allergenExclusions: string[]; customRequest: string };
+type GuestForm = { partySize: number; vegGuestCount: number; nonVegGuestCount: number; diet: CafeSurpriseMeDiet; budgetMode: "TOTAL" | "PER_PERSON"; budgetPaise: number; mealStyle: CafeSurpriseMeMealStyle; allergenExclusions: string[]; customRequest: string };
 const joinRequest = (existing: string, addition: string) => [existing.trim(), addition].filter(Boolean).join(existing.trim() ? "; " : "").slice(0, 300);
 
 export default function CafeSurpriseMe() {
   const { slug = "" } = useParams<{ slug: string }>();
+  return <SurpriseGuest key={slug} slug={slug}/>;
+}
+function SurpriseGuest({slug}:{slug:string}) {
   const settingsQuery = useGetPublicCafeSurpriseMeSettings(slug, { query: { enabled: !!slug, queryKey: getGetPublicCafeSurpriseMeSettingsQueryKey(slug) } });
   const settings = settingsQuery.data;
+  const themeStyle = guestThemeStyle(settings?.brandColor, settings?.guestTheme);
   const trackedOpenRef = useRef<string | null>(null);
   useEffect(() => {
     if (settings && slug && trackedOpenRef.current !== slug) {
@@ -193,12 +200,14 @@ export default function CafeSurpriseMe() {
   const [result, setResult] = useState<CafeSurpriseMeResult | null>(null);
   const [staffCurrent, setStaffCurrent] = useState(false);
   const [message, setMessage] = useState("");
-  const [showAdvanced, setShowAdvanced] = useState(false);
+
 
   useEffect(() => {
     if (!settings) return;
     setForm((previous) => previous ?? {
       partySize: defaultPartySizeForSettings(settings.minPartySize, settings.maxPartySize),
+      vegGuestCount: Math.ceil(defaultPartySizeForSettings(settings.minPartySize, settings.maxPartySize) / 2),
+      nonVegGuestCount: Math.floor(defaultPartySizeForSettings(settings.minPartySize, settings.maxPartySize) / 2),
       diet: settings.allowedDiets[0] ?? "VEG",
       budgetMode: "TOTAL",
       budgetPaise: defaultBudgetForSettings(settings.minBudgetPaise, settings.maxBudgetPaise),
@@ -213,28 +222,37 @@ export default function CafeSurpriseMe() {
     if (value.status === "RECOMMENDED" && value.recommendationToken) { setResult(value); setStaffCurrent(true); setMessage("This recommendation is current against the published menu."); }
     else { setResult(value); setStaffCurrent(false); setMessage(value.message || "The menu has changed. Please make a fresh recommendation."); }
   }, onError: (error) => { setStaffCurrent(false); setMessage(error.message || "This recommendation could not be checked. Please request a new one."); } } });
-  const formValid = useMemo(() => !!form && form.partySize >= (settings?.minPartySize ?? 1) && form.partySize <= (settings?.maxPartySize ?? 12) && form.budgetPaise >= (settings?.minBudgetPaise ?? 1) && form.budgetPaise <= (settings?.maxBudgetPaise ?? 100000000), [form, settings]);
+  const formValid = useMemo(() => !!form &&
+    form.partySize >= (settings?.minPartySize ?? 1) &&
+    form.partySize <= (settings?.maxPartySize ?? 12) &&
+    form.budgetPaise >= (settings?.minBudgetPaise ?? 1) &&
+    form.budgetPaise <= (settings?.maxBudgetPaise ?? 100000000) &&
+    (form.diet !== "BOTH" ||
+      (form.vegGuestCount >= 1 &&
+        form.nonVegGuestCount >= 1 &&
+        form.vegGuestCount + form.nonVegGuestCount === form.partySize)),
+  [form, settings]);
 
-  if (settingsQuery.isLoading) return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 py-8" role="status" aria-label="Loading Surprise Me"><div className="mx-auto max-w-xl animate-pulse"><div className="h-8 w-56 rounded bg-[#e2e8df]" /><div className="mt-5 h-72 rounded-2xl bg-[#e2e8df]" /></div></main>;
+  if (settingsQuery.isLoading) return <main className="cafe-page gu-page px-4 py-8" style={themeStyle} role="status" aria-label="Loading Surprise Me"><div className="gu-shell"><div className="gu-card gu-loading"><div/><div/><span>Loading Surprise Me…</span></div></div></main>;
   if (settingsQuery.isError || !settings) {
     const err = settingsQuery.error as { status?: number; data?: { code?: string; message?: string } } | null;
     const isUnavailable = err?.status === 404 || err?.data?.code === "NOT_FOUND";
     return (
-      <main className="cafe-page flex min-h-[100dvh] items-center justify-center bg-[#f4f3ec] px-4">
-        <section className={`${panel} max-w-md p-7 text-center`} role={isUnavailable ? "status" : "alert"} data-testid={isUnavailable ? "status-surprise-unavailable" : "error-surprise-settings"}>
+      <main className="cafe-page gu-page flex items-center justify-center px-4" style={themeStyle}>
+        <section className="gu-card max-w-md p-7 text-center" role={isUnavailable ? "status" : "alert"} data-testid={isUnavailable ? "status-surprise-unavailable" : "error-surprise-settings"}>
           <h1 className="cafe-display text-3xl">Surprise Me is unavailable</h1>
-          <p className="mt-2 text-sm leading-6 text-[#71827b]">
+          <p className="mt-2 text-sm leading-6 text-[#535650]">
             {isUnavailable
               ? err?.data?.message || "Surprise Me is currently turned off at this Cafe."
               : "We could not load the current menu settings."}
           </p>
           {isUnavailable ? (
-            <Link href={`/cafe/${slug}`} className={`${quietButton} mt-5 inline-flex`} data-testid="button-back-to-cafe">
+            <Link href={`/cafe/${slug}`} className="gu-primary mt-5" data-testid="button-back-to-cafe">
               <ArrowLeft className="h-4 w-4" />
               Back to Cafe
             </Link>
           ) : (
-            <button className={`${quietButton} mt-5`} onClick={() => settingsQuery.refetch()} data-testid="button-retry-surprise-settings">
+            <button className="gu-primary mt-5" onClick={() => settingsQuery.refetch()} data-testid="button-retry-surprise-settings">
               Try again
             </button>
           )}
@@ -246,14 +264,17 @@ export default function CafeSurpriseMe() {
 
   const requestFromForm = (previousRecommendationToken: string | null): CafeSurpriseMeRequest => ({
     ...form,
+    vegGuestCount: form.diet === "BOTH" ? form.vegGuestCount : null,
+    nonVegGuestCount: form.diet === "BOTH" ? form.nonVegGuestCount : null,
     customRequest: settings.customPreferencesEnabled ? form.customRequest : "",
     previousRecommendationToken,
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (create.isPending || revalidate.isPending) return;
     if (!formValid) { setMessage("Choose a party size and budget within this cafe's published range."); return; }
     setMessage("");
-    create.mutate({ slug, data: requestFromForm(result?.recommendationToken ?? null) });
+    create.mutate({ slug, data: requestFromForm(null) });
   };
   const showStaff = () => {
     if (!result?.recommendationToken) return;
@@ -273,122 +294,118 @@ export default function CafeSurpriseMe() {
     const next = Math.min(settings.maxPartySize, Math.max(settings.minPartySize, (Number.isFinite(form.partySize) ? form.partySize : settings.minPartySize) + delta));
     update({ partySize: next });
   };
+  const selectDiet = (diet: CafeSurpriseMeDiet) => {
+    if (diet !== "BOTH") {
+      update({ diet });
+      return;
+    }
+    if (settings.maxPartySize < 2) return;
+    const partySize = Math.min(
+      settings.maxPartySize,
+      Math.max(settings.minPartySize, 2, form.partySize),
+    );
+    update({
+      diet,
+      partySize,
+      vegGuestCount: Math.ceil(partySize / 2),
+      nonVegGuestCount: Math.floor(partySize / 2),
+    });
+  };
+  const updateMixedCount = (group: "vegGuestCount" | "nonVegGuestCount", value: number) => {
+    if (!Number.isSafeInteger(value) || value < 1 || value > settings.maxPartySize) return;
+    const otherCount = group === "vegGuestCount" ? form.nonVegGuestCount : form.vegGuestCount;
+    const partySize = value + otherCount;
+    if (partySize > settings.maxPartySize) return;
+    update({ [group]: value, partySize });
+  };
   const dietIcon = (value: CafeSurpriseMeDiet) => {
     if (value === "VEG") return <Leaf className="h-4 w-4 text-[#2f7d4d]" />;
     if (value === "NON_VEG") return <Drumstick className="h-4 w-4 text-[#a34d39]" />;
-    return <UtensilsCrossed className="h-4 w-4 text-[#36564e]" />;
+    return <UtensilsCrossed className="h-4 w-4 text-[#242724]" />;
   };
-  return <main className="cafe-page min-h-[100dvh] bg-[#f4f3ec] px-4 pb-10 pt-4 sm:px-6 sm:pt-7">
-    <div className="mx-auto max-w-xl">
-      <Link href={`/cafe/${slug}`} className="inline-flex items-center gap-2 text-xs font-semibold text-[#60756d] hover:text-[#36564e]" data-testid="link-surprise-back-cafe">← {settings.cafeName}</Link>
-      <header className="cafe-enter mb-4 mt-4">
-        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]"><Sparkles className="h-3.5 w-3.5" /> {settings.cafeName}</div>
-        <h1 className="cafe-display mt-1 text-3xl font-medium text-[#263b3a] sm:text-4xl">Surprise Me</h1>
-      </header>
-      <form onSubmit={submit} className={`${panel} space-y-4 p-4 sm:p-5`} data-testid="form-surprise-me">
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e3e8e0] bg-[#f7f8f2] px-3.5 py-2.5">
-          <div>
-            <label htmlFor="surprise-party-size" className="text-xs font-semibold text-[#304842]">Guests</label>
-            <p className="text-[10px] text-[#7b8981]">{settings.minPartySize}–{settings.maxPartySize} people</p>
+  return <main className="cafe-page gu-page gu-surprise" style={themeStyle}>
+    <div className="gu-shell">
+      <GuestFeatureHeader slug={slug} title="Surprise Me" description="Tell us what you like, and we’ll suggest a spread from our published menu." kind="cloche"/>
+      <form onSubmit={submit} className="gu-form" data-testid="form-surprise-me">
+        {form.diet === "BOTH" ? <div className="gu-block gu-party">
+          <div className="gu-label"><Users size={23} aria-hidden="true"/><div><span>Mixed party</span><p>Total {form.partySize} guests · choose counts for each diet</p></div></div>
+          <div className="grid grid-cols-2 gap-3">
+            {([
+              ["vegGuestCount", "Vegetarian guests", "veg"],
+              ["nonVegGuestCount", "Non-vegetarian guests", "non-veg"],
+            ] as const).map(([key, label, testKey]) => <label key={key} className="text-xs font-semibold text-[#64766d]">
+              {label}
+              <input
+                className={field}
+                type="number"
+                min={1}
+                max={settings.maxPartySize - (key === "vegGuestCount" ? form.nonVegGuestCount : form.vegGuestCount)}
+                value={form[key]}
+                onChange={event => updateMixedCount(key, Number(event.target.value))}
+                data-testid={`input-mixed-${testKey}-guests`}
+              />
+            </label>)}
           </div>
-          <div className="inline-flex items-center gap-1.5">
-            <button type="button" aria-label="Decrease guests" disabled={form.partySize <= settings.minPartySize} onClick={() => stepParty(-1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] text-[#36564e] transition hover:bg-[#edf1e9] disabled:opacity-40" data-testid="button-party-decrement"><Minus className="h-4 w-4" /></button>
-            <input id="surprise-party-size" aria-label="Number of guests" type="number" min={settings.minPartySize} max={settings.maxPartySize} value={form.partySize} onChange={(event) => update({ partySize: Number(event.target.value) })} className="h-9 w-14 rounded-lg border border-[#d5ded5] bg-[#fffefa] text-center text-sm font-semibold text-[#263b3a] outline-none focus:ring-2 focus:ring-[#527a70]/30" data-testid="input-surprise-party-size" />
-            <button type="button" aria-label="Increase guests" disabled={form.partySize >= settings.maxPartySize} onClick={() => stepParty(1)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] text-[#36564e] transition hover:bg-[#edf1e9] disabled:opacity-40" data-testid="button-party-increment"><Plus className="h-4 w-4" /></button>
+          {(form.partySize < settings.minPartySize || form.partySize > settings.maxPartySize) && <p className="mt-2 text-xs text-[#9b5b47]" role="status">Mixed guest counts must total {settings.minPartySize}–{settings.maxPartySize} people.</p>}
+        </div> : <div className="gu-block gu-party">
+          <div className="gu-label"><Users size={23} aria-hidden="true"/><div><label htmlFor="surprise-party-size">Guests</label><p>{settings.minPartySize}–{settings.maxPartySize} people</p></div></div>
+          <div className="gu-stepper">
+            <button type="button" aria-label="Decrease guests" disabled={form.partySize <= settings.minPartySize} onClick={()=>stepParty(-1)} data-testid="button-party-decrement"><Minus size={20}/></button>
+            <input id="surprise-party-size" aria-label="Number of guests" type="number" min={settings.minPartySize} max={settings.maxPartySize} value={form.partySize} onChange={event=>update({partySize:Number(event.target.value)})} data-testid="input-surprise-party-size"/>
+            <button type="button" aria-label="Increase guests" disabled={form.partySize >= settings.maxPartySize} onClick={()=>stepParty(1)} data-testid="button-party-increment"><Plus size={20}/></button>
           </div>
-        </div>
-
-        <fieldset>
-          <legend className="text-xs font-semibold text-[#64766d]">Diet</legend>
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {settings.allowedDiets.map((diet) => {
-              const active = form.diet === diet;
-              const option = diets.find((entry) => entry.value === diet);
-              return <button type="button" key={diet} aria-pressed={active} onClick={() => update({ diet })} className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold transition ${active ? "border-[#36564e] bg-[#edf3ee] text-[#263b3a] ring-1 ring-[#36564e]" : "border-[#d8e0d6] bg-[#fffefa] text-[#5e726a] hover:bg-[#f4f6ef]"}`} data-testid={`button-diet-${diet.toLowerCase()}`}>
-                {dietIcon(diet)}
-                <span>{option?.shortLabel ?? diet}</span>
-              </button>;
-            })}
-          </div>
-        </fieldset>
-
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="surprise-budget-input" className="text-xs font-semibold text-[#64766d]">Budget (₹)</label>
-            <div className="inline-flex rounded-lg border border-[#d5ded5] bg-[#f2f4ec] p-0.5" role="group" aria-label="Budget mode">
-              {([["TOTAL", "Total table"], ["PER_PERSON", "Per person"]] as const).map(([mode, label]) => {
-                const active = form.budgetMode === mode;
-                return <button type="button" key={mode} aria-pressed={active} onClick={() => setBudgetMode(mode)} className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${active ? "bg-[#36564e] text-[#fbfaf5]" : "text-[#5e726a] hover:text-[#263b3a]"}`} data-testid={`button-budget-mode-${mode.toLowerCase()}`}>{label}</button>;
-              })}
-            </div>
-          </div>
-          <div className="mt-1.5 flex items-center gap-2">
-            <input id="surprise-budget-input" className={`${field} mt-0`} type="number" min={settings.minBudgetPaise / 100} max={settings.maxBudgetPaise / 100} step="1" value={Math.round(form.budgetPaise / 100)} onChange={(event) => update({ budgetPaise: Math.round(Number(event.target.value) * 100) })} data-testid="input-surprise-budget" />
-            <span className="shrink-0 text-[10px] text-[#86948c]">₹{(settings.minBudgetPaise / 100).toFixed(0)}–₹{(settings.maxBudgetPaise / 100).toFixed(0)}</span>
-          </div>
-          {budgetShortcuts.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">
-            {budgetShortcuts.map((amount) => {
-              const active = form.budgetPaise === amount;
-              return <button type="button" key={amount} onClick={() => update({ budgetPaise: amount })} className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${active ? "border-[#36564e] bg-[#36564e] text-[#fbfaf5]" : "border-[#dce4d9] bg-[#f4f6ef] text-[#5c7068] hover:bg-[#e9efe5]"}`} data-testid={`button-budget-chip-${amount / 100}`}>₹{(amount / 100).toLocaleString("en-IN")}</button>;
-            })}
-          </div>}
-        </div>
-
-        <fieldset>
-          <legend className="text-xs font-semibold text-[#64766d]">Meal preference</legend>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {settings.mealStyles.map((style) => {
-              const active = form.mealStyle === style;
-              return <button type="button" key={style} aria-pressed={active} onClick={() => update({ mealStyle: style })} className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${active ? "border-[#36564e] bg-[#edf3ee] text-[#263b3a] ring-1 ring-[#36564e]" : "border-[#d8e0d6] bg-[#fffefa] text-[#5e726a] hover:bg-[#f4f6ef]"}`} data-testid={`button-meal-style-${style.toLowerCase()}`}>{styles.find((option) => option.value === style)?.label ?? style}</button>;
-            })}
-          </div>
-        </fieldset>
-
-        {settings.customPreferencesEnabled && <div>
-          <label htmlFor="surprise-custom-request" className="flex items-center gap-1.5 text-xs font-semibold text-[#64766d]">Any special requests?<CircleHelp className="h-3.5 w-3.5 text-[#8b9a90]" /></label>
-          <textarea id="surprise-custom-request" maxLength={300} value={form.customRequest} onChange={(event) => update({ customRequest: event.target.value.slice(0, 300) })} placeholder="I want Tandoori starters and Chinese main course." className="mt-1 min-h-16 w-full resize-y rounded-lg border border-[#d5ded5] bg-[#fffefa] px-3 py-2 text-sm text-[#263b3a] outline-none placeholder:text-[#a0aaa2] focus:ring-2 focus:ring-[#527a70]/30" data-testid="textarea-surprise-custom-request" />
-          <div className="mt-1 flex justify-between text-[10px] text-[#8a9890]"><span>Optional</span><span data-testid="text-surprise-character-count">{form.customRequest.length}/300</span></div>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">{quickRequests.map((chip) => <button type="button" key={chip} className="rounded-full border border-[#dce4d9] bg-[#f4f6ef] px-2.5 py-1 text-[10px] font-medium text-[#60756d] hover:bg-[#e9efe5]" onClick={() => update({ customRequest: joinRequest(form.customRequest, chip) })} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{chip}</button>)}</div>
         </div>}
-        {settings.allergenOptions.length > 0 && <details className="rounded-lg border border-[#e5eae2] px-3">
-          <summary className="cursor-pointer py-2.5 text-xs font-semibold text-[#64766d]">Ingredients to avoid</summary>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 pb-2.5">{settings.allergenOptions.map((allergen) => <label key={allergen} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={(event) => update({ allergenExclusions: event.target.checked ? [...form.allergenExclusions, allergen] : form.allergenExclusions.filter((entry) => entry !== allergen) })} className="accent-[#527a70]" />{allergen}</label>)}</div>
-          <p className="pb-2.5 text-[11px] leading-5 text-[#8a7a68]">Not an allergen safety guarantee. Please confirm with staff.</p>
-        </details>}
-        <div className="rounded-lg bg-[#f4f6ef] px-3 py-2 text-[11px] leading-4 text-[#75857b]">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</div>
-        <button type="submit" className={`${button} w-full`} disabled={!formValid || create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Find a spread</button>
-        {message && <p className={`text-sm leading-5 ${message.toLowerCase().includes("could not") || message.toLowerCase().includes("changed") ? "text-[#9b5b47]" : "text-[#527a70]"}`} role="status" data-testid="status-surprise-message">{message}</p>}
+        <fieldset className="gu-block">
+          <legend className="gu-label"><Leaf size={22} aria-hidden="true"/> Diet</legend>
+          <div className="gu-diets">{settings.allowedDiets.map(diet=><button type="button" key={diet} disabled={diet === "BOTH" && settings.maxPartySize < 2} aria-pressed={form.diet===diet} onClick={()=>selectDiet(diet)} className="gu-option" data-testid={`button-diet-${diet.toLowerCase()}`}>{dietIcon(diet)}<span>{diets.find(entry=>entry.value===diet)?.shortLabel??diet}</span></button>)}</div>
+        </fieldset>
+        <div className="gu-block">
+          <div className="gu-budget-head"><label className="gu-label" htmlFor="surprise-budget-input"><Coins size={22} aria-hidden="true"/> Budget (₹)</label><div className="gu-segment" role="group" aria-label="Budget mode">{([["TOTAL","Total table"],["PER_PERSON","Per person"]] as const).map(([mode,label])=><button key={mode} type="button" aria-pressed={form.budgetMode===mode} onClick={()=>setBudgetMode(mode)} data-testid={`button-budget-mode-${mode.toLowerCase()}`}>{label}</button>)}</div></div>
+          <div className="gu-budget-input"><input id="surprise-budget-input" type="number" min={settings.minBudgetPaise/100} max={settings.maxBudgetPaise/100} step="0.01" value={form.budgetPaise/100} onChange={event=>update({budgetPaise:Math.round(Number(event.target.value)*100)})} data-testid="input-surprise-budget"/><span>{currency(settings.minBudgetPaise)}–{currency(settings.maxBudgetPaise)}</span></div>
+          {budgetShortcuts.length>0&&<div className="gu-chips gu-budget-shortcuts">{budgetShortcuts.map(amount=><button type="button" key={amount} aria-pressed={form.budgetPaise===amount} onClick={()=>update({budgetPaise:amount})} data-testid={`button-budget-chip-${amount/100}`}>{new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:amount%100===0?0:2,maximumFractionDigits:2}).format(amount/100)}</button>)}</div>}
+        </div>
+        <fieldset className="gu-block"><legend className="gu-label"><ConciergeBell size={22} aria-hidden="true"/> Meal preference</legend><div className="gu-chips gu-meals">{settings.mealStyles.map(style=><button type="button" key={style} aria-pressed={form.mealStyle===style} onClick={()=>update({mealStyle:style})} data-testid={`button-meal-style-${style.toLowerCase()}`}>{styles.find(option=>option.value===style)?.label??style}</button>)}</div></fieldset>
+        {settings.customPreferencesEnabled&&<div className="gu-block"><label htmlFor="surprise-custom-request" className="gu-label"><PenLine size={22} aria-hidden="true"/> Any special requests? <span className="gu-optional">(Optional)</span></label>
+          <textarea id="surprise-custom-request" maxLength={300} value={form.customRequest} onChange={event=>update({customRequest:event.target.value.slice(0,300)})} placeholder="I want Tandoori starters and Chinese main course." data-testid="textarea-surprise-custom-request"/>
+          <div className="gu-counter"><span>Optional</span><span data-testid="text-surprise-character-count">{form.customRequest.length}/300</span></div>
+          <div className="gu-chips gu-request-chips">{quickRequests.map(chip=><button type="button" key={chip} onClick={()=>update({customRequest:joinRequest(form.customRequest,chip)})} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`}>{chip}</button>)}</div>
+        </div>}
+        {settings.allergenOptions.length>0&&<details className="gu-block gu-ingredients"><summary><Leaf size={22} aria-hidden="true"/><span>Ingredients to avoid</span><ChevronDown size={20} aria-hidden="true"/></summary><div className="gu-allergen-options">{settings.allergenOptions.map(allergen=><label key={allergen}><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={event=>update({allergenExclusions:event.target.checked?[...form.allergenExclusions,allergen]:form.allergenExclusions.filter(entry=>entry!==allergen)})}/>{allergen}</label>)}</div><p>Not an allergen safety guarantee. Please confirm with staff.</p></details>}
+        <p className="gu-note">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</p>
+        <div className="gu-action-wrap"><button type="submit" className="gu-primary" disabled={!formValid||create.isPending||revalidate.isPending} data-testid="button-get-surprise-recommendation">{create.isPending?<LoaderCircle className="gu-spinner" size={20}/>:<Sparkles size={21} aria-hidden="true"/>}{create.isPending?"Finding your spread…":"Find a spread"}</button></div>
+        {message&&<p className="gu-message" role="status" data-testid="status-surprise-message">{message}</p>}
       </form>
       {create.isError && <p className="mt-3 text-sm text-[#9b5b47]" role="alert">Your request did not go through. Adjust your choices or try again.</p>}
 
-      {result && <section className={`${panel} mt-5 overflow-hidden`} aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
-        <div className="border-b border-[#e6e9e1] bg-[#f5f6ef] p-4 sm:p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#829389]">{result.status === "RECOMMENDED" ? "From the published menu" : "A quick menu check"}</p>
-          <h2 id="surprise-result-heading" className="cafe-display mt-1 text-2xl font-medium">{result.status === "RECOMMENDED" ? "A spread for your table" : "Let’s adjust the plan"}</h2>
-          <p className="mt-1 text-sm leading-6 text-[#71827b]">{result.message}</p>
-          {!!result.unresolvedRequirements.length && <p className="mt-2 rounded-lg bg-[#f7ead9] px-3 py-2 text-xs leading-5 text-[#86633f]">Not reflected in this spread: {result.unresolvedRequirements.join(", ")}</p>}
+      {result && <section className="gu-result" aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
+        <div className="gu-result-header">
+          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#535650]">{result.status === "RECOMMENDED" ? "From the published menu" : "A quick menu check"}</p>
+          <h2 id="surprise-result-heading" className="gu-result-title">{result.status === "RECOMMENDED" ? result.isCompleteMeal ? "A complete meal for your table" : "Menu suggestions for your table" : "Let’s adjust the plan"}</h2>
+          <p className="mt-1 text-sm leading-6 text-[#535650]">{result.message}</p>
+          {result.status === "RECOMMENDED" && <p className="mt-2 text-xs leading-5 text-[#535650]" role="status" data-testid="status-portion-coverage">{result.portionCoverageConfirmed ? "Serving coverage is confirmed from the published serving ranges." : "Serving coverage is not confirmed. Check portions with cafe staff before relying on this as enough for everyone."}</p>}
+          {!!result.unresolvedRequirements.length && <p className="gu-unresolved mt-2 rounded-lg bg-[#f7ead9] px-3 py-2 text-xs leading-5 text-[#654422]">Not reflected in this spread: {result.unresolvedRequirements.join(", ")}</p>}
         </div>
         {result.status === "RECOMMENDED" && result.items.length > 0 && <div className="divide-y divide-[#edf0e9] px-4 sm:px-5">
-          {result.items.map((item, index) => <article key={`${item.itemId}-${item.variantId}-${index}`} className="flex gap-3 py-4" data-testid={`row-surprise-item-${item.itemId}-${index}`}>
+          {result.items.map((item, index) => <article key={`${item.itemId}-${item.variantId}-${index}`} className="gu-result-item" data-testid={`row-surprise-item-${item.itemId}-${index}`}>
             {item.imageUrl && <img src={item.imageUrl} alt={item.name} onError={(event) => { event.currentTarget.style.display = "none"; }} className="h-16 w-16 shrink-0 rounded-lg object-cover" />}
-            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#304842]">{item.name}</h3>{item.isChefSpecial && <span className="rounded-full bg-[#f3ead8] px-2 py-0.5 text-[9px] font-bold uppercase text-[#856b42]">Chef’s Special</span>}</div><p className="mt-0.5 text-xs text-[#7b8981]">{[item.categoryName, item.course?.toLowerCase(), item.cuisineTags.join(", "), item.variantLabel].filter(Boolean).join(" · ")}</p><p className="mt-1 text-xs text-[#66786f]">Qty {item.quantity}{item.servesPeople ? ` · verified serves ${item.servesPeople}` : ""}{item.portionLabel ? ` · ${item.portionLabel}` : ""}{item.servingNote ? ` · ${item.servingNote}` : ""}</p><p className="mt-1 text-xs text-[#829087]">{currency(item.unitPricePaise)} each</p></div>
-            <div className="shrink-0 text-right text-sm font-semibold text-[#36564e]">{currency(item.lineTotalPaise)}</div>
+            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-[#304842]">{item.name}</h3>{item.isChefSpecial && <span className="rounded-full bg-[#f3ead8] px-2 py-0.5 text-[10px] font-bold uppercase text-[#654b22]">Chef’s Special</span>}</div><p className="mt-0.5 text-xs text-[#535650]">{[item.categoryName, item.course?.toLowerCase(), item.cuisineTags.join(", "), item.variantLabel].filter(Boolean).join(" · ")}</p><p className="mt-1 text-xs text-[#535650]">Qty {item.quantity}{item.servesPeopleMin != null && item.servesPeopleMax != null ? ` · verified serves ${item.servesPeopleMin === item.servesPeopleMax ? item.servesPeopleMin : `${item.servesPeopleMin}–${item.servesPeopleMax}`} ${item.servesPeopleMin === 1 && item.servesPeopleMax === 1 ? "person" : "people"}` : ""}{item.portionLabel ? ` · ${item.portionLabel}` : ""}{item.servingNote ? ` · ${item.servingNote}` : ""}</p>{item.guestGroup !== "ALL" && <p className="mt-1 text-xs font-semibold text-[#36564e]" data-testid={`text-surprise-guest-group-${item.itemId}`}>For {item.guestGroup === "VEG" ? "vegetarian" : "non-vegetarian"} guests</p>}<p className="mt-1 text-xs text-[#535650]">{currency(item.unitPricePaise)} each</p></div>
+            <div className="gu-result-price">{currency(item.lineTotalPaise)}</div>
           </article>)}
         </div>}
-        {result.status === "RECOMMENDED" && <div className="grid grid-cols-2 gap-3 border-t border-[#e6e9e1] p-4 text-xs sm:grid-cols-4 sm:px-5">
-          <div><p className="text-[#829087]">Table budget</p><p className="mt-1 font-semibold text-[#36564e]">{currency(result.tableBudgetPaise)}</p></div>
-          <div><p className="text-[#829087]">Menu subtotal</p><p className="mt-1 font-semibold text-[#36564e]">{currency(result.subtotalPaise)}</p></div>
-          <div><p className="text-[#829087]">Remaining</p><p className="mt-1 font-semibold text-[#36564e]">{currency(result.remainingPaise)}</p></div>
-          <div><p className="text-[#829087]">Per person</p><p className="mt-1 font-semibold text-[#36564e]">{currency(result.perPersonPaise)}</p></div>
+        {result.status === "RECOMMENDED" && <div className="gu-totals">
+          <div><p className="text-[#535650]">Table budget</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.tableBudgetPaise)}</p></div>
+          <div><p className="text-[#535650]">Menu subtotal</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.subtotalPaise)}</p></div>
+          <div><p className="text-[#535650]">Remaining</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.remainingPaise)}</p></div>
+          <div><p className="text-[#535650]">Per person</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.perPersonPaise)}</p></div>
         </div>}
         <div className="flex flex-col gap-3 border-t border-[#e6e9e1] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <p className="max-w-sm text-[11px] leading-5 text-[#7b8981]">{result.taxInclusiveConfirmed ? "Prices are marked tax-inclusive by the cafe." : "Tax inclusion has not been confirmed by the cafe."} Quantities are suggestions; confirm portions and ingredient details with staff.</p>
-          <div className="flex gap-2">
-            <button className={quietButton} type="button" disabled={create.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
-            <button className={button} type="button" disabled={!result.recommendationToken || revalidate.isPending} onClick={showStaff} data-testid="button-show-staff">{revalidate.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : staffCurrent ? <Check className="h-4 w-4" /> : null}{staffCurrent ? "Current" : "Show staff"}</button>
+          <p className="max-w-sm text-[11px] leading-5 text-[#535650]">{result.taxInclusiveConfirmed ? "Prices are marked tax-inclusive by the cafe." : "Tax inclusion has not been confirmed by the cafe."} Confirm portions and ingredient details with staff.</p>
+          <div className="gu-result-actions">
+            <button className="gu-secondary" type="button" disabled={result.status !== "RECOMMENDED" || !result.recommendationToken || !formValid || create.isPending || revalidate.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
+            <button className="gu-primary" type="button" disabled={!result.recommendationToken || revalidate.isPending || create.isPending} onClick={showStaff} data-testid="button-show-staff">{revalidate.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : staffCurrent ? <Check className="h-4 w-4" /> : null}{staffCurrent ? "Current" : "Show staff"}</button>
           </div>
         </div>
-        {!staffCurrent && result.status === "RECOMMENDED" && <p className="px-4 pb-4 text-[10px] text-[#8a9890] sm:px-5">Show staff checks this suggestion against the current published menu before you share it.</p>}
+        {!staffCurrent && result.status === "RECOMMENDED" && <p className="px-4 pb-4 text-[10px] text-[#535650] sm:px-5">Show staff checks this suggestion against the current published menu before you share it.</p>}
       </section>}
     </div>
   </main>;

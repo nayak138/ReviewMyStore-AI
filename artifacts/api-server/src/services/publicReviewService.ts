@@ -6,12 +6,13 @@ import {
   campaignsTable,
   keywordsTable,
   organizationsTable,
+  cafeRestaurantReviewSessionsTable,
   reviewGenerationReservationsTable,
   reviewSessionsTable,
 } from "@workspace/db";
 import { AIGenerationError, generateReviewText } from "./aiService";
 import { selectReviewStyleVariation } from "./promptService";
-import { hasLifetimeReviewEntitlement } from "./productEntitlementService";
+import { hasAccountLifetimeReviews } from "./productEntitlementService";
 import {
   safePublicHttpUrl,
   safePublicPhoneNumber,
@@ -26,10 +27,9 @@ import {
 } from "./scanEventService";
 import { getPlaceDetails } from "./googleBusinessService";
 import {
-  completeBusinessUsageReservationInTransaction,
-  releaseBusinessUsageReservation,
-  reserveBusinessUsage,
-} from "./businessUsageService";
+  reservePublicReviewUsageInTransaction,
+  settlePublicReviewUsageInTransaction,
+} from "./publicReviewUsageService";
 
 const GENERIC_REVIEW_KEYWORDS = [
   { id: "00000000-0000-4000-8000-000000000001", label: "Good quality", category: "PRODUCT_SERVICE" as const },
@@ -54,8 +54,15 @@ export class RegenerationLimitReachedError extends Error {
 
 export class SessionCampaignMismatchError extends Error {
   constructor() {
-    super("This review session is not valid for this campaign");
+    super("This review session is not valid for this public page.");
     this.name = "SessionCampaignMismatchError";
+  }
+}
+
+export class PublicReviewUsageAccountUnavailableError extends Error {
+  constructor() {
+    super("AI review drafting is not available for this Cafe or Business.");
+    this.name = "PublicReviewUsageAccountUnavailableError";
   }
 }
 
@@ -354,17 +361,19 @@ export async function generatePublicReview(
     campaignSlug,
   );
   const language = options.language ?? business.defaultLanguage ?? "en";
-  const lifetimeReviews = await hasLifetimeReviewEntitlement(business.id);
-  const businessUsageReservation = await reserveBusinessUsage({
-    organizationId: business.organizationId,
-    businessId: business.id,
-    metric: "PUBLIC_AI_GENERATIONS",
-  });
+  const usageAccountId = business.publicReviewUsageAccountId;
+  if (!usageAccountId) throw new PublicReviewUsageAccountUnavailableError();
+  const lifetimeReviews = await hasAccountLifetimeReviews(usageAccountId);
 
   const reservationId = randomUUID();
   let generationCount: number;
-  try {
-    generationCount = await db.transaction(async (tx) => {
+  generationCount = await db.transaction(async (tx) => {
+    await reservePublicReviewUsageInTransaction(tx, {
+      id: reservationId,
+      usageAccountId,
+      organizationId: business.organizationId,
+      allowMonthlyOverage: lifetimeReviews,
+    });
     const [existingSession] = await tx
       .select()
       .from(reviewSessionsTable)
@@ -375,10 +384,6 @@ export async function generatePublicReview(
       throw new SessionCampaignMismatchError();
     }
 
-    // Keep the legacy organization allowance as a compatibility guard and
-    // billing counter. The business-scoped reservation above is the plan
-    // allowance that prevents one business from consuming another business's
-    // capacity.
     if (!lifetimeReviews) {
     const [organization] = await tx
       .update(organizationsTable)
@@ -444,17 +449,14 @@ export async function generatePublicReview(
       id: reservationId,
       sessionId,
       campaignId: campaign.id,
+      cafeProfileId: null,
       organizationId: business.organizationId,
       organizationQuotaDebited: !lifetimeReviews,
       status: PENDING_RESERVATION,
     });
 
     return generationCount;
-    });
-  } catch (error) {
-    await releaseBusinessUsageReservation(businessUsageReservation.id);
-    throw error;
-  }
+  });
 
   try {
     const reviewText = await generateReviewText({
@@ -475,6 +477,13 @@ export async function generatePublicReview(
     }, lifetimeReviews ? { maxTokens: 800 } : {});
 
     const finalizedGenerationCount = await db.transaction(async (tx) => {
+      const usageSettled = await settlePublicReviewUsageInTransaction(
+        tx,
+        reservationId,
+        SUCCEEDED_RESERVATION,
+      );
+      if (!usageSettled) throw new Error("Public review usage reservation is no longer pending.");
+
       const [updatedSession] = await tx
         .update(reviewSessionsTable)
         .set({ lastReviewText: reviewText, updatedAt: new Date() })
@@ -506,15 +515,6 @@ export async function generatePublicReview(
 
       if (!finalizedReservation) {
         throw new Error("Review generation reservation is no longer pending");
-      }
-
-      const businessUsageSettled =
-        await completeBusinessUsageReservationInTransaction(
-          tx,
-          businessUsageReservation.id,
-        );
-      if (!businessUsageSettled) {
-        throw new Error("Business usage reservation is no longer pending");
       }
 
       return updatedSession.generationCount;
@@ -557,7 +557,6 @@ export async function generatePublicReview(
         {
           err: error,
           reservationId,
-          businessUsageReservationId: businessUsageReservation.id,
           businessId: business.id,
           campaignId: campaign.id,
         },
@@ -572,12 +571,182 @@ export async function generatePublicReview(
         "Failed to release public review generation reservation",
       );
     }
+    if (error instanceof AIGenerationError) throw error;
+    throw new AIGenerationError(
+      "Review generation failed. Please try again.",
+      503,
+      error,
+    );
+  }
+}
+
+export async function generatePublicCafeReview(
+  cafe: {
+    profileId: string;
+    lifetime: boolean;
+    organizationId: string;
+    usageAccountId: string | null;
+    businessId: string | null;
+    name: string;
+    defaultLanguage: string;
+  },
+  sessionId: string,
+  keywords: string[],
+  options: GeneratePublicReviewOptions,
+) {
+  if (!cafe.usageAccountId) {
+    throw new PublicReviewUsageAccountUnavailableError();
+  }
+  const language = options.language ?? cafe.defaultLanguage ?? "en";
+  const lifetimeReviews = cafe.lifetime && await hasAccountLifetimeReviews(cafe.usageAccountId);
+  const reservationId = randomUUID();
+
+  const generationCount = await db.transaction(async (tx) => {
+    await reservePublicReviewUsageInTransaction(tx, {
+      id: reservationId,
+      usageAccountId: cafe.usageAccountId!,
+      organizationId: cafe.organizationId,
+      allowMonthlyOverage: lifetimeReviews,
+    });
+
+    const [existingSession] = await tx.select().from(cafeRestaurantReviewSessionsTable)
+      .where(eq(cafeRestaurantReviewSessionsTable.id, sessionId))
+      .limit(1);
+    if (existingSession && existingSession.profileId !== cafe.profileId) {
+      throw new SessionCampaignMismatchError();
+    }
+
+    if (!lifetimeReviews) {
+      const [organization] = await tx
+        .update(organizationsTable)
+        .set({ aiQuota: sql`${organizationsTable.aiQuota} - 1` })
+        .where(and(
+          eq(organizationsTable.id, cafe.organizationId),
+          sql`${organizationsTable.aiQuota} > 0`,
+        ))
+        .returning({ aiQuota: organizationsTable.aiQuota });
+      if (!organization) throw new OrganizationQuotaExhaustedError();
+    }
+
+    let nextCount: number;
+    if (existingSession) {
+      const [updated] = await tx.update(cafeRestaurantReviewSessionsTable)
+        .set({
+          generationCount: sql`${cafeRestaurantReviewSessionsTable.generationCount} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(cafeRestaurantReviewSessionsTable.id, sessionId),
+          eq(cafeRestaurantReviewSessionsTable.profileId, cafe.profileId),
+          sql`${cafeRestaurantReviewSessionsTable.generationCount} < ${MAX_GENERATIONS}`,
+        ))
+        .returning({ generationCount: cafeRestaurantReviewSessionsTable.generationCount });
+      if (!updated) throw new RegenerationLimitReachedError(MAX_GENERATIONS);
+      nextCount = updated.generationCount;
+    } else {
+      const [inserted] = await tx.insert(cafeRestaurantReviewSessionsTable).values({
+        id: sessionId,
+        profileId: cafe.profileId,
+        generationCount: 1,
+      }).onConflictDoNothing().returning({
+        generationCount: cafeRestaurantReviewSessionsTable.generationCount,
+      });
+      if (inserted) {
+        nextCount = inserted.generationCount;
+      } else {
+        const [updated] = await tx.update(cafeRestaurantReviewSessionsTable)
+          .set({
+            generationCount: sql`${cafeRestaurantReviewSessionsTable.generationCount} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(cafeRestaurantReviewSessionsTable.id, sessionId),
+            eq(cafeRestaurantReviewSessionsTable.profileId, cafe.profileId),
+            sql`${cafeRestaurantReviewSessionsTable.generationCount} < ${MAX_GENERATIONS}`,
+          ))
+          .returning({ generationCount: cafeRestaurantReviewSessionsTable.generationCount });
+        if (!updated) throw new RegenerationLimitReachedError(MAX_GENERATIONS);
+        nextCount = updated.generationCount;
+      }
+    }
+
+    await tx.insert(reviewGenerationReservationsTable).values({
+      id: reservationId,
+      sessionId,
+      campaignId: null,
+      cafeProfileId: cafe.profileId,
+      organizationId: cafe.organizationId,
+      organizationQuotaDebited: !lifetimeReviews,
+      status: PENDING_RESERVATION,
+    });
+    return nextCount;
+  });
+
+  try {
+    const reviewText = await generateReviewText({
+      businessName: cafe.name,
+      category: "Cafe or restaurant",
+      keywords,
+      rating: options.rating,
+      tone: options.tone,
+      variationIndex: selectReviewStyleVariation(sessionId, generationCount),
+      language,
+      mentionDetail: options.mentionDetail,
+      customerName: options.customerName,
+      occasion: options.occasion,
+      promptProfile: "CAFE_FACTUAL",
+      organizationId: cafe.organizationId,
+      businessId: cafe.businessId ?? undefined,
+    }, lifetimeReviews ? { maxTokens: 800 } : {});
+
+    const finalizedGenerationCount = await db.transaction(async (tx) => {
+      const usageSettled = await settlePublicReviewUsageInTransaction(
+        tx,
+        reservationId,
+        SUCCEEDED_RESERVATION,
+      );
+      if (!usageSettled) throw new Error("Cafe review usage reservation is no longer pending.");
+
+      const [updatedSession] = await tx.update(cafeRestaurantReviewSessionsTable)
+        .set({ lastReviewText: reviewText, updatedAt: new Date() })
+        .where(and(
+          eq(cafeRestaurantReviewSessionsTable.id, sessionId),
+          eq(cafeRestaurantReviewSessionsTable.profileId, cafe.profileId),
+        ))
+        .returning({ generationCount: cafeRestaurantReviewSessionsTable.generationCount });
+      if (!updatedSession) throw new Error("Cafe review session no longer exists.");
+
+      const [finalizedReservation] = await tx.update(reviewGenerationReservationsTable)
+        .set({ status: SUCCEEDED_RESERVATION, updatedAt: new Date() })
+        .where(and(
+          eq(reviewGenerationReservationsTable.id, reservationId),
+          eq(reviewGenerationReservationsTable.status, PENDING_RESERVATION),
+        ))
+        .returning({ id: reviewGenerationReservationsTable.id });
+      if (!finalizedReservation) throw new Error("Cafe review reservation is no longer pending.");
+
+      return updatedSession.generationCount;
+    });
+
+    return {
+      reviewText,
+      remainingGenerations: Math.max(0, MAX_GENERATIONS - finalizedGenerationCount),
+      maxGenerations: MAX_GENERATIONS,
+      language,
+    };
+  } catch (error) {
+    if (!(error instanceof AIGenerationError)) {
+      logger.error(
+        { err: error, reservationId, cafeProfileId: cafe.profileId },
+        "Failed to finalize Cafe public review generation",
+      );
+    }
     try {
-      await releaseBusinessUsageReservation(businessUsageReservation.id);
+      await releaseGenerationReservation(reservationId);
     } catch (releaseError) {
       logger.error(
-        { reservationId: businessUsageReservation.id, err: releaseError },
-        "Failed to release business AI usage reservation",
+        { reservationId, err: releaseError },
+        "Failed to release Cafe review generation reservation",
       );
     }
     if (error instanceof AIGenerationError) throw error;
@@ -593,6 +762,29 @@ async function releaseGenerationReservation(
   reservationId: string,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    const [candidate] = await tx
+      .select({
+        sessionId: reviewGenerationReservationsTable.sessionId,
+        organizationId: reviewGenerationReservationsTable.organizationId,
+        campaignId: reviewGenerationReservationsTable.campaignId,
+        cafeProfileId: reviewGenerationReservationsTable.cafeProfileId,
+        organizationQuotaDebited: reviewGenerationReservationsTable.organizationQuotaDebited,
+      })
+      .from(reviewGenerationReservationsTable)
+      .where(and(
+        eq(reviewGenerationReservationsTable.id, reservationId),
+        eq(reviewGenerationReservationsTable.status, PENDING_RESERVATION),
+      ))
+      .limit(1);
+    if (!candidate) return false;
+
+    const usageReleased = await settlePublicReviewUsageInTransaction(
+      tx,
+      reservationId,
+      FAILED_RESERVATION,
+    );
+    if (!usageReleased) return false;
+
     const [reservation] = await tx
       .update(reviewGenerationReservationsTable)
       .set({
@@ -605,36 +797,45 @@ async function releaseGenerationReservation(
           eq(reviewGenerationReservationsTable.status, PENDING_RESERVATION),
         ),
       )
-      .returning({
-        sessionId: reviewGenerationReservationsTable.sessionId,
-        organizationId: reviewGenerationReservationsTable.organizationId,
-        campaignId: reviewGenerationReservationsTable.campaignId,
-        organizationQuotaDebited: reviewGenerationReservationsTable.organizationQuotaDebited,
-      });
+      .returning({ id: reviewGenerationReservationsTable.id });
 
-    if (!reservation) return false;
+    if (!reservation) throw new Error("Review generation reservation changed during recovery.");
 
-    await tx
-      .update(reviewSessionsTable)
-      .set({
-        generationCount: sql`GREATEST(${reviewSessionsTable.generationCount} - 1, 0)`,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(reviewSessionsTable.id, reservation.sessionId),
-          eq(reviewSessionsTable.campaignId, reservation.campaignId),
-          sql`${reviewSessionsTable.generationCount} > 0`,
-        ),
-      );
-
-    if (reservation.organizationQuotaDebited) await tx
+    if (candidate.organizationQuotaDebited) await tx
       .update(organizationsTable)
       .set({
         aiQuota: sql`GREATEST(${organizationsTable.aiQuota} + 1, 0)`,
         updatedAt: new Date(),
       })
-      .where(eq(organizationsTable.id, reservation.organizationId));
+      .where(eq(organizationsTable.id, candidate.organizationId));
+
+    if (candidate.campaignId) {
+      await tx
+        .update(reviewSessionsTable)
+        .set({
+          generationCount: sql`GREATEST(${reviewSessionsTable.generationCount} - 1, 0)`,
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(reviewSessionsTable.id, candidate.sessionId),
+          eq(reviewSessionsTable.campaignId, candidate.campaignId),
+          sql`${reviewSessionsTable.generationCount} > 0`,
+        ));
+    } else if (candidate.cafeProfileId) {
+      await tx
+        .update(cafeRestaurantReviewSessionsTable)
+        .set({
+          generationCount: sql`GREATEST(${cafeRestaurantReviewSessionsTable.generationCount} - 1, 0)`,
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(cafeRestaurantReviewSessionsTable.id, candidate.sessionId),
+          eq(cafeRestaurantReviewSessionsTable.profileId, candidate.cafeProfileId),
+          sql`${cafeRestaurantReviewSessionsTable.generationCount} > 0`,
+        ));
+    } else {
+      throw new Error("Review generation reservation has no target.");
+    }
 
     return true;
   });

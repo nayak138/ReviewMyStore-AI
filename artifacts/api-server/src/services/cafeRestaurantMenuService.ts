@@ -7,7 +7,6 @@ import {
   sql,
 } from "drizzle-orm";
 import {
-  businessesTable,
   cafeRestaurantChefSpecialItemsTable,
   cafeRestaurantChefSpecialsTable,
   cafeRestaurantMenuCategoriesTable,
@@ -17,6 +16,7 @@ import {
   cafeRestaurantMenuSettingsTable,
   cafeRestaurantMenuVariantsTable,
   cafeRestaurantProfilesTable,
+  organizationsTable,
   db,
   objectUploadsTable,
   type CafePublishedMenuSnapshot,
@@ -33,11 +33,13 @@ import {
   CafeInvalidInputError,
   CafeNotFoundError,
   getCafeProfileAccess,
+  readGuestTheme,
 } from "./cafeRestaurantService";
 import {
   CafeMenuSchemaNotReadyError,
   assertCafeMenuSchemaReady,
 } from "./cafeMenuSchemaReadiness";
+import { itemSourceFingerprint } from "./cafeSurpriseMeLogic";
 import { CafeMenuImageValidationError, optimizeCafeMenuImage } from "./cafeMenuImageOptimization";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { getObjectAclPolicy, setObjectAclPolicy } from "../lib/objectAcl";
@@ -183,10 +185,9 @@ async function loadRawMenu(
   };
 }
 
-function toItemDto(
+function fingerprintMenuItem(
   item: RawMenuData["items"][number],
   variants: RawMenuData["variants"],
-  imageUrl: (itemId: string) => string,
 ) {
   return {
     id: item.id,
@@ -199,7 +200,7 @@ function toItemDto(
     badge: item.badge,
     available: item.available,
     sortOrder: item.sortOrder,
-    imageUrl: item.imageObjectPath ? imageUrl(item.id) : null,
+    imageUrl: null,
     variants: variants
       .filter((variant) => variant.itemId === item.id)
       .map((variant) => ({
@@ -207,7 +208,104 @@ function toItemDto(
         label: variant.label,
         pricePaise: variant.pricePaise,
         sortOrder: variant.sortOrder,
+        servesPeopleMin: variant.servesPeopleMin,
+        servesPeopleMax: variant.servesPeopleMax,
+        servingNote: variant.servingNote,
       })),
+  };
+}
+
+function fingerprintMenuCategory(
+  category: RawMenuData["categories"][number],
+) {
+  return { id: category.id, name: category.name, sortOrder: category.sortOrder, items: [] };
+}
+
+async function saveServingFingerprints(
+  profileId: string,
+  itemId: string,
+  executor: DbExecutor = db,
+) {
+  const raw = await loadRawMenu(profileId, executor);
+  const item = raw.items.find((candidate) => candidate.id === itemId);
+  const category = item
+    ? raw.categories.find((candidate) => candidate.id === item.categoryId)
+    : undefined;
+  if (!item || !category) throw new CafeNotFoundError("Menu item not found.");
+  const fingerprintItem = fingerprintMenuItem(item, raw.variants);
+  if (item.servingVerifiedAt) {
+    await executor
+      .update(cafeRestaurantMenuItemsTable)
+      .set({
+        servingSourceFingerprint: itemSourceFingerprint(
+          fingerprintItem,
+          fingerprintMenuCategory(category),
+          null,
+        ),
+      })
+      .where(eq(cafeRestaurantMenuItemsTable.id, itemId));
+  }
+  for (const variant of raw.variants.filter((candidate) => candidate.itemId === itemId)) {
+    if (!variant.servingVerifiedAt) continue;
+    await executor
+      .update(cafeRestaurantMenuVariantsTable)
+      .set({
+        servingSourceFingerprint: itemSourceFingerprint(
+          fingerprintItem,
+          fingerprintMenuCategory(category),
+          variant,
+        ),
+      })
+      .where(eq(cafeRestaurantMenuVariantsTable.id, variant.id));
+  }
+}
+
+function toItemDto(
+  item: RawMenuData["items"][number],
+  variants: RawMenuData["variants"],
+  category: RawMenuData["categories"][number],
+  imageUrl: (itemId: string) => string,
+) {
+  const itemVariants = variants.filter((variant) => variant.itemId === item.id);
+  const fingerprintItem = fingerprintMenuItem(item, variants);
+  const itemServingCurrent = Boolean(
+    item.servingVerifiedAt &&
+      item.servingSourceFingerprint ===
+        itemSourceFingerprint(fingerprintItem, fingerprintMenuCategory(category), null),
+  );
+  return {
+    id: item.id,
+    categoryId: item.categoryId,
+    name: item.name,
+    description: item.description,
+    diet: item.diet,
+    dietConfirmed: Boolean(item.dietVerifiedAt),
+    courseRole: item.courseRoleVerifiedAt ? item.courseRole : null,
+    allergens: item.allergens,
+    portionLabel: item.portionLabel,
+    servesPeopleMin: itemServingCurrent ? item.servesPeopleMin : null,
+    servesPeopleMax: itemServingCurrent ? item.servesPeopleMax : null,
+    servingNote: itemServingCurrent ? item.servingNote : null,
+    badge: item.badge,
+    available: item.available,
+    sortOrder: item.sortOrder,
+    imageUrl: item.imageObjectPath ? imageUrl(item.id) : null,
+    variants: itemVariants.map((variant) => {
+      const variantServingCurrent = Boolean(
+        variant.servingVerifiedAt &&
+          variant.servingSourceFingerprint ===
+            itemSourceFingerprint(fingerprintItem, fingerprintMenuCategory(category), variant),
+      );
+      return {
+        id: variant.id,
+        label: variant.label,
+        pricePaise: variant.pricePaise,
+        sortOrder: variant.sortOrder,
+        servesPeopleMin: variantServingCurrent ? variant.servesPeopleMin : null,
+        servesPeopleMax: variantServingCurrent ? variant.servesPeopleMax : null,
+        servingNote: variantServingCurrent ? variant.servingNote : null,
+      };
+    }),
   };
 }
 
@@ -222,7 +320,7 @@ function toDraftDto(profileId: string, raw: RawMenuData) {
       sortOrder: category.sortOrder,
       items: raw.items
         .filter((item) => item.categoryId === category.id)
-        .map((item) => toItemDto(item, raw.variants, imageUrl)),
+        .map((item) => toItemDto(item, raw.variants, category, imageUrl)),
     })),
     chefSpecials: raw.specials.map((special) => ({
       id: special.id,
@@ -257,27 +355,49 @@ function toSnapshot(raw: RawMenuData): CafePublishedMenuSnapshot {
       sortOrder: category.sortOrder,
       items: raw.items
         .filter((item) => item.categoryId === category.id)
-        .map((item) => ({
+        .map((item) => {
+          const itemVariants = raw.variants.filter((variant) => variant.itemId === item.id);
+          const fingerprintItem = fingerprintMenuItem(item, raw.variants);
+          const itemServingCurrent = Boolean(
+            item.servingVerifiedAt &&
+              item.servingSourceFingerprint ===
+                itemSourceFingerprint(fingerprintItem, fingerprintMenuCategory(category), null),
+          );
+          return ({
           id: item.id,
           categoryId: item.categoryId,
           name: item.name,
           description: item.description,
-          diet: item.diet,
+          diet: item.dietVerifiedAt ? item.diet : null,
+          dietConfirmed: Boolean(item.dietVerifiedAt),
+          courseRole: item.courseRoleVerifiedAt ? item.courseRole : null,
           allergens: item.allergens,
           portionLabel: item.portionLabel,
+          servesPeopleMin: itemServingCurrent ? item.servesPeopleMin : null,
+          servesPeopleMax: itemServingCurrent ? item.servesPeopleMax : null,
+          servingNote: itemServingCurrent ? item.servingNote : null,
           badge: item.badge,
           available: item.available,
           sortOrder: item.sortOrder,
           imageObjectPath: item.imageObjectPath,
-          variants: raw.variants
-            .filter((variant) => variant.itemId === item.id)
-            .map((variant) => ({
+          variants: itemVariants.map((variant) => {
+            const variantServingCurrent = Boolean(
+              variant.servingVerifiedAt &&
+                variant.servingSourceFingerprint ===
+                    itemSourceFingerprint(fingerprintItem, fingerprintMenuCategory(category), variant),
+            );
+            return ({
               id: variant.id,
               label: variant.label,
               pricePaise: variant.pricePaise,
               sortOrder: variant.sortOrder,
-            })),
-        })),
+              servesPeopleMin: variantServingCurrent ? variant.servesPeopleMin : null,
+              servesPeopleMax: variantServingCurrent ? variant.servesPeopleMax : null,
+              servingNote: variantServingCurrent ? variant.servingNote : null,
+            });
+          }),
+        });
+        }),
     })),
     chefSpecials: raw.specials.map((special) => ({
       id: special.id,
@@ -322,11 +442,21 @@ async function assertCategoryBelongsToProfile(
 function normalizeItemInput(input: CafeMenuItemInput) {
   const name = input.name.trim();
   if (!name) throw new CafeInvalidInputError("Enter a dish name.");
-  const variants = input.variants.map((variant, index) => ({
-    label: variant.label.trim(),
-    pricePaise: variant.pricePaise,
-    sortOrder: index,
-  }));
+  const variants = input.variants.map((variant, index) => {
+    const servesPeopleMin = variant.servingConfirmed ? variant.servesPeopleMin ?? null : null;
+    const servesPeopleMax = variant.servingConfirmed ? variant.servesPeopleMax ?? null : null;
+    const servingNote = variant.servingConfirmed ? variant.servingNote?.trim() || null : null;
+    const hasServing = servesPeopleMin !== null || servingNote !== null;
+    return {
+      label: variant.label.trim(),
+      pricePaise: variant.pricePaise,
+      sortOrder: index,
+      servesPeopleMin,
+      servesPeopleMax,
+      servingNote,
+      servingConfirmed: Boolean(variant.servingConfirmed && hasServing),
+    };
+  });
   if (variants.some((variant) => !variant.label)) {
     throw new CafeInvalidInputError("Every price option needs a label.");
   }
@@ -334,13 +464,44 @@ function normalizeItemInput(input: CafeMenuItemInput) {
   if (new Set(variantLabels).size !== variantLabels.length) {
     throw new CafeInvalidInputError("Price option labels must be unique.");
   }
+  const validateServingRange = (min: number | null, max: number | null) => {
+    if (min === null && max === null) return;
+    if (
+      !Number.isInteger(min) ||
+      !Number.isInteger(max) ||
+      min! < 1 ||
+      max! < min! ||
+      max! > 50
+    ) {
+      throw new CafeInvalidInputError(
+        "Serving ranges must include both numbers, from 1 to 50, with the minimum no greater than the maximum.",
+      );
+    }
+  };
+  validateServingRange(
+    input.servingConfirmed ? input.servesPeopleMin ?? null : null,
+    input.servingConfirmed ? input.servesPeopleMax ?? null : null,
+  );
+  for (const variant of variants) {
+    validateServingRange(variant.servesPeopleMin, variant.servesPeopleMax);
+  }
+  const itemServesPeopleMin = input.servingConfirmed ? input.servesPeopleMin ?? null : null;
+  const itemServesPeopleMax = input.servingConfirmed ? input.servesPeopleMax ?? null : null;
+  const itemServingNote = input.servingConfirmed ? input.servingNote?.trim() || null : null;
+  const hasItemServing = itemServesPeopleMin !== null || itemServingNote !== null;
   return {
     categoryId: input.categoryId,
     name,
     description: input.description?.trim() || null,
-    diet: input.diet,
+    diet: input.diet ?? null,
+    dietConfirmed: Boolean(input.dietConfirmed && input.diet !== null),
+    courseRole: input.courseRole ?? null,
     allergens: [...new Set(input.allergens.map((value) => value.trim()).filter(Boolean))],
     portionLabel: input.portionLabel?.trim() || null,
+    servesPeopleMin: itemServesPeopleMin,
+    servesPeopleMax: itemServesPeopleMax,
+    servingNote: itemServingNote,
+    servingConfirmed: Boolean(input.servingConfirmed && hasItemServing),
     badge: input.badge?.trim() || null,
     available: input.available,
     variants,
@@ -349,11 +510,30 @@ function normalizeItemInput(input: CafeMenuItemInput) {
 
 async function insertVariants(
   itemId: string,
-  variants: Array<{ label: string; pricePaise: number; sortOrder: number }>,
+  variants: Array<{
+    label: string;
+    pricePaise: number;
+    sortOrder: number;
+    servesPeopleMin: number | null;
+    servesPeopleMax: number | null;
+    servingNote: string | null;
+    servingConfirmed: boolean;
+  }>,
+  userId: string,
   executor: DbExecutor = db,
 ) {
   await executor.insert(cafeRestaurantMenuVariantsTable).values(
-    variants.map((variant) => ({ itemId, ...variant })),
+    variants.map((variant) => ({
+      itemId,
+      label: variant.label,
+      pricePaise: variant.pricePaise,
+      sortOrder: variant.sortOrder,
+      servesPeopleMin: variant.servingConfirmed ? variant.servesPeopleMin : null,
+      servesPeopleMax: variant.servingConfirmed ? variant.servesPeopleMax : null,
+      servingNote: variant.servingConfirmed ? variant.servingNote : null,
+      servingVerifiedByUserId: variant.servingConfirmed ? userId : null,
+      servingVerifiedAt: variant.servingConfirmed ? new Date() : null,
+    })),
   );
 }
 
@@ -521,22 +701,39 @@ export async function createCafeMenuItem(
         name: normalized.name,
         description: normalized.description,
         diet: normalized.diet,
+        dietVerifiedByUserId: normalized.dietConfirmed ? user.id : null,
+        dietVerifiedAt: normalized.dietConfirmed ? new Date() : null,
+        courseRole: normalized.courseRole,
+        courseRoleVerifiedByUserId: normalized.courseRole ? user.id : null,
+        courseRoleVerifiedAt: normalized.courseRole ? new Date() : null,
         allergens: normalized.allergens,
         portionLabel: normalized.portionLabel,
+        servesPeopleMin: normalized.servesPeopleMin,
+        servesPeopleMax: normalized.servesPeopleMax,
+        servingNote: normalized.servingNote,
+        servingVerifiedByUserId: normalized.servingConfirmed ? user.id : null,
+        servingVerifiedAt: normalized.servingConfirmed ? new Date() : null,
         badge: normalized.badge,
         available: normalized.available,
         sortOrder: Number(order?.nextOrder ?? 0),
       })
       .returning();
     if (!created) return [];
-    await insertVariants(created.id, normalized.variants, tx as unknown as DbExecutor);
+    await insertVariants(
+      created.id,
+      normalized.variants,
+      user.id,
+      tx as unknown as DbExecutor,
+    );
+    await saveServingFingerprints(profileId, created.id, tx as unknown as DbExecutor);
     return [created];
   });
   if (!item) throw new CafeInvalidInputError("The menu item could not be saved.");
   const raw = await loadRawMenu(profileId);
   const itemDto = raw.items.find((row) => row.id === item.id);
-  if (!itemDto) throw new CafeNotFoundError("Menu item not found after saving.");
-  return toItemDto(itemDto, raw.variants, (id) => internalMenuImageUrl(profileId, id));
+  const category = raw.categories.find((row) => row.id === itemDto?.categoryId);
+  if (!itemDto || !category) throw new CafeNotFoundError("Menu item not found after saving.");
+  return toItemDto(itemDto, raw.variants, category, (id) => internalMenuImageUrl(profileId, id));
 }
 
 export async function updateCafeMenuItem(
@@ -581,8 +778,19 @@ export async function updateCafeMenuItem(
         name: normalized.name,
         description: normalized.description,
         diet: normalized.diet,
+        dietVerifiedByUserId: normalized.dietConfirmed ? user.id : null,
+        dietVerifiedAt: normalized.dietConfirmed ? new Date() : null,
+        courseRole: normalized.courseRole,
+        courseRoleVerifiedByUserId: normalized.courseRole ? user.id : null,
+        courseRoleVerifiedAt: normalized.courseRole ? new Date() : null,
         allergens: normalized.allergens,
         portionLabel: normalized.portionLabel,
+        servesPeopleMin: normalized.servesPeopleMin,
+        servesPeopleMax: normalized.servesPeopleMax,
+        servingNote: normalized.servingNote,
+        servingSourceFingerprint: null,
+        servingVerifiedByUserId: normalized.servingConfirmed ? user.id : null,
+        servingVerifiedAt: normalized.servingConfirmed ? new Date() : null,
         badge: normalized.badge,
         available: normalized.available,
         sortOrder: Number(order?.nextOrder ?? 0),
@@ -597,12 +805,19 @@ export async function updateCafeMenuItem(
     await tx
       .delete(cafeRestaurantMenuVariantsTable)
       .where(eq(cafeRestaurantMenuVariantsTable.itemId, itemId));
-    await insertVariants(itemId, normalized.variants, tx as unknown as DbExecutor);
+    await insertVariants(
+      itemId,
+      normalized.variants,
+      user.id,
+      tx as unknown as DbExecutor,
+    );
+    await saveServingFingerprints(profileId, itemId, tx as unknown as DbExecutor);
   });
   const raw = await loadRawMenu(profileId);
   const item = raw.items.find((row) => row.id === itemId);
-  if (!item) throw new CafeNotFoundError("Menu item not found.");
-  return toItemDto(item, raw.variants, (id) => internalMenuImageUrl(profileId, id));
+  const category = raw.categories.find((row) => row.id === item?.categoryId);
+  if (!item || !category) throw new CafeNotFoundError("Menu item not found.");
+  return toItemDto(item, raw.variants, category, (id) => internalMenuImageUrl(profileId, id));
 }
 
 export async function duplicateCafeMenuItem(
@@ -651,6 +866,11 @@ export async function duplicateCafeMenuItem(
         name: copyName,
         description: source.description,
         diet: source.diet,
+        dietVerifiedByUserId: null,
+        dietVerifiedAt: null,
+        courseRole: null,
+        courseRoleVerifiedByUserId: null,
+        courseRoleVerifiedAt: null,
         allergens: source.allergens,
         portionLabel: source.portionLabel,
         badge: source.badge,
@@ -667,7 +887,12 @@ export async function duplicateCafeMenuItem(
           label: variant.label,
           pricePaise: variant.pricePaise,
           sortOrder,
+          servesPeopleMin: null,
+          servesPeopleMax: null,
+          servingNote: null,
+          servingConfirmed: false,
         })),
+        user.id,
         tx as unknown as DbExecutor,
       );
     }
@@ -676,8 +901,9 @@ export async function duplicateCafeMenuItem(
   if (!copy) throw new CafeInvalidInputError("The menu item could not be duplicated.");
   const raw = await loadRawMenu(profileId);
   const item = raw.items.find((row) => row.id === copy.id);
-  if (!item) throw new CafeNotFoundError("Menu item not found after duplicating.");
-  return toItemDto(item, raw.variants, (id) => internalMenuImageUrl(profileId, id));
+  const category = raw.categories.find((row) => row.id === item?.categoryId);
+  if (!item || !category) throw new CafeNotFoundError("Menu item not found after duplicating.");
+  return toItemDto(item, raw.variants, category, (id) => internalMenuImageUrl(profileId, id));
 }
 
 async function cleanupMenuImageIfUnreferenced(objectPath: string | null | undefined) {
@@ -1118,8 +1344,8 @@ async function getPublishedRecord(slug: string) {
     })
     .from(cafeRestaurantProfilesTable)
     .innerJoin(
-      businessesTable,
-      eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
+      organizationsTable,
+      eq(organizationsTable.id, cafeRestaurantProfilesTable.organizationId),
     )
     .leftJoin(
       cafeRestaurantMenuSettingsTable,
@@ -1136,9 +1362,8 @@ async function getPublishedRecord(slug: string) {
       and(
         eq(cafeRestaurantProfilesTable.slug, slug),
         eq(cafeRestaurantProfilesTable.status, "PUBLISHED"),
-        eq(businessesTable.status, "ACTIVE"),
-        isNull(businessesTable.deletedAt),
-        isNull(businessesTable.archivedAt),
+        isNull(cafeRestaurantProfilesTable.disabledAt),
+        eq(organizationsTable.status, "ACTIVE"),
       ),
     )
     .limit(1);
@@ -1165,14 +1390,24 @@ function snapshotItemDto(
     categoryId: item.categoryId,
     name: item.name,
     description: item.description,
-    diet: item.diet,
+    diet: item.dietConfirmed ? item.diet : null,
+    dietConfirmed: item.dietConfirmed === true,
+    courseRole: item.courseRole ?? null,
     allergens: item.allergens,
     portionLabel: item.portionLabel,
+    servesPeopleMin: item.servesPeopleMin ?? null,
+    servesPeopleMax: item.servesPeopleMax ?? null,
+    servingNote: item.servingNote ?? null,
     badge: item.badge,
     available: item.available,
     sortOrder: item.sortOrder,
     imageUrl: item.imageObjectPath ? publicMenuImageUrl(slug, item.id) : null,
-    variants: item.variants.map((variant) => ({ ...variant })),
+    variants: item.variants.map((variant) => ({
+      ...variant,
+      servesPeopleMin: variant.servesPeopleMin ?? null,
+      servesPeopleMax: variant.servesPeopleMax ?? null,
+      servingNote: variant.servingNote ?? null,
+    })),
   };
 }
 
@@ -1211,6 +1446,8 @@ export async function getPublicCafeMenu(slug: string) {
       typeof record.profile.publishedSnapshot?.displayName === "string"
         ? record.profile.publishedSnapshot.displayName
         : record.profile.displayName,
+    brandColor: typeof record.profile.publishedSnapshot?.brandColor === "string" ? record.profile.publishedSnapshot.brandColor : null,
+    guestTheme: readGuestTheme(record.profile.publishedSnapshot?.guestTheme),
     timeZone: snapshot?.timeZone ?? record.settings?.timeZone ?? DEFAULT_TIME_ZONE,
     categories: (snapshot?.categories ?? []).map((category) => ({
       id: category.id,

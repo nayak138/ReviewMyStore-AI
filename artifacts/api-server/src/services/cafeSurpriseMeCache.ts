@@ -2,6 +2,8 @@ import { createHmac } from "node:crypto";
 import type { SafeCachedRecommendation } from "./cafeSurpriseMeTypes";
 
 const CACHE_TTL_SECONDS = 300;
+const SEEN_COMBINATIONS_TTL_SECONDS = 60 * 60 * 24 * 30;
+export const MAX_SEEN_COMBINATIONS = 1_000;
 const memoryCache = new Map<string, { value: string; expiresAt: number }>();
 
 export class CafeSurpriseMeCacheUnavailableError extends Error {
@@ -110,6 +112,56 @@ async function setValue(key: string, value: string, ttlSeconds: number) {
 
 function scopedKey(kind: string, digest: string): string {
   return `cafe-surprise-me:${kind}:${digest}`;
+}
+
+export function guestSessionDigest(sessionId: string): string {
+  return surpriseMeDigest(`guest-session:${sessionId}`);
+}
+
+function seenCombinationsKey(
+  profileId: string,
+  sessionId: string,
+  requestDigest: string,
+): string {
+  return scopedKey(
+    "seen",
+    surpriseMeDigest(
+      JSON.stringify({
+        profileId,
+        sessionDigest: guestSessionDigest(sessionId),
+        requestDigest,
+      }),
+    ),
+  );
+}
+
+export async function getSeenRecommendationCombinations(
+  profileId: string,
+  sessionId: string,
+  requestDigest: string,
+): Promise<string[]> {
+  const value = parse<unknown>(
+    await getValue(seenCombinationsKey(profileId, sessionId, requestDigest)),
+  );
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter(
+    (entry): entry is string => typeof entry === "string" && /^[a-f0-9]{64}$/.test(entry),
+  ))].slice(-MAX_SEEN_COMBINATIONS);
+}
+
+export async function recordSeenRecommendationCombination(
+  profileId: string,
+  sessionId: string,
+  requestDigest: string,
+  combinationDigest: string,
+): Promise<string[]> {
+  const key = seenCombinationsKey(profileId, sessionId, requestDigest);
+  const existing = await getSeenRecommendationCombinations(profileId, sessionId, requestDigest);
+  if (existing.includes(combinationDigest)) return existing;
+  if (existing.length >= MAX_SEEN_COMBINATIONS) return existing;
+  const updated = [...existing, combinationDigest];
+  await setValue(key, JSON.stringify(updated), SEEN_COMBINATIONS_TTL_SECONDS);
+  return updated;
 }
 
 function parse<T>(raw: string | null): T | null {

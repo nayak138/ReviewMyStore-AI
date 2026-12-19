@@ -25,6 +25,7 @@ import {
   CafeInvalidInputError,
   CafeNotFoundError,
   getCafeProfileAccess,
+  readGuestTheme,
 } from "./cafeRestaurantService";
 import { assertCafeEngagementSchemaReady } from "./cafeRestaurantEngagementSchemaReadiness";
 
@@ -60,12 +61,8 @@ function googleReviewUrl(placeId: string | null | undefined): string | null {
 async function publishedCafe(slug: string) {
   await assertCafeEngagementSchemaReady();
   const [row] = await db
-    .select({ profile: cafeRestaurantProfilesTable, business: businessesTable })
+    .select({ profile: cafeRestaurantProfilesTable })
     .from(cafeRestaurantProfilesTable)
-    .innerJoin(
-      businessesTable,
-      eq(businessesTable.id, cafeRestaurantProfilesTable.businessId),
-    )
     .innerJoin(
       organizationsTable,
       eq(organizationsTable.id, cafeRestaurantProfilesTable.organizationId),
@@ -74,9 +71,7 @@ async function publishedCafe(slug: string) {
       and(
         eq(cafeRestaurantProfilesTable.slug, slug),
         eq(cafeRestaurantProfilesTable.status, "PUBLISHED"),
-        eq(businessesTable.status, "ACTIVE"),
-        isNull(businessesTable.archivedAt),
-        isNull(businessesTable.deletedAt),
+        isNull(cafeRestaurantProfilesTable.disabledAt),
         eq(organizationsTable.status, "ACTIVE"),
       ),
     )
@@ -93,7 +88,13 @@ function assertCanManage(access: Awaited<ReturnType<typeof getCafeProfileAccess>
   }
 }
 
-async function readManagement(profileId: string, businessId: string, canManage: boolean) {
+async function readManagement(
+  profileId: string,
+  businessId: string | null,
+  cafeName: string,
+  placeId: string | null,
+  canManage: boolean,
+) {
   const [
     wifiRows,
     gameRows,
@@ -115,13 +116,16 @@ async function readManagement(profileId: string, businessId: string, canManage: 
   const games = gameRows[0] as GameSettings | undefined;
   const reviews = reviewRows[0] as ReviewSettings | undefined;
   const offersSetting = offerSettingRows[0] as OfferSettings | undefined;
-  const campaignRows = reviews?.campaignId
+  const campaignRows = reviews?.campaignId && businessId
     ? await db.select({ campaign: campaignsTable, business: businessesTable })
         .from(campaignsTable)
         .innerJoin(businessesTable, eq(businessesTable.id, campaignsTable.businessId))
         .where(and(
           eq(campaignsTable.id, reviews.campaignId),
           eq(campaignsTable.businessId, businessId),
+          eq(campaignsTable.status, "ACTIVE"),
+          isNull(campaignsTable.deletedAt),
+          isNull(campaignsTable.archivedAt),
         ))
         .limit(1)
     : [];
@@ -141,12 +145,10 @@ async function readManagement(profileId: string, businessId: string, canManage: 
     },
     reviews: {
       enabled: reviews?.enabled ?? false,
-      campaignId: reviews?.campaignId ?? null,
-      businessName: campaignRows[0]?.business.name ?? "",
+      campaignId: campaign?.id ?? null,
+      businessName: cafeName,
       campaignName: campaign?.name ?? null,
-      googleReviewUrl: campaignRows[0]
-        ? googleReviewUrl(campaignRows[0].business.googlePlaceId)
-        : null,
+      googleReviewUrl: googleReviewUrl(placeId),
     },
     reviewKeywords: keywordRows.map((keyword: Keyword) => ({
       id: keyword.id,
@@ -173,21 +175,21 @@ async function readManagement(profileId: string, businessId: string, canManage: 
 export async function getCafeEngagementManagement(profileId: string, user: Parameters<typeof getCafeProfileAccess>[1]) {
   await assertCafeEngagementSchemaReady();
   const access = await getCafeProfileAccess(profileId, user);
-  const [campaigns] = await Promise.all([
-    db.select({
+  const campaigns = access.profile.businessId ? await db.select({
       id: campaignsTable.id,
       name: campaignsTable.name,
       status: campaignsTable.status,
     }).from(campaignsTable).where(and(
-      eq(campaignsTable.businessId, access.business.id),
+      eq(campaignsTable.businessId, access.profile.businessId),
       eq(campaignsTable.status, "ACTIVE"),
       isNull(campaignsTable.archivedAt),
       isNull(campaignsTable.deletedAt),
-    )).orderBy(asc(campaignsTable.name)),
-  ]);
+    )).orderBy(asc(campaignsTable.name)) : [];
   const data = await readManagement(
     profileId,
-    access.business.id,
+    access.profile.businessId,
+    access.profile.displayName,
+    access.profile.googlePlaceId,
     access.isOwner || access.permission === "MANAGE",
   );
   return {
@@ -195,7 +197,7 @@ export async function getCafeEngagementManagement(profileId: string, user: Param
     ...data,
     reviews: {
       ...data.reviews,
-      businessName: access.business.name,
+      businessName: access.profile.displayName,
       campaigns,
     },
   };
@@ -263,6 +265,9 @@ export async function updateCafeEngagementManagement(
 
   await db.transaction(async (tx) => {
     if (input.reviews.campaignId) {
+      if (!access.profile.businessId) {
+        throw new CafeInvalidInputError("Campaign links are only available for legacy Cafe profiles.");
+      }
       const [campaign] = await tx.select({
         id: campaignsTable.id,
         businessId: campaignsTable.businessId,
@@ -271,16 +276,14 @@ export async function updateCafeEngagementManagement(
         deletedAt: campaignsTable.deletedAt,
       }).from(campaignsTable).where(and(
         eq(campaignsTable.id, input.reviews.campaignId),
-        eq(campaignsTable.businessId, access.business.id),
+        eq(campaignsTable.businessId, access.profile.businessId),
       )).limit(1);
       if (!campaign || campaign.status !== "ACTIVE" || campaign.archivedAt || campaign.deletedAt) {
         throw new CafeInvalidInputError("Choose an active review campaign belonging to this Cafe.");
       }
-      if (!access.business.googlePlaceId) {
-        throw new CafeInvalidInputError("Connect this Cafe to a Google Business location before enabling reviews.");
-      }
-    } else if (input.reviews.enabled) {
-      throw new CafeInvalidInputError("Choose an active review campaign before enabling Google Reviews.");
+    }
+    if (input.reviews.enabled && !access.profile.googlePlaceId) {
+      throw new CafeInvalidInputError("Add a Google Place ID before enabling Google Reviews.");
     }
 
     const existingKeywords = await tx.select({ id: cafeRestaurantReviewKeywordsTable.id })
@@ -392,7 +395,7 @@ export async function updateCafeEngagementManagement(
 }
 
 export async function getPublicCafeEngagement(slug: string) {
-  const { profile, business } = await publishedCafe(slug);
+  const { profile } = await publishedCafe(slug);
   const [wifiRows, gameRows, reviewRows, offerRows] = await Promise.all([
     db.select().from(cafeRestaurantWifiSettingsTable).where(eq(cafeRestaurantWifiSettingsTable.profileId, profile.id)).limit(1),
     db.select().from(cafeRestaurantGameSettingsTable).where(eq(cafeRestaurantGameSettingsTable.profileId, profile.id)).limit(1),
@@ -403,23 +406,17 @@ export async function getPublicCafeEngagement(slug: string) {
   const games = gameRows[0];
   const reviews = reviewRows[0];
   const offers = offerRows[0];
-  const reviewAvailable = Boolean(reviews?.enabled && reviews.campaignId &&
-    business.googlePlaceId && hasPublishedFeature(profile, "googleReviews") &&
-    (await db.select({ id: campaignsTable.id })
-      .from(campaignsTable)
-      .where(and(
-        eq(campaignsTable.id, reviews.campaignId),
-        eq(campaignsTable.businessId, business.id),
-        eq(campaignsTable.status, "ACTIVE"),
-        isNull(campaignsTable.archivedAt),
-        isNull(campaignsTable.deletedAt),
-      ))
-      .limit(1)).length > 0);
+  const reviewAvailable = Boolean(
+    reviews?.enabled &&
+    publishedGooglePlaceId(profile) &&
+    hasPublishedFeature(profile, "googleReviews"),
+  );
   const offerAvailable = Boolean(offers?.enabled && hasPublishedFeature(profile, "offers"));
   const wifiAvailable = Boolean(wifi?.enabled && wifi.ssid && hasPublishedFeature(profile, "wifi"));
   return {
     cafeName: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
     brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
+    guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
     wifiEnabled: wifiAvailable,
     games: {
       ticTacToe: Boolean(games?.ticTacToeEnabled && hasPublishedFeature(profile, "games")),
@@ -428,6 +425,18 @@ export async function getPublicCafeEngagement(slug: string) {
     reviewsEnabled: reviewAvailable,
     offersEnabled: offerAvailable,
   };
+}
+
+function publishedGooglePlaceId(
+  profile: typeof cafeRestaurantProfilesTable.$inferSelect,
+): string | null {
+  if (profile.publishedGooglePlaceId) return profile.publishedGooglePlaceId;
+  const contact = profile.publishedSnapshot?.businessContact;
+  if (contact && typeof contact === "object" && !Array.isArray(contact)) {
+    const id = (contact as Record<string, unknown>).googlePlaceId;
+    return typeof id === "string" && id.trim() ? id : null;
+  }
+  return null;
 }
 
 export async function getPublicCafeWifiCredential(slug: string) {
@@ -440,42 +449,41 @@ export async function getPublicCafeWifiCredential(slug: string) {
     )).limit(1);
   if (!settings || !settings.ssid) throw new CafeNotFoundError();
   return {
+    brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
+    guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
     ssid: settings.ssid,
     networkType: settings.networkType,
     password: settings.networkType === "OPEN" ? null : settings.password,
   };
 }
 
+export class CafeReviewDraftUnavailableError extends Error {}
+
 async function publicReviewContext(slug: string) {
-  const { profile, business } = await publishedCafe(slug);
+  const { profile } = await publishedCafe(slug);
   if (!hasPublishedFeature(profile, "googleReviews")) throw new CafeNotFoundError();
   const [settings] = await db.select().from(cafeRestaurantReviewSettingsTable)
     .where(and(
       eq(cafeRestaurantReviewSettingsTable.profileId, profile.id),
       eq(cafeRestaurantReviewSettingsTable.enabled, true),
     )).limit(1);
-  if (!settings?.campaignId || !business.googlePlaceId) throw new CafeNotFoundError();
-  const [campaign] = await db.select().from(campaignsTable).where(and(
-    eq(campaignsTable.id, settings.campaignId),
-    eq(campaignsTable.businessId, business.id),
-    eq(campaignsTable.status, "ACTIVE"),
-    isNull(campaignsTable.archivedAt),
-    isNull(campaignsTable.deletedAt),
-  )).limit(1);
-  if (!campaign) throw new CafeNotFoundError();
-  return { profile, business, campaign, googleReviewUrl: googleReviewUrl(business.googlePlaceId)! };
+  const placeId = publishedGooglePlaceId(profile);
+  if (!settings?.enabled || !placeId) throw new CafeNotFoundError();
+  return { profile, placeId, googleReviewUrl: googleReviewUrl(placeId)! };
 }
 
 export async function getPublicCafeReviewSettings(slug: string) {
-  const { profile, business, campaign, googleReviewUrl: url } = await publicReviewContext(slug);
+  const { profile, googleReviewUrl: url } = await publicReviewContext(slug);
   const keywords = await db.select().from(cafeRestaurantReviewKeywordsTable)
     .where(eq(cafeRestaurantReviewKeywordsTable.profileId, profile.id))
     .orderBy(asc(cafeRestaurantReviewKeywordsTable.category), asc(cafeRestaurantReviewKeywordsTable.sortOrder), asc(cafeRestaurantReviewKeywordsTable.createdAt));
   return {
     cafeName: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
     brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
-    businessSlug: business.slug,
-    campaignSlug: campaign.slug,
+    guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
+    businessSlug: null,
+    campaignSlug: null,
+    aiDraftingAvailable: Boolean(profile.publicReviewUsageAccountId),
     googleReviewUrl: url,
     productServiceKeywords: keywords.filter((keyword) => keyword.category === "PRODUCT_SERVICE").map((keyword) => ({ id: keyword.id, category: keyword.category, label: keyword.label, sortOrder: keyword.sortOrder })),
     experienceKeywords: keywords.filter((keyword) => keyword.category === "EXPERIENCE").map((keyword) => ({ id: keyword.id, category: keyword.category, label: keyword.label, sortOrder: keyword.sortOrder })),
@@ -487,7 +495,12 @@ export async function validatePublicCafeReviewSelection(
   productServiceIds: string[],
   experienceIds: string[],
 ) {
-  const { profile, business, campaign } = await publicReviewContext(slug);
+  const { profile } = await publicReviewContext(slug);
+  if (!profile.publicReviewUsageAccountId) {
+    throw new CafeReviewDraftUnavailableError(
+      "AI review drafting is not enabled for this Cafe. You can write your review directly on Google.",
+    );
+  }
   const selectedIds = [...productServiceIds, ...experienceIds];
   if (new Set(selectedIds).size !== selectedIds.length) {
     throw new CafeInvalidInputError("Choose each review keyword only once.");
@@ -505,8 +518,16 @@ export async function validatePublicCafeReviewSelection(
     throw new CafeInvalidInputError("Selected review keywords are no longer available.");
   }
   return {
-    business,
-    campaign,
+    cafe: {
+      profileId: profile.id,
+      organizationId: profile.organizationId,
+      usageAccountId: profile.publicReviewUsageAccountId,
+      businessId: profile.businessId,
+      name: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
+      defaultLanguage: typeof profile.publishedSnapshot?.defaultLanguage === "string"
+        ? profile.publishedSnapshot.defaultLanguage
+        : profile.defaultLanguage,
+    },
     keywords: [...selectedProduct, ...selectedExperience].map((keyword) => keyword!.label),
   };
 }
@@ -542,6 +563,7 @@ export async function getPublicCafeOffers(slug: string, now = new Date()) {
   return {
     cafeName: String(profile.publishedSnapshot?.displayName ?? profile.displayName),
     brandColor: typeof profile.publishedSnapshot?.brandColor === "string" ? profile.publishedSnapshot.brandColor : null,
+    guestTheme: readGuestTheme(profile.publishedSnapshot?.guestTheme),
     timeZone: menuSettings?.timeZone ?? "Asia/Kolkata",
     offers: visibleOffers,
   };

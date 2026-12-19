@@ -65,9 +65,11 @@ export function CafePublicActions({
   const directionsHref =
     contact.latitude != null && contact.longitude != null
       ? `https://www.google.com/maps/dir/?api=1&destination=${contact.latitude},${contact.longitude}`
-      : contact.address
-        ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(contact.address)}`
-        : null;
+      : contact.googlePlaceId
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(contact.address || name)}&query_place_id=${encodeURIComponent(contact.googlePlaceId)}`
+        : contact.address
+          ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(contact.address)}`
+          : null;
 
   const share = async () => {
     const shareData = { title: name, text: `Visit ${name}`, url: window.location.href };
@@ -90,7 +92,7 @@ export function CafePublicActions({
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0 max-w-full">
       <div
         className="cafe-action-scroll flex min-w-0 items-start gap-1 overflow-x-auto px-1 pb-3 pt-1"
         role="group"

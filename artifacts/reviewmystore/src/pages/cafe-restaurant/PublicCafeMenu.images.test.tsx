@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Route, Router } from "wouter";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Route, Router, Switch } from "wouter";
+import { forgetGuestMenu } from "./guestMenuState";
 import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CafeMenuItem, PublicCafeMenu } from "@workspace/api-client-react";
@@ -50,6 +51,9 @@ const variant = {
   label: "Regular",
   pricePaise: 12500,
   sortOrder: 0,
+  servesPeopleMin: null,
+  servesPeopleMax: null,
+  servingNote: null,
 };
 
 function dish(id: string, imageUrl: string | null): CafeMenuItem {
@@ -59,8 +63,13 @@ function dish(id: string, imageUrl: string | null): CafeMenuItem {
     name: `Dish ${id}`,
     description: "Made fresh for guests.",
     diet: "VEG",
+    dietConfirmed: true,
+    courseRole: null,
     allergens: [],
     portionLabel: null,
+    servesPeopleMin: null,
+    servesPeopleMax: null,
+    servingNote: null,
     badge: null,
     available: true,
     sortOrder: 0,
@@ -72,6 +81,8 @@ function dish(id: string, imageUrl: string | null): CafeMenuItem {
 function menu(items: CafeMenuItem[]): PublicCafeMenu {
   return {
     displayName: "Test Cafe",
+    brandColor: "#253c68",
+    guestTheme: { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" },
     timeZone: "Asia/Kolkata",
     categories: [{ id: "category-1", name: "All day", sortOrder: 0, items }],
     chefSpecials: [],
@@ -103,6 +114,7 @@ function renderPublicMenu(items: CafeMenuItem[], imageAvailableIds: string[]) {
 
 describe("public Cafe menu image layouts", () => {
   beforeEach(() => {
+    forgetGuestMenu("test-cafe");
     Object.defineProperty(URL, "createObjectURL", {
       configurable: true,
       value: vi.fn(() => "blob:optimized-menu-image"),
@@ -140,6 +152,60 @@ describe("public Cafe menu image layouts", () => {
     expect(await screen.findByText("Dish text-1")).toBeInTheDocument();
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container.querySelectorAll('[data-testid^="link-public-menu-item-"]')).toHaveLength(2);
+  });
+
+  it("uses singular and plural category counts correctly", () => {
+    renderPublicMenu([dish("one",null),dish("two",null)],[]);
+    const count=screen.getByTestId("status-public-menu-category-count-category-1");
+    expect(count).toHaveTextContent(/^2 dishes$/);
+    fireEvent.change(screen.getByTestId("input-search-public-menu"),{target:{value:"Dish one"}});
+    expect(count).toHaveTextContent(/^1 dish$/);
+  });
+
+  it("provides a clear no-results state and restores dishes when filters are cleared", async () => {
+    renderPublicMenu([dish("text-1", null)], []);
+    fireEvent.change(screen.getByTestId("input-search-public-menu"), { target: { value: "not a dish" } });
+    expect(screen.getByTestId("status-public-menu-no-results")).toBeInTheDocument();
+    expect(screen.queryByText("Dish text-1")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-reset-public-menu-filters"));
+    expect(await screen.findByText("Dish text-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("status-public-menu-no-results")).not.toBeInTheDocument();
+  });
+
+  it("uses the published theme and a searchable category directory", () => {
+    const {container}=renderPublicMenu([dish("text-1",null)],[]);
+    expect(container.querySelector(".gm-page")).toHaveStyle({"--gv-primary":"#253c68","--gv-bg":"#f5f7fc"});
+    fireEvent.click(screen.getByRole("button",{name:"All categories"}));
+    const input=screen.getByRole("textbox",{name:"Find a category"});
+    fireEvent.change(input,{target:{value:"not present"}});
+    expect(screen.getByText("No matching categories.")).toBeInTheDocument();
+    fireEvent.change(input,{target:{value:"all day"}});
+    fireEvent.click(within(screen.getByRole("region",{name:"Searchable category directory"})).getByRole("button",{name:"All day",exact:true}));
+    expect(screen.getByTestId("button-filter-public-menu-category-category-1")).toHaveAttribute("aria-pressed","true");
+    expect(screen.queryByRole("textbox",{name:"Find a category"})).not.toBeInTheDocument();
+  });
+
+  it("restores query and diet after visiting a dish and returning", () => {
+    apiMocks.getMenu.mockReturnValue({data:menu([dish("one",null),dish("two",null)]),isLoading:false,isError:false,refetch:vi.fn()});
+    apiMocks.getImage.mockReturnValue({data:undefined});
+    apiMocks.getPrivateImage.mockReturnValue({data:undefined});
+    const loc=memoryLocation({path:"/cafe/test-cafe/menu"});
+    const scroll=vi.spyOn(window,"scrollTo").mockImplementation(()=>{});
+    render(<Router hook={loc.hook}><Switch>
+      <Route path="/cafe/:slug/menu/:itemId">{()=> <PublicCafeMenu detail/>}</Route>
+      <Route path="/cafe/:slug/menu">{()=> <PublicCafeMenu/>}</Route>
+    </Switch></Router>);
+    fireEvent.change(screen.getByTestId("input-search-public-menu"),{target:{value:"Dish one"}});
+    fireEvent.change(screen.getByTestId("select-filter-public-menu-diet"),{target:{value:"VEG"}});
+    fireEvent.click(screen.getByTestId("button-filter-public-menu-category-category-1"));
+    fireEvent.click(screen.getByTestId("link-public-menu-item-one"));
+    expect(screen.getByTestId("article-public-menu-item-one")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("link-back-to-public-menu-item-one"));
+    expect(screen.getByTestId("input-search-public-menu")).toHaveValue("Dish one");
+    expect(screen.getByTestId("select-filter-public-menu-diet")).toHaveValue("VEG");
+    expect(screen.getByTestId("button-filter-public-menu-category-category-1")).toHaveAttribute("aria-pressed","true");
+    expect(screen.queryByText("Dish two")).not.toBeInTheDocument();
+    scroll.mockRestore();
   });
 
   it("removes a failed photo rather than reserving empty image space", async () => {
@@ -181,7 +247,8 @@ describe("public Cafe menu image layouts", () => {
       </Router>,
     );
     expect(await withoutPhoto.findByText("Dish text-1")).toBeInTheDocument();
-    expect(withoutPhoto.container.querySelectorAll("img")).toHaveLength(0);
+    expect(withoutPhoto.container.querySelectorAll("img[data-testid^=\"img-menu-item-photo-\"]")).toHaveLength(0);
+    expect(screen.getByTestId("text-public-menu-item-detail-information-text-1")).toHaveTextContent("Vegetarian");
   });
 
   it("supports drag-and-drop category reordering and cross-category dish movement", () => {
@@ -307,5 +374,164 @@ describe("Import with AI entry point", () => {
   it("appears beside the menu actions for managers", () => {
     renderManager(true);
     expect(screen.getByTestId("button-import-menu-with-ai").textContent).toMatch(/Import with AI/);
+  });
+});
+
+describe("verified serving ranges in public menu and editor", () => {
+  beforeEach(() => {
+    forgetGuestMenu("test-cafe");
+  });
+
+  it("shows verified serving ranges, notes, course role, and portion labels on public menu and Dish Details", async () => {
+    const sharingDish: CafeMenuItem = {
+      ...dish("platter", null),
+      name: "Mezze Platter",
+      courseRole: "STARTER",
+      portionLabel: "Large platter",
+      servesPeopleMin: 2,
+      servesPeopleMax: 4,
+      servingNote: "Six pita triangles",
+      variants: [
+        {
+          id: "v-half",
+          label: "Half",
+          pricePaise: 24000,
+          sortOrder: 0,
+          servesPeopleMin: 1,
+          servesPeopleMax: 2,
+          servingNote: "Three pita triangles",
+        },
+        {
+          id: "v-full",
+          label: "Full",
+          pricePaise: 42000,
+          sortOrder: 1,
+          servesPeopleMin: null,
+          servesPeopleMax: null,
+          servingNote: null,
+        },
+      ],
+    };
+    const plainDish = dish("plain", null);
+
+    const listView = renderPublicMenu([sharingDish, plainDish], []);
+    expect(screen.getByTestId("text-public-menu-item-course-platter")).toHaveTextContent("STARTER");
+    expect(screen.getByTestId("text-public-menu-item-portion-platter")).toHaveTextContent("Large platter");
+    expect(screen.getByTestId("text-public-menu-item-serving-platter")).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles · Full: Serves 2–4 people · Six pita triangles");
+    expect(screen.queryByTestId("text-public-menu-item-serving-plain")).toBeNull();
+    listView.unmount();
+
+    const detailLoc = memoryLocation({ path: "/cafe/test-cafe/menu/platter" });
+    render(
+      <Router hook={detailLoc.hook}>
+        <Route path="/cafe/:slug/menu/:itemId">{() => <PublicCafeMenu detail />}</Route>
+      </Router>,
+    );
+    expect(screen.getByTestId("text-public-menu-item-detail-course-platter")).toHaveTextContent("STARTER");
+    expect(screen.getByTestId("text-public-menu-item-detail-serving-platter")).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles · Full: Serves 2–4 people · Six pita triangles");
+    expect(screen.getByTestId("text-public-menu-item-variant-serving-v-half")).toHaveTextContent("Serves 1–2 people · Three pita triangles");
+    expect(screen.getByTestId("text-public-menu-item-variant-serving-v-full")).toHaveTextContent("Serves 2–4 people · Six pita triangles");
+  });
+
+  it("defaults new dish diet to unspecified and validates serving ranges in the menu editor", () => {
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1",
+        timeZone: "Asia/Kolkata",
+        categories: [{ id: "category-1", name: "Mains", sortOrder: 0, items: [] }],
+        chefSpecials: [],
+        publication: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId("button-add-menu-item-category-1"));
+    expect((screen.getByTestId("select-menu-item-diet") as HTMLSelectElement).value).toBe("");
+    fireEvent.change(screen.getByTestId("input-menu-item-name"), { target: { value: "Thali" } });
+    fireEvent.change(screen.getByTestId("input-menu-item-variant-price-new-category-1-0"), { target: { value: "250" } });
+    fireEvent.change(screen.getByTestId("input-menu-item-serves-min"), { target: { value: "4" } });
+    fireEvent.change(screen.getByTestId("input-menu-item-serves-max"), { target: { value: "2" } });
+    fireEvent.click(screen.getByTestId("button-save-menu-item"));
+    expect(screen.getByTestId("status-menu-serving-error")).toHaveTextContent(/minimum no greater than the maximum/i);
+  });
+
+  it("lets staff confirm an unconfirmed diet directly and re-confirm serving ranges after dish edits", () => {
+    apiMocks.updateItem.mockReset();
+    const unconfirmedDish: CafeMenuItem = {
+      ...dish("unconfirmed-1", null),
+      diet: "VEG",
+      dietConfirmed: false,
+      servesPeopleMin: 2,
+      servesPeopleMax: 3,
+      servingNote: "Six pieces",
+    };
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1",
+        timeZone: "Asia/Kolkata",
+        categories: [{ id: "category-1", name: "Mains", sortOrder: 0, items: [unconfirmedDish] }],
+        chefSpecials: [],
+        publication: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId("button-edit-menu-item-unconfirmed-1"));
+    const dietCheckbox = screen.getByTestId("checkbox-menu-item-diet-confirmed") as HTMLInputElement;
+    expect(dietCheckbox.checked).toBe(false);
+    fireEvent.click(dietCheckbox);
+    expect(dietCheckbox.checked).toBe(true);
+
+    // Editing the dish name visibly unchecks serving confirmation
+    const servingCheckbox = screen.getByTestId("checkbox-menu-item-serving-confirmed") as HTMLInputElement;
+    expect(servingCheckbox.checked).toBe(true);
+    fireEvent.change(screen.getByTestId("input-menu-item-name"), { target: { value: "Renamed Dish" } });
+    expect(servingCheckbox.checked).toBe(false);
+
+    // Saving without re-confirming sends null serving fields
+    fireEvent.click(screen.getByTestId("button-save-menu-item"));
+    expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
+      profileId: "profile-1",
+      itemId: "unconfirmed-1",
+      data: expect.objectContaining({
+        diet: "VEG",
+        dietConfirmed: true,
+        servesPeopleMin: null,
+        servesPeopleMax: null,
+        servingNote: null,
+        servingConfirmed: false,
+      }),
+    }));
+
+    // Re-checking serving confirmation sends the confirmed serving range
+    apiMocks.updateItem.mockReset();
+    fireEvent.click(servingCheckbox);
+    fireEvent.click(screen.getByTestId("button-save-menu-item"));
+    expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        servesPeopleMin: 2,
+        servesPeopleMax: 3,
+        servingNote: "Six pieces",
+        servingConfirmed: true,
+      }),
+    }));
   });
 });

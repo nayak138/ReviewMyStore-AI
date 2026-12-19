@@ -7,19 +7,26 @@
  */
 import type { CafeBusinessContact } from './cafeBusinessContact';
 import type { CafeFeatureFlags } from './cafeFeatureFlags';
+import type { CafeGuestTheme } from './cafeGuestTheme';
+import type { CafeOperatingHour } from './cafeOperatingHour';
+import type { CafeProfileGoogleMetricsSource } from './cafeProfileGoogleMetricsSource';
+import type { CafeProfileGooglePlaceIdSource } from './cafeProfileGooglePlaceIdSource';
 import type { CafeProfileStatus } from './cafeProfileStatus';
 
 export interface CafeProfile {
   id: string;
   organizationId: string;
-  businessId: string;
-  businessName: string;
+  /** @nullable */
+  businessId: string | null;
+  /** @nullable */
+  businessName: string | null;
   displayName: string;
   slug: string;
   /** @nullable */
   description: string | null;
   /** @nullable */
   brandColor: string | null;
+  guestTheme?: CafeGuestTheme | null;
   /** @nullable */
   welcomeMessage: string | null;
   /** @nullable */
@@ -34,8 +41,40 @@ export interface CafeProfile {
   xUrl: string | null;
   /** @nullable */
   youtubeUrl: string | null;
+  /** @nullable */
+  address: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  website: string | null;
+  /** @nullable */
+  instagramUrl: string | null;
+  /** @nullable */
+  facebookUrl: string | null;
+  /** @nullable */
+  whatsappNumber: string | null;
+  /** @nullable */
+  latitude: number | null;
+  /** @nullable */
+  longitude: number | null;
+  /** @nullable */
+  placeImageUrl: string | null;
+  /** @nullable */
+  googlePlaceId: string | null;
+  googlePlaceIdSource: CafeProfileGooglePlaceIdSource;
+  /** @nullable */
+  googleRating: number | null;
+  /** @nullable */
+  googleReviewCount: number | null;
+  googleMetricsSource: CafeProfileGoogleMetricsSource;
+  /** @nullable */
+  googlePlaceVerifiedAt: Date | null;
+  defaultLanguage: string;
   features: CafeFeatureFlags;
   status: CafeProfileStatus;
+  /** @nullable */
+  disabledAt: Date | null;
+  operatingHours: CafeOperatingHour[] | null;
   /** @nullable */
   publishedAt: Date | null;
   canManage: boolean;

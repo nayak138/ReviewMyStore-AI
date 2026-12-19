@@ -23,6 +23,7 @@
     "verify-team-schema": "tsx verify-team-schema.ts",
     "verify-cafe-restaurant-schema": "tsx verify-cafe-restaurant-schema.ts",
     "verify-cafe-menu-schema": "tsx verify-cafe-menu-schema.ts",
+    "test:cafe-menu-schema": "pnpm --filter @workspace/api-server run test:cafe-menu-schema",
     "verify-cafe-surprise-me-schema": "tsx verify-cafe-surprise-me-schema.ts",
     "verify-cafe-engagement-schema": "tsx verify-cafe-engagement-schema.ts",
     "verify-cafe-analytics-schema": "tsx verify-cafe-analytics-schema.ts"

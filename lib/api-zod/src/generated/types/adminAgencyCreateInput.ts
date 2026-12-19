@@ -28,6 +28,11 @@ export interface AdminAgencyCreateInput {
      */
   businessesLimit: number;
   /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  cafeRestaurantsLimit?: number;
+  /**
      * @minimum 1
      * @maximum 90
      */

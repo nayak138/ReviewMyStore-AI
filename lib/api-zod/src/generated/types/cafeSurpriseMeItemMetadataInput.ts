@@ -10,17 +10,6 @@ export interface CafeSurpriseMeItemMetadataInput {
   itemId: string;
   /** @nullable */
   variantId: string | null;
-  /**
-     * @minimum 1
-     * @maximum 50
-     * @nullable
-     */
-  servesPeople: number | null;
-  /**
-     * @maxLength 240
-     * @nullable
-     */
-  servingNote: string | null;
   ingredientListComplete: boolean;
   /**
      * @maxItems 40

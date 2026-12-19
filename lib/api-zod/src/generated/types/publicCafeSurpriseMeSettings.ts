@@ -5,10 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeGuestTheme } from './cafeGuestTheme';
 import type { CafeSurpriseMeDiet } from './cafeSurpriseMeDiet';
 import type { CafeSurpriseMeMealStyle } from './cafeSurpriseMeMealStyle';
 
 export interface PublicCafeSurpriseMeSettings {
+  /** @nullable */
+  brandColor?: string | null;
+  guestTheme?: CafeGuestTheme | null;
   cafeName: string;
   minPartySize: number;
   maxPartySize: number;

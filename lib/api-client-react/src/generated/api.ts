@@ -58,6 +58,7 @@ import type {
   CafeAssetFinalizeInput,
   CafeAssetUploadInput,
   CafeAssetUploadResult,
+  CafeAvailabilityInput,
   CafeChefSpecial,
   CafeChefSpecialInput,
   CafeEngagementManagement,
@@ -100,6 +101,7 @@ import type {
   CafeProfileCreateInput,
   CafeProfileList,
   CafeProfileUpdateInput,
+  CafeRestaurantQr,
   CafeSpreadsheetMenuImportApplyInput,
   CafeSpreadsheetMenuImportApplyResult,
   CafeSpreadsheetMenuImportPreview,
@@ -3859,7 +3861,7 @@ export const getCreateCafeRestaurantProfileUrl = () => {
 }
 
 /**
- * @summary Create a Cafe profile for an owned business
+ * @summary Create a Cafe profile for the authenticated agency
  */
 export const createCafeRestaurantProfile = async (cafeProfileCreateInput: CafeProfileCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
 
@@ -3908,7 +3910,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateCafeRestaurantProfileMutationError = ErrorType<void>
 
     /**
- * @summary Create a Cafe profile for an owned business
+ * @summary Create a Cafe profile for the authenticated agency
  */
 export const useCreateCafeRestaurantProfile = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCafeRestaurantProfile>>, TError,{data: BodyType<CafeProfileCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -4070,6 +4072,313 @@ export const useUpdateCafeRestaurantProfile = <TError = ErrorType<void>,
       return useMutation(getUpdateCafeRestaurantProfileMutationOptions(options));
     }
 
+export const getDeleteCafeRestaurantProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}`
+}
+
+/**
+ * @summary Permanently delete a Cafe profile and retire its Cafe QR code
+ */
+export const deleteCafeRestaurantProfile = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteCafeRestaurantProfileUrl(profileId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCafeRestaurantProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>, TError,{profileId: string}, TContext> => {
+
+const mutationKey = ['deleteCafeRestaurantProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>, {profileId: string}> = (props) => {
+          const {profileId} = props ?? {};
+
+          return  deleteCafeRestaurantProfile(profileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCafeRestaurantProfileMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>>
+
+    export type DeleteCafeRestaurantProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Permanently delete a Cafe profile and retire its Cafe QR code
+ */
+export const useDeleteCafeRestaurantProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>, TError,{profileId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCafeRestaurantProfile>>,
+        TError,
+        {profileId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCafeRestaurantProfileMutationOptions(options));
+    }
+
+export const getGetCafeRestaurantQrUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/qr`
+}
+
+/**
+ * @summary Get the stable Cafe guest-entry short link
+ */
+export const getCafeRestaurantQr = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeRestaurantQr> => {
+
+  return customFetch<CafeRestaurantQr>(getGetCafeRestaurantQrUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCafeRestaurantQrQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/qr`
+    ] as const;
+    }
+
+
+export const getGetCafeRestaurantQrQueryOptions = <TData = Awaited<ReturnType<typeof getCafeRestaurantQr>>, TError = ErrorType<void>>(profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantQr>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCafeRestaurantQrQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCafeRestaurantQr>>> = ({ signal }) => getCafeRestaurantQr(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantQr>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCafeRestaurantQrQueryResult = NonNullable<Awaited<ReturnType<typeof getCafeRestaurantQr>>>
+export type GetCafeRestaurantQrQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the stable Cafe guest-entry short link
+ */
+
+export function useGetCafeRestaurantQr<TData = Awaited<ReturnType<typeof getCafeRestaurantQr>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCafeRestaurantQr>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCafeRestaurantQrQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadCafeRestaurantQrUrl = (profileId: string,
+    format: 'png' | 'svg' | 'pdf',) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/qr/download/${format}`
+}
+
+/**
+ * @summary Download the Cafe guest-entry QR
+ */
+export const downloadCafeRestaurantQr = async (profileId: string,
+    format: 'png' | 'svg' | 'pdf', options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDownloadCafeRestaurantQrUrl(profileId,format),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadCafeRestaurantQrQueryKey = (profileId: string,
+    format: 'png' | 'svg' | 'pdf',) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/qr/download/${format}`
+    ] as const;
+    }
+
+
+export const getDownloadCafeRestaurantQrQueryOptions = <TData = Awaited<ReturnType<typeof downloadCafeRestaurantQr>>, TError = ErrorType<void>>(profileId: string,
+    format: 'png' | 'svg' | 'pdf', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCafeRestaurantQr>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadCafeRestaurantQrQueryKey(profileId,format);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadCafeRestaurantQr>>> = ({ signal }) => downloadCafeRestaurantQr(profileId,format, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined && format !== null && format !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadCafeRestaurantQr>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadCafeRestaurantQrQueryResult = NonNullable<Awaited<ReturnType<typeof downloadCafeRestaurantQr>>>
+export type DownloadCafeRestaurantQrQueryError = ErrorType<void>
+
+
+/**
+ * @summary Download the Cafe guest-entry QR
+ */
+
+export function useDownloadCafeRestaurantQr<TData = Awaited<ReturnType<typeof downloadCafeRestaurantQr>>, TError = ErrorType<void>>(
+ profileId: string,
+    format: 'png' | 'svg' | 'pdf', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCafeRestaurantQr>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadCafeRestaurantQrQueryOptions(profileId,format,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPreviewCafeRestaurantQrUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/qr/preview`
+}
+
+/**
+ * @summary Render an inline Cafe guest-entry QR preview
+ */
+export const previewCafeRestaurantQr = async (profileId: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getPreviewCafeRestaurantQrUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewCafeRestaurantQrQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/cafe-restaurant/profiles/${profileId}/qr/preview`
+    ] as const;
+    }
+
+
+export const getPreviewCafeRestaurantQrQueryOptions = <TData = Awaited<ReturnType<typeof previewCafeRestaurantQr>>, TError = ErrorType<void>>(profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewCafeRestaurantQr>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewCafeRestaurantQrQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewCafeRestaurantQr>>> = ({ signal }) => previewCafeRestaurantQr(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewCafeRestaurantQr>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type PreviewCafeRestaurantQrQueryResult = NonNullable<Awaited<ReturnType<typeof previewCafeRestaurantQr>>>
+export type PreviewCafeRestaurantQrQueryError = ErrorType<void>
+
+
+/**
+ * @summary Render an inline Cafe guest-entry QR preview
+ */
+
+export function usePreviewCafeRestaurantQr<TData = Awaited<ReturnType<typeof previewCafeRestaurantQr>>, TError = ErrorType<void>>(
+ profileId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewCafeRestaurantQr>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getPreviewCafeRestaurantQrQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getPublishCafeRestaurantProfileUrl = (profileId: string,) => {
 
 
@@ -4210,6 +4519,78 @@ export const useUnpublishCafeRestaurantProfile = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUnpublishCafeRestaurantProfileMutationOptions(options));
+    }
+
+export const getUpdateCafeRestaurantAvailabilityUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/availability`
+}
+
+/**
+ * @summary Temporarily enable or disable a published Cafe page
+ */
+export const updateCafeRestaurantAvailability = async (profileId: string,
+    cafeAvailabilityInput: CafeAvailabilityInput, options?: Parameters<typeof customFetch>[1]): Promise<CafeProfile> => {
+
+  return customFetch<CafeProfile>(getUpdateCafeRestaurantAvailabilityUrl(profileId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cafeAvailabilityInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCafeRestaurantAvailabilityMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>, TError,{profileId: string;data: BodyType<CafeAvailabilityInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>, TError,{profileId: string;data: BodyType<CafeAvailabilityInput>}, TContext> => {
+
+const mutationKey = ['updateCafeRestaurantAvailability'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>, {profileId: string;data: BodyType<CafeAvailabilityInput>}> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  updateCafeRestaurantAvailability(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCafeRestaurantAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>>
+    export type UpdateCafeRestaurantAvailabilityMutationBody = BodyType<CafeAvailabilityInput>
+    export type UpdateCafeRestaurantAvailabilityMutationError = ErrorType<void>
+
+    /**
+ * @summary Temporarily enable or disable a published Cafe page
+ */
+export const useUpdateCafeRestaurantAvailability = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>, TError,{profileId: string;data: BodyType<CafeAvailabilityInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCafeRestaurantAvailability>>,
+        TError,
+        {profileId: string;data: BodyType<CafeAvailabilityInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCafeRestaurantAvailabilityMutationOptions(options));
     }
 
 export const getListCafeRestaurantTeamUrl = (profileId: string,) => {

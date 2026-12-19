@@ -5,7 +5,92 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeOperatingHour } from './cafeOperatingHour';
 
 export interface CafeProfileCreateInput {
-  businessId: string;
+  /** @nullable */
+  businessId?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  displayName?: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  slug?: string;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  welcomeMessage?: string | null;
+  /**
+     * @nullable
+     * @pattern ^#[0-9a-fA-F]{6}$
+     */
+  brandColor?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  address?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  phone?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  website?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  instagramUrl?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  facebookUrl?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  placeImageUrl?: string | null;
+  /**
+     * @maxLength 512
+     * @nullable
+     */
+  googlePlaceId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 12
+     */
+  defaultLanguage?: string;
+  operatingHours?: CafeOperatingHour[] | null;
 }

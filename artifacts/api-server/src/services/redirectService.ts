@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import {
   db,
   businessesTable,
   campaignsTable,
+  cafeRestaurantProfilesTable,
+  cafeRestaurantQrEventsTable,
   organizationsTable,
   redirectLinksTable,
   type RedirectLink,
@@ -57,6 +59,7 @@ export async function ensureCampaignQrLinkInTransaction(
         and(
           eq(redirectLinksTable.campaignId, campaignId),
           eq(redirectLinksTable.sourceType, "QR"),
+          eq(redirectLinksTable.targetType, "CAMPAIGN"),
         ),
       )
       .limit(1);
@@ -64,7 +67,7 @@ export async function ensureCampaignQrLinkInTransaction(
 
     const [created] = await tx
       .insert(redirectLinksTable)
-      .values({ code: generateCode(), sourceType: "QR", campaignId })
+      .values({ code: generateCode(), sourceType: "QR", targetType: "CAMPAIGN", campaignId })
       .onConflictDoNothing()
       .returning();
     if (created) return created;
@@ -93,6 +96,7 @@ export async function ensureCampaignQrLink(
         and(
           eq(redirectLinksTable.campaignId, campaignId),
           eq(redirectLinksTable.sourceType, "QR"),
+          eq(redirectLinksTable.targetType, "CAMPAIGN"),
         ),
       )
       .limit(1);
@@ -100,12 +104,101 @@ export async function ensureCampaignQrLink(
 
     const [created] = await db
       .insert(redirectLinksTable)
-      .values({ code: generateCode(), sourceType: "QR", campaignId })
+      .values({ code: generateCode(), sourceType: "QR", targetType: "CAMPAIGN", campaignId })
       .onConflictDoNothing()
       .returning();
     if (created) return created;
   }
   throw new Error(`Failed to create QR link for campaign ${campaignId}`);
+}
+
+export async function ensureCafeQrLinkInTransaction(
+  tx: Transaction,
+  profileId: string,
+): Promise<RedirectLink> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [existing] = await tx
+      .select()
+      .from(redirectLinksTable)
+      .where(
+        and(
+          eq(redirectLinksTable.cafeProfileId, profileId),
+          eq(redirectLinksTable.sourceType, "QR"),
+          eq(redirectLinksTable.targetType, "CAFE"),
+          isNull(redirectLinksTable.retiredAt),
+        ),
+      )
+      .limit(1);
+    if (existing) return existing;
+
+    const [created] = await tx
+      .insert(redirectLinksTable)
+      .values({
+        code: generateCode(),
+        sourceType: "QR",
+        targetType: "CAFE",
+        cafeProfileId: profileId,
+        campaignId: null,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (created) return created;
+  }
+  throw new Error(`Failed to create QR link for Cafe profile ${profileId}`);
+}
+
+export async function ensureCafeQrLink(profileId: string): Promise<RedirectLink> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [existing] = await db
+      .select()
+      .from(redirectLinksTable)
+      .where(
+        and(
+          eq(redirectLinksTable.cafeProfileId, profileId),
+          eq(redirectLinksTable.sourceType, "QR"),
+          eq(redirectLinksTable.targetType, "CAFE"),
+          isNull(redirectLinksTable.retiredAt),
+        ),
+      )
+      .limit(1);
+    if (existing) return existing;
+
+    const [created] = await db
+      .insert(redirectLinksTable)
+      .values({
+        code: generateCode(),
+        sourceType: "QR",
+        targetType: "CAFE",
+        cafeProfileId: profileId,
+        campaignId: null,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (created) return created;
+  }
+  throw new Error(`Failed to create QR link for Cafe profile ${profileId}`);
+}
+
+export async function retireCafeQrInTransaction(
+  tx: Transaction,
+  profileId: string,
+): Promise<void> {
+  await tx
+    .update(redirectLinksTable)
+    .set({
+      active: false,
+      cafeProfileId: null,
+      campaignId: null,
+      retiredAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(redirectLinksTable.cafeProfileId, profileId),
+        eq(redirectLinksTable.targetType, "CAFE"),
+        isNull(redirectLinksTable.retiredAt),
+      ),
+    );
 }
 
 export function isLiveRedirect(input: {
@@ -153,12 +246,42 @@ async function findRedirect(code: string) {
       eq(businessesTable.organizationId, organizationsTable.id),
     )
     .where(
-      and(eq(redirectLinksTable.code, code)),
+      and(
+        eq(redirectLinksTable.code, code),
+        eq(redirectLinksTable.targetType, "CAMPAIGN"),
+      ),
     )
     .limit(1);
 
   if (!row) throw new RedirectNotFoundError(code);
   return row;
+}
+
+async function findCafeRedirect(code: string) {
+  const [row] = await db
+    .select({
+      link: redirectLinksTable,
+      profile: cafeRestaurantProfilesTable,
+      organization: organizationsTable,
+    })
+    .from(redirectLinksTable)
+    .innerJoin(
+      cafeRestaurantProfilesTable,
+      eq(redirectLinksTable.cafeProfileId, cafeRestaurantProfilesTable.id),
+    )
+    .innerJoin(
+      organizationsTable,
+      eq(cafeRestaurantProfilesTable.organizationId, organizationsTable.id),
+    )
+    .where(
+      and(
+        eq(redirectLinksTable.code, code),
+        eq(redirectLinksTable.targetType, "CAFE"),
+        isNull(redirectLinksTable.retiredAt),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }
 
 function redirectIsLive({ link, campaign, business, organization }: Awaited<ReturnType<typeof findRedirect>>) {
@@ -176,6 +299,19 @@ function redirectIsLive({ link, campaign, business, organization }: Awaited<Retu
 
 /** Safe for crawler GET/HEAD requests; intentionally performs no writes. */
 export async function lookupRedirect(code: string): Promise<{ targetPath: string }> {
+  const cafeRow = await findCafeRedirect(code);
+  if (cafeRow) {
+    if (
+      !cafeRow.link.active ||
+      cafeRow.profile.status !== "PUBLISHED" ||
+      cafeRow.profile.disabledAt ||
+      !cafeRow.profile.publishedSnapshot ||
+      cafeRow.organization.status !== "ACTIVE"
+    ) {
+      throw new RedirectNotFoundError(code);
+    }
+    return { targetPath: `/cafe/${encodeURIComponent(cafeRow.profile.slug)}` };
+  }
   const row = await findRedirect(code);
   if (!redirectIsLive(row)) throw new RedirectNotFoundError(code);
   return {
@@ -189,6 +325,41 @@ export async function resolveRedirect(
   code: string,
   meta: RequestMeta,
 ): Promise<{ targetPath: string; trackingToken?: string }> {
+  const cafeRow = await findCafeRedirect(code);
+  if (cafeRow) {
+    const success = Boolean(
+      cafeRow.link.active &&
+      cafeRow.profile.status === "PUBLISHED" &&
+      !cafeRow.profile.disabledAt &&
+      cafeRow.profile.publishedSnapshot &&
+      cafeRow.organization.status === "ACTIVE",
+    );
+    try {
+      await db.insert(cafeRestaurantQrEventsTable).values({
+        organizationId: cafeRow.profile.organizationId,
+        profileId: cafeRow.profile.id,
+        profileIdSnapshot: cafeRow.profile.id,
+        cafeNameSnapshot: cafeRow.profile.displayName,
+        cafeSlugSnapshot: cafeRow.profile.slug,
+        redirectLinkId: cafeRow.link.id,
+        codeSnapshot: cafeRow.link.code,
+        redirectSuccess: success ? "SUCCESS" : "UNAVAILABLE",
+        referrer: meta.referrer,
+        userAgent: meta.userAgent,
+        country: meta.country,
+        region: meta.region,
+        city: meta.city,
+      });
+    } catch (error) {
+      logger.warn(
+        { err: error, redirectLinkId: cafeRow.link.id },
+        "Could not record public Cafe QR analytics",
+      );
+    }
+    if (!success) throw new RedirectNotFoundError(code);
+    return { targetPath: `/cafe/${encodeURIComponent(cafeRow.profile.slug)}` };
+  }
+
   const row = await findRedirect(code);
   const { link, campaign, business, organization } = row;
 

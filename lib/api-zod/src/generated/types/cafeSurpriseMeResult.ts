@@ -22,4 +22,6 @@ export interface CafeSurpriseMeResult {
   perPersonPaise: number;
   unresolvedRequirements: string[];
   taxInclusiveConfirmed: boolean;
+  isCompleteMeal: boolean;
+  portionCoverageConfirmed: boolean;
 }

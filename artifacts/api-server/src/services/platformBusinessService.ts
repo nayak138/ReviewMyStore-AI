@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from "driz
 import {
   db, businessesTable, campaignsTable, keywordsTable, organizationsTable,
   platformBusinessAuditTable, platformBusinessStaffTable, platformBusinessWorkspaceTable,
-  usersTable,
+  publicReviewUsageAccountsTable, usersTable,
 } from "@workspace/db";
 import type {
   ManagedBusinessCreateInput, ManagedBusinessSaveInput,
@@ -174,10 +174,16 @@ export async function createPlatformBusinessInTransaction(
       return detail(tx, input.requestId);
     }
     if (!allowSeparateBusiness) await checkPlace(tx, organizationId, normalized.business.googlePlaceId);
+    const usageAccountId = randomUUID();
+    await tx.insert(publicReviewUsageAccountsTable).values({
+      id: usageAccountId,
+      organizationId,
+    });
     const [business] = await tx.insert(businessesTable).values({
       ...normalized.business,
       id: input.requestId,
       organizationId,
+      publicReviewUsageAccountId: usageAccountId,
       slug: `${slugify(normalized.business.name)}-${input.requestId}`,
       subscriptionCurrency: "INR",
       renewalDate: null,
