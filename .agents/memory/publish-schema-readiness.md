@@ -7,7 +7,7 @@ For a code-only freeze, recheck the effective migration opt-out after every bran
 
 **Why:** A successful opt-out was lost when legacy configuration replaced it. Publishing then proposed Development constraints even though the application schema files were unchanged.
 
-**How to apply:** Verify the final workspace has `[deployment.database]` with `replitManagedMigrations = false` before suggesting Publish. Stop on any schema or data-copy prompt.
+**How to apply:** Verify the final workspace has `[deployment.database]` with `replitManagedMigrations = false`, but do not treat it as proof of a code-only deployment. A fresh Publishing review still proposed the Development entitlement constraint with the flag present. Require platform confirmation of an empty migration plan before retrying; stop on any schema or data-copy prompt.
 
 Production can legitimately lack additive columns or enum values that already exist in the development Drizzle schema until the next Publish applies the managed database diff.
 
