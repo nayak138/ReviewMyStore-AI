@@ -13,10 +13,9 @@ BEGIN
   PERFORM set_config('lock_timeout', '5s', true);
   PERFORM set_config('search_path', 'public, pg_catalog', true);
 
-  -- Block affected writers during this short data-only conversion. Keep
-  -- product_orders and product_payment_events unlocked so refunds, disputes,
-  -- and duplicate already-processed webhooks can continue.
-  LOCK TABLE organizations, businesses, redirect_links, product_entitlements,
+  -- Maintenance must remain in force across commits and through promotion.
+  LOCK TABLE organizations, businesses, campaigns, redirect_links, product_entitlements,
+    product_orders, product_payment_events,
     cafe_restaurant_profiles, business_usage_periods, business_usage_reservations,
     review_generation_reservations, public_review_usage_accounts,
     public_review_usage_periods, public_review_usage_reservations,
@@ -32,6 +31,16 @@ BEGIN
 
   IF EXISTS (SELECT 1 FROM product_entitlements WHERE business_id IS NULL) THEN
     RAISE EXCEPTION 'A legacy product entitlement has no Business mapping';
+  END IF;
+  IF EXISTS (SELECT FROM public_review_usage_accounts)
+     OR EXISTS (SELECT FROM public_review_usage_periods)
+     OR EXISTS (SELECT FROM public_review_usage_reservations)
+     OR EXISTS (SELECT FROM cafe_restaurant_profiles WHERE business_id IS NULL) THEN
+    RAISE EXCEPTION 'Unexpected conversion data without marker; investigate before retry';
+  END IF;
+  IF EXISTS (SELECT FROM product_orders o LEFT JOIN product_entitlements e ON e.order_id=o.id
+    WHERE o.payment_status='PAID' AND o.provisioning_status='READY' AND e.order_id IS NULL) THEN
+    RAISE EXCEPTION 'Paid ready order has no entitlement';
   END IF;
 
   IF EXISTS (SELECT 1 FROM review_generation_reservations WHERE status = 'PENDING')
@@ -62,7 +71,7 @@ BEGIN
     FROM product_orders
     WHERE mode = 'LIVE'
       AND (
-        payment_status IN ('PENDING', 'AUTHORIZED', 'FAILED')
+        payment_status IN ('PENDING', 'AUTHORIZED', 'FAILED','REVIEW_REQUIRED')
         OR (payment_status = 'PAID' AND provisioning_status <> 'READY')
       )
   ) THEN
@@ -124,14 +133,15 @@ BEGIN
     (SELECT count(*)::integer FROM cafe_restaurant_profiles p WHERE p.organization_id = o.id)
   );
 
-  UPDATE businesses
-  SET public_review_usage_account_id = gen_random_uuid()::text
-  WHERE public_review_usage_account_id IS NULL;
-
-  INSERT INTO public_review_usage_accounts(id, organization_id)
-  SELECT public_review_usage_account_id, organization_id
-  FROM businesses
-  ON CONFLICT (id) DO NOTHING;
+  WITH mapping AS MATERIALIZED (
+    SELECT id, organization_id, gen_random_uuid()::text AS account_id
+    FROM businesses WHERE public_review_usage_account_id IS NULL
+  ), created AS (
+    INSERT INTO public_review_usage_accounts(id, organization_id)
+    SELECT account_id, organization_id FROM mapping RETURNING id
+  )
+  UPDATE businesses b SET public_review_usage_account_id = c.id
+  FROM mapping m JOIN created c ON c.id=m.account_id WHERE b.id=m.id;
 
   IF EXISTS (
     SELECT 1
@@ -157,7 +167,7 @@ BEGIN
       longitude = COALESCE(p.longitude, b.longitude),
       place_image_url = COALESCE(p.place_image_url, b.place_image_url),
       google_place_id = COALESCE(p.google_place_id, b.google_place_id),
-      default_language = COALESCE(p.default_language, 'en'),
+      default_language = COALESCE(p.default_language, b.default_language, 'en'),
       google_rating = COALESCE(
         p.google_rating,
         CASE WHEN p.google_place_id IS NULL OR p.google_place_id = b.google_place_id
@@ -187,8 +197,7 @@ BEGIN
     u.created_at, u.updated_at
   FROM business_usage_periods u
   JOIN businesses b ON b.id = u.business_id
-  WHERE u.metric = 'PUBLIC_AI_GENERATIONS'
-  ON CONFLICT (id) DO NOTHING;
+  WHERE u.metric = 'PUBLIC_AI_GENERATIONS';
 
   INSERT INTO public_review_usage_reservations(
     id, usage_account_id, organization_id, period_start, amount, status,
@@ -198,8 +207,7 @@ BEGIN
     u.period_start, u.amount, u.status, u.created_at, u.updated_at
   FROM business_usage_reservations u
   JOIN businesses b ON b.id = u.business_id
-  WHERE u.metric = 'PUBLIC_AI_GENERATIONS'
-  ON CONFLICT (id) DO NOTHING;
+  WHERE u.metric = 'PUBLIC_AI_GENERATIONS';
 
   UPDATE product_entitlements e
   SET usage_account_id = b.public_review_usage_account_id
@@ -209,8 +217,10 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM product_entitlements e
-    JOIN businesses b ON b.id = e.business_id
-    WHERE e.usage_account_id IS DISTINCT FROM b.public_review_usage_account_id
+    LEFT JOIN businesses b ON b.id = e.business_id
+    LEFT JOIN product_orders o ON o.id=e.order_id
+    WHERE e.usage_account_id IS NULL OR e.usage_account_id IS DISTINCT FROM b.public_review_usage_account_id
+       OR o.mode IS DISTINCT FROM e.mode OR o.business_id IS DISTINCT FROM e.business_id
   ) THEN
     RAISE EXCEPTION 'Product entitlement no longer maps to its original Business account';
   END IF;

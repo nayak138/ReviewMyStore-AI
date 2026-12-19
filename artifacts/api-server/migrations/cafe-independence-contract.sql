@@ -45,12 +45,14 @@ ALTER TABLE cafe_restaurant_profiles
   ALTER COLUMN default_language SET DEFAULT 'en',
   ALTER COLUMN default_language SET NOT NULL;
 ALTER TABLE product_entitlements
+  DROP CONSTRAINT IF EXISTS product_entitlements_pkey;
+ALTER TABLE product_entitlements
   ALTER COLUMN business_id DROP NOT NULL,
   ALTER COLUMN usage_account_id SET NOT NULL;
 
 ALTER TABLE product_entitlements
-  DROP CONSTRAINT IF EXISTS product_entitlements_pkey,
   ADD CONSTRAINT product_entitlements_pkey PRIMARY KEY (usage_account_id);
+DROP INDEX IF EXISTS product_entitlements_usage_account_uidx;
 ALTER TABLE product_entitlements
   DROP CONSTRAINT IF EXISTS product_entitlements_business_id_unique,
   ADD CONSTRAINT product_entitlements_business_id_unique UNIQUE (business_id);

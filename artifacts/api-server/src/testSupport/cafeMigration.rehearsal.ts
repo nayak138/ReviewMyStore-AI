@@ -1,22 +1,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
 import { assertIsolatedTestDatabase } from "./isolatedTestDatabase";
 import { itemSourceFingerprint } from "../services/cafeSurpriseMeLogic";
 import { backfillCafeServingFacts } from "../services/cafeServingBackfill";
 import { lookupRedirect } from "../services/redirectService";
+import { hasLifetimeReviewEntitlement } from "../services/productEntitlementService";
 import { isCafeRestaurantSchemaReady } from "../services/cafeRestaurantSchemaReadiness";
 import { isCafeEngagementSchemaReady } from "../services/cafeRestaurantEngagementSchemaReadiness";
 import { getCafeProfileAccess } from "../services/cafeRestaurantService";
 import { getPublicCafeReviewSettings } from "../services/cafeRestaurantEngagementService";
 import { db, usersTable } from "@workspace/db";
 
-const sql = readFileSync("migrations/cafe-independence.sql", "utf8");
+const stage = (name: string) => readFileSync(`migrations/cafe-independence-${name}.sql`, "utf8");
+const expand = stage("expand"), backfill = stage("backfill"), contract = stage("contract");
 async function rows(query: string) {
   return (await pool.query(query)).rows;
 }
-async function apply() {
+async function catalog(label: string) {
+  const definitions = (await rows(stage("catalog"))).map(row=>row.definition);
+  console.log("CATALOG",label,definitions.length,createHash("sha256").update(JSON.stringify(definitions)).digest("hex"));
+  if (process.env.CAFE_CAPTURE_CATALOG) for (const definition of definitions) console.log(label+"|"+definition);
+  return definitions;
+}
+async function apply(sql: string) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -38,6 +47,8 @@ async function snapshot() {
     "redirect_links",
     "users",
     "product_orders",
+    "product_payment_events",
+    "product_order_email_events",
     "product_entitlements",
     "business_usage_periods",
     "business_usage_reservations",
@@ -65,11 +76,15 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
     await rows("SELECT to_regclass('public_review_usage_accounts') AS id")
   )[0].id;
   if (!legacy) {
-    await apply();
-    await apply();
+    const final = await catalog("final");
+    await apply(stage("dev-a"));
+    await catalog("expand");
+    await apply(stage("dev-b"));
+    assert.deepEqual(await catalog("restored"),final);
+    await assert.rejects(apply(contract), /marker is missing/);
     assert.ok(await isCafeRestaurantSchemaReady());
     assert.ok(await isCafeEngagementSchemaReady());
-    console.log("fresh final DDL plus two applications: ready");
+    console.log("fresh final schema ready; no implicit conversion marker");
     return;
   }
   const variant = { id: "v", label: "Regular", pricePaise: 24500 };
@@ -88,12 +103,16 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
     variant,
   );
   await pool.query(`
+ ALTER TABLE cafe_restaurant_profiles DROP COLUMN guest_theme;
+ ALTER TABLE cafe_restaurant_profiles RENAME CONSTRAINT cafe_restaurant_profiles_business_id_businesses_id_fk TO cafe_restaurant_profiles_business_id_fkey;
+ ALTER TABLE product_entitlements RENAME CONSTRAINT product_entitlements_business_id_businesses_id_fk TO product_entitlements_business_id_fkey;
  INSERT INTO organizations(id,name,slug,ai_quota) VALUES ('org','Test','test',37),('other','Other','other',0);
  INSERT INTO users(id,clerk_user_id,organization_id,name,email,role) VALUES ('staff','test','org','Test','staff@example.test','CAFE_TEAM_MEMBER'),('outside','other','other','Other','other@example.test','OWNER');
  INSERT INTO businesses(id,name,slug,category,organization_id,address,google_place_id,google_rating) VALUES ('biz','Legacy','legacy','Cafe','org','Test road','Place123456',4.3),('second','Second','second','Cafe','other',null,null,null);
  INSERT INTO campaigns(id,business_id,name,slug,status) VALUES ('camp','biz','Reviews','reviews','ACTIVE');
  INSERT INTO redirect_links(id,code,source_type,campaign_id) VALUES ('qr','abCDE23456','QR','camp');
- INSERT INTO cafe_restaurant_profiles(id,organization_id,business_id,slug,display_name,guest_theme,status,published_snapshot,published_at) VALUES ('cafe','org','biz','local','Local','{"accent":"#abcd12"}','PUBLISHED','{"displayName":"Local","features":{"googleReviews":true},"businessContact":{"address":"Test road"}}',now());
+ UPDATE businesses SET default_language='hi' WHERE id='biz';
+ INSERT INTO cafe_restaurant_profiles(id,organization_id,business_id,slug,display_name,status,published_snapshot,published_at) VALUES ('cafe','org','biz','local','Local','PUBLISHED','{"displayName":"Local","features":{"googleReviews":true},"businessContact":{"address":"Test road"}}',now());
  INSERT INTO cafe_restaurant_review_settings(profile_id,enabled,campaign_id) VALUES ('cafe',true,'camp');
  INSERT INTO cafe_restaurant_memberships(organization_id,profile_id,user_id,permission) VALUES ('org','cafe','staff','MANAGE');
  INSERT INTO cafe_restaurant_menu_categories(id,profile_id,name) VALUES ('cat','cafe','Mains');
@@ -106,25 +125,45 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
  INSERT INTO business_usage_reservations(id,organization_id,business_id,metric,period_start,amount,status) VALUES ('u','org','biz','PUBLIC_AI_GENERATIONS','2026-10-01',1,'SUCCEEDED');
  INSERT INTO review_generation_reservations(id,session_id,campaign_id,organization_id,status) VALUES ('r','session','camp','org','PENDING');
  INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,business_id,campaign_id) VALUES ('ord','req','QR_PDF','Test',99900,0,'TEST','test','PAID','biz','camp');
- INSERT INTO product_entitlements(business_id,order_id,mode) VALUES ('biz','ord','TEST');`);
-  await assert.rejects(apply(), /Drain legacy/);
-  assert.equal(
-    (await rows("SELECT to_regclass('public_review_usage_accounts') AS id"))[0]
-      .id,
-    null,
-  );
+ UPDATE product_orders SET mode='LIVE',provisioning_status='READY',fulfilment_status='COMPLETED',payment_id='pay_fixture',razorpay_order_id='order_fixture',email_status='SENT';
+ INSERT INTO product_payment_events(id,body_hash) VALUES ('event','fixturehash');
+ INSERT INTO product_order_email_events(provider_event_id,order_id,email_id,event_type) VALUES ('email','ord','fixture','delivered');
+ INSERT INTO product_entitlements(business_id,order_id,mode) VALUES ('biz','ord','LIVE');`);
+  const old = await import(process.env.CAFE_LEGACY_REDIRECT!);
+  const checkOld = async () => assert.equal((await old.lookupRedirect("abCDE23456")).targetPath,"/review/legacy/reviews");
+  await checkOld();
+  await pool.query("UPDATE review_generation_reservations SET status='SUCCEEDED'");
+  const before = await snapshot();
+  const baseline = await rows(stage("preflight"));
+  assert.ok(Object.entries(baseline[0]).every(([key,n])=> !key.startsWith("stop_") || n==="0"));
+  await apply(expand);
+  await apply(expand);
+  const expanded = await catalog("expand");
+  await checkOld();
+  console.log("PASS legacy QR service before and after repeated expansion");
+  await assert.rejects(apply(contract), /marker is missing/);
+  await pool.query("UPDATE review_generation_reservations SET status='PENDING'");
+  await assert.rejects(apply(backfill), /Drain all/);
   await pool.query(
     "UPDATE review_generation_reservations SET status='SUCCEEDED'",
   );
-  // Force failure after creating accounts and copying data. The transaction must
-  // restore both the schema and all original rows before the operator retries.
+  for (const [table, column, value, reset, error] of [
+    ["business_usage_reservations","status","PENDING","SUCCEEDED",/Drain all/],
+    ["business_usage_periods","reserved","1","0",/Drain all/],
+    ["product_orders","payment_status","AUTHORIZED","PAID",/LIVE checkout/],
+    ["product_orders","provisioning_status","NEEDS_REVIEW","READY",/LIVE checkout/],
+  ] as const) {
+    await pool.query(`UPDATE ${table} SET ${column}=$1`,[value]);
+    await assert.rejects(apply(backfill),error);
+    await pool.query(`UPDATE ${table} SET ${column}=$1`,[reset]);
+  }
+  console.log("PASS missing marker, pending generation, usage, reserved amounts, authorized and provisioning stops");
+  await pool.query("UPDATE organizations SET cafe_restaurants_limit=5 WHERE id='other'");
   await pool.query("UPDATE business_usage_reservations SET status='INVALID'");
-  await assert.rejects(apply(), { code: "23514" });
-  assert.equal(
-    (await rows("SELECT to_regclass('public_review_usage_accounts') AS id"))[0]
-      .id,
-    null,
-  );
+  await assert.rejects(apply(backfill), { code: "23514" });
+  assert.deepEqual(await rows("SELECT * FROM public_review_usage_accounts"),[]);
+  assert.deepEqual(await rows("SELECT * FROM cafe_independence_migration_state"),[]);
+  assert.equal((await rows("SELECT cafe_restaurants_limit FROM organizations WHERE id='org'"))[0].cafe_restaurants_limit,0);
   assert.equal(
     (
       await rows("SELECT status FROM business_usage_reservations WHERE id='u'")
@@ -132,9 +171,52 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
     "INVALID",
   );
   await pool.query("UPDATE business_usage_reservations SET status='SUCCEEDED'");
-  const before = await snapshot();
-  console.log("BEFORE", JSON.stringify(before));
-  await apply();
+  const interrupted = await pool.connect();
+  try {
+    await interrupted.query("BEGIN");
+    await interrupted.query(backfill);
+    assert.equal((await interrupted.query("SELECT * FROM cafe_independence_migration_state")).rowCount,1);
+  } finally {
+    interrupted.release(true); // close before COMMIT, as on operator disconnect
+  }
+  assert.deepEqual(await rows("SELECT * FROM cafe_independence_migration_state"),[]);
+  await apply(backfill);
+  const verify = async () => {
+    assert.deepEqual(await rows(stage("preflight")),baseline);
+    const checks = (await rows(stage("verify")))[0];
+    console.log("Conversion assertions",checks);
+    assert.ok(Object.values(checks).every(value=>value==="0"));
+  };
+  await verify();
+  const converted = await snapshot();
+  await apply(backfill);
+  assert.deepEqual(await snapshot(),converted);
+  await checkOld();
+  assert.equal((await rows("SELECT default_language FROM cafe_restaurant_profiles"))[0].default_language,"hi");
+  await apply(contract);
+  await apply(contract);
+  await verify();
+  assert.equal(await hasLifetimeReviewEntitlement("biz"),true);
+  assert.equal(await hasLifetimeReviewEntitlement("second"),false);
+  console.log("PASS disconnect before commit, recovery, lifetime eligibility, no extra grants");
+  const final = await catalog("final");
+  // Populate the conflicting Development shape, including legacy CASCADE and RESTRICT.
+  await pool.query(`ALTER TABLE cafe_restaurant_profiles RENAME CONSTRAINT cafe_restaurant_profiles_business_id_fkey TO cafe_restaurant_profiles_business_id_businesses_id_fk;
+    ALTER TABLE product_entitlements RENAME CONSTRAINT product_entitlements_business_id_fkey TO product_entitlements_business_id_businesses_id_fk;
+    ALTER TABLE cafe_restaurant_profiles ADD CONSTRAINT cafe_restaurant_profiles_business_id_fkey FOREIGN KEY(business_id) REFERENCES businesses(id) ON DELETE CASCADE;
+    ALTER TABLE product_entitlements ADD CONSTRAINT product_entitlements_business_id_fkey FOREIGN KEY(business_id) REFERENCES businesses(id) ON DELETE RESTRICT;`);
+  await apply(stage("dev-a"));
+  await apply(stage("dev-a"));
+  assert.deepEqual(await catalog("devA"), expanded);
+  await apply(stage("dev-b"));
+  await apply(stage("dev-b"));
+  assert.deepEqual(await catalog("devB"), final);
+  assert.deepEqual(await snapshot(),converted);
+  console.log("PASS populated conflicting Development simulation; A/B staging matches both catalogs and preserves rows");
+  assert.deepEqual(await rows(`SELECT conrelid::regclass::text AS relation,confdeltype FROM pg_constraint
+    WHERE confrelid='businesses'::regclass AND conrelid IN ('cafe_restaurant_profiles'::regclass,'product_entitlements'::regclass) ORDER BY 1`),
+    [{relation:"cafe_restaurant_profiles",confdeltype:"n"},{relation:"product_entitlements",confdeltype:"n"}]);
+  console.log("PASS atomic rollback, recovery, repeated conversion and contract, one SET NULL per Business FK");
   assert.ok(await isCafeRestaurantSchemaReady());
   assert.ok(await isCafeEngagementSchemaReady());
   assert.deepEqual(await backfillCafeServingFacts(true), {
@@ -153,7 +235,7 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
     alreadyPresent: 1,
   });
   const after = await snapshot();
-  console.log("AFTER", JSON.stringify(after));
+  console.log("Preservation comparison: original column values by table",Object.fromEntries(Object.entries(before).map(([k,v])=>[k,(v as unknown[]).length])));
   for (const [table, data] of Object.entries(before)) {
     const old = data as Record<string, unknown>[];
     const now = after[table] as Record<string, unknown>[];
@@ -174,7 +256,7 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
       "SELECT slug,cafe_restaurants_limit FROM organizations ORDER BY slug",
     ),
     [
-      { slug: "other", cafe_restaurants_limit: 0 },
+      { slug: "other", cafe_restaurants_limit: 5 },
       { slug: "test", cafe_restaurants_limit: 1 },
     ],
   );
@@ -252,12 +334,12 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
         { code: "23514" },
       );
     }
-  await apply();
+  await apply(backfill);
   assert.deepEqual(await snapshot(), after);
   await pool.query(
     "UPDATE organizations SET cafe_restaurants_limit=7 WHERE id='org'; UPDATE public_review_usage_periods SET used=120 WHERE id='p'",
   );
-  await apply();
+  await apply(backfill);
   assert.equal(
     (
       await rows(

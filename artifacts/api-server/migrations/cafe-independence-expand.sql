@@ -46,7 +46,7 @@ ALTER TABLE cafe_restaurant_profiles
   ADD COLUMN IF NOT EXISTS latitude double precision,
   ADD COLUMN IF NOT EXISTS longitude double precision,
   ADD COLUMN IF NOT EXISTS place_image_url text,
-  ADD COLUMN IF NOT EXISTS default_language text DEFAULT 'en',
+  ADD COLUMN IF NOT EXISTS default_language text,
   ADD COLUMN IF NOT EXISTS google_place_id text,
   ADD COLUMN IF NOT EXISTS published_google_place_id text,
   ADD COLUMN IF NOT EXISTS google_place_id_source text DEFAULT 'LEGACY_UNKNOWN' NOT NULL,
@@ -58,6 +58,11 @@ ALTER TABLE cafe_restaurant_profiles
   ADD COLUMN IF NOT EXISTS disabled_at timestamp with time zone,
   ADD COLUMN IF NOT EXISTS operating_hours jsonb;
 ALTER TABLE cafe_restaurant_profiles ALTER COLUMN business_id DROP NOT NULL;
+ALTER TABLE cafe_restaurant_profiles
+  DROP CONSTRAINT IF EXISTS cafe_restaurant_profiles_business_id_fkey,
+  DROP CONSTRAINT IF EXISTS cafe_restaurant_profiles_business_id_businesses_id_fk;
+ALTER TABLE cafe_restaurant_profiles ADD CONSTRAINT cafe_restaurant_profiles_business_id_fkey
+  FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS public_review_usage_accounts (
   id text PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -195,7 +200,7 @@ ALTER TABLE cafe_restaurant_menu_variants
       AND serves_people_min BETWEEN 1 AND 50 AND serves_people_max BETWEEN serves_people_min AND 50)
   );
 
-CREATE INDEX IF NOT EXISTS businesses_public_review_usage_account_uidx
+CREATE UNIQUE INDEX IF NOT EXISTS businesses_public_review_usage_account_uidx
   ON businesses(public_review_usage_account_id) WHERE public_review_usage_account_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS redirect_links_cafe_profile_id_idx ON redirect_links(cafe_profile_id);
 CREATE UNIQUE INDEX IF NOT EXISTS redirect_links_qr_cafe_profile_uniq

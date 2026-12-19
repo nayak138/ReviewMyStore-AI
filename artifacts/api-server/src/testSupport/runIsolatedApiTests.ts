@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { symlinkSync, chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { symlinkSync, chmodSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -440,10 +440,19 @@ try {
     const legacySchema = join(root, "legacy");
     if (legacy) {
       const archive = join(root,"schema.tar");
-      run("git", ["archive","--output",archive,"4b26e0f899d265bf5b9a82b1d9dcc0a6271c74bc","lib/db/src/schema"],{cwd:workspaceRoot});
+      run("git", ["archive","--output",archive,"4b26e0f899d265bf5b9a82b1d9dcc0a6271c74bc","lib/db/src/schema","artifacts/api-server/src/services/redirectService.ts","artifacts/api-server/src/services/scanEventService.ts","artifacts/api-server/src/lib/logger.ts"],{cwd:workspaceRoot});
       run("mkdir",[legacySchema]);
       run("tar",["-xf",archive,"-C",legacySchema]);
       symlinkSync(join(dbDirectory,"node_modules"),join(legacySchema,"node_modules"));
+      const oldApi = join(legacySchema,"artifacts/api-server");
+      symlinkSync(join(apiDirectory,"node_modules"),join(oldApi,"node_modules"));
+      // Bind historical queries to historical columns but reuse the guarded pool.
+      writeFileSync(join(oldApi,"db.ts"),`export {db} from "@workspace/db"; export * from "../../lib/db/src/schema/index";`);
+      for (const name of ["redirectService","scanEventService"]) {
+        const path = join(oldApi,`src/services/${name}.ts`);
+        writeFileSync(path,readFileSync(path,"utf8").replace('"@workspace/db"','"../../db"'));
+      }
+      Object.assign(sanitizedEnvironment,{CAFE_LEGACY_REDIRECT:join(oldApi,"src/services/redirectService.ts")});
     }
     const schemaExport = run(
       "pnpm",
@@ -476,6 +485,7 @@ try {
 
   const testFiles = args.has("--cafe-legacy") || args.has("--cafe-fresh")
     ? ["src/testSupport/cafeMigration.rehearsal.ts"]
+    : args.has("--release-payments") ? ["src/services/productOrderService.test.ts"]
     : args.has("--cafe-place-id-repair") ? ["src/testSupport/cafePublishedPlaceIdRepair.test.ts"]
     : args.has("--admin-portal-concurrency") ? [
       "src/routes/adminAccess.test.ts",
@@ -525,7 +535,7 @@ try {
     ],
     {
       cwd: apiDirectory,
-      env: sanitizedEnvironment,
+      env: args.has("--capture-catalog") ? {...sanitizedEnvironment,CAFE_CAPTURE_CATALOG:"1"} : sanitizedEnvironment,
       stdio: "inherit",
     },
   );

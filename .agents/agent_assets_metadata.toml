@@ -1306,3 +1306,17 @@ mtime_ms = 1797663701417
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9cb59a47-d0eb-4636-9006-0c3bea71a599/9aed8f09-0eee-46a5-88e4-f9050d2954a0"
 storage_version_token = "1797663757531656"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "nNaSUnZgv-2uU1eq4-gaC"
+uri = "file://generated-artifacts/Cafe-Production-Migration-Rehearsal.zip"
+type = "unspecified"
+title = "Cafe Production Migration Rehearsal"
+description = "Operator runbook, staged SQL, catalog comparisons, test logs, patch, manifest and verified checksums."
+logical_id = "2a193d23-9b9b-43cc-9d42-d6b38c93e2fd"
+content_hash = "sha256:0d29ff513e3ba199e3ec879bc7bf6be3f2205a21aac29b6869c1222dc5d03a6f"
+size = 96631
+mtime_ms = 1797665159130
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/2a193d23-9b9b-43cc-9d42-d6b38c93e2fd/42d6e1e8-fbfe-4525-94bd-1e88163d57cf"
+storage_version_token = "1797665167999630"
+content_type = "application/octet-stream"
