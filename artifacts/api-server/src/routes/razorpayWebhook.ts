@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import { createHash } from "node:crypto";
 import { db, productPaymentEventsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { validSignature, razorpayRequest, type RazorpayPayment } from "../services/razorpayService";
 import { getRazorpayCredentials } from "../services/razorpayConfig";
 import {

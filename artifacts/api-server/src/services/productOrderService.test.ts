@@ -1636,3 +1636,117 @@ test("previously issued checkout sessions recover idempotently from late authori
   assert.equal(recoveredAgain.businessId, recovered.businessId);
   assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, failedCheckout.order.id))).length, 1);
 });
+
+test("PAYMENT_ORDER_SETUP_PENDING orders with missing razorpay_order_id and multiple provider orders reconcile safely without duplicate provisioning", async () => {
+  const { createHash } = await import("node:crypto");
+  const sendWebhook = async (event: string, paymentId: string) => {
+    const payload = JSON.stringify({ event, payload: { payment: { entity: { id: paymentId } } } });
+    const signature = createHmac("sha256", "fixture-webhook-secret").update(payload).digest("hex");
+    const response = await originalFetch(`${base}/webhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-razorpay-signature": signature },
+      body: payload,
+    });
+    return { response, hash: createHash("sha256").update(payload).digest("hex") };
+  };
+
+  // Case A: Webhook receipt-based resolution when razorpay_order_id IS NULL and 3 provider orders share the receipt.
+  const dataA = input("QR_PDF", false);
+  ambiguousCreate = true;
+  await assert.rejects(createProductOrder(dataA), /temporarily unavailable/);
+  const [setupPendingA] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.requestId, dataA.requestId));
+  assert.ok(setupPendingA);
+  assert.equal(setupPendingA.razorpayOrderId, null);
+  assert.equal(setupPendingA.issue, "PAYMENT_ORDER_SETUP_PENDING");
+  localIds.push(setupPendingA.id);
+
+  // Add two extra Razorpay orders for the same local receipt (simulating repeated ambiguous create retries).
+  const aliasA1 = [...orders.values()].find(o => o.receipt === setupPendingA.id)!;
+  const aliasA2 = { ...aliasA1, id: `order_${randomBytes(8).toString("hex")}`, status: "created" };
+  const aliasA3 = { ...aliasA1, id: `order_${randomBytes(8).toString("hex")}`, status: "created" };
+  orders.set(aliasA2.id, aliasA2);
+  orders.set(aliasA3.id, aliasA3);
+
+  // Wrong-amount payment on aliasA3 must fail validation and leave order unprovisioned.
+  const badPay = {
+    id: `pay_${randomBytes(8).toString("hex")}`, order_id: aliasA3.id,
+    amount: setupPendingA.amount - 100, currency: "INR", status: "captured", captured: true,
+    amount_refunded: 0, email: `bad-${run}@example.com`,
+  };
+  payments.set(badPay.id, badPay);
+  await assert.rejects(applyVerifiedPayment(setupPendingA.id, badPay.id), /total does not match/);
+  payments.delete(badPay.id);
+
+  // Late authorization on aliasA3 resolves via receipt, validates, and waits for capture.
+  const lateAuthA = makePayment({ order: setupPendingA, razorpayOrderId: aliasA3.id } as unknown as ProductCheckout, "authorized");
+  const authRes = await sendWebhook("payment.authorized", lateAuthA.id);
+  assert.equal(authRes.response.status, 200);
+  eventIds.push(authRes.hash);
+  let [rowA] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, setupPendingA.id));
+  assert.equal(rowA.paymentStatus, "AUTHORIZED");
+  assert.equal(rowA.razorpayOrderId, aliasA3.id);
+  assert.equal(rowA.businessId, null);
+  assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, setupPendingA.id))).length, 0);
+
+  // Late capture on aliasA3 provisions exactly once.
+  payments.set(lateAuthA.id, { ...lateAuthA, status: "captured", captured: true });
+  orders.set(aliasA3.id, { ...aliasA3, status: "paid" });
+  const capRes = await sendWebhook("payment.captured", lateAuthA.id);
+  assert.equal(capRes.response.status, 200);
+  eventIds.push(capRes.hash);
+  [rowA] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, setupPendingA.id));
+  assert.equal(rowA.paymentStatus, "PAID");
+  assert.equal(rowA.paymentId, lateAuthA.id);
+  assert.equal(rowA.provisioningStatus, "READY");
+  assert.ok(rowA.businessId);
+  const originalBusinessIdA = rowA.businessId;
+
+  // A second late capture arriving on a different alias order (aliasA2) for the same receipt must NOT duplicate provisioning.
+  const secondAliasCapture = makePayment({ order: setupPendingA, razorpayOrderId: aliasA2.id } as unknown as ProductCheckout, "captured");
+  const dupAliasRes = await sendWebhook("payment.captured", secondAliasCapture.id);
+  assert.equal(dupAliasRes.response.status, 200);
+  eventIds.push(dupAliasRes.hash);
+  [rowA] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, setupPendingA.id));
+  assert.equal(rowA.paymentId, lateAuthA.id);
+  assert.equal(rowA.businessId, originalBusinessIdA);
+  assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, setupPendingA.id))).length, 1);
+
+  // Case B: Background monitor reconciles a PAYMENT_ORDER_SETUP_PENDING order with 3 provider orders
+  // (empty newest alias, failed middle alias, captured oldest alias) without creating any new Razorpay order.
+  const dataB = input("QR_PDF", false);
+  ambiguousCreate = true;
+  await assert.rejects(createProductOrder(dataB), /temporarily unavailable/);
+  const [setupPendingB] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.requestId, dataB.requestId));
+  assert.ok(setupPendingB);
+  assert.equal(setupPendingB.razorpayOrderId, null);
+  localIds.push(setupPendingB.id);
+
+  const aliasB1 = [...orders.values()].find(o => o.receipt === setupPendingB.id)!;
+  const aliasB2 = { ...aliasB1, id: `order_${randomBytes(8).toString("hex")}`, status: "attempted" };
+  const aliasB3 = { ...aliasB1, id: `order_${randomBytes(8).toString("hex")}`, status: "created" };
+  orders.set(aliasB2.id, aliasB2);
+  orders.set(aliasB3.id, aliasB3);
+  makePayment({ order: setupPendingB, razorpayOrderId: aliasB2.id } as unknown as ProductCheckout, "failed");
+  const capturedOnOldestAlias = makePayment({ order: setupPendingB, razorpayOrderId: aliasB1.id } as unknown as ProductCheckout, "captured");
+
+  const monitorNow = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const createdBeforeMonitor = new Date(monitorNow.getTime() - 6 * 60 * 1000);
+  await db.update(productOrdersTable).set({
+    createdAt: createdBeforeMonitor,
+    updatedAt: createdBeforeMonitor,
+    reconciliationCheckedAt: null,
+  }).where(eq(productOrdersTable.id, setupPendingB.id));
+  const orderCountBeforeMonitor = orders.size;
+
+  const monitorResult = await monitorUnconfirmedProductPayments({ now: monitorNow, batchSize: 1 });
+  assert.deepEqual(monitorResult, { examined: 1, attempted: 1, errors: 0 });
+  assert.equal(orders.size, orderCountBeforeMonitor, "monitor must not create new Razorpay orders");
+  const [rowB] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, setupPendingB.id));
+  assert.equal(rowB.paymentStatus, "PAID");
+  assert.equal(rowB.paymentId, capturedOnOldestAlias.id);
+  assert.equal(rowB.razorpayOrderId, aliasB1.id);
+  assert.equal(rowB.provisioningStatus, "READY");
+  assert.ok(rowB.businessId);
+  assert.ok(rowB.reconciliationCheckedAt && rowB.reconciliationCheckedAt >= rowB.updatedAt);
+  assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, setupPendingB.id))).length, 1);
+});

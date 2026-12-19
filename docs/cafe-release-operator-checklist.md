@@ -74,3 +74,72 @@
 - **Before Step 3 (pre-conversion):** Cancel Publish; keep compatible additive columns and revert to the legacy build if needed. Undo Development Stage A with `dev-b` only while Development stayed frozen.
 - **After Step 3 (post-conversion):** Do **not** resume legacy writers. Keep maintenance active and fix forward.
 - **Disaster recovery only:** Freeze writes, obtain explicit loss-window approval, and use **Database → Production → Settings → Advanced → Point-in-time recovery → Restore database** to the pre-cutover UTC timestamp, then reconcile every post-point Razorpay event before reopening.
+
+---
+
+## Disposable-Project Replit SQL Console Validation Procedure
+
+Run this in a **separate, disposable Replit project** (never in the 5-STAR.AI workspace) before opening the maintenance window:
+
+1. **Create a disposable project with a Replit-managed PostgreSQL database:**
+   - Create a new blank Repl (e.g., `sql-console-do-block-check`) and open **Tools → Database → Create a database** (Development managed PostgreSQL is sufficient; Publish it if you also want to verify the Production SQL console pane).
+2. **Create minimal test tables in Tools → Database → My Data → SQL console:**
+   ```sql
+   CREATE TABLE IF NOT EXISTS public.migration_test_data (
+     id text PRIMARY KEY,
+     note text NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS public.migration_test_state (
+     migration_key text PRIMARY KEY,
+     completed_at timestamptz NOT NULL DEFAULT now()
+   );
+   TRUNCATE public.migration_test_data, public.migration_test_state;
+   ```
+3. **Test 1 — Multi-statement dollar-quoted `DO $migration$` parsing, `set_config`, `LOCK TABLE`, and atomic rollback on exception:**
+   Paste the entire block below as a **single SQL console execution** (it must fail with `INTENTIONAL_ROLLBACK_TEST`):
+   ```sql
+   DO $migration$
+   DECLARE
+     v_key constant text := 'cafe-independence-v1';
+   BEGIN
+     PERFORM set_config('lock_timeout', '5s', true);
+     PERFORM set_config('search_path', 'public, pg_catalog', true);
+     LOCK TABLE migration_test_data, migration_test_state IN SHARE ROW EXCLUSIVE MODE;
+     INSERT INTO migration_test_data(id, note) VALUES ('row-1', 'must-roll-back');
+     INSERT INTO migration_test_state(migration_key) VALUES (v_key);
+     RAISE EXCEPTION USING ERRCODE = '55000', MESSAGE = 'INTENTIONAL_ROLLBACK_TEST';
+   END
+   $migration$;
+   ```
+   - **Pass criterion:** The console reports error `INTENTIONAL_ROLLBACK_TEST` (no syntax error from semicolon splitting), AND running:
+     ```sql
+     SELECT (SELECT count(*) FROM migration_test_data) AS data_rows,
+            (SELECT count(*) FROM migration_test_state) AS state_rows;
+     ```
+     returns `data_rows = 0, state_rows = 0`.
+4. **Test 2 — Atomic commit and idempotent marker re-run:**
+   Paste and run this block **twice**:
+   ```sql
+   DO $migration$
+   DECLARE
+     v_key constant text := 'cafe-independence-v1';
+   BEGIN
+     PERFORM set_config('lock_timeout', '5s', true);
+     PERFORM set_config('search_path', 'public, pg_catalog', true);
+     LOCK TABLE migration_test_data, migration_test_state IN SHARE ROW EXCLUSIVE MODE;
+     IF EXISTS (SELECT 1 FROM migration_test_state WHERE migration_key = v_key) THEN
+       RETURN;
+     END IF;
+     INSERT INTO migration_test_data(id, note) VALUES ('row-1', 'committed');
+     INSERT INTO migration_test_state(migration_key) VALUES (v_key);
+   END
+   $migration$;
+   ```
+   - **Pass criterion:** Both runs succeed, and the count query returns `data_rows = 1, state_rows = 1`.
+5. **Test 3 — Lock timeout (`55P03`) under concurrent writer contention (from the disposable project's Shell + SQL console):**
+   - In the disposable project's **Shell**, start a 15-second lock holder against the disposable DB:
+     `psql "$DATABASE_URL" -c "BEGIN; LOCK TABLE migration_test_data IN ROW EXCLUSIVE MODE; SELECT pg_sleep(15); ROLLBACK;"`
+   - Within 5 seconds, run the `DO $migration$` block from Test 2 in the **SQL console**.
+   - **Pass criterion:** The SQL console aborts after ~5 seconds with `canceling statement due to lock timeout` (`55P03`) rather than hanging indefinitely.
+6. **Cleanup:** Delete the disposable Replit project once all 3 tests pass. If Test 1 fails with a parser/semicolon error in the SQL console, **do not** split `cafe-independence-backfill.sql`; stop and request a supported single-transaction operator session from Replit.
+
