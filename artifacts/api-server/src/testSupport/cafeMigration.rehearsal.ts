@@ -126,6 +126,15 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
  INSERT INTO review_generation_reservations(id,session_id,campaign_id,organization_id,status) VALUES ('r','session','camp','org','PENDING');
  INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,business_id,campaign_id) VALUES ('ord','req','QR_PDF','Test',99900,0,'TEST','test','PAID','biz','camp');
  UPDATE product_orders SET mode='LIVE',provisioning_status='READY',fulfilment_status='COMPLETED',payment_id='pay_fixture',razorpay_order_id='order_fixture',email_status='SENT';
+ INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,provisioning_status,fulfilment_status,payment_id,razorpay_order_id,email_status) VALUES
+   ('ord_ref','req_ref','QR_PDF','Test',99900,0,'LIVE','test','REFUNDED','READY','CONFIGURATION_PENDING','pay_ref','order_ref','SENT'),
+   ('ord_pend_rec','req_pend','QR_PDF','Test',79900,0,'LIVE','test','PENDING','PENDING','CONFIGURATION_PENDING',null,'order_pend_rec','WAITING_FOR_PAYMENT'),
+   ('ord_fail_rec','req_fail','QR_PDF','Test',79900,0,'LIVE','test','FAILED','PENDING','CONFIGURATION_PENDING',null,'order_fail_rec','WAITING_FOR_PAYMENT'),
+   ('ord_scrub','req_scrub','QR_PDF','Test',79900,0,'LIVE','test','PENDING','PENDING','CONFIGURATION_PENDING',null,'order_scrub','WAITING_FOR_PAYMENT'),
+   ('034280c4-caa7-489a-8cef-35aebcaa2eac','req_setup','QR_PDF','Test',79900,0,'LIVE','test','PENDING','PENDING','CONFIGURATION_PENDING',null,null,'WAITING_FOR_PAYMENT');
+ UPDATE product_orders SET reconciliation_checked_at=now(), updated_at=now()-interval '5 minutes' WHERE id IN ('ord_pend_rec','ord_fail_rec');
+ UPDATE product_orders SET personal_data_scrubbed_at=now()-interval '1 day', updated_at=now()-interval '31 days', created_at=now()-interval '31 days' WHERE id='ord_scrub';
+ UPDATE product_orders SET issue='PAYMENT_ORDER_SETUP_PENDING', created_at=now()-interval '28 days', updated_at=now()-interval '28 days' WHERE id='034280c4-caa7-489a-8cef-35aebcaa2eac';
  INSERT INTO product_payment_events(id,body_hash) VALUES ('event','fixturehash');
  INSERT INTO product_order_email_events(provider_event_id,order_id,email_id,event_type) VALUES ('email','ord','fixture','delivered');
  INSERT INTO product_entitlements(business_id,order_id,mode) VALUES ('biz','ord','LIVE');`);
@@ -147,20 +156,71 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
   await pool.query(
     "UPDATE review_generation_reservations SET status='SUCCEEDED'",
   );
-  for (const [table, column, value, reset, error] of [
-    ["business_usage_reservations","status","PENDING","SUCCEEDED",/Drain all/],
-    ["business_usage_periods","reserved","1","0",/Drain all/],
-    ["product_orders","payment_status","AUTHORIZED","PAID",/LIVE checkout/],
-    ["product_orders","provisioning_status","NEEDS_REVIEW","READY",/LIVE checkout/],
+  for (const [table, column, value, reset, where, error] of [
+    ["business_usage_reservations","status","PENDING","SUCCEEDED","id='u'",/Drain all/],
+    ["business_usage_periods","reserved","1","0","id='p'",/Drain all/],
+    ["product_orders","payment_status","AUTHORIZED","PAID","id='ord'",/LIVE checkout/],
+    ["product_orders","payment_status","REVIEW_REQUIRED","PAID","id='ord'",/LIVE checkout/],
+    ["product_orders","provisioning_status","NEEDS_REVIEW","READY","id='ord'",/LIVE checkout/],
   ] as const) {
-    await pool.query(`UPDATE ${table} SET ${column}=$1`,[value]);
+    await pool.query(`UPDATE ${table} SET ${column}=$1 WHERE ${where}`,[value]);
     await assert.rejects(apply(backfill),error);
-    await pool.query(`UPDATE ${table} SET ${column}=$1`,[reset]);
+    await pool.query(`UPDATE ${table} SET ${column}=$1 WHERE ${where}`,[reset]);
   }
-  console.log("PASS missing marker, pending generation, usage, reserved amounts, authorized and provisioning stops");
+  // Refined order gate negative cases: status, missing payment_id, or age >24h alone NEVER bypasses.
+  for (const [label, insertSql, cleanupSql] of [
+    [
+      "old unreconciled PENDING (>30d, no payment_id)",
+      `INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,provisioning_status,razorpay_order_id,created_at,updated_at)
+       VALUES ('ord_bad','req_bad','QR_PDF','Test',79900,0,'LIVE','test','PENDING','PENDING','order_bad',now()-interval '40 days',now()-interval '40 days')`,
+      `DELETE FROM product_orders WHERE id='ord_bad'`,
+    ],
+    [
+      "old unreconciled FAILED (>30d, no payment_id)",
+      `INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,provisioning_status,razorpay_order_id,created_at,updated_at)
+       VALUES ('ord_bad','req_bad','QR_PDF','Test',79900,0,'LIVE','test','FAILED','PENDING','order_bad',now()-interval '40 days',now()-interval '40 days')`,
+      `DELETE FROM product_orders WHERE id='ord_bad'`,
+    ],
+    [
+      "stale reconciliation_checked_at (>6h)",
+      `INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,provisioning_status,razorpay_order_id,reconciliation_checked_at,created_at,updated_at)
+       VALUES ('ord_bad','req_bad','QR_PDF','Test',79900,0,'LIVE','test','PENDING','PENDING','order_bad',now()-interval '7 hours',now()-interval '2 days',now()-interval '2 days')`,
+      `DELETE FROM product_orders WHERE id='ord_bad'`,
+    ],
+    [
+      "reconciliation_checked_at older than updated_at",
+      `INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,provisioning_status,razorpay_order_id,reconciliation_checked_at,created_at,updated_at)
+       VALUES ('ord_bad','req_bad','QR_PDF','Test',79900,0,'LIVE','test','FAILED','PENDING','order_bad',now()-interval '10 minutes',now()-interval '2 days',now()-interval '1 minute')`,
+      `DELETE FROM product_orders WHERE id='ord_bad'`,
+    ],
+    [
+      "unverified PAYMENT_ORDER_SETUP_PENDING without razorpay_order_id",
+      `INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,provisioning_status,issue,created_at,updated_at)
+       VALUES ('ord_bad','req_bad','QR_PDF','Test',79900,0,'LIVE','test','PENDING','PENDING','PAYMENT_ORDER_SETUP_PENDING',now()-interval '30 days',now()-interval '30 days')`,
+      `DELETE FROM product_orders WHERE id='ord_bad'`,
+    ],
+    [
+      "active lease_until on reconciled PENDING order",
+      `INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,provisioning_status,razorpay_order_id,reconciliation_checked_at,lease_until,updated_at)
+       VALUES ('ord_bad','req_bad','QR_PDF','Test',79900,0,'LIVE','test','PENDING','PENDING','order_bad',now(),now()+interval '5 minutes',now()-interval '1 minute')`,
+      `DELETE FROM product_orders WHERE id='ord_bad'`,
+    ],
+    [
+      "AUTHORIZED even with fresh reconciliation_checked_at",
+      `INSERT INTO product_orders(id,request_id,product_id,product_name,amount,shipping_amount,mode,terms_version,payment_status,provisioning_status,razorpay_order_id,reconciliation_checked_at,updated_at)
+       VALUES ('ord_bad','req_bad','QR_PDF','Test',79900,0,'LIVE','test','AUTHORIZED','PENDING','order_bad',now(),now()-interval '1 minute')`,
+      `DELETE FROM product_orders WHERE id='ord_bad'`,
+    ],
+  ] as const) {
+    await pool.query(insertSql);
+    await assert.rejects(pool.query(backfill), /LIVE checkout/, `expected gate block for: ${label}`);
+    await pool.query(cleanupSql);
+  }
+  console.log("PASS missing marker, pending generation/usage/reserved, and all refined LIVE order gate stops");
   await pool.query("UPDATE organizations SET cafe_restaurants_limit=5 WHERE id='other'");
   await pool.query("UPDATE business_usage_reservations SET status='INVALID'");
-  await assert.rejects(apply(backfill), { code: "23514" });
+  // Standalone autocommit DO execution (no outer BEGIN/COMMIT) must roll back atomically on error.
+  await assert.rejects(pool.query(backfill), { code: "23514" });
   assert.deepEqual(await rows("SELECT * FROM public_review_usage_accounts"),[]);
   assert.deepEqual(await rows("SELECT * FROM cafe_independence_migration_state"),[]);
   assert.equal((await rows("SELECT cafe_restaurants_limit FROM organizations WHERE id='org'"))[0].cafe_restaurants_limit,0);
@@ -171,6 +231,19 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
     "INVALID",
   );
   await pool.query("UPDATE business_usage_reservations SET status='SUCCEEDED'");
+  // Verify SHARE ROW EXCLUSIVE lock enforcement and 5s lock_timeout rollback under concurrent writer contention.
+  const blocker = await pool.connect();
+  try {
+    await blocker.query("BEGIN");
+    await blocker.query("LOCK TABLE product_orders IN ROW EXCLUSIVE MODE");
+    await assert.rejects(pool.query(backfill), { code: "55P03" });
+    assert.deepEqual(await rows("SELECT * FROM public_review_usage_accounts"), []);
+    assert.deepEqual(await rows("SELECT * FROM cafe_independence_migration_state"), []);
+  } finally {
+    await blocker.query("ROLLBACK");
+    blocker.release();
+  }
+  console.log("PASS standalone autocommit DO rollback and 5s lock_timeout contention abort (55P03)");
   const interrupted = await pool.connect();
   try {
     await interrupted.query("BEGIN");
@@ -180,7 +253,8 @@ test("isolated Cafe cutover, rollback, repeated DDL and staff facts", async (t) 
     interrupted.release(true); // close before COMMIT, as on operator disconnect
   }
   assert.deepEqual(await rows("SELECT * FROM cafe_independence_migration_state"),[]);
-  await apply(backfill);
+  // Execute final conversion as a standalone autocommit DO statement (matching SQL console semantics).
+  await pool.query(backfill);
   const verify = async () => {
     assert.deepEqual(await rows(stage("preflight")),baseline);
     const checks = (await rows(stage("verify")))[0];

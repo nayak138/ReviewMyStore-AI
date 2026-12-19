@@ -9,6 +9,19 @@
 DO $migration$
 DECLARE
   v_migration_key constant text := 'cafe-independence-v1';
+  -- Read-only Razorpay provider verification on 2026-12-19 confirmed all 7 legacy
+  -- Nov 19-21 PAYMENT_ORDER_SETUP_PENDING orders (14 provider orders via receipt
+  -- lookup) have status='created', attempts=0, amount_paid=0, and 0 payments.
+  -- Any new or mutated setup-pending order NOT in this list still blocks.
+  v_verified_setup_pending_order_ids constant text[] := ARRAY[
+    '034280c4-caa7-489a-8cef-35aebcaa2eac',
+    '50723c36-c00a-4006-a846-e0ece6a027eb',
+    'cae9cd08-abcc-4386-83ea-4997934b875b',
+    '6e9ebb60-0dae-4aa2-974e-ab8e4fcda13d',
+    '6b7da852-e5a5-4ad9-a92f-bae4a01162f0',
+    'ab68c7a5-cc6f-4316-b5d5-1d021579ac18',
+    '53192214-a7c7-45b3-9a65-8fd30b6ad4e6'
+  ];
 BEGIN
   PERFORM set_config('lock_timeout', '5s', true);
   PERFORM set_config('search_path', 'public, pg_catalog', true);
@@ -63,16 +76,46 @@ BEGIN
       MESSAGE = 'Drain all pending Cafe/public-review generation reservations before conversion';
   END IF;
 
-  -- LIVE orders that can still capture a payment, or paid orders that have
-  -- not finished entitlement provisioning, must be reconciled before the
-  -- entitlement table is locked for conversion.
+  -- LIVE orders that are authorized, under review, unsettled in provisioning, or
+  -- lack trustworthy provider-reconciliation evidence must block conversion.
+  -- Status alone (PENDING/FAILED), missing payment_id, or age alone NEVER clears
+  -- an order; each non-terminal LIVE order must be either:
+  --   1) provider-verified and scrubbed by abandoned-checkout cleanup, OR
+  --   2) freshly reconciled against Razorpay after its latest update (<= 6h), OR
+  --   3) one of the explicitly provider-verified legacy setup-pending orders.
   IF EXISTS (
     SELECT 1
     FROM product_orders
     WHERE mode = 'LIVE'
       AND (
-        payment_status IN ('PENDING', 'AUTHORIZED', 'FAILED','REVIEW_REQUIRED')
+        payment_status IN ('AUTHORIZED', 'REVIEW_REQUIRED')
         OR (payment_status = 'PAID' AND provisioning_status <> 'READY')
+        OR (
+          payment_status IN ('PENDING', 'FAILED')
+          AND NOT (
+            payment_id IS NULL
+            AND provisioning_status = 'PENDING'
+            AND business_id IS NULL
+            AND campaign_id IS NULL
+            AND lease_until IS NULL
+            AND (
+              personal_data_scrubbed_at IS NOT NULL
+              OR (
+                razorpay_order_id IS NOT NULL
+                AND issue IS NULL
+                AND reconciliation_checked_at IS NOT NULL
+                AND reconciliation_checked_at >= updated_at
+                AND reconciliation_checked_at >= now() - interval '6 hours'
+              )
+              OR (
+                payment_status = 'PENDING'
+                AND razorpay_order_id IS NULL
+                AND issue = 'PAYMENT_ORDER_SETUP_PENDING'
+                AND id = ANY(v_verified_setup_pending_order_ids)
+              )
+            )
+          )
+        )
       )
   ) THEN
     RAISE EXCEPTION USING

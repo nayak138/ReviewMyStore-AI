@@ -31,6 +31,7 @@ import {
   PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE,
   PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS,
   provisionProductOrder,
+  reconcileProductOrder,
   requestProductOrderRecovery,
   verifyProductOrderRecovery,
   PRODUCT_ORDER_RECOVERY_MAX_CODE_ATTEMPTS,
@@ -1559,4 +1560,79 @@ test("POST /product-orders normalizes autofill Unicode chars, Indian phones/What
   } finally {
     delete process.env.RAZORPAY_TEST_AFFORDABILITY_OFFER_ID;
   }
+});
+
+test("previously issued checkout sessions recover idempotently from late authorizations and captures after maintenance", async () => {
+  const { createHash } = await import("node:crypto");
+  const sendWebhook = async (event: string, paymentId: string) => {
+    const payload = JSON.stringify({ event, payload: { payment: { entity: { id: paymentId } } } });
+    const signature = createHmac("sha256", "fixture-webhook-secret").update(payload).digest("hex");
+    const response = await originalFetch(`${base}/webhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-razorpay-signature": signature },
+      body: payload,
+    });
+    return { response, hash: createHash("sha256").update(payload).digest("hex") };
+  };
+
+  // 1) A PENDING checkout issued before maintenance receives a late authorization,
+  //    then a late capture retried via webhook + background reconciliation.
+  const pendingCheckout = await create(input("QR_PDF", false));
+  const lateAuth = makePayment(pendingCheckout, "authorized");
+  const authHook1 = await sendWebhook("payment.authorized", lateAuth.id);
+  assert.equal(authHook1.response.status, 200);
+  eventIds.push(authHook1.hash);
+  // Duplicate authorization retry is idempotent and creates zero businesses/entitlements.
+  assert.equal((await sendWebhook("payment.authorized", lateAuth.id)).response.status, 200);
+  let [orderRow] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pendingCheckout.order.id));
+  assert.equal(orderRow.paymentStatus, "AUTHORIZED");
+  assert.equal(orderRow.provisioningStatus, "PENDING");
+  assert.equal(orderRow.businessId, null);
+  assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, pendingCheckout.order.id))).length, 0);
+
+  // Payment settles to captured after maintenance; concurrent webhook + order.paid + reconcile provision exactly once.
+  payments.set(lateAuth.id, { ...lateAuth, status: "captured", captured: true });
+  const remotePending = orders.get(pendingCheckout.razorpayOrderId)!;
+  orders.set(remotePending.id, { ...remotePending, status: "paid" });
+  const [capHook, orderPaidHook, reconciled] = await Promise.all([
+    sendWebhook("payment.captured", lateAuth.id),
+    sendWebhook("order.paid", lateAuth.id),
+    reconcileProductOrder(pendingCheckout.order.id),
+  ]);
+  assert.equal(capHook.response.status, 200);
+  assert.equal(orderPaidHook.response.status, 200);
+  eventIds.push(capHook.hash, orderPaidHook.hash);
+  assert.equal(reconciled.paymentStatus, "PAID");
+  assert.equal(reconciled.provisioningStatus, "READY");
+
+  // Re-delivering payment.captured after READY stays a verified no-op.
+  assert.equal((await sendWebhook("payment.captured", lateAuth.id)).response.status, 200);
+  [orderRow] = await db.select().from(productOrdersTable).where(eq(productOrdersTable.id, pendingCheckout.order.id));
+  assert.equal(orderRow.paymentStatus, "PAID");
+  assert.equal(orderRow.paymentId, lateAuth.id);
+  assert.equal(orderRow.provisioningStatus, "READY");
+  assert.ok(orderRow.businessId);
+  assert.ok(orderRow.campaignId);
+  const [provisionedBiz] = await db.select().from(businessesTable).where(eq(businessesTable.id, orderRow.businessId));
+  assert.ok(provisionedBiz?.publicReviewUsageAccountId);
+  const entitlements = await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, pendingCheckout.order.id));
+  assert.equal(entitlements.length, 1);
+  assert.equal(entitlements[0].usageAccountId, provisionedBiz.publicReviewUsageAccountId);
+  assert.equal(entitlements[0].businessId, provisionedBiz.id);
+  assert.equal(await hasLifetimeReviewEntitlement(provisionedBiz.id), true);
+
+  // 2) A previously FAILED checkout that receives a late retry capture after maintenance also recovers idempotently.
+  const failedCheckout = await create(input("QR_PDF", false));
+  const initialFail = makePayment(failedCheckout, "failed");
+  const failHook = await sendWebhook("payment.failed", initialFail.id);
+  assert.equal(failHook.response.status, 200);
+  eventIds.push(failHook.hash);
+  const lateRetryCapture = makePayment(failedCheckout, "captured");
+  const recovered = await reconcileProductOrder(failedCheckout.order.id);
+  assert.equal(recovered.paymentStatus, "PAID");
+  assert.equal(recovered.paymentId, lateRetryCapture.id);
+  assert.equal(recovered.provisioningStatus, "READY");
+  const recoveredAgain = await reconcileProductOrder(failedCheckout.order.id);
+  assert.equal(recoveredAgain.businessId, recovered.businessId);
+  assert.equal((await db.select().from(productEntitlementsTable).where(eq(productEntitlementsTable.orderId, failedCheckout.order.id))).length, 1);
 });
