@@ -1278,3 +1278,17 @@ mtime_ms = 1797612987077
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/182000c7-3b41-4454-800d-0dfa83093969/30f04317-6a3f-421b-9ea8-4ac98bec8c43"
 storage_version_token = "1797612999574153"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "hu7S6z-oCfVbfFxTws8Vx"
+uri = "file://generated-artifacts/Cafe-Independence-Final-Signoff-Evidence.zip"
+type = "unspecified"
+title = "Cafe Independence Final Sign-Off Evidence Archive"
+description = "Consolidated evidence archive including the Admin Portal concurrent-deletion fix diff, focused concurrency test log, two consecutive 480/480 clean full isolated API runs, workspace typecheck and API build logs, accepted Super Admin browser verification screenshots, Place ID repair evidence, live /reviews verification, and SHA-256 manifest."
+logical_id = "0f502ffb-ea3a-4db2-92fa-b31790630762"
+content_hash = "sha256:8d174843ea3415bfd6c99601cbab463810003b7fa0f273cedd5c172beec14ef4"
+size = 1145303
+mtime_ms = 1797661547789
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0f502ffb-ea3a-4db2-92fa-b31790630762/97a0718d-9905-431e-88d4-a213ab206440"
+storage_version_token = "1797661560082279"
+content_type = "application/octet-stream"
