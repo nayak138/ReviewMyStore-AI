@@ -477,6 +477,11 @@ try {
   const testFiles = args.has("--cafe-legacy") || args.has("--cafe-fresh")
     ? ["src/testSupport/cafeMigration.rehearsal.ts"]
     : args.has("--cafe-place-id-repair") ? ["src/testSupport/cafePublishedPlaceIdRepair.test.ts"]
+    : args.has("--admin-portal-concurrency") ? [
+      "src/routes/adminAccess.test.ts",
+      "src/services/adminService.test.ts",
+      "src/services/businessUsageService.test.ts",
+    ]
     : args.has("--cafe-corrective") ? ["src/routes/cafeRestaurantMenu.test.ts","src/routes/cafeRestaurantSurpriseMe.test.ts","src/services/cafeSurpriseMeLogic.test.ts","src/services/cafeSurpriseMeUsage.test.ts"]
     : args.has("--cafe-independence") ? [
     "src/routes/cafeIndependentOnboarding.test.ts", "src/routes/cafeRestaurant.test.ts",

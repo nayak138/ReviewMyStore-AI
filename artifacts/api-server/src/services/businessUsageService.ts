@@ -951,12 +951,25 @@ export async function getBusinessUsageSummary(
 ): Promise<BusinessUsageSummaryItem[]> {
   await releaseExpiredMediaUploadReservations(now, businessId);
   return db.transaction(async (tx) => {
+    // Lock the owner row before the Business row, matching the FK cascade
+    // order used by organization deletion. The Business SHARE lock also
+    // prevents both soft-delete updates and hard deletes until period
+    // initialization completes, so ensurePeriod cannot race its FK checks.
+    const [organization] = await tx
+      .select({ id: organizationsTable.id })
+      .from(organizationsTable)
+      .where(eq(organizationsTable.id, organizationId))
+      .for("key share")
+      .limit(1);
+    if (!organization) throw new BusinessUsageBusinessNotFoundError();
+
     const [business] = await tx.select({
       publicReviewUsageAccountId: businessesTable.publicReviewUsageAccountId,
     }).from(businessesTable).where(and(
       eq(businessesTable.id, businessId),
       eq(businessesTable.organizationId, organizationId),
-    )).limit(1);
+    )).for("share").limit(1);
+    if (!business) throw new BusinessUsageBusinessNotFoundError();
     const publicPeriod = periodFor("PUBLIC_AI_GENERATIONS", now);
     if (business?.publicReviewUsageAccountId) {
       await tx.insert(publicReviewUsagePeriodsTable).values({
