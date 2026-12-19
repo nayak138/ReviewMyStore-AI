@@ -683,7 +683,17 @@ async function ensureRazorpayOrder(order: ProductOrder) {
     if (order.productId === "NFC_STANDEE" && !origin) {
       throw new PlatformBusinessError(503, "PUBLIC_ORIGIN_NOT_CONFIGURED", "The standee checkout is not ready. Please contact the team.");
     }
-    const candidate = existing.items.find(item => item.receipt === order.id) ??
+    if (!Array.isArray(existing.items)) {
+      throw new PlatformBusinessError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Payment status could not be confirmed.");
+    }
+    const matchingOrders = existing.items.filter(item =>
+      item.receipt === order.id &&
+      item.amount === baseAmount &&
+      item.currency === order.currency &&
+      (!item.notes?.local_order || item.notes.local_order === order.id) &&
+      /^order_[A-Za-z0-9]+$/.test(item.id),
+    ).sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0));
+    const candidate = matchingOrders[0] ??
       await razorpayRequest<RazorpayOrder>("orders", {
         amount: baseAmount, currency: order.currency, receipt: order.id, partial_payment: false,
         notes: { product: order.productId, local_order: order.id },
@@ -725,6 +735,66 @@ async function ensureRazorpayOrder(order: ProductOrder) {
   }
 }
 
+/**
+ * Resolve an order by a provider order ID. If the application did not persist
+ * that ID after an ambiguous create response, the immutable Razorpay receipt
+ * and optional local_order note identify the original local checkout.
+ */
+export async function findProductOrderForRazorpayOrder(providerOrderId: string) {
+  if (!/^order_[A-Za-z0-9]+$/.test(providerOrderId)) return null;
+  const [linked] = await db.select().from(productOrdersTable)
+    .where(eq(productOrdersTable.razorpayOrderId, providerOrderId));
+  if (linked) return linked;
+
+  const remote = await razorpayRequest<RazorpayOrder>(
+    `orders/${encodeURIComponent(providerOrderId)}`,
+  );
+  if (remote.id !== providerOrderId || !remote.receipt ||
+      (remote.notes?.local_order && remote.notes.local_order !== remote.receipt)) {
+    throw new PlatformBusinessError(503, "PAYMENT_ORDER_MISMATCH", "Payment status could not be confirmed.");
+  }
+  const [order] = await db.select().from(productOrdersTable)
+    .where(eq(productOrdersTable.id, remote.receipt));
+  if (!order) return null;
+  if (remote.currency !== order.currency ||
+      (remote.notes?.local_order !== undefined && remote.notes.local_order !== order.id)) {
+    throw new PlatformBusinessError(503, "PAYMENT_ORDER_MISMATCH", "Payment status could not be confirmed.");
+  }
+  return order;
+}
+
+async function listRazorpayOrdersForProductOrder(order: ProductOrder): Promise<RazorpayOrder[]> {
+  const listed = await razorpayRequest<{ items: RazorpayOrder[] }>(
+    `orders?receipt=${encodeURIComponent(order.id)}&count=100`,
+  );
+  if (!Array.isArray(listed.items) || listed.items.length >= 100) {
+    throw new PlatformBusinessError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Payment status could not be confirmed.");
+  }
+  const matches = new Map<string, RazorpayOrder>();
+  for (const remote of listed.items) {
+    if (remote.receipt !== order.id) continue;
+    if (!/^order_[A-Za-z0-9]+$/.test(remote.id) ||
+        (remote.notes?.local_order !== undefined && remote.notes.local_order !== order.id) ||
+        remote.currency !== order.currency) {
+      throw new PlatformBusinessError(503, "PAYMENT_ORDER_MISMATCH", "Payment status could not be confirmed.");
+    }
+    matches.set(remote.id, remote);
+  }
+  if (order.razorpayOrderId && !matches.has(order.razorpayOrderId)) {
+    const linked = await razorpayRequest<RazorpayOrder>(
+      `orders/${encodeURIComponent(order.razorpayOrderId)}`,
+    );
+    if (linked.id !== order.razorpayOrderId || linked.receipt !== order.id ||
+        linked.currency !== order.currency ||
+        (linked.notes?.local_order !== undefined && linked.notes.local_order !== order.id)) {
+      throw new PlatformBusinessError(503, "PAYMENT_ORDER_MISMATCH", "Payment status could not be confirmed.");
+    }
+    matches.set(linked.id, linked);
+  }
+  return [...matches.values()].sort((a, b) =>
+    (b.created_at ?? 0) - (a.created_at ?? 0));
+}
+
 /** Never trust checkout's success callback or the webhook's snapshot alone. */
 export async function applyVerifiedPayment(
   orderId: string,
@@ -738,7 +808,7 @@ export async function applyVerifiedPayment(
   const payment = await razorpayRequest<RazorpayPayment>(
     `payments/${paymentId}${isRazorpayAffordabilityOrder(order) ? "?expand%5B%5D=offers" : ""}`,
   );
-  if (payment.id !== paymentId || payment.order_id !== order.razorpayOrderId ||
+  if (payment.id !== paymentId || !/^order_[A-Za-z0-9]+$/.test(payment.order_id) ||
       payment.currency !== order.currency) {
     logger.warn({
       event: "PRODUCT_PAYMENT_IDENTITY_VALIDATION_FAILED",
@@ -751,7 +821,24 @@ export async function applyVerifiedPayment(
     await alertCapturedPaymentValidationBlocked(order, payment, "PAYMENT_MISMATCH", alertNow);
     throw new PlatformBusinessError(400, "PAYMENT_MISMATCH", "Payment details do not match this order.");
   }
-  const providerOrder = await razorpayRequest<RazorpayOrder>(`orders/${encodeURIComponent(order.razorpayOrderId!)}`);
+  const providerOrder = await razorpayRequest<RazorpayOrder>(
+    `orders/${encodeURIComponent(payment.order_id)}`,
+  );
+  if (providerOrder.id !== payment.order_id || providerOrder.receipt !== order.id ||
+      (providerOrder.notes?.local_order !== undefined &&
+        providerOrder.notes.local_order !== order.id)) {
+    logger.warn({
+      event: "PRODUCT_PAYMENT_PROVIDER_ORDER_RECEIPT_MISMATCH",
+      checks: {
+        providerOrderIdMatches: providerOrder.id === payment.order_id,
+        receiptMatches: providerOrder.receipt === order.id,
+        localOrderNoteMatches: providerOrder.notes?.local_order === undefined ||
+          providerOrder.notes.local_order === order.id,
+      },
+    }, "Provider payment did not resolve to the local checkout receipt");
+    await alertCapturedPaymentValidationBlocked(order, payment, "PAYMENT_MISMATCH", alertNow);
+    throw new PlatformBusinessError(400, "PAYMENT_MISMATCH", "Payment details do not match this order.");
+  }
   const validationChecks = providerPaymentValidationChecks(order, providerOrder, payment, paymentId);
   if (!validationChecks.matches ||
       !validationChecks.orderIdentity.providerOrderIdMatches ||
@@ -783,6 +870,7 @@ export async function applyVerifiedPayment(
           : payment.status === "authorized" ? "AUTHORIZED" : current.paymentStatus;
     await tx.update(productOrdersTable).set({
       paymentStatus: status,
+      razorpayOrderId: current.razorpayOrderId ?? payment.order_id,
       amount: captured || payment.status === "authorized" ? payment.amount : current.amount,
       emailStatus: captured && current.emailStatus === "WAITING_FOR_PAYMENT"
         ? "WAITING_FOR_SETUP" : current.emailStatus,
@@ -882,35 +970,73 @@ export async function verifyProductPayment(id: string, input: ProductPaymentInpu
   return productOrderStatus(await applyVerifiedPayment(id, input.razorpayPaymentId));
 }
 
-export async function reconcileProductOrder(id: string, options: { now?: Date } = {}) {
+export async function reconcileProductOrder(
+  id: string,
+  options: { now?: Date; createProviderOrderIfMissing?: boolean } = {},
+) {
   const alertNow = options.now ?? new Date();
   let order = await loadProductOrder(id);
-  if (!order.razorpayOrderId && order.personalDataScrubbedAt) {
-    const remote = await razorpayRequest<{ items: RazorpayOrder[] }>(
-      `orders?receipt=${encodeURIComponent(order.id)}&count=100`,
-    );
-    if (!Array.isArray(remote.items)) {
-      throw new PlatformBusinessError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Payment status could not be confirmed.");
-    }
-    const match = remote.items.find(item => item.receipt === order.id);
-    if (!match || !/^order_[A-Za-z0-9]+$/.test(match.id) ||
-        match.amount !== order.amount || match.currency !== order.currency) {
+  if (order.mode !== paymentMode()) throw new PlatformBusinessError(503, "PAYMENT_MODE_CHANGED", "This order needs team review after a payment configuration change.");
+  const providerOrders = await listRazorpayOrdersForProductOrder(order);
+  if (!providerOrders.length) {
+    if (order.personalDataScrubbedAt) {
       throw new PlatformBusinessError(409, "ORDER_DETAILS_EXPIRED", "This checkout has expired and cannot be reopened.");
     }
-    await db.update(productOrdersTable).set({
-      razorpayOrderId: match.id, updatedAt: new Date(),
-    }).where(and(eq(productOrdersTable.id, order.id), isNull(productOrdersTable.razorpayOrderId)));
-    order = await loadProductOrder(id);
-  } else if (!order.razorpayOrderId) {
+    if (options.createProviderOrderIfMissing === false) return order;
     order = await ensureRazorpayOrder(order);
+    return order;
   }
-  if (order.mode !== paymentMode()) throw new PlatformBusinessError(503, "PAYMENT_MODE_CHANGED", "This order needs team review after a payment configuration change.");
-  if (order.paymentId) return applyVerifiedPayment(id, order.paymentId, false, alertNow);
-  const remote = await razorpayRequest<{ items: RazorpayPayment[] }>(`orders/${order.razorpayOrderId}/payments`);
-  const sorted = [...remote.items].sort((a, b) =>
-    (["captured", "refunded"].includes(b.status) ? 2 : b.status === "authorized" ? 1 : 0) -
-    (["captured", "refunded"].includes(a.status) ? 2 : a.status === "authorized" ? 1 : 0));
-  return sorted[0] ? applyVerifiedPayment(id, sorted[0].id, false, alertNow) : order;
+
+  // A local order can have multiple Razorpay orders after an ambiguous create
+  // response. Inspect every receipt match and choose the strongest payment
+  // evidence globally so an empty/failed alias cannot hide a late capture.
+  const payments: Array<{ payment: RazorpayPayment; providerOrder: RazorpayOrder }> = [];
+  for (const providerOrder of providerOrders) {
+    if (providerOrder.amount !== providerBaseAmount(order) ||
+        providerOrder.currency !== order.currency ||
+        providerOrder.receipt !== order.id) {
+      throw new PlatformBusinessError(503, "PAYMENT_ORDER_MISMATCH", "Payment status could not be confirmed.");
+    }
+    const remote = await razorpayRequest<{ items: RazorpayPayment[] }>(
+      `orders/${encodeURIComponent(providerOrder.id)}/payments?count=100`,
+    );
+    if (!Array.isArray(remote.items) || remote.items.length >= 100) {
+      throw new PlatformBusinessError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Payment status could not be confirmed.");
+    }
+    for (const payment of remote.items) {
+      if (payment.order_id !== providerOrder.id ||
+          payment.currency !== order.currency) {
+        throw new PlatformBusinessError(503, "PAYMENT_ORDER_MISMATCH", "Payment status could not be confirmed.");
+      }
+      payments.push({ payment, providerOrder });
+    }
+    if (providerOrder.status === "paid" && !remote.items.some(payment =>
+      payment.status === "captured" && payment.captured)) {
+      throw new PlatformBusinessError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Payment status could not be confirmed.");
+    }
+  }
+
+  if (!order.razorpayOrderId) {
+    const canonical = providerOrders[0];
+    const [linked] = await db.update(productOrdersTable).set({
+      razorpayOrderId: canonical.id,
+      ...(order.issue === "PAYMENT_ORDER_SETUP_PENDING" ? { issue: null } : {}),
+      updatedAt: new Date(),
+    }).where(and(
+      eq(productOrdersTable.id, order.id),
+      isNull(productOrdersTable.razorpayOrderId),
+    )).returning();
+    order = linked ?? await loadProductOrder(id);
+  }
+
+  const rank = (payment: RazorpayPayment) =>
+    payment.status === "captured" || payment.status === "refunded" ? 3
+      : payment.status === "authorized" ? 2 : 1;
+  payments.sort((a, b) => rank(b.payment) - rank(a.payment));
+  const selected = payments[0]?.payment;
+  return selected
+    ? applyVerifiedPayment(id, selected.id, false, alertNow)
+    : order;
 }
 
 /** Reconcile a recovered checkout and return checkout only while its existing order is still safe to pay. */
@@ -986,13 +1112,22 @@ export async function monitorUnconfirmedProductPayments(options: {
   const boundedBatchSize = Math.min(batchSize, PRODUCT_PAYMENT_RECONCILIATION_BATCH_SIZE);
   const ageCutoff = new Date(now.getTime() - PRODUCT_PAYMENT_RECONCILIATION_MIN_AGE_MS);
   const retryCutoff = new Date(now.getTime() - PRODUCT_PAYMENT_RECONCILIATION_RETRY_MS);
-  const candidates = await db.select({ id: productOrdersTable.id })
+  const candidates = await db.select({
+    id: productOrdersTable.id,
+    reconciliationCheckedAt: productOrdersTable.reconciliationCheckedAt,
+  })
     .from(productOrdersTable)
     .where(and(
       lte(productOrdersTable.createdAt, ageCutoff),
       inArray(productOrdersTable.paymentStatus, ["PENDING", "AUTHORIZED", "FAILED"]),
       eq(productOrdersTable.provisioningStatus, "PENDING"),
-      isNotNull(productOrdersTable.razorpayOrderId),
+       or(
+         isNotNull(productOrdersTable.razorpayOrderId),
+         and(
+           isNull(productOrdersTable.razorpayOrderId),
+           eq(productOrdersTable.issue, "PAYMENT_ORDER_SETUP_PENDING"),
+         ),
+       ),
       isNull(productOrdersTable.personalDataScrubbedAt),
       isNull(productOrdersTable.leaseUntil),
       or(
@@ -1010,7 +1145,13 @@ export async function monitorUnconfirmedProductPayments(options: {
       .where(and(
         eq(productOrdersTable.id, candidate.id),
         inArray(productOrdersTable.paymentStatus, ["PENDING", "AUTHORIZED", "FAILED"]),
-        isNotNull(productOrdersTable.razorpayOrderId),
+        or(
+          isNotNull(productOrdersTable.razorpayOrderId),
+          and(
+            isNull(productOrdersTable.razorpayOrderId),
+            eq(productOrdersTable.issue, "PAYMENT_ORDER_SETUP_PENDING"),
+          ),
+        ),
         isNull(productOrdersTable.personalDataScrubbedAt),
         isNull(productOrdersTable.leaseUntil),
         or(
@@ -1023,8 +1164,16 @@ export async function monitorUnconfirmedProductPayments(options: {
 
     result.attempted++;
     try {
-      await reconcileProductOrder(candidate.id, { now });
+      await reconcileProductOrder(candidate.id, { now, createProviderOrderIfMissing: false });
+      const [reconciled] = await db.select({ updatedAt: productOrdersTable.updatedAt })
+        .from(productOrdersTable).where(eq(productOrdersTable.id, candidate.id));
+      const verifiedAt = new Date(Math.max(now.getTime(), reconciled?.updatedAt?.getTime() ?? 0));
+      await db.update(productOrdersTable).set({ reconciliationCheckedAt: verifiedAt })
+        .where(and(eq(productOrdersTable.id, candidate.id), eq(productOrdersTable.reconciliationCheckedAt, now)));
     } catch {
+      await db.update(productOrdersTable)
+        .set({ reconciliationCheckedAt: candidate.reconciliationCheckedAt })
+        .where(and(eq(productOrdersTable.id, candidate.id), eq(productOrdersTable.reconciliationCheckedAt, now)));
       // Provider errors and local validation failures are recoverable. Keep logs
       // free of payment, buyer, and business data.
       result.errors++;

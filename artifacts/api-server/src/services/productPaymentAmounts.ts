@@ -184,8 +184,12 @@ export function providerPaymentValidationChecks(
     expectedPaymentAmount > 0 && payment.amount === expectedPaymentAmount;
   const paymentCurrencyMatches = payment.currency === order.currency;
   const paymentIdMatches = expectedPaymentId === undefined || payment.id === expectedPaymentId;
+  // A local order can have more than one Razorpay order when an earlier
+  // create-order response was lost. Receipt + the full amount/order checks
+  // below safely bind any such provider order back to the same local order.
   const providerOrderIdMatches = remote !== null &&
-    (!order.razorpayOrderId || remote.id === order.razorpayOrderId);
+    /^order_[A-Za-z0-9]+$/.test(remote.id) &&
+    (!order.razorpayOrderId || remote.id === order.razorpayOrderId || remote.receipt === order.id);
   const paymentOrderIdMatches = remote !== null && payment.order_id === remote.id;
 
   const matches = providerOrderIdMatches && paymentOrderIdMatches && paymentIdMatches &&

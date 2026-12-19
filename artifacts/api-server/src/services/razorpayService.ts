@@ -9,6 +9,11 @@ export function validSignature(message: string | Buffer, signature: string, secr
 
 export interface RazorpayOrder {
   id: string; amount: number; currency: string; receipt: string; status: string;
+  created_at?: number;
+  attempts?: number;
+  amount_paid?: number;
+  amount_due?: number;
+  notes?: Record<string, string>;
   line_items_total?: number;
   shipping_fee?: number;
   cod_fee?: number;
