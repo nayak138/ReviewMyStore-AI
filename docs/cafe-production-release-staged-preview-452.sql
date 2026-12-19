@@ -1,0 +1,40 @@
+-- REVIEW-ONLY STAGED RELEASE PREVIEW
+-- This file contains comments only. It is intentionally non-executable.
+-- It is not Replit's generated Publish SQL and is not a Production migration.
+--
+-- STAGE 0 — Establish the release baseline
+-- Refresh GitHub/Replit branch refs, confirm the deployed commit, review the PR,
+-- and approve the release plan. Do not merge until remaining blockers are closed.
+--
+-- STAGE 1 — Expand (Replit Publish must generate the actual SQL)
+-- Add only backward-compatible tables, enum types, nullable/safe-default columns,
+-- indexes and constraints. Keep the old app and old data representation working.
+-- Reconcile Development's duplicate legacy/replacement foreign keys first.
+-- The exact Publish SQL is unavailable until the UI computes the current diff.
+--
+-- STAGE 2 — Data-only conversion (NOT YET AUTHORED)
+-- After the expand stage, an owner-approved, separately reviewed DML-only script
+-- must create stable usage-account mappings; preserve/migrate usage periods and
+-- reservations; map existing paid entitlements to the new account key; copy only
+-- eligible Cafe profile data; and insert only missing Cafe QR links.
+-- This stage needs a tested idempotency/resume design and pre/post aggregate checks.
+-- Do not run cafe-independence.sql here: it mixes DDL and DML and uses a guard
+-- that skips the initial backfill once product_entitlements.usage_account_id exists.
+--
+-- WRITE-CONSISTENCY GATE
+-- Keep legacy and new representations consistent with a tested compatibility
+-- release/dual-write path, or pause all affected writes from before the backfill
+-- through final cutover. Do not leave a gap where the old app can write only
+-- the legacy representation after the backfill.
+--
+-- STAGE 3 — Verify (SELECT-only checks; no row-level checks were run for this report)
+-- Compare business/tenant IDs and counts, usage totals/reservations by account and
+-- period, entitlement counts and order associations, campaign QR destinations,
+-- and Razorpay purchase tracking. Stop for any unexplained difference.
+--
+-- STAGE 4 — Contract/cutover (Replit Publish must generate the actual SQL)
+-- Only after data verification, publish the new key/nullability/FK contract and
+-- final application version. Review every statement; stop for any unplanned drop.
+--
+-- NO PRODUCTION ACTION WAS PERFORMED. Separate user approval is required for
+-- every merge, Production data write, Publish stage, and restore.

@@ -1292,3 +1292,17 @@ mtime_ms = 1797661547789
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/0f502ffb-ea3a-4db2-92fa-b31790630762/97a0718d-9905-431e-88d4-a213ab206440"
 storage_version_token = "1797661560082279"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "kuGD_vRdm87hdGC3X_fgn"
+uri = "file://generated-artifacts/Cafe-Production-Release-Runbook-452.zip"
+type = "unspecified"
+title = "Cafe Production Release Runbook — Task 452"
+description = "Complete review-only report, staged release runbook, schema comparison, read-only catalog checks, and warning-labeled SQL references. Production verdict: NO-GO."
+logical_id = "9cb59a47-d0eb-4636-9006-0c3bea71a599"
+content_hash = "sha256:ba6351c9fb76e26cbabf14609375da3938f8e9d76618a7893b7ce54b85e2f2da"
+size = 36147
+mtime_ms = 1797663701417
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:a7771e41-c768-431f-a46b-aa9b35b1887b/9cb59a47-d0eb-4636-9006-0c3bea71a599/9aed8f09-0eee-46a5-88e4-f9050d2954a0"
+storage_version_token = "1797663757531656"
+content_type = "application/octet-stream"
