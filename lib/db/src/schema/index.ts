@@ -42,3 +42,4 @@ export * from "./cafeRestaurantSurpriseMe";
 export * from "./cafeMenuImports";
 export * from "./cafeRestaurantAnalytics";
 export * from "./cafeRestaurantQrEvents";
+export * from "./cafeIndependenceMigrationState";

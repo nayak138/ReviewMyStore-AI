@@ -1,4 +1,4 @@
-import { pgTable, text, integer, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp, jsonb, index, uniqueIndex, foreignKey } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { businessesTable } from "./businesses";
@@ -132,10 +132,16 @@ export type ProductPaymentValidationAlert = typeof productPaymentValidationAlert
 
 export const productEntitlementsTable = pgTable("product_entitlements", {
   usageAccountId: text("usage_account_id").primaryKey().references(() => publicReviewUsageAccountsTable.id, { onDelete: "restrict" }),
-  businessId: text("business_id").unique().references(() => businessesTable.id, { onDelete: "set null" }),
+  businessId: text("business_id").unique(),
   orderId: text("order_id").notNull().unique().references(() => productOrdersTable.id, { onDelete: "restrict" }),
   mode: text("mode").notNull().$type<"TEST" | "LIVE">(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  foreignKey({
+    name: "product_entitlements_business_id_fkey",
+    columns: [table.businessId],
+    foreignColumns: [businessesTable.id],
+  }).onDelete("set null"),
+]);
 export const insertProductEntitlementSchema = createInsertSchema(productEntitlementsTable);
 export type ProductEntitlement = typeof productEntitlementsTable.$inferSelect;

@@ -10,6 +10,7 @@ import {
   doublePrecision,
   integer,
   check,
+  foreignKey,
 } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { createInsertSchema } from "drizzle-zod";
@@ -49,8 +50,7 @@ export const cafeRestaurantProfilesTable = pgTable(
     organizationId: text("organization_id")
       .notNull()
       .references(() => organizationsTable.id, { onDelete: "cascade" }),
-    businessId: text("business_id")
-      .references(() => businessesTable.id, { onDelete: "set null" }),
+    businessId: text("business_id"),
     publicReviewUsageAccountId: text("public_review_usage_account_id").references(
       () => publicReviewUsageAccountsTable.id,
       { onDelete: "set null" },
@@ -113,6 +113,11 @@ export const cafeRestaurantProfilesTable = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    foreignKey({
+      name: "cafe_restaurant_profiles_business_id_fkey",
+      columns: [table.businessId],
+      foreignColumns: [businessesTable.id],
+    }).onDelete("set null"),
     uniqueIndex("cafe_restaurant_profiles_slug_uidx").on(table.slug),
     uniqueIndex("cafe_restaurant_profiles_business_uidx")
       .on(table.businessId)
