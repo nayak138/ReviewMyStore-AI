@@ -6,11 +6,13 @@
 
 ## Executive summary
 
-The Cafe Independence release is **NO-GO for Production**. The current SQL migration combines DDL and data conversion, assumes the usage-account column does not exist when it decides whether to backfill, and cannot safely be used as the first step of a staged rollout. Existing Development foreign keys also include legacy constraints with delete behaviors that conflict with the intended replacement constraints.
+**Current status (2026-12-19): the SQL-console execution blocker is closed; the controlled Production rollout remains blocked at Git/release authorization.** The user reports that a disposable Replit-managed Production SQL console passed the dollar-quoted DO, atomic rollback, atomic commit/idempotency, and concurrent `55P03` lock-timeout checks, and that temporary tables were cleaned up. No test project was created or accessed by this workspace.
 
-Before release, the work must be split into a backward-compatible expand phase, a separately reviewed and resumable data-only backfill, preservation verification, and a contract/cutover phase. Writes must remain consistent from backfill through cutover, using tested compatibility/dual-write behavior or an approved maintenance window covering the affected writes. Production backup and recovery readiness, the current published commit, Production routing overrides, and the supported manual backfill path also remain unverified.
+GitHub reports feature head `9b092f62f6b08a1b3e5ee8b68763755555c37834`, main `7eb632696396fd1b4e8b9350947dbffcc7f483da`, with the feature 64 commits ahead and 0 behind. The branch is pushed, but its only open PR (#1) is still a Draft titled for the broad Cafe guest-experience V2 redesign. It is mergeable but not review-approved; its description says build/tests/browser QA were not run and GitHub reports no status checks. Do not merge this PR or publish until the exact release scope and stage are approved.
 
-The preservation plan explicitly retains customer and tenant identity, campaign/QR destinations, historical usage and reservations, existing paid lifetime entitlements, Razorpay orders and payment tracking, and General Business behavior. Independent Cafe AI entitlement expansion and AI Menu Import enhancements remain deferred.
+The current branch contains the staged migration scripts, refined payment-order gate, and Razorpay receipt-based multi-order reconciliation fix. The user reports PITR enabled for 7 days and Copy Development database to Production unchecked; the available restore point and Production route still require an at-the-time UI check. No Production row reads or writes were performed for this update. The preservation plan remains unchanged: retain customer/tenant identity, campaign/QR destinations, historical usage/reservations, lifetime entitlements, Razorpay orders/payment tracking, and General Business behavior; defer independent Cafe AI entitlement expansion and AI Menu Import.
+
+Task #452 is already **Merged** in the project task list, so its task record cannot be edited. This report and `docs/cafe-independence-production-release-runbook.md` serve as the closure addendum.
 
 ## Current Git references and commit details
 

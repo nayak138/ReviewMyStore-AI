@@ -15,6 +15,15 @@ Read-only checks performed on 2026-12-19 found:
 - The Production catalog already contains `business_memberships`, `team_invitations`, `team_audit_events`, and the team permission/status enum values. The older failure recorded in `replit.md` is historical and must not be treated as the current result.
 - No Production business, campaign, QR, order, payment, entitlement, or usage rows were read during this planning work.
 
+### Latest closure and branch state (2026-12-19)
+
+- The user reports that the disposable Replit-managed **Production SQL console** verification passed on PostgreSQL 16.16 (`neondb`, `neondb_owner`): dollar-quoted DO execution; atomic rollback across two synthetic tables (both counts 0); atomic commit plus a repeated idempotent execution (both counts 1); concurrent lock timeout `55P03` against the same database; and cleanup. This closes the SQL-console execution-path blocker. Do not repeat the test or create another project.
+- The user reports point-in-time recovery is enabled with a 7-day window and **Copy Development database to Production** is unchecked. Preserve that unchecked setting. Before any Production write, still confirm the currently available restore point and acceptable recovery window in the UI.
+- GitHub currently reports `feature/cafe-guest-experience-v2` at `9b092f62f6b08a1b3e5ee8b68763755555c37834` and `main` at `7eb632696396fd1b4e8b9350947dbffcc7f483da`: the feature is 64 commits ahead and 0 behind. The branch head matches the current local tracked branch, so there were no unpushed release commits at this check.
+- The only open PR is #1, still **Draft**, titled “Cafe guest experience V2 — mobile-first redesign (draft)”. It is technically mergeable, but it contains the broad 64-commit branch, its description says required checks and browser QA were not run, and GitHub reports no status checks. It is not a release-ready approval for Cafe Independence.
+- The current branch includes the Cafe expand/backfill/contract and Development staging scripts, the tightened payment-order preflight/backfill gate, and the Razorpay receipt-based multi-order reconciliation fix. The report, runbook, and checklist edits made for this update are local working-tree changes, not a commit or push.
+- Task #452 is already **Merged** in the project task list and cannot be edited. This runbook and `docs/cafe-production-release-report-452.md` record its SQL-console closure and current release state.
+
 ## 2. Production-to-Development schema difference
 
 The following relevant schema objects were present in Development but absent from the read-only Production catalog comparison.
@@ -69,7 +78,7 @@ The script requires a single transaction, sets a five-second lock timeout, and t
 
 **Do not run this mixed script against Production.** The script also uses the existence of `product_entitlements.usage_account_id` to decide whether to run its initial backfill. If an expand-only Publish first adds that column, the script's `initial` condition becomes false and its data-copy/backfill block is skipped. It also contains DDL that belongs in the managed Publish diff, not in a separate Production DDL run.
 
-Before release, prepare and rehearse a staged migration design. **Prevent writes from falling into a gap between backfill and cutover.** Either deploy a compatibility version that safely supports and maintains both representations during the backfill, or use a separately approved maintenance window that pauses affected writes through backfill, verification, contract changes, and final app cutover. Do not backfill once and then leave the old app writing only the legacy representation.
+The current release branch contains the staged expand/backfill/contract scripts, the Development-only staging scripts, and a maintenance-only cutover path. The isolated rehearsal documented in `docs/cafe-release-rehearsal.md` exercised the migration invariants and maintenance behavior with synthetic data. The rollout plan uses a separately approved maintenance window to pause affected writes through backfill, verification, contract changes, and final app cutover; do not backfill and then leave the old app writing only the legacy representation.
 
 1. **Expand:** publish only backward-compatible schema additions (new tables/types and nullable or safely defaulted fields), with a compatible application version that keeps legacy paths working and prevents writes from being lost between representations.
 2. **Backfill:** after the expanded schema exists, run a separately reviewed, data-only migration through an explicitly approved operator path. It must preserve stable account mappings, entitlement/order associations, usage totals, reservations, Cafe IDs, and campaign QR codes. Make it safe to verify and resume without duplicating accounts, periods, reservations, entitlements, or Cafe QR links.
@@ -77,7 +86,7 @@ Before release, prepare and rehearse a staged migration design. **Prevent writes
 4. **Verify:** use read-only Production checks to confirm all data invariants before changing the app's required schema contract.
 5. **Contract and cut over:** publish the final key, nullability, foreign-key, and application changes only after the backfill passes and the write-consistency gate remains satisfied.
 
-Replit documents that Publish compares Development and Production schemas, validates the generated schema SQL, and applies the approved change after the app build and before the new version goes live. Publish does not run the mixed Cafe data backfill. Replit documentation identifies the Database → Production SQL console for one-off Production data changes, but the specific transaction, lock, and recovery requirements for this backfill must be confirmed before using it. The agent's Production query path is read-only; no Production write was attempted here.
+Replit Publish compares Development and Production schemas, validates the generated schema SQL, and applies the approved change after the app build and before the new version goes live. Publish does not run the Cafe data backfill. The disposable Production SQL-console verification reported above confirms support for the tested DO-block, atomic commit/rollback, repeat execution, and concurrent lock-timeout behavior; it does not authorize a Production migration or replace the live preflight, lock, and recovery gates. The agent's Production query path is read-only; no Production write was attempted here.
 
 `cafe-independence-published-place-id-repair.sql` is a narrow, idempotent data correction for already-migrated published profiles. Run it only if a post-migration check finds rows meeting every predicate in that file; the main migration already fills eligible Place ID fields. Do not run it blindly.
 
@@ -177,17 +186,18 @@ Run only after the final Publish is separately approved:
 
 ## 9. Current blockers and release verdict
 
-**Production is not ready for Publish.** Resolve all of the following first:
+**The SQL-console execution blocker is closed. Production rollout is still blocked at Git/release authorization; no merge, Production migration, or Publish is authorized.**
 
-1. Prepare a backward-compatible expand/backfill/contract release. The current mixed migration cannot be used as-is; in particular, adding `usage_account_id` first makes its `initial` data-backfill guard false.
-2. Reconcile the duplicate legacy/new Business foreign keys in Development and make the reviewed Publish diff remove the conflicting Production constraints.
-3. Confirm the exact currently published Git commit and refresh the GitHub branch references before PR merge.
-4. Define and rehearse how writes remain consistent between the backfill and final cutover: verified dual-write compatibility or a Production maintenance window covering all affected writes.
-5. Confirm there are no pending legacy usage reservations at the time of the future migration.
-6. Confirm Production database routing/overrides, PITR availability, and the supported operator path for the data-only backfill.
-7. Obtain separate user approval for the plan and for each external/Production-changing phase. This document itself authorizes none of them.
+1. **Release scope and integration:** PR #1 is a broad, 64-commit Draft for the Cafe guest-experience redesign, not a reviewed release PR. Its description/check status does not establish release readiness. Obtain approval for the exact branch/change scope and a reviewed Git integration before merging; do not treat “mergeable” as approval.
+2. **Deployment and database identity:** before rollout, match the currently published commit to GitHub and confirm the app/Publish route to the intended Replit-managed Production database, including any Production-only override.
+3. **Live preflight:** before maintenance or data conversion, confirm the Development staging catalog and review the generated Publish diff. In Production, confirm the actual PITR restore point, disable new checkout only at the approved stage, drain writers and payment reconciliation, then require every `stop_*` result to be zero and capture the aggregate baseline. These are time-sensitive and have not been checked by this update.
+4. **Separate phase approvals:** obtain approval for each exact stage in Section 6—maintenance build, expansion Publish, DML-only conversion, contract Publish/final app—before its corresponding action. The disposable SQL test does not authorize any of them.
 
-Independent Cafe AI entitlement expansion and AI Menu Import enhancements remain deferred.
+The staged scripts and maintenance procedure are present in the current branch; the old mixed migration is not the rollout path. The previously listed need to invent/rehearse a transaction-capable SQL-console path is no longer a blocker. Keep independent Cafe AI entitlement expansion and AI Menu Import enhancements deferred.
+
+### Exact first step to request
+
+Start with **Stage 0: read-only Production preflight only**—not a merge, migration, checkout-setting change, or Publish. The operator should open **Tools → Database → Production → My Data → SQL console**, verify **Production** is selected, and execute the contents of `artifacts/api-server/migrations/cafe-independence-catalog.sql` and `artifacts/api-server/migrations/cafe-independence-preflight.sql` as two separate SQL submissions. Then inspect Publishing history/settings and Database → Production → Settings → Advanced to record the serving commit, database route/override, and current PITR restore point. Do not click **Copy Development database to Production**. Stop if any `stop_*` value is nonzero or the catalog/route is unexpected. After this read-only gate, request separate approval for the maintenance stage.
 
 ## Replit documentation
 

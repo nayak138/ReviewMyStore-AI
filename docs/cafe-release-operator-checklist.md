@@ -14,8 +14,8 @@
 2. **Production Backup & Routing (Replit UI)**
    - Open **Tools → Database → Production → Settings → Advanced → Point-in-time recovery**: confirm PITR is enabled and record the earliest available restore timestamp.
    - Open **Publishing → Settings**: confirm no custom/external `DATABASE_URL` override is configured for Production.
-3. **Production SQL Console DO-Block Compatibility (Disposable Scratch Repl)**
-   - Because this workspace has only shared Development and Production databases, validate the exact multi-statement dollar-quoted `DO $migration$ ... END $migration$;` transport (including `DECLARE`, `set_config`, `LOCK TABLE`, and mid-block rollback) on a separate disposable scratch Repl's Replit-managed database SQL console before opening the maintenance window. Do not rely on a trivial single-line `DO` block.
+3. **Production SQL Console DO-Block Compatibility — COMPLETE**
+   - User-reported disposable Replit-managed Production SQL console check passed on PostgreSQL 16.16: atomic two-table rollback (both counts 0), atomic commit and repeat/idempotency (both counts 1), concurrent lock timeout `55P03` against that same database, and cleanup. This closes the console-execution blocker. Do not repeat the check or create another test project.
 4. **Disable New Checkout & Drain Active Sessions**
    - Set `RAZORPAY_CHECKOUT_ENABLED=false` in Publishing settings on the current legacy build (keep LIVE Razorpay credentials, webhook secret, and `PUBLIC_APP_ORIGIN=https://5-star.ai` intact).
    - Wait at least one 5-minute background reconciliation cycle so `monitorUnconfirmedProductPayments` refreshes `reconciliation_checked_at` on all unpaid orders with `razorpay_order_id`. Confirm zero `errors` in the monitor logs.
@@ -79,7 +79,7 @@
 
 ## Disposable-Project Replit SQL Console Validation Procedure
 
-Run this in a **separate, disposable Replit project** (never in the 5-STAR.AI workspace) before opening the maintenance window:
+**Historical procedure only — the validation is complete. Do not rerun it or create another disposable project.** The user reports that all tests below passed in a disposable Replit-managed Production database and that the temporary probe tables were cleaned up. No test project or database was accessed from this workspace.
 
 1. **Create a disposable project with a Replit-managed PostgreSQL database:**
    - Create a new blank Repl (e.g., `sql-console-do-block-check`) and open **Tools → Database → Create a database** (Development managed PostgreSQL is sufficient; Publish it if you also want to verify the Production SQL console pane).
