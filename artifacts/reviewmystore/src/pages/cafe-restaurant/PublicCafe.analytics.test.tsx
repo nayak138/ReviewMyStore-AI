@@ -99,7 +99,8 @@ describe("PublicCafe cafe_open instrumentation", () => {
     expect(container.querySelector(".gv-cover")).toBeNull();
     expect(screen.getByTestId("cafe-guest-hero")).toHaveClass("gv-hero--fallback");
     expect(screen.getByTestId("text-public-cafe-name").parentElement).toHaveClass("gv-visually-hidden");
-    expect(screen.getByTestId("tile-public-cafe-feature-menu")).toBeInTheDocument();
+    expect(screen.getByTestId("tile-public-cafe-feature-menu")).toHaveTextContent("Explore Our Menu");
+    expect(screen.queryByText("What would you like to have today?")).not.toBeInTheDocument();
     expect(cafeOpenCalls()).toHaveLength(1);
   });
 

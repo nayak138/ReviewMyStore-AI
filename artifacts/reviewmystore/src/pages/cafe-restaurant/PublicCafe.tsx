@@ -120,7 +120,7 @@ export default function PublicCafe() {
     <div className="gv-wrap">
       <GuestLandingHero name={cafe.displayName} coverUrl={cafe.coverUrl} rating={cafe.googleRating} reviewCount={cafe.googleReviewCount} onShare={share} shareNotice={shareNotice} />
       <div className="gv-body">
-        {hasMenu && <Link href={`/cafe/${slug}/menu`} className="gv-menu-banner" data-testid="tile-public-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div><span><ArrowRight size={27} aria-hidden="true"/></span></Link>}
+        {hasMenu && <Link href={`/cafe/${slug}/menu`} className="gv-menu-banner" data-testid="tile-public-cafe-feature-menu"><div><strong>Explore Our Menu</strong></div><span><ArrowRight size={27} aria-hidden="true"/></span></Link>}
         <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>visibleFeatures.some(f=>f.key===key)).map(key=>{const m=modules[key];const Icon=m.icon;return <Link key={key} href={`/cafe/${slug}/${m.path}`} className={`gv-tile gv-${m.tone}`} data-testid={`tile-public-cafe-feature-${key}`}><Icon size={30} strokeWidth={2} aria-hidden="true"/><strong>{key==="offers"?"Offers":features.find(f=>f.key===key)?.label}</strong><small>{m.description}</small></Link>})}</div>
         {review && <Link href={`/cafe/${slug}/reviews`} className="gv-review" data-testid="tile-public-cafe-feature-googleReviews"><GuestLandingReview /></Link>}
         {cafe.operatingHours?.length === 7 && <section className="mt-5 rounded-2xl border border-[#dce2d9] bg-white/80 p-4 sm:p-5" aria-label="Opening hours" data-testid="section-public-cafe-hours">
