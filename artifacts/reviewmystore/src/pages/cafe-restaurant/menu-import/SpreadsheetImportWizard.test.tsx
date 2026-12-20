@@ -215,7 +215,7 @@ describe("structured spreadsheet menu import", () => {
     await screen.findByTestId("list-spreadsheet-dishes");
     expect(screen.getByText("Course: STARTER")).toBeTruthy();
     expect(screen.getByText("Badge: Popular")).toBeTruthy();
-    expect(screen.getByText("Allergens: Milk, Wheat")).toBeTruthy();
+    expect(screen.getByText("Milk, Wheat")).toBeTruthy();
     expect(screen.getByText("Custom: Chef Pick")).toBeTruthy();
     expect(screen.getByText(/do not count as staff verification/i)).toBeTruthy();
   });

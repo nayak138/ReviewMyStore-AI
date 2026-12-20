@@ -254,7 +254,7 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
               {dish.courseRole && <span className="rounded bg-[#f1eee2] px-2 py-1 text-[#776542]">Course: {dish.courseRole}</span>}
               {dish.badge && <span className="rounded bg-[#f7efd9] px-2 py-1 text-[#72551e]">Badge: {dish.badge}</span>}
-              {dish.allergens?.length ? <span className="rounded bg-[#fff0e4] px-2 py-1 text-[#843900]">Allergens: {dish.allergens.join(", ")}</span> : null}
+              {dish.allergens?.length ? <span className="rounded bg-[#fff0e4] px-2 py-1 text-[#843900]">{dish.allergens.join(", ")}</span> : null}
               {dish.customBadge && <span className="rounded bg-blue-50 px-2 py-1 text-blue-800">Custom: {dish.customBadge}</span>}
               {dish.available !== undefined && <span className="rounded bg-slate-100 px-2 py-1 text-slate-700">Availability: {dish.available ? "Yes" : "No"}</span>}
             </div>

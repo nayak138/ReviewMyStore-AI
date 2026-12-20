@@ -579,7 +579,8 @@ describe("Cafe menu badges, editor custom badge, serving typography, and two-tog
     expect(children[1]).toHaveClass("gm-badge");
     expect(children[1]).toHaveTextContent("Bestseller");
     expect(children[2]).toHaveClass("gm-allergen-badge");
-    expect(children[2]).toHaveTextContent("Allergens: Wheat, Milk, Eggs");
+    expect(children[2]).toHaveTextContent("Wheat, Milk, Eggs");
+    expect(children[2]).not.toHaveTextContent("Allergens:");
     expect(children[3]).toHaveClass("gm-custom-badge");
     expect(children[3]).toHaveTextContent("Weekend Only");
 
@@ -615,7 +616,8 @@ describe("Cafe menu badges, editor custom badge, serving typography, and two-tog
       "gm-custom-badge",
     ]);
     expect(detailChildren[0]).toHaveTextContent("Eggetarian");
-    expect(detailChildren[2]).toHaveTextContent("Allergens: Wheat, Milk, Eggs");
+    expect(detailChildren[2]).toHaveTextContent("Wheat, Milk, Eggs");
+    expect(detailChildren[2]).not.toHaveTextContent("Allergens:");
     expect(detailChildren[3]).toHaveTextContent("Weekend Only");
   });
 
@@ -705,6 +707,9 @@ describe("Cafe menu badges, editor custom badge, serving typography, and two-tog
     // Draft preview shows customBadge
     fireEvent.click(screen.getByTestId("button-toggle-private-menu-draft-preview"));
     expect(screen.getByTestId("draft-preview-item-custom-badge-legacy-1")).toHaveTextContent("Morning Batch");
+    const draftAllergenBadge = within(screen.getByTestId("draft-preview-item-badges-legacy-1")).getByText("Wheat, Milk");
+    expect(draftAllergenBadge).toHaveClass("gm-allergen-badge");
+    expect(draftAllergenBadge).not.toHaveTextContent("Allergens:");
 
     // Open editor: no Portion Label input, Custom Badge input + blue preview present
     fireEvent.click(screen.getByTestId("button-edit-menu-item-legacy-1"));
