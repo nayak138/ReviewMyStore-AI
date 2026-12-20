@@ -71,8 +71,8 @@ fieldset.gu-block{padding-top:8px}
 .gu-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:13px;border-top:1px solid var(--gu-line);font-size:13px}
 .gu-totals>div{min-width:0;background:var(--gu-tint);padding:9px;border-radius:10px}
 .gu-totals p{color:var(--gu-ink)}
-.gu-result-actions{display:flex;flex-wrap:wrap;gap:8px}
-.gu-result-actions button{flex:1 1 110px;min-height:44px;font-size:14px}
+.gu-result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.gu-result-actions button{flex:0 1 auto;min-width:140px;min-height:44px;font-size:14px}
 .gu-result p,.gu-result h3{overflow-wrap:anywhere}
 .gu-wifi-card{padding:11px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .gu-credential{border:1px solid var(--gu-line);border-radius:16px;overflow:hidden;background:#fff}

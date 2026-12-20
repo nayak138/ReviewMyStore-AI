@@ -212,7 +212,7 @@ describe("CafeSurpriseMe UI", () => {
     updateMutate.mockClear();
   });
 
-  it("renders Surprise Me heading, compact guest stepper defaulting to 2, sensible default budget, diet cards, segmented budget mode, meal buttons, custom request preservation, and stale staff hiding", () => {
+  it("renders Surprise Me heading, compact guest stepper defaulting to 2, sensible default budget, diet cards, segmented budget mode, meal buttons, custom request preservation, and a single Try another action", () => {
     render(wrap(<CafeSurpriseMe />));
 
     expect(screen.getByRole("heading", { name: "Surprise Me" })).toBeTruthy();
@@ -311,16 +311,12 @@ describe("CafeSurpriseMe UI", () => {
     );
     expect(textarea.value).toBe("No rice");
 
-    // Staff revalidation returning STALE hides prior dish rows and disables Try another
-    fireEvent.click(screen.getByTestId("button-show-staff"));
-    expect(revalidateMutate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId("row-surprise-item-item-1-0")).toBeNull();
-    expect(
-      (screen.getByTestId("button-try-another-spread") as HTMLButtonElement).disabled,
-    ).toBe(true);
-    expect(screen.getByTestId("status-surprise-message").textContent).toContain(
-      "The published menu changed",
-    );
+    // Try another is the only result action; the optional staff revalidation is no longer exposed.
+    expect(screen.queryByTestId("button-show-staff")).toBeNull();
+    const tryAnother = screen.getByTestId("button-try-another-spread");
+    expect(tryAnother.parentElement?.querySelectorAll("button")).toHaveLength(1);
+    expect(tryAnother).not.toBeDisabled();
+    expect(revalidateMutate).not.toHaveBeenCalled();
   });
 
   it("does not call imported suggestions verified in recommendation settings", () => {
