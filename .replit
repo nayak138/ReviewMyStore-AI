@@ -28,7 +28,7 @@ CORS_ALLOWED_ORIGINS = "https://5-star.ai"
 VITE_SITE_URL = "https://5-star.ai"
 
 [userenv.production]
-RAZORPAY_CHECKOUT_ENABLED = "false"
+RAZORPAY_CHECKOUT_ENABLED = "true"
 CAFE_MENU_IMPORT_ENABLED = "false"
 
 [userenv.development]
