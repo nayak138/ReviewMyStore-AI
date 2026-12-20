@@ -26,7 +26,13 @@ function responseMessage(error: unknown): string {
   if (error && typeof error === "object") {
     const data = "data" in error ? (error as { data?: unknown }).data : undefined;
     if (data && typeof data === "object" && "message" in data && typeof data.message === "string") return data.message;
-    if ("message" in error && typeof (error as { message?: unknown }).message === "string") return (error as Error).message;
+    if ("message" in error && typeof (error as { message?: unknown }).message === "string") {
+      const message = (error as Error).message;
+      if (/failed to fetch|networkerror|network request failed/i.test(message)) {
+        return "Could not reach the app server. Refresh this page and try again.";
+      }
+      return message;
+    }
   }
   return "The spreadsheet could not be imported.";
 }
@@ -188,7 +194,7 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
         <section className="rounded-xl border border-[#e0e6dc] bg-[#fffefa] p-4" aria-labelledby="spreadsheet-upload-title">
           <h3 id="spreadsheet-upload-title" className="font-semibold text-[#36564e]">Upload a spreadsheet</h3>
           <p className="mt-1 text-xs leading-5 text-[#71827b]">Use .xlsx or .csv, up to 5 MB and 500 menu rows.</p>
-          <p className="mt-1 text-xs leading-5 text-[#71827b]">Optional blank cells preserve existing metadata in Merge; on new dishes they use safe defaults. Spreadsheet “Confirmed” values are shown for review only and never confirm facts for staff.</p>
+          <p className="mt-1 text-xs leading-5 text-[#71827b]">Blank optional cells preserve existing metadata in Merge. Valid values are imported as supplied by the café manager. Blank allergens stay unknown, not allergen-free.</p>
           <a className="mt-2 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-[#36564e] underline" href={`${import.meta.env.BASE_URL}downloads/5-STAR-AI-Menu-Template.xlsx`} download data-testid="link-download-menu-template">
             <FileSpreadsheet className="h-4 w-4" />Download the Excel template
           </a>

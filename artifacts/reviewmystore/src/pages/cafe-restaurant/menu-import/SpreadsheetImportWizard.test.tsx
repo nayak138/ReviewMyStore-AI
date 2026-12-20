@@ -185,6 +185,17 @@ describe("structured spreadsheet menu import", () => {
     await waitFor(() => expect(screen.getByTestId("text-spreadsheet-error").textContent).toMatch(/Anyone with the link/));
   });
 
+  it("shows actionable guidance when the app server cannot be reached", async () => {
+    api.google.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    mountSpreadsheet();
+    fireEvent.click(screen.getByTestId("button-switch-spreadsheet-source"));
+    fireEvent.change(screen.getByTestId("input-google-sheet-url"), {
+      target: { value: "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit" },
+    });
+    fireEvent.click(screen.getByTestId("button-import-google-sheet"));
+    await waitFor(() => expect(screen.getByTestId("text-spreadsheet-error").textContent).toMatch(/Could not reach the app server/));
+  });
+
   it("displays imported manager facts and ignores deprecated source confirmation columns", async () => {
     const extendedParsed = {
       rowsRead: 1,
