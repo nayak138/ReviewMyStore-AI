@@ -32,7 +32,7 @@ const preview = {
   fingerprint: "1234567890abcdef1234567890abcdef",
   canImport: true,
   problems: [],
-  counts: { added: 1, matchedUpdated: 0, removed: 0, categoriesAdded: 1, categoriesRemoved: 0, excluded: 0 },
+  counts: { added: 1, matchedUpdated: 0, removed: 0, variantsRemoved: 0, categoriesAdded: 1, categoriesRemoved: 0, excluded: 0 },
   addedNames: ["Masala Chai"],
   updatedNames: [],
   removedNames: [],
@@ -183,5 +183,51 @@ describe("structured spreadsheet menu import", () => {
     });
     fireEvent.click(screen.getByTestId("button-import-google-sheet"));
     await waitFor(() => expect(screen.getByTestId("text-spreadsheet-error").textContent).toMatch(/Anyone with the link/));
+  });
+
+  it("shows actionable guidance when the app server cannot be reached", async () => {
+    api.google.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    mountSpreadsheet();
+    fireEvent.click(screen.getByTestId("button-switch-spreadsheet-source"));
+    fireEvent.change(screen.getByTestId("input-google-sheet-url"), {
+      target: { value: "https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit" },
+    });
+    fireEvent.click(screen.getByTestId("button-import-google-sheet"));
+    await waitFor(() => expect(screen.getByTestId("text-spreadsheet-error").textContent).toMatch(/Could not reach the app server/));
+  });
+
+  it("displays imported manager facts and ignores deprecated source confirmation columns", async () => {
+    const extendedParsed = {
+      rowsRead: 1,
+      issues: [],
+      dishes: [{
+        category: "Starters",
+        name: "Sample Paneer",
+        description: "Chargrilled paneer.",
+        diet: "VEG",
+        courseRole: "STARTER",
+        allergens: ["Milk", "Wheat"],
+        badge: "Popular",
+        customBadge: "Chef Pick",
+        servesPeopleMin: 2,
+        servesPeopleMax: 4,
+        servingNote: "Six pieces",
+        available: true,
+        sourceDietConfirmed: true,
+        sourceServingConfirmed: true,
+        variants: [{ label: "Regular", pricePaise: 28000, servesPeopleMin: 2, servesPeopleMax: 3, servingNote: "Regular portion", sourceServingConfirmed: true }],
+      }],
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => extendedParsed }));
+    mountSpreadsheet();
+    const file = new File(["extended"], "menu.csv", { type: "text/csv" });
+    fireEvent.change(screen.getByTestId("input-spreadsheet-file"), { target: { files: [file] } });
+    fireEvent.click(screen.getByTestId("button-parse-spreadsheet"));
+    await screen.findByTestId("list-spreadsheet-dishes");
+    expect(screen.getByText("Course: STARTER")).toBeTruthy();
+    expect(screen.getByText("Badge: Popular")).toBeTruthy();
+    expect(screen.getByText("Milk, Wheat")).toBeTruthy();
+    expect(screen.getByText("Custom: Chef Pick")).toBeTruthy();
+    expect(screen.queryByText(/source confirmation claims|staff verification/i)).toBeNull();
   });
 });

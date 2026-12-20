@@ -166,6 +166,8 @@ router.post(`${BASE}/import`, requireCafeAuth, async (req, res): Promise<void> =
       body.fingerprint,
       body.confirmImport,
       body.confirmReplace,
+      undefined,
+      req.appUser!.id,
     );
     res.json(ApplyCafeSpreadsheetMenuImportResponse.parse({ summary }));
   } catch (error) {

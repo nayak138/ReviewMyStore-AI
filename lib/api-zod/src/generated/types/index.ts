@@ -231,6 +231,7 @@ export * from './cafeSpreadsheetMenuImportApplyInputMode';
 export * from './cafeSpreadsheetMenuImportApplyResult';
 export * from './cafeSpreadsheetMenuImportApplyResultSummary';
 export * from './cafeSpreadsheetMenuImportCounts';
+export * from './cafeSpreadsheetMenuImportCourseRole';
 export * from './cafeSpreadsheetMenuImportDiet';
 export * from './cafeSpreadsheetMenuImportDish';
 export * from './cafeSpreadsheetMenuImportIssue';

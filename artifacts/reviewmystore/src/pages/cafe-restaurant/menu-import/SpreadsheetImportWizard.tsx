@@ -26,7 +26,13 @@ function responseMessage(error: unknown): string {
   if (error && typeof error === "object") {
     const data = "data" in error ? (error as { data?: unknown }).data : undefined;
     if (data && typeof data === "object" && "message" in data && typeof data.message === "string") return data.message;
-    if ("message" in error && typeof (error as { message?: unknown }).message === "string") return (error as Error).message;
+    if ("message" in error && typeof (error as { message?: unknown }).message === "string") {
+      const message = (error as Error).message;
+      if (/failed to fetch|networkerror|network request failed/i.test(message)) {
+        return "Could not reach the app server. Refresh this page and try again.";
+      }
+      return message;
+    }
   }
   return "The spreadsheet could not be imported.";
 }
@@ -188,6 +194,7 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
         <section className="rounded-xl border border-[#e0e6dc] bg-[#fffefa] p-4" aria-labelledby="spreadsheet-upload-title">
           <h3 id="spreadsheet-upload-title" className="font-semibold text-[#36564e]">Upload a spreadsheet</h3>
           <p className="mt-1 text-xs leading-5 text-[#71827b]">Use .xlsx or .csv, up to 5 MB and 500 menu rows.</p>
+          <p className="mt-1 text-xs leading-5 text-[#71827b]">Blank optional cells preserve existing metadata in Merge. Valid values are imported as supplied by the café manager. Blank allergens stay unknown, not allergen-free.</p>
           <a className="mt-2 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-[#36564e] underline" href={`${import.meta.env.BASE_URL}downloads/5-STAR-AI-Menu-Template.xlsx`} download data-testid="link-download-menu-template">
             <FileSpreadsheet className="h-4 w-4" />Download the Excel template
           </a>
@@ -237,9 +244,9 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
           <p className="text-xs text-[#71827b]">{parsed.rowsRead} rows · {parsed.dishes.length} grouped dishes</p>
         </div>
         {parsed.issues.length > 0 && <div className="rounded-xl border border-[#efc9bb] bg-[#fff5f1] p-3" role="alert" data-testid="list-spreadsheet-issues">
-          <p className="font-semibold text-[#8a3b2b]">{parsed.issues.length} issue(s) must be fixed in the spreadsheet before importing.</p>
+            <p className="font-semibold text-[#8a3b2b]">{parsed.issues.length} issue(s) must be fixed in the spreadsheet before importing.</p>
           <ul className="mt-2 max-h-64 space-y-1 overflow-auto text-sm text-[#8a3b2b]">
-            {parsed.issues.slice(0, 50).map((issue, index) => <li key={`${issue.rowNumber}-${issue.code}-${index}`}>Row {issue.rowNumber}: {issue.message}</li>)}
+            {parsed.issues.slice(0, 50).map((issue, index) => <li key={`${issue.rowNumber}-${issue.code}-${index}`}>Row {issue.rowNumber}{issue.field ? ` · ${issue.field}` : ""}: {issue.message}</li>)}
           </ul>
           {parsed.issues.length > 50 && <p className="mt-2 text-xs text-[#8a3b2b]">Showing the first 50 issues.</p>}
         </div>}
@@ -250,8 +257,22 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
               <p className="text-xs text-[#71827b]">{dish.diet === "VEG" ? "Veg" : dish.diet === "NON_VEG" ? "Non-Veg" : dish.diet === "EGGETARIAN" ? "Egg" : ""}</p>
             </div>
             {dish.description && <p className="mt-1 text-xs text-[#71827b]">{dish.description}</p>}
-            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#5f7168]">
-              {dish.variants.map((variant) => <li key={variant.label}>{variant.label}: {money(variant.pricePaise)}</li>)}
+            <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+              {dish.courseRole && <span className="rounded bg-[#f1eee2] px-2 py-1 text-[#776542]">Course: {dish.courseRole}</span>}
+              {dish.badge && <span className="rounded bg-[#f7efd9] px-2 py-1 text-[#72551e]">Badge: {dish.badge}</span>}
+              {dish.allergens?.length ? <span className="rounded bg-[#fff0e4] px-2 py-1 text-[#843900]">{dish.allergens.join(", ")}</span> : null}
+              {dish.customBadge && <span className="rounded bg-blue-50 px-2 py-1 text-blue-800">Custom: {dish.customBadge}</span>}
+              {dish.available !== undefined && <span className="rounded bg-slate-100 px-2 py-1 text-slate-700">Availability: {dish.available ? "Yes" : "No"}</span>}
+            </div>
+            {(dish.servesPeopleMin || dish.servesPeopleMax || dish.servingNote) && <p className="mt-1 text-xs text-[#5f7168]">
+              {dish.servesPeopleMin && dish.servesPeopleMax ? `Serves ${dish.servesPeopleMin}${dish.servesPeopleMax !== dish.servesPeopleMin ? `–${dish.servesPeopleMax}` : ""}` : ""}
+              {dish.servingNote ? `${dish.servesPeopleMin && dish.servesPeopleMax ? " · " : ""}${dish.servingNote}` : ""}
+            </p>}
+            <ul className="mt-1 space-y-1 text-xs text-[#5f7168]">
+              {dish.variants.map((variant) => <li key={variant.label}>
+                <span className="font-semibold">{variant.label}: {money(variant.pricePaise)}</span>
+                {(variant.servesPeopleMin || variant.servesPeopleMax || variant.servingNote) && <span className="ml-2">{variant.servesPeopleMin && variant.servesPeopleMax ? `Serves ${variant.servesPeopleMin}${variant.servesPeopleMax !== variant.servesPeopleMin ? `–${variant.servesPeopleMax}` : ""}` : ""}{variant.servingNote ? `${variant.servesPeopleMin && variant.servesPeopleMax ? " · " : ""}${variant.servingNote}` : ""}</span>}
+              </li>)}
             </ul>
           </article>)}
         </div>}
@@ -272,14 +293,14 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
           {previewImport.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}Show changes
         </button>}
         {preview && summary && <div className="space-y-2 rounded-xl border border-[#dce2d9] bg-white p-3" data-testid="panel-spreadsheet-import-preview">
-          <p className="text-sm font-semibold" data-testid="text-spreadsheet-preview-counts">{summary.added} added · {summary.matchedUpdated} updated · {summary.removed} removed · {summary.categoriesAdded} new section(s)</p>
+          <p className="text-sm font-semibold" data-testid="text-spreadsheet-preview-counts">{summary.added} added · {summary.matchedUpdated} updated · {summary.removed} removed · {summary.variantsRemoved} unmatched variant(s) removed · {summary.categoriesAdded} new section(s)</p>
           {preview.problems.length > 0 && <ul className="list-disc pl-5 text-sm text-[#8a3b2b]" data-testid="list-spreadsheet-preview-problems">{preview.problems.map((problem, index) => <li key={`${index}-${problem}`}>{problem}</li>)}</ul>}
           {preview.chefSpecialImpact.itemLinksRemoved > 0 && <p className="rounded-lg bg-[#fbf3df] px-3 py-2 text-sm text-[#7a5a14]">Chef’s Specials affected: {preview.chefSpecialImpact.itemLinksRemoved} dish link(s) removed, {preview.chefSpecialImpact.specialsRemoved} special(s) may become empty.</p>}
           <p className="text-xs text-[#78877f]">{preview.publishNote}</p>
           <label className="flex items-start gap-2 text-sm text-[#43584e]">
             <input className="mt-1" type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} data-testid="checkbox-confirm-spreadsheet-import" />
             {mode === "REPLACE"
-              ? `I reviewed the preview and understand this replaces my draft, removing ${summary.removed} dish(es).`
+              ? `I reviewed the preview and understand this replaces my draft, removing ${summary.removed} dish(es) and ${summary.variantsRemoved} unmatched variant(s).`
               : "I reviewed the preview and confirm importing these changes into my draft."}
           </label>
         </div>}

@@ -1,4 +1,4 @@
-import { servingFact } from "./menuServing";
+import { servingFact, verifiedDraftItem } from "./menuServing";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
@@ -6,7 +6,7 @@ import { guestThemeStyle } from "./guestTheme";
 import { GuestFeatureHeader } from "./GuestFeatureArt";
 import "./guest-feature-v3.css";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
-import { ArrowLeft, Check, ChevronDown, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed, Users, Coins, ConciergeBell, PenLine } from "lucide-react";
+import { ArrowLeft, ChevronDown, Drumstick, Leaf, LoaderCircle, Minus, Plus, RotateCw, Sparkles, UtensilsCrossed, Users, Coins, ConciergeBell, PenLine } from "lucide-react";
 import {
   getGetCafeSurpriseMeSettingsQueryKey,
   getGetPublicCafeSurpriseMeSettingsQueryKey,
@@ -15,7 +15,6 @@ import {
   useGetCafeRestaurantMenu,
   useGetCafeSurpriseMeSettings,
   useGetPublicCafeSurpriseMeSettings,
-  useRevalidatePublicCafeSurpriseMeRecommendation,
   useUpdateCafeSurpriseMeSettings,
   type CafeSurpriseMeManagementInput,
   type CafeSurpriseMeRequest,
@@ -73,16 +72,18 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
       onSuccess: async () => {
         await cache.invalidateQueries({ queryKey: getGetCafeSurpriseMeSettingsQueryKey(profileId) });
         await cache.invalidateQueries({ queryKey: getGetPublicCafeSurpriseMeSettingsQueryKey(slug) });
-        setSaveMessage("Surprise Me settings saved.");
+        setSaveMessage("Waiter AI settings saved.");
       },
       onError: (error) => setSaveMessage(error.message || "Settings could not be saved. Try again."),
     },
   });
-  const categories = [...(menu.data?.categories ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  const categories = (menu.data?.categories ?? [])
+    .map(category => ({ ...category, items: category.items.map(verifiedDraftItem) }))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
   const menuItems = categories.flatMap((category) => category.items.map((item) => ({ ...item, categoryName: category.name })));
 
-  if (query.isLoading || menu.isLoading) return <section className={`${panel} p-5`} role="status" aria-label="Loading Surprise Me settings"><div className="h-5 w-48 animate-pulse rounded bg-[#e5ebe2]" /><div className="mt-4 h-24 animate-pulse rounded-xl bg-[#e5ebe2]" /></section>;
-  if (query.isError || menu.isError || !current || !form) return <section className={`${panel} p-5`} role="alert"><h3 className="cafe-display text-xl">Surprise Me settings unavailable</h3><p className="mt-2 text-sm text-[#71827b]">Settings and current menu details could not be loaded.</p><button className={`${quietButton} mt-4`} onClick={() => { void query.refetch(); void menu.refetch(); }} data-testid="button-retry-surprise-management">Try again</button></section>;
+  if (query.isLoading || menu.isLoading) return <section className={`${panel} p-5`} role="status" aria-label="Loading Waiter AI settings"><div className="h-5 w-48 animate-pulse rounded bg-[#e5ebe2]" /><div className="mt-4 h-24 animate-pulse rounded-xl bg-[#e5ebe2]" /></section>;
+  if (query.isError || menu.isError || !current || !form) return <section className={`${panel} p-5`} role="alert"><h3 className="cafe-display text-xl">Waiter AI settings unavailable</h3><p className="mt-2 text-sm text-[#71827b]">Settings and current menu details could not be loaded.</p><button className={`${quietButton} mt-4`} onClick={() => { void query.refetch(); void menu.refetch(); }} data-testid="button-retry-surprise-management">Try again</button></section>;
 
   const change = (patch: Partial<CafeSurpriseMeManagementInput>) => setForm((value) => value ? { ...value, ...patch } : value);
   const checkedToggle = (key: "allowedDiets" | "mealStyles", item: CafeSurpriseMeDiet | CafeSurpriseMeMealStyle) => {
@@ -106,7 +107,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
 
   return <section className={`${panel} p-5 sm:p-7`} aria-labelledby="surprise-me-manager-heading" data-testid="panel-surprise-me-settings">
     <header className="flex flex-col justify-between gap-3 border-b border-[#e6e9e1] pb-5 sm:flex-row sm:items-start">
-      <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]">Menu assistant</p><h2 id="surprise-me-manager-heading" className="cafe-display mt-1 text-3xl">Surprise Me</h2><p className="mt-1 max-w-xl text-sm leading-6 text-[#71827b]">Choose which published menu details the assistant may use. Recommendations use your published menu, not private drafts.</p></div>
+      <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]">Menu assistant</p><h2 id="surprise-me-manager-heading" className="cafe-display mt-1 text-3xl">Waiter AI</h2><p className="mt-1 max-w-xl text-sm leading-6 text-[#71827b]">Choose which published menu details the assistant may use. Recommendations use your published menu, not private drafts.</p></div>
       {current.usage && <p className="rounded-lg bg-[#f3f5ee] px-3 py-2 text-xs text-[#66786f]">{current.usage.remainingRequestsToday} recommendations left today</p>}
     </header>
     {!canManage && <p className="mt-4 rounded-xl border border-[#e6e8da] bg-[#f5f5eb] p-3 text-sm text-[#66786f]">View access · Settings are read-only. Ask an owner or manager to make changes.</p>}
@@ -114,8 +115,8 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
     <div className="mt-5 grid gap-5 lg:grid-cols-2">
       <div className="rounded-xl bg-[#f5f6ef] p-4">
         <h3 className="text-sm font-semibold text-[#36564e]">Guest controls</h3>
-        <ToggleRow title="Enable Surprise Me" note="Keep this off until you are ready to publish the feature." checked={form.enabled} disabled={!canManage} onChange={(enabled) => change({ enabled, customPreferencesEnabled: enabled ? true : form.customPreferencesEnabled })} testId="toggle-surprise-me-enabled" />
-        <ToggleRow title="Allow custom preferences" note="Defaults on when you enable Surprise Me." checked={form.customPreferencesEnabled} disabled={!canManage || !form.enabled} onChange={(customPreferencesEnabled) => change({ customPreferencesEnabled })} testId="toggle-surprise-me-custom-preferences" />
+        <ToggleRow title="Enable Waiter AI" note="Keep this off until you are ready to publish the feature." checked={form.enabled} disabled={!canManage} onChange={(enabled) => change({ enabled, customPreferencesEnabled: enabled ? true : form.customPreferencesEnabled })} testId="toggle-surprise-me-enabled" />
+        <ToggleRow title="Allow custom preferences" note="Defaults on when you enable Waiter AI." checked={form.customPreferencesEnabled} disabled={!canManage || !form.enabled} onChange={(customPreferencesEnabled) => change({ customPreferencesEnabled })} testId="toggle-surprise-me-custom-preferences" />
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="text-xs font-semibold text-[#64766d]">Party size, min<input className={field} type="number" min={1} max={12} value={form.minPartySize} disabled={!canManage} onChange={(event) => change({ minPartySize: Number(event.target.value) })} data-testid="input-surprise-party-min" /></label>
           <label className="text-xs font-semibold text-[#64766d]">Party size, max<input className={field} type="number" min={1} max={12} value={form.maxPartySize} disabled={!canManage} onChange={(event) => change({ maxPartySize: Number(event.target.value) })} data-testid="input-surprise-party-max" /></label>
@@ -130,7 +131,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
       </div>
       <div className="rounded-xl bg-[#f5f6ef] p-4">
         <h3 className="text-sm font-semibold text-[#36564e]">Exclude from suggestions</h3>
-        <p className="mt-1 text-xs leading-5 text-[#7b8981]">Excluded sections and dishes stay on your menu; they are simply not used for Surprise Me.</p>
+        <p className="mt-1 text-xs leading-5 text-[#7b8981]">Excluded sections and dishes stay on your menu; they are simply not used for Waiter AI.</p>
         <div className="mt-3 max-h-56 space-y-1 overflow-auto rounded-lg border border-[#e1e7df] bg-[#fffefa] p-2">
           {categories.length === 0 && <p className="p-2 text-xs text-[#7b8981]">Add menu sections first.</p>}
           {categories.map((category) => <div key={category.id} className="border-b border-[#edf0e9] pb-2">
@@ -144,7 +145,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
     <details className="mt-5 rounded-xl border border-[#e2e7df] bg-[#fffefa]">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-semibold text-[#36564e]"><span>Optional menu details</span><ChevronDown className="h-4 w-4" /></summary>
       <div className="space-y-5 border-t border-[#e9ede6] p-4">
-        <p className="text-xs leading-5 text-[#7b8981]">Serving ranges, staff-confirmed diet and course roles come from the menu editor. Ingredient and allergen statements are only treated as verified when a manager explicitly confirms them.</p>
+        <p className="text-xs leading-5 text-[#7b8981]">Saved diet, course-role and serving details come from manager-entered menu data. Ingredient and allergen safety uses only statements the cafe has supplied; blank data never means allergen-free.</p>
         {categories.map((category) => {
           const meta = categoryMeta(category.id);
           return <div key={category.id} className="rounded-lg border border-[#e5eae2] p-3">
@@ -173,7 +174,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
     </details>
     <div className="mt-5 flex flex-col gap-3 border-t border-[#e6e9e1] pt-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-xs text-[#71827b]" role="status" data-testid="status-surprise-me-save">{saveMessage || `Settings version ${current.settingsVersion}`}</p>
-      {canManage && <button className={button} disabled={saveDisabled} onClick={() => { setSaveMessage(""); save.mutate({ profileId, data: form }); }} data-testid="button-save-surprise-me-settings">{save.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}Save Surprise Me settings</button>}
+      {canManage && <button className={button} disabled={saveDisabled} onClick={() => { setSaveMessage(""); save.mutate({ profileId, data: form }); }} data-testid="button-save-surprise-me-settings">{save.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}Save Waiter AI settings</button>}
     </div>
   </section>;
 }
@@ -198,9 +199,15 @@ function SurpriseGuest({slug}:{slug:string}) {
   }, [settings, slug]);
   const [form, setForm] = useState<GuestForm | null>(null);
   const [result, setResult] = useState<CafeSurpriseMeResult | null>(null);
-  const [staffCurrent, setStaffCurrent] = useState(false);
+  const resultSectionRef = useRef<HTMLElement | null>(null);
+  const scrollToResultAfterCreate = useRef(false);
   const [message, setMessage] = useState("");
 
+  useEffect(() => {
+    if (!result || !scrollToResultAfterCreate.current) return;
+    scrollToResultAfterCreate.current = false;
+    resultSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [result]);
 
   useEffect(() => {
     if (!settings) return;
@@ -217,11 +224,7 @@ function SurpriseGuest({slug}:{slug:string}) {
     });
   }, [settings?.menuRevision]);
 
-  const create = useCreatePublicCafeSurpriseMeRecommendation({ mutation: { onSuccess: (value) => { setResult(value); setStaffCurrent(false); setMessage(""); }, onError: (error) => setMessage(error.message || "We could not make a spread just now. Please try again.") } });
-  const revalidate = useRevalidatePublicCafeSurpriseMeRecommendation({ mutation: { onSuccess: (value) => {
-    if (value.status === "RECOMMENDED" && value.recommendationToken) { setResult(value); setStaffCurrent(true); setMessage("This recommendation is current against the published menu."); }
-    else { setResult(value); setStaffCurrent(false); setMessage(value.message || "The menu has changed. Please make a fresh recommendation."); }
-  }, onError: (error) => { setStaffCurrent(false); setMessage(error.message || "This recommendation could not be checked. Please request a new one."); } } });
+  const create = useCreatePublicCafeSurpriseMeRecommendation({ mutation: { onSuccess: (value) => { setResult(value); setMessage(""); }, onError: (error) => { scrollToResultAfterCreate.current = false; setMessage(error.message || "We could not make a spread just now. Please try again."); } } });
   const formValid = useMemo(() => !!form &&
     form.partySize >= (settings?.minPartySize ?? 1) &&
     form.partySize <= (settings?.maxPartySize ?? 12) &&
@@ -233,17 +236,17 @@ function SurpriseGuest({slug}:{slug:string}) {
         form.vegGuestCount + form.nonVegGuestCount === form.partySize)),
   [form, settings]);
 
-  if (settingsQuery.isLoading) return <main className="cafe-page gu-page px-4 py-8" style={themeStyle} role="status" aria-label="Loading Surprise Me"><div className="gu-shell"><div className="gu-card gu-loading"><div/><div/><span>Loading Surprise Me…</span></div></div></main>;
+  if (settingsQuery.isLoading) return <main className="cafe-page gu-page px-4 py-8" style={themeStyle} role="status" aria-label="Loading Waiter AI"><div className="gu-shell"><div className="gu-card gu-loading"><div/><div/><span>Loading Waiter AI…</span></div></div></main>;
   if (settingsQuery.isError || !settings) {
     const err = settingsQuery.error as { status?: number; data?: { code?: string; message?: string } } | null;
     const isUnavailable = err?.status === 404 || err?.data?.code === "NOT_FOUND";
     return (
       <main className="cafe-page gu-page flex items-center justify-center px-4" style={themeStyle}>
         <section className="gu-card max-w-md p-7 text-center" role={isUnavailable ? "status" : "alert"} data-testid={isUnavailable ? "status-surprise-unavailable" : "error-surprise-settings"}>
-          <h1 className="cafe-display text-3xl">Surprise Me is unavailable</h1>
+          <h1 className="cafe-display text-3xl">Waiter AI is unavailable</h1>
           <p className="mt-2 text-sm leading-6 text-[#535650]">
             {isUnavailable
-              ? err?.data?.message || "Surprise Me is currently turned off at this Cafe."
+              ? err?.data?.message?.replaceAll("Surprise Me", "Waiter AI") || "Waiter AI is currently turned off at this Cafe."
               : "We could not load the current menu settings."}
           </p>
           {isUnavailable ? (
@@ -271,15 +274,11 @@ function SurpriseGuest({slug}:{slug:string}) {
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (create.isPending || revalidate.isPending) return;
+    if (create.isPending) return;
     if (!formValid) { setMessage("Choose a party size and budget within this cafe's published range."); return; }
     setMessage("");
+    scrollToResultAfterCreate.current = true;
     create.mutate({ slug, data: requestFromForm(null) });
-  };
-  const showStaff = () => {
-    if (!result?.recommendationToken) return;
-    setMessage("");
-    revalidate.mutate({ slug, data: { recommendationToken: result.recommendationToken, request: requestFromForm(result.recommendationToken) } });
   };
   const update = (patch: Partial<GuestForm>) => setForm((value) => value ? { ...value, ...patch } : value);
   const budgetShortcuts = (form.budgetMode === "TOTAL" ? totalBudgetShortcuts : perPersonBudgetShortcuts).filter(
@@ -325,7 +324,7 @@ function SurpriseGuest({slug}:{slug:string}) {
   };
   return <main className="cafe-page gu-page gu-surprise" style={themeStyle}>
     <div className="gu-shell">
-      <GuestFeatureHeader slug={slug} title="Surprise Me" description="Tell us what you like, and we’ll suggest a spread from our published menu." kind="cloche"/>
+      <GuestFeatureHeader slug={slug} title="Waiter AI" description="Tell us what you like, and we’ll suggest a spread from our published menu." kind="cloche"/>
       <form onSubmit={submit} className="gu-form" data-testid="form-surprise-me">
         {form.diet === "BOTH" ? <div className="gu-block gu-party">
           <div className="gu-label"><Users size={23} aria-hidden="true"/><div><span>Mixed party</span><p>Total {form.partySize} guests · choose counts for each diet</p></div></div>
@@ -372,12 +371,12 @@ function SurpriseGuest({slug}:{slug:string}) {
         </div>}
         {settings.allergenOptions.length>0&&<details className="gu-block gu-ingredients"><summary><Leaf size={22} aria-hidden="true"/><span>Ingredients to avoid</span><ChevronDown size={20} aria-hidden="true"/></summary><div className="gu-allergen-options">{settings.allergenOptions.map(allergen=><label key={allergen}><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={event=>update({allergenExclusions:event.target.checked?[...form.allergenExclusions,allergen]:form.allergenExclusions.filter(entry=>entry!==allergen)})}/>{allergen}</label>)}</div><p>Not an allergen safety guarantee. Please confirm with staff.</p></details>}
         <p className="gu-note">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</p>
-        <div className="gu-action-wrap"><button type="submit" className="gu-primary" disabled={!formValid||create.isPending||revalidate.isPending} data-testid="button-get-surprise-recommendation">{create.isPending?<LoaderCircle className="gu-spinner" size={20}/>:<Sparkles size={21} aria-hidden="true"/>}{create.isPending?"Finding your spread…":"Find a spread"}</button></div>
+        <div className="gu-action-wrap"><button type="submit" className="gu-primary" disabled={!formValid||create.isPending} data-testid="button-get-surprise-recommendation">{create.isPending?<LoaderCircle className="gu-spinner" size={20}/>:<Sparkles size={21} aria-hidden="true"/>}{create.isPending?"Finding your spread…":"Find a spread"}</button></div>
         {message&&<p className="gu-message" role="status" data-testid="status-surprise-message">{message}</p>}
       </form>
       {create.isError && <p className="mt-3 text-sm text-[#9b5b47]" role="alert">Your request did not go through. Adjust your choices or try again.</p>}
 
-      {result && <section className="gu-result" aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
+      {result && <section ref={resultSectionRef} className="gu-result" aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
         <div className="gu-result-header">
           <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#535650]">{result.status === "RECOMMENDED" ? "From the published menu" : "A quick menu check"}</p>
           <h2 id="surprise-result-heading" className="gu-result-title">{result.status === "RECOMMENDED" ? result.isCompleteMeal ? "A complete meal for your table" : "Menu suggestions for your table" : "Let’s adjust the plan"}</h2>
@@ -398,14 +397,12 @@ function SurpriseGuest({slug}:{slug:string}) {
           <div><p className="text-[#535650]">Remaining</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.remainingPaise)}</p></div>
           <div><p className="text-[#535650]">Per person</p><p className="mt-1 font-semibold text-[#242724]">{currency(result.perPersonPaise)}</p></div>
         </div>}
-        <div className="flex flex-col gap-3 border-t border-[#e6e9e1] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex flex-col gap-3 border-t border-[#e6e9e1] p-4 sm:px-5">
           <p className="max-w-sm text-[11px] leading-5 text-[#535650]">{result.taxInclusiveConfirmed ? "Prices are marked tax-inclusive by the cafe." : "Tax inclusion has not been confirmed by the cafe."} Confirm portions and ingredient details with staff.</p>
           <div className="gu-result-actions">
-            <button className="gu-secondary" type="button" disabled={result.status !== "RECOMMENDED" || !result.recommendationToken || !formValid || create.isPending || revalidate.isPending} onClick={() => { setStaffCurrent(false); create.mutate({ slug, data: requestFromForm(result.recommendationToken) }); }} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
-            <button className="gu-primary" type="button" disabled={!result.recommendationToken || revalidate.isPending || create.isPending} onClick={showStaff} data-testid="button-show-staff">{revalidate.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : staffCurrent ? <Check className="h-4 w-4" /> : null}{staffCurrent ? "Current" : "Show staff"}</button>
+            <button className="gu-secondary" type="button" disabled={result.status !== "RECOMMENDED" || !result.recommendationToken || !formValid || create.isPending} onClick={() => create.mutate({ slug, data: requestFromForm(result.recommendationToken) })} data-testid="button-try-another-spread"><RotateCw className="mr-1.5 h-3.5 w-3.5" />Try another</button>
           </div>
         </div>
-        {!staffCurrent && result.status === "RECOMMENDED" && <p className="px-4 pb-4 text-[10px] text-[#535650] sm:px-5">Show staff checks this suggestion against the current published menu before you share it.</p>}
       </section>}
     </div>
   </main>;

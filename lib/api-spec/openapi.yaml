@@ -1075,6 +1075,17 @@ paths:
         "400": { description: Invalid price or item data }
         "403": { description: Manage permission required }
         "404": { description: Item not found }
+    delete:
+      operationId: deleteCafeMenuItem
+      tags: [cafe-restaurant]
+      summary: Delete a menu item and its draft variants
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Item not found }
   /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}/duplicate:
     post:
       operationId: duplicateCafeMenuItem
@@ -1085,17 +1096,6 @@ paths:
         - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "201": { description: Duplicated item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuItem" } } } }
-        "403": { description: Manage permission required }
-        "404": { description: Item not found }
-    delete:
-      operationId: deleteCafeMenuItem
-      tags: [cafe-restaurant]
-      summary: Delete a menu item and its draft variants
-      parameters:
-        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        "200": { description: Deleted item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
         "403": { description: Manage permission required }
         "404": { description: Item not found }
   /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}/image/upload-url:
@@ -5181,11 +5181,19 @@ components:
       type: ["string", "null"]
       enum: [VEG, NON_VEG, EGGETARIAN, null]
 
+    CafeSpreadsheetMenuImportCourseRole:
+      type: string
+      enum: [STARTER, MAIN, SIDE, BEVERAGE, DESSERT]
+
     CafeSpreadsheetMenuImportVariant:
       type: object
       properties:
         label: { type: string, minLength: 1, maxLength: 80 }
         pricePaise: { type: integer, minimum: 1, maximum: 100000000 }
+        servesPeopleMin: { type: integer, minimum: 1, maximum: 50 }
+        servesPeopleMax: { type: integer, minimum: 1, maximum: 50 }
+        servingNote: { type: string, maxLength: 240 }
+        sourceServingConfirmed: { type: boolean, description: "Spreadsheet claim shown for review only; never marks serving facts as staff-confirmed." }
       required: [label, pricePaise]
 
     CafeSpreadsheetMenuImportDish:
@@ -5195,6 +5203,19 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         description: { type: ["string", "null"], maxLength: 500 }
         diet: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportDiet" }
+        courseRole: { $ref: "#/components/schemas/CafeSpreadsheetMenuImportCourseRole" }
+        allergens:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 40 }
+        badge: { type: string, maxLength: 40 }
+        customBadge: { type: string, maxLength: 40 }
+        servesPeopleMin: { type: integer, minimum: 1, maximum: 50 }
+        servesPeopleMax: { type: integer, minimum: 1, maximum: 50 }
+        servingNote: { type: string, maxLength: 240 }
+        available: { type: boolean }
+        sourceDietConfirmed: { type: boolean, description: "Spreadsheet claim shown for review only; never marks diet as staff-confirmed." }
+        sourceServingConfirmed: { type: boolean, description: "Spreadsheet claim shown for review only; never marks serving facts as staff-confirmed." }
         variants:
           type: array
           minItems: 1
@@ -5208,6 +5229,7 @@ components:
         rowNumber: { type: integer, minimum: 1 }
         code: { type: string, maxLength: 80 }
         message: { type: string, maxLength: 300 }
+        field: { type: string, maxLength: 80 }
         category: { type: string }
         dish: { type: string }
       required: [rowNumber, code, message]
@@ -5262,10 +5284,11 @@ components:
         added: { type: integer }
         matchedUpdated: { type: integer }
         removed: { type: integer }
+        variantsRemoved: { type: integer }
         categoriesAdded: { type: integer }
         categoriesRemoved: { type: integer }
         excluded: { type: integer }
-      required: [added, matchedUpdated, removed, categoriesAdded, categoriesRemoved, excluded]
+      required: [added, matchedUpdated, removed, variantsRemoved, categoriesAdded, categoriesRemoved, excluded]
 
     CafeSpreadsheetMenuChefSpecialImpact:
       type: object
@@ -9206,6 +9229,7 @@ components:
         diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
         dietConfirmed: { type: boolean }
         courseRole: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
+        courseRoleConfirmed: { type: boolean }
         allergens:
           type: array
           maxItems: 20
@@ -9216,6 +9240,7 @@ components:
         servingNote: { type: ["string", "null"], maxLength: 240 }
         servingConfirmed: { type: boolean }
         badge: { type: ["string", "null"], maxLength: 40 }
+        customBadge: { type: ["string", "null"], maxLength: 40 }
         available: { type: boolean }
         variants:
           type: array
@@ -9245,6 +9270,7 @@ components:
         servesPeopleMin: { type: ["integer", "null"] }
         servesPeopleMax: { type: ["integer", "null"] }
         servingNote: { type: ["string", "null"] }
+        servingConfirmed: { type: boolean, description: Current staff verification in the authorized draft. }
       required: [id, label, pricePaise, sortOrder, servesPeopleMin, servesPeopleMax, servingNote]
 
     CafeMenuItem:
@@ -9257,12 +9283,15 @@ components:
         diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
         dietConfirmed: { type: boolean }
         courseRole: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
+        courseRoleConfirmed: { type: boolean, description: Current staff verification in the authorized draft. }
+        servingConfirmed: { type: boolean, description: Current staff verification in the authorized draft. }
         allergens: { type: array, items: { type: string } }
         portionLabel: { type: ["string", "null"] }
         servesPeopleMin: { type: ["integer", "null"] }
         servesPeopleMax: { type: ["integer", "null"] }
         servingNote: { type: ["string", "null"] }
         badge: { type: ["string", "null"] }
+        customBadge: { type: ["string", "null"] }
         available: { type: boolean }
         sortOrder: { type: integer }
         imageUrl: { type: ["string", "null"], format: uri-reference }

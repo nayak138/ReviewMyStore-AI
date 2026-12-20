@@ -13,6 +13,8 @@ export interface CafeSpreadsheetMenuImportIssue {
   code: string;
   /** @maxLength 300 */
   message: string;
+  /** @maxLength 80 */
+  field?: string;
   category?: string;
   dish?: string;
 }

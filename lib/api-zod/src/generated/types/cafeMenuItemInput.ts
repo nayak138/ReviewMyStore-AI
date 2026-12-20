@@ -25,6 +25,7 @@ export interface CafeMenuItemInput {
   diet: CafeMenuItemInputDiet;
   dietConfirmed?: boolean;
   courseRole?: CafeSurpriseMeCourse | null;
+  courseRoleConfirmed?: boolean;
   /**
      * @maxItems 20
      * @items.minLength 1
@@ -59,6 +60,11 @@ export interface CafeMenuItemInput {
      * @nullable
      */
   badge: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  customBadge?: string | null;
   available: boolean;
   /**
      * @minItems 1

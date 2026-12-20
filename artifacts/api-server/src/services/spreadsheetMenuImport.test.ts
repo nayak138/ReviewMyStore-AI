@@ -172,14 +172,153 @@ test("Excel parser reads the downloadable template through the production import
   );
   const instructionSheet = instructionWorkbook.getWorksheet("Instructions");
   assert.ok(instructionSheet);
-  const descriptionRule =
-    "For repeated dish rows, the first non-empty description in worksheet row order becomes the shared dish description.";
-  const descriptionInstructions = String(instructionSheet.getCell("C8").value ?? "");
-  assert.equal(descriptionInstructions.split(descriptionRule).length - 1, 1);
+  const menuSheet = instructionWorkbook.getWorksheet("Menu Import");
+  assert.ok(menuSheet);
+  assert.equal(menuSheet.getRow(1).cellCount, 17);
+  const headerValues = menuSheet.getRow(1).values;
+  assert.ok(Array.isArray(headerValues));
+  assert.deepEqual(headerValues.slice(1), [
+    "Category", "Dish Name", "Price", "Variant", "Diet", "Description", "Course Role",
+    "Allergens", "Badge", "Custom Badge", "Minimum People", "Maximum People",
+    "Serving Note", "Available", "Variant Minimum People", "Variant Maximum People",
+    "Variant Serving Note",
+  ]);
   assert.equal(result.issues.length, 0);
-  assert.ok(result.dishes.length >= 8);
-  assert.ok(result.dishes.find((dish) => dish.name === "Masala Dosa")?.variants.some((variant) => variant.label === "Ghee"));
-  assert.ok(result.dishes.find((dish) => dish.name === "Cold Coffee")?.variants.some((variant) => variant.label === "Large"));
+  assert.equal(result.dishes.length, 3);
+  assert.ok(result.dishes.find((dish) => dish.name === "Sample Paneer Tikka")?.variants.some((variant) => variant.label === "Sharing"));
+  const paneer = result.dishes.find((dish) => dish.name === "Sample Paneer Tikka");
+  assert.equal(paneer?.courseRole, "STARTER");
+  assert.deepEqual(paneer?.allergens, ["Milk"]);
+  assert.equal(paneer?.customBadge, "House favorite");
+  assert.equal(paneer?.servesPeopleMin, 2);
+  assert.equal("sourceDietConfirmed" in (paneer ?? {}), false);
+  assert.equal(paneer?.variants[1].servingNote, "Larger sharing portion");
+});
+
+test("all 20 legacy columns parse through CSV, XLSX, and public-sheet import while deprecated flags are ignored", async () => {
+  const headers = [
+    "Category", "Dish Name", "Price", "Variant", "Diet", "Description", "Course Role",
+    "Allergens", "Badge", "Custom Badge", "Minimum People", "Maximum People",
+    "Serving Note", "Diet Confirmed", "Serving Confirmed", "Available",
+    "Variant Minimum People", "Variant Maximum People", "Variant Serving Note",
+    "Variant Serving Confirmed",
+  ];
+  const rows = [
+    headers,
+    ["Starters", "Sample Paneer", "280.50", "Regular", "Veg", "Chargrilled paneer", "STARTER",
+      "Milk, Wheat", "Popular", "Kitchen choice", "2", "4", "Six pieces", "legacy claim", "invalid", "Yes", "1", "2", "Small portion", "legacy claim"],
+    ["Starters", "Sample Paneer", "340", "Sharing", "Veg", "Chargrilled paneer", "STARTER",
+      "Milk, Wheat", "Popular", "Kitchen choice", "2", "4", "Six pieces", "legacy claim", "invalid", "Yes", "3", "5", "Large portion", "legacy claim"],
+  ];
+  const csvText = rows.map((row) => row.map((cell) =>
+    /[",\r\n]/.test(String(cell)) ? `"${String(cell).replaceAll('"', '""')}"` : String(cell),
+  ).join(",")).join("\n");
+  const csvResult = await parseSpreadsheetBuffer(csv(csvText), "csv");
+  const xlsxResult = await parseSpreadsheetBuffer(await workbookBuffer(rows), "xlsx");
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(csvText, {
+    status: 200,
+    headers: { "content-type": "text/csv; charset=utf-8" },
+  })) as typeof fetch;
+  let sheetResult;
+  try {
+    sheetResult = await parsePublicGoogleSheet("https://docs.google.com/spreadsheets/d/abcdefghijk123456789/edit");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  for (const result of [csvResult, xlsxResult, sheetResult]) {
+    assert.equal(result.issues.length, 0);
+    assert.equal(result.dishes.length, 1);
+    const dish = result.dishes[0];
+    assert.equal(dish.courseRole, "STARTER");
+    assert.deepEqual(dish.allergens, ["Milk", "Wheat"]);
+    assert.equal(dish.badge, "Popular");
+    assert.equal(dish.customBadge, "Kitchen choice");
+    assert.equal(dish.servesPeopleMin, 2);
+    assert.equal(dish.servesPeopleMax, 4);
+    assert.equal(dish.servingNote, "Six pieces");
+    assert.equal("sourceDietConfirmed" in dish, false);
+    assert.equal("sourceServingConfirmed" in dish, false);
+    assert.equal(dish.available, true);
+    assert.equal(dish.variants[0].pricePaise, 28050);
+    assert.equal(dish.variants[1].servesPeopleMin, 3);
+    assert.equal(dish.variants[1].servesPeopleMax, 5);
+    assert.equal(dish.variants[1].servingNote, "Large portion");
+    assert.equal("sourceServingConfirmed" in dish.variants[1], false);
+    assert.doesNotThrow(() => ParseCafeMenuSpreadsheetFileResponse.parse(result));
+  }
+});
+
+test("invalid extended metadata reports the row and exact field", async () => {
+  const result = await parseSpreadsheetBuffer(csv([
+    "Category,Dish Name,Price,Course Role,Allergens,Minimum People,Maximum People,Available",
+    'Mains,Invalid Dish,240,BRUNCH,", ,",6,2,Maybe',
+  ].join("\n")), "csv");
+  assert.equal(result.dishes.length, 0);
+  assert.ok(result.issues.some((issue) => issue.rowNumber === 2 && issue.field === "Course Role"));
+  assert.ok(result.issues.some((issue) => issue.rowNumber === 2 && issue.field === "Allergens"));
+  assert.ok(result.issues.some((issue) => issue.rowNumber === 2 && issue.field === "Maximum People"));
+  assert.ok(result.issues.some((issue) => issue.rowNumber === 2 && issue.field === "Available"));
+});
+
+test("a synthetic 50-item sample preserves the requested category counts and metadata", async () => {
+  const categories = [
+    ["Continental", 7], ["Pizza", 7], ["Burgers", 6], ["Pasta", 6],
+    ["Sandwiches & Wraps", 5], ["Cold Coffee", 6], ["Hot Coffee & Tea", 5],
+    ["Mocktails & Shakes", 4], ["Desserts", 4],
+  ] as const;
+  const headers = [
+    "Category", "Dish Name", "Price", "Variant", "Diet", "Description", "Course Role",
+    "Allergens", "Badge", "Custom Badge", "Minimum People", "Maximum People",
+    "Serving Note", "Available", "Variant Minimum People", "Variant Maximum People",
+    "Variant Serving Note",
+  ];
+  const rows: Array<Array<string | number>> = [headers];
+  const roles = ["STARTER", "MAIN", "SIDE", "BEVERAGE", "DESSERT"];
+  let index = 0;
+  for (const [category, count] of categories) {
+    for (let withinCategory = 0; withinCategory < count; withinCategory += 1) {
+      index += 1;
+      const name = `Synthetic Dish ${index}`;
+      const common = [
+        category, name, 100 + index, "Regular",
+        index % 3 === 0 ? "Egg" : index % 2 === 0 ? "Non-Veg" : "Veg",
+        `Synthetic description ${index}`, roles[index % roles.length], index % 2 ? "Milk, Wheat" : "Soy",
+        "Popular", "Test kitchen", 1, 3, "Sample portion", "Yes", 1, 2, "Variant sample",
+      ];
+      rows.push(common);
+      if (index % 7 === 0) {
+        rows.push([...common.slice(0, 3), "Large", ...common.slice(4, 14), 3, 5, "Larger sample"]);
+      }
+    }
+  }
+  const csvText = rows.map((row) => row.map((cell) => {
+    const s = String(cell);
+    return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  }).join(",")).join("\n");
+  const results = [
+    await parseSpreadsheetBuffer(csv(csvText), "csv"),
+    await parseSpreadsheetBuffer(await workbookBuffer(rows), "xlsx"),
+  ];
+  for (const result of results) {
+    assert.equal(result.issues.length, 0);
+    assert.equal(result.dishes.length, 50);
+    assert.deepEqual(
+      Object.fromEntries(categories.map(([category]) => [
+        category,
+        result.dishes.filter((dish) => dish.category === category).length,
+      ])),
+      Object.fromEntries(categories),
+    );
+    assert.ok(result.dishes.every((dish) =>
+      !("sourceDietConfirmed" in dish) &&
+      !("sourceServingConfirmed" in dish) &&
+      dish.variants.every((variant) => !("sourceServingConfirmed" in variant)),
+    ));
+    assert.ok(result.dishes.some((dish) => dish.variants.length === 2));
+  }
 });
 
 test("200 spreadsheet rows retain every variant and paise price across supported sources", async () => {

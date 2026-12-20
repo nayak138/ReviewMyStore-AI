@@ -573,7 +573,7 @@ export function CafeAnalyticsDashboard({
                 <li key={item.feature} data-testid={`row-analytics-feature-${item.feature}`}>
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#304842]">
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate">{item.feature === "surprise_me" ? "Waiter AI" : item.label}</span>
                       {!item.enabled && (
                         <span className="rounded bg-[#ecefe9] px-1.5 py-0.5 text-[10px] text-[#788880]">
                           Off
@@ -612,7 +612,7 @@ export function CafeAnalyticsDashboard({
             },
             {
               key: "surprise-results",
-              label: "Surprise Me results",
+              label: "Waiter AI results",
               value: data.operationalDetails.surpriseResults,
               note: "Spreads suggested",
             },

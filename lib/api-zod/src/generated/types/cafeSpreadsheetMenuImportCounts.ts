@@ -10,6 +10,7 @@ export interface CafeSpreadsheetMenuImportCounts {
   added: number;
   matchedUpdated: number;
   removed: number;
+  variantsRemoved: number;
   categoriesAdded: number;
   categoriesRemoved: number;
   excluded: number;

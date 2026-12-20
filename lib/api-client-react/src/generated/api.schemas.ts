@@ -831,6 +831,17 @@ export const CafeSpreadsheetMenuImportDiet = {
   EGGETARIAN: 'EGGETARIAN',
 } as const;
 
+export type CafeSpreadsheetMenuImportCourseRole = typeof CafeSpreadsheetMenuImportCourseRole[keyof typeof CafeSpreadsheetMenuImportCourseRole];
+
+
+export const CafeSpreadsheetMenuImportCourseRole = {
+  STARTER: 'STARTER',
+  MAIN: 'MAIN',
+  SIDE: 'SIDE',
+  BEVERAGE: 'BEVERAGE',
+  DESSERT: 'DESSERT',
+} as const;
+
 export interface CafeSpreadsheetMenuImportVariant {
   /**
      * @minLength 1
@@ -842,6 +853,20 @@ export interface CafeSpreadsheetMenuImportVariant {
      * @maximum 100000000
      */
   pricePaise: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  servesPeopleMin?: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  servesPeopleMax?: number;
+  /** @maxLength 240 */
+  servingNote?: string;
+  /** Spreadsheet claim shown for review only; never marks serving facts as staff-confirmed. */
+  sourceServingConfirmed?: boolean;
 }
 
 export interface CafeSpreadsheetMenuImportDish {
@@ -861,6 +886,34 @@ export interface CafeSpreadsheetMenuImportDish {
      */
   description: string | null;
   diet: CafeSpreadsheetMenuImportDiet | null;
+  courseRole?: CafeSpreadsheetMenuImportCourseRole;
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 40
+     */
+  allergens?: string[];
+  /** @maxLength 40 */
+  badge?: string;
+  /** @maxLength 40 */
+  customBadge?: string;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  servesPeopleMin?: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  servesPeopleMax?: number;
+  /** @maxLength 240 */
+  servingNote?: string;
+  available?: boolean;
+  /** Spreadsheet claim shown for review only; never marks diet as staff-confirmed. */
+  sourceDietConfirmed?: boolean;
+  /** Spreadsheet claim shown for review only; never marks serving facts as staff-confirmed. */
+  sourceServingConfirmed?: boolean;
   /**
      * @minItems 1
      * @maxItems 12
@@ -875,6 +928,8 @@ export interface CafeSpreadsheetMenuImportIssue {
   code: string;
   /** @maxLength 300 */
   message: string;
+  /** @maxLength 80 */
+  field?: string;
   category?: string;
   dish?: string;
 }
@@ -940,6 +995,7 @@ export interface CafeSpreadsheetMenuImportCounts {
   added: number;
   matchedUpdated: number;
   removed: number;
+  variantsRemoved: number;
   categoriesAdded: number;
   categoriesRemoved: number;
   excluded: number;
@@ -4345,6 +4401,7 @@ export interface CafeMenuItemInput {
   diet: CafeMenuItemInputDiet;
   dietConfirmed?: boolean;
   courseRole?: CafeSurpriseMeCourse | null;
+  courseRoleConfirmed?: boolean;
   /**
      * @maxItems 20
      * @items.minLength 1
@@ -4379,6 +4436,11 @@ export interface CafeMenuItemInput {
      * @nullable
      */
   badge: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  customBadge?: string | null;
   available: boolean;
   /**
      * @minItems 1
@@ -4411,6 +4473,8 @@ export interface CafeMenuVariant {
   servesPeopleMax: number | null;
   /** @nullable */
   servingNote: string | null;
+  /** Current staff verification in the authorized draft. */
+  servingConfirmed?: boolean;
 }
 
 export interface CafeMenuItem {
@@ -4423,6 +4487,10 @@ export interface CafeMenuItem {
   diet: CafeMenuItemDiet;
   dietConfirmed: boolean;
   courseRole: CafeSurpriseMeCourse | null;
+  /** Current staff verification in the authorized draft. */
+  courseRoleConfirmed?: boolean;
+  /** Current staff verification in the authorized draft. */
+  servingConfirmed?: boolean;
   allergens: string[];
   /** @nullable */
   portionLabel: string | null;
@@ -4434,6 +4502,8 @@ export interface CafeMenuItem {
   servingNote: string | null;
   /** @nullable */
   badge: string | null;
+  /** @nullable */
+  customBadge?: string | null;
   available: boolean;
   sortOrder: number;
   /** @nullable */

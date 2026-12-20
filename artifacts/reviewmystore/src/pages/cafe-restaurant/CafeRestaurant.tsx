@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { cafeEditableForm, cafeFormSignature } from "./guestProfileForm";
 import { defaultGuestTheme, guestPresets, guestThemeStyle } from "./guestTheme";
 import "./guest-v3.css";
+import { GuestLandingHero } from "./GuestLandingHero";
+import { GuestLandingReview } from "./GuestLandingReview";
 import { Link, useParams, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Check,
   ChevronRight,
@@ -29,7 +32,7 @@ import {
   Gamepad2,
   Sparkles,
   Star,
-  Tag,
+  Gift,
   Eye,
   EyeOff,
   Trash2,
@@ -84,11 +87,11 @@ const FEATURE_TILES: {
   icon: typeof Utensils;
 }[] = [
   { key: "menu", label: "Menu", icon: Utensils },
-  { key: "surpriseMe", label: "Surprise Me", icon: Sparkles },
+  { key: "surpriseMe", label: "Waiter AI", icon: Sparkles },
   { key: "wifi", label: "Wi-Fi", icon: Wifi },
   { key: "games", label: "Games", icon: Gamepad2 },
   { key: "googleReviews", label: "Google Reviews", icon: Star },
-  { key: "offers", label: "Offers & Discounts", icon: Tag },
+  { key: "offers", label: "Offers & Discounts", icon: Gift },
 ];
 
 const CAFE_WEEK_DAYS = [
@@ -727,17 +730,12 @@ export default function CafeRestaurant() {
                         <textarea id="cafe-description" value={form.description} onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))} rows={3} maxLength={1000} className="min-h-24 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="input-cafe-description" />
                       </Field>
                     </div>
-                    <div className="sm:col-span-2">
-                      <Field label="Welcome message" id="cafe-welcome" hint="Shown near the top of your public page.">
-                        <Input id="cafe-welcome" value={form.welcomeMessage} onChange={(event) => setForm((prev) => ({ ...prev, welcomeMessage: event.target.value }))} maxLength={300} placeholder="A little note for your guests…" data-testid="input-cafe-welcome-message" />
-                      </Field>
-                    </div>
                     <section className="sm:col-span-2 space-y-4 rounded-xl border border-input p-4" aria-labelledby="cafe-appearance-heading">
                       <h3 id="cafe-appearance-heading" className="text-base font-semibold">Appearance &amp; Theme</h3>
                       <p className="text-sm text-muted-foreground">Choose a preset or make it your own. Save changes, then publish the draft to update your guest page.</p>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{guestPresets.map(({name,primary,secondary,accent,background})=><button type="button" key={name} onClick={()=>setForm(prev=>({...prev,brandColor:primary,guestTheme:{...prev.guestTheme,secondary,accent,background}}))} className="min-h-14 rounded-lg border border-input p-2 text-left text-xs font-medium"><span className="mb-1 flex h-5 overflow-hidden rounded">{[primary,secondary,accent,background].map((color,index)=><span key={index} className="flex-1" style={{background:color}}/>)}</span>{name}</button>)}</div>
                       <div className="grid grid-cols-2 gap-3">{([{key:"primary",label:"Primary",value:form.brandColor},{key:"secondary",label:"Secondary",value:form.guestTheme.secondary},{key:"accent",label:"Accent",value:form.guestTheme.accent},{key:"background",label:"Background",value:form.guestTheme.background}] as const).map(({key,label,value})=><label key={key} className="space-y-1 text-sm font-medium">{label}<span className="flex min-h-11 items-center gap-2 rounded border border-input px-2"><input type="color" value={value} data-testid={key==="primary"?"input-cafe-brand-color":`input-cafe-theme-${key}`} onChange={event=>{const color=event.target.value;setForm(prev=>key==="primary"?{...prev,brandColor:color}:{...prev,guestTheme:{...prev.guestTheme,[key]:color}})}}/><span className="font-mono text-xs">{value}</span></span></label>)}</div>
-                      <label className="block text-sm font-medium">Header image vertical position: {form.guestTheme.coverPosition ?? 50}%<input className="block w-full" type="range" min={0} max={100} value={form.guestTheme.coverPosition ?? 50} onChange={e=>{const position=Number(e.target.value);setForm(prev=>({...prev,guestTheme:{...prev.guestTheme,coverPosition:position}}))}} data-testid="input-cafe-cover-position"/></label>
+                      <label className="block text-sm font-medium">Hero artwork vertical position: {form.guestTheme.coverPosition ?? 50}%<input className="block w-full" type="range" min={0} max={100} value={form.guestTheme.coverPosition ?? 50} onChange={e=>{const position=Number(e.target.value);setForm(prev=>({...prev,guestTheme:{...prev.guestTheme,coverPosition:position}}))}} data-testid="input-cafe-cover-position"/></label>
                       <button type="button" className="min-h-11 text-sm underline" onClick={()=>setForm(prev=>({...prev,brandColor:"#06452f",guestTheme:{...defaultGuestTheme}}))}>Reset appearance</button>
                     </section>
                     <Field label="X / Twitter URL" id="cafe-x-url">
@@ -833,7 +831,7 @@ export default function CafeRestaurant() {
                       <label key={key} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${form.features[key] ? "border-[#cbd9cd] bg-[#f0f4ec]" : "border-[#e3e7df] bg-[#fcfbf7]"}`}>
                         <span className="flex min-w-0 items-center gap-3">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e1eae0] text-[#527a70]"><Icon className="h-4 w-4" /></span>
-                          <span className="min-w-0"><span className="block truncate text-sm font-semibold" data-testid={`text-cafe-feature-label-${key}`}>{label}</span><span className="text-[11px] text-[#87968d]" data-testid={`status-cafe-feature-${key}`}>{key === "menu" ? "Guest menu is ready to publish" : key === "surpriseMe" ? "Configured in Surprise Me settings" : "Configure in Guest experience settings"}</span></span>
+                          <span className="min-w-0"><span className="block truncate text-sm font-semibold" data-testid={`text-cafe-feature-label-${key}`}>{label}</span><span className="text-[11px] text-[#87968d]" data-testid={`status-cafe-feature-${key}`}>{key === "menu" ? "Guest menu is ready to publish" : key === "surpriseMe" ? "Configured in Waiter AI settings" : "Configure in Guest experience settings"}</span></span>
                         </span>
                         <input type="checkbox" checked={form.features[key]} onChange={(event) => setForm((prev) => ({ ...prev, features: { ...prev.features, [key]: event.target.checked } }))} aria-label={`Show ${label} tile`} className="h-4 w-4 accent-[#527a70]" data-testid={`toggle-cafe-feature-${key}`} />
                       </label>
@@ -843,15 +841,13 @@ export default function CafeRestaurant() {
 
                 <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-7" aria-labelledby="cafe-images-heading">
                   <div className="mb-5">
-                    <p className="mb-1 text-[10px] font-bold uppercase tracking-[.17em] text-[#8a9a90]">A recognizable first impression</p>
-                    <h2 id="cafe-images-heading" className="cafe-display text-2xl font-medium">Cafe imagery</h2>
-                    <p className="mt-2 text-sm text-[#73837b]">JPG, PNG or WebP. Upload your own header photograph. Without one, the guest page uses a themed background.</p>
+                    <h2 id="cafe-images-heading" className="cafe-display text-2xl font-medium">Hero artwork</h2>
+                    <p className="mt-2 text-sm text-[#73837b]">Upload one branded image with the cafe name, logo, and tagline already in the artwork. Recommended: 1200 × 800 px (3:2), JPG, PNG or WebP. Keep important content away from the edges. Without artwork, the hero stays compact and displays only available rating and share controls.</p>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <AssetUpload label="Logo" imageUrl={profile.logoUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "logo")} testId="cafe-logo" />
-                    <AssetUpload label="Header image" imageUrl={profile.coverUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "cover")} testId="cafe-cover" wide />
-                    {profile.coverUrl && <Button variant="outline" disabled={updateProfile.isPending} onClick={()=>updateProfile.mutate({profileId,data:{clearCover:true}})}>Remove header image</Button>}
-                    {profile.logoUrl && <Button variant="outline" disabled={updateProfile.isPending} onClick={()=>updateProfile.mutate({profileId,data:{clearLogo:true}})}>Remove logo</Button>}
+                  <div className="grid gap-3">
+                    <AssetUpload label="Hero artwork" imageUrl={profile.coverUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "cover")} testId="cafe-cover" wide />
+                    <a href={`${import.meta.env.BASE_URL}downloads/cafe-hero-example.webp`} download className="text-sm font-semibold underline underline-offset-4" data-testid="link-download-hero-example">Download example artwork (Saffron Courtyard)</a>
+                    {profile.coverUrl && <Button variant="outline" disabled={updateProfile.isPending} onClick={()=>updateProfile.mutate({profileId,data:{clearCover:true}})}>Remove hero artwork</Button>}
                   </div>
                 </section>
               </div>
@@ -863,8 +859,13 @@ export default function CafeRestaurant() {
                     <Eye className="h-4 w-4 text-[#8b9d91]" />
                   </div>
                   <div className="gv-preview" style={guestThemeStyle(form.brandColor,form.guestTheme)} data-testid="cafe-theme-preview">
-                    <div className="gv-hero">{profile.coverUrl && <div className="guest-cover gv-cover"><img src={profile.coverUrl} alt=""/></div>}<div className="gv-identity">{profile.logoUrl && <img src={profile.logoUrl} alt="" className="gv-logo"/>}<h3 className="text-2xl font-bold" data-testid="text-preview-cafe-name">{form.displayName || "Your Cafe name"}</h3><p>{form.welcomeMessage || form.description}</p></div></div>
-                    <div className="gv-body">{form.features.menu && <div className="gv-menu-banner" data-testid="status-preview-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div></div>}<div className="gv-grid">{FEATURE_TILES.filter(({key})=>key!=="menu"&&key!=="googleReviews"&&form.features[key]).map(({key,label,icon:Icon})=><div key={key} className={`gv-tile gv-${key==="wifi"?"utility":key==="surpriseMe"?"discover":key==="games"?"play":"offer"}`} data-testid={`status-preview-cafe-feature-${key}`}><Icon size={20}/>{label}</div>)}</div>{form.features.googleReviews && <div className="gv-review" data-testid="status-preview-cafe-feature-googleReviews">Share your experience</div>}</div>
+                    <GuestLandingHero name={form.displayName || "Your Cafe name"} coverUrl={profile.coverUrl} preview />
+                    <div className="gv-body">
+                      {form.features.menu && <div className="gv-menu-banner" data-testid="status-preview-cafe-feature-menu"><div><strong>Explore Our Menu</strong></div><span><ArrowRight size={23} aria-hidden="true" /></span></div>}
+                      <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>form.features[key]).map(key=>{const tile=FEATURE_TILES.find(item=>item.key===key)!;const Icon=tile.icon;const description={wifi:"Get connected",surpriseMe:"Find your perfect meal",games:"Play while you wait",offers:"Deals just for you"}[key];return <div key={key} className={`gv-tile gv-${key==="wifi"?"utility":key==="surpriseMe"?"discover":key==="games"?"play":"offer"}`} data-testid={`status-preview-cafe-feature-${key}`}><Icon size={26} aria-hidden="true"/><strong>{key==="offers"?"Offers":tile.label}</strong><small>{description}</small></div>})}</div>
+                      {form.features.googleReviews && <div className="gv-review" data-testid="status-preview-cafe-feature-googleReviews"><GuestLandingReview /></div>}
+                      {form.features.menu && <div className="gv-dock"><span className="gv-dock-button"><Utensils size={20} aria-hidden="true" /> View full menu</span></div>}
+                    </div>
                   </div>
                 </section>
 
@@ -981,8 +982,8 @@ function Field({ label, id, hint, children }: { label: string; id: string; hint?
 
 function AssetUpload({ label, imageUrl, disabled, onSelect, testId, wide = false }: { label: string; imageUrl?: string; disabled: boolean; onSelect: (file: File) => void; testId: string; wide?: boolean }) {
   return (
-    <label className={`group relative flex cursor-pointer flex-col justify-end overflow-hidden rounded-xl border border-dashed border-[#cbd8cd] bg-[#f0f3ec] ${wide ? "min-h-36" : "min-h-36"}`} data-testid={`upload-${testId}`}>
-      {imageUrl ? <img src={imageUrl} alt={`${label} preview`} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-[1.02]" /> : <div className="cafe-soft-grid absolute inset-0" />}
+    <label className={`group relative flex cursor-pointer flex-col justify-end overflow-hidden rounded-xl border border-dashed border-[#cbd8cd] bg-[#f0f3ec] ${wide ? "aspect-[3/2] min-h-36" : "min-h-36"}`} data-testid={`upload-${testId}`}>
+      {imageUrl ? <img src={imageUrl} alt={`${label} preview`} className="absolute inset-0 h-full w-full object-contain transition-transform group-hover:scale-[1.02]" /> : <div className="cafe-soft-grid absolute inset-0" />}
       <div className="relative flex items-center justify-between gap-3 bg-gradient-to-t from-[#243b36]/75 to-transparent p-4 pt-12 text-white">
         <span><span className="block text-sm font-semibold">{label}</span><span className="text-[11px] text-white/80">{imageUrl ? "Choose a new image" : "Add an image"}</span></span>
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fbfaf5] text-[#36564e]"><ImagePlus className="h-4 w-4" /></span>

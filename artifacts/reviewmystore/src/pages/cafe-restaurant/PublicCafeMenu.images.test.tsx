@@ -13,6 +13,9 @@ const apiMocks = vi.hoisted(() => ({
   getPrivateImage: vi.fn(),
   reorderMutate: vi.fn(),
   updateItem: vi.fn(),
+  requestImage: vi.fn(),
+  finalizeImage: vi.fn(),
+  compressImage: vi.fn(),
 }));
 
 vi.mock("@workspace/api-client-react", async (importOriginal) => {
@@ -34,8 +37,8 @@ vi.mock("@workspace/api-client-react", async (importOriginal) => {
     useUpdateCafeMenuItem: () => ({ mutate: apiMocks.updateItem, isPending: false }),
     useDeleteCafeMenuItem: noopMutation,
     useDuplicateCafeMenuItem: noopMutation,
-    useRequestCafeMenuImageUpload: noopMutation,
-    useFinalizeCafeMenuImageUpload: noopMutation,
+    useRequestCafeMenuImageUpload: () => ({ mutateAsync: apiMocks.requestImage, isPending: false }),
+    useFinalizeCafeMenuImageUpload: () => ({ mutateAsync: apiMocks.finalizeImage, isPending: false }),
     useRemoveCafeMenuItemImage: noopMutation,
     useCreateCafeChefSpecial: noopMutation,
     useUpdateCafeChefSpecial: noopMutation,
@@ -43,6 +46,15 @@ vi.mock("@workspace/api-client-react", async (importOriginal) => {
     usePublishCafeRestaurantMenu: noopMutation,
   };
 });
+
+vi.mock("./cafeMenuImageCompression", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./cafeMenuImageCompression")>(),
+  compressCafeMenuImage: apiMocks.compressImage,
+}));
+
+vi.mock("./CafeSurpriseMe", () => ({
+  CafeSurpriseMeManager: () => "Waiter AI settings panel",
+}));
 
 import { CafeMenuManager, PublicCafeMenu } from "./CafeMenu";
 
@@ -143,6 +155,20 @@ describe("public Cafe menu image layouts", () => {
     expect(screen.getAllByText("Made fresh for guests.")).toHaveLength(3);
   });
 
+  it("does not blank the public menu if an image response is not a Blob", async () => {
+    apiMocks.getMenu.mockReturnValue({
+      data: menu([dish("bad-image", "/images/bad")]),
+      isLoading: false, isError: false, refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: { error: "Unexpected response" } });
+    const location = memoryLocation({ path: "/cafe/test-cafe/menu" });
+    render(<Router hook={location.hook}><Route path="/cafe/:slug/menu" component={PublicCafeMenu} /></Router>);
+    expect(await screen.findByText("Dish bad-image")).toBeInTheDocument();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: "Dish bad-image" })).toBeNull();
+  });
+
   it("lets photo-free dishes use the full row without image elements", async () => {
     const { container } = renderPublicMenu(
       [dish("text-1", null), dish("text-2", null)],
@@ -196,13 +222,14 @@ describe("public Cafe menu image layouts", () => {
       <Route path="/cafe/:slug/menu">{()=> <PublicCafeMenu/>}</Route>
     </Switch></Router>);
     fireEvent.change(screen.getByTestId("input-search-public-menu"),{target:{value:"Dish one"}});
-    fireEvent.change(screen.getByTestId("select-filter-public-menu-diet"),{target:{value:"VEG"}});
+    fireEvent.click(screen.getByTestId("button-filter-public-menu-veg"));
     fireEvent.click(screen.getByTestId("button-filter-public-menu-category-category-1"));
     fireEvent.click(screen.getByTestId("link-public-menu-item-one"));
     expect(screen.getByTestId("article-public-menu-item-one")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("link-back-to-public-menu-item-one"));
     expect(screen.getByTestId("input-search-public-menu")).toHaveValue("Dish one");
-    expect(screen.getByTestId("select-filter-public-menu-diet")).toHaveValue("VEG");
+    expect(screen.getByTestId("button-filter-public-menu-veg")).toHaveAttribute("aria-pressed","true");
+    expect(screen.getByTestId("button-filter-public-menu-non-veg")).toHaveAttribute("aria-pressed","false");
     expect(screen.getByTestId("button-filter-public-menu-category-category-1")).toHaveAttribute("aria-pressed","true");
     expect(screen.queryByText("Dish two")).not.toBeInTheDocument();
     scroll.mockRestore();
@@ -377,6 +404,52 @@ describe("Import with AI entry point", () => {
   });
 });
 
+describe("Cafe menu manager sections", () => {
+  beforeEach(() => {
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1",
+        timeZone: "Asia/Kolkata",
+        categories: [],
+        chefSpecials: [],
+        publication: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+  });
+
+  it("separates menu editing, menu settings, and Waiter AI settings", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByTestId("input-new-menu-category")).toBeVisible();
+    expect(screen.queryByTestId("input-cafe-menu-time-zone")).toBeNull();
+    expect(screen.queryByTestId("section-chef-special-settings")).toBeNull();
+    expect(screen.queryByText("Waiter AI settings panel")).not.toBeVisible();
+
+    fireEvent.click(screen.getByTestId("button-cafe-menu-view-settings"));
+    expect(screen.getByTestId("input-cafe-menu-time-zone")).toBeVisible();
+    expect(screen.getByTestId("section-chef-special-settings")).toBeVisible();
+    expect(screen.queryByTestId("input-new-menu-category")).toBeNull();
+
+    expect(screen.getByTestId("button-cafe-menu-view-surprise")).toHaveTextContent("Waiter AI");
+    fireEvent.click(screen.getByTestId("button-cafe-menu-view-surprise"));
+    expect(screen.getByText("Waiter AI settings panel")).toBeVisible();
+    expect(screen.queryByTestId("input-cafe-menu-time-zone")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("button-cafe-menu-view-menu"));
+    expect(screen.getByTestId("input-new-menu-category")).toBeVisible();
+    expect(screen.getByTestId("button-cafe-menu-view-menu")).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
 describe("verified serving ranges in public menu and editor", () => {
   beforeEach(() => {
     forgetGuestMenu("test-cafe");
@@ -417,7 +490,10 @@ describe("verified serving ranges in public menu and editor", () => {
     const listView = renderPublicMenu([sharingDish, plainDish], []);
     expect(screen.getByTestId("text-public-menu-item-course-platter")).toHaveTextContent("STARTER");
     expect(screen.getByTestId("text-public-menu-item-portion-platter")).toHaveTextContent("Large platter");
-    expect(screen.getByTestId("text-public-menu-item-serving-platter")).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles · Full: Serves 2–4 people · Six pita triangles");
+    const servingLines = screen.getByTestId("text-public-menu-item-serving-platter").querySelectorAll(".gm-serving-line");
+    expect(servingLines).toHaveLength(2);
+    expect(servingLines[0]).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles");
+    expect(servingLines[1]).toHaveTextContent("Full: Serves 2–4 people · Six pita triangles");
     expect(screen.queryByTestId("text-public-menu-item-serving-plain")).toBeNull();
     listView.unmount();
 
@@ -428,7 +504,6 @@ describe("verified serving ranges in public menu and editor", () => {
       </Router>,
     );
     expect(screen.getByTestId("text-public-menu-item-detail-course-platter")).toHaveTextContent("STARTER");
-    expect(screen.getByTestId("text-public-menu-item-detail-serving-platter")).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles · Full: Serves 2–4 people · Six pita triangles");
     expect(screen.getByTestId("text-public-menu-item-variant-serving-v-half")).toHaveTextContent("Serves 1–2 people · Three pita triangles");
     expect(screen.getByTestId("text-public-menu-item-variant-serving-v-full")).toHaveTextContent("Serves 2–4 people · Six pita triangles");
   });
@@ -464,7 +539,51 @@ describe("verified serving ranges in public menu and editor", () => {
     expect(screen.getByTestId("status-menu-serving-error")).toHaveTextContent(/minimum no greater than the maximum/i);
   });
 
-  it("lets staff confirm an unconfirmed diet directly and re-confirm serving ranges after dish edits", () => {
+  it("keeps unreviewed legacy suggestions editable but exposes no confirmation controls or preview claims", () => {
+    apiMocks.updateItem.mockReset();
+    const facts = { servesPeopleMin: 2, servesPeopleMax: 3, servingNote: "One sharing bowl", servingConfirmed: false };
+    const corn: CafeMenuItem = {
+      ...dish("corn", null), ...facts, name: "Crispy Corn", diet: "VEG", dietConfirmed: false,
+      courseRole: "STARTER", courseRoleConfirmed: false, variants: [{ ...variant, ...facts }],
+    };
+    apiMocks.getDraftMenu.mockReturnValue({ data: {
+      profileId: "profile-1", timeZone: "Asia/Kolkata", chefSpecials: [], publication: null,
+      categories: [{ id: "category-1", name: "Continental", sortOrder: 0, items: [corn] }],
+    } });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+    </QueryClientProvider>);
+    const get = screen.getByTestId;
+    fireEvent.click(get("button-toggle-private-menu-draft-preview"));
+    expect(get("draft-preview-item-corn")).not.toHaveTextContent(/Serves|sharing bowl|starter|veg/i);
+    fireEvent.click(get("button-edit-menu-item-corn"));
+    for (const [prefix, suffix] of [["", ""], ["variant-", "-0"]]) {
+      expect(get(`input-menu-item-${prefix}serves-min${suffix}`)).toHaveValue(2);
+      expect(get(`input-menu-item-${prefix}serves-max${suffix}`)).toHaveValue(3);
+      expect(get(`input-menu-item-${prefix}serving-note${suffix}`)).toHaveValue("One sharing bowl");
+    }
+    expect(get("select-menu-item-course-role")).toHaveValue("STARTER");
+    for (const id of [
+      "checkbox-menu-item-serving-confirmed",
+      "checkbox-menu-item-variant-serving-confirmed-0",
+      "checkbox-menu-item-course-confirmed",
+      "checkbox-menu-item-diet-confirmed",
+    ]) expect(() => get(id)).toThrow();
+    fireEvent.change(get("input-menu-item-badge"), { target: { value: "New" } });
+    fireEvent.click(get("button-save-menu-item"));
+    expect(apiMocks.updateItem.mock.lastCall?.[0].data).toMatchObject({ ...facts, variants: [facts], courseRole: "STARTER", courseRoleConfirmed: false, dietConfirmed: false });
+    fireEvent.change(get("input-menu-item-serving-note"), { target: { value: "Edited manager note" } });
+    fireEvent.change(get("input-menu-item-variant-serves-max-0"), { target: { value: "4" } });
+    fireEvent.change(get("select-menu-item-course-role"), { target: { value: "MAIN" } });
+    fireEvent.change(get("select-menu-item-diet"), { target: { value: "NON_VEG" } });
+    fireEvent.click(get("button-save-menu-item"));
+    expect(apiMocks.updateItem.mock.lastCall?.[0].data).toMatchObject({ servingConfirmed: true, variants: [{ servesPeopleMax: 4, servingConfirmed: true }], courseRoleConfirmed: true, dietConfirmed: true });
+    fireEvent.change(get("input-menu-item-serving-note"), { target: { value: "" } });
+    fireEvent.click(get("button-save-menu-item"));
+    expect(apiMocks.updateItem.mock.lastCall?.[0].data).toMatchObject({ servingNote: null, servingConfirmed: true, variants: [{ servesPeopleMax: 4, servingConfirmed: true }] });
+  });
+
+  it("does not lose legacy unverified facts on unrelated edits and accepts explicit value edits", () => {
     apiMocks.updateItem.mockReset();
     const unconfirmedDish: CafeMenuItem = {
       ...dish("unconfirmed-1", null),
@@ -473,6 +592,7 @@ describe("verified serving ranges in public menu and editor", () => {
       servesPeopleMin: 2,
       servesPeopleMax: 3,
       servingNote: "Six pieces",
+      servingConfirmed: false,
     };
     apiMocks.getDraftMenu.mockReturnValue({
       data: {
@@ -495,43 +615,312 @@ describe("verified serving ranges in public menu and editor", () => {
     );
 
     fireEvent.click(screen.getByTestId("button-edit-menu-item-unconfirmed-1"));
-    const dietCheckbox = screen.getByTestId("checkbox-menu-item-diet-confirmed") as HTMLInputElement;
-    expect(dietCheckbox.checked).toBe(false);
-    fireEvent.click(dietCheckbox);
-    expect(dietCheckbox.checked).toBe(true);
-
-    // Editing the dish name visibly unchecks serving confirmation
-    const servingCheckbox = screen.getByTestId("checkbox-menu-item-serving-confirmed") as HTMLInputElement;
-    expect(servingCheckbox.checked).toBe(true);
+    expect(screen.queryByTestId("checkbox-menu-item-diet-confirmed")).toBeNull();
+    expect(screen.queryByTestId("checkbox-menu-item-serving-confirmed")).toBeNull();
     fireEvent.change(screen.getByTestId("input-menu-item-name"), { target: { value: "Renamed Dish" } });
-    expect(servingCheckbox.checked).toBe(false);
 
-    // Saving without re-confirming sends null serving fields
+    // Saving another field keeps unverified source facts stored for manager review.
     fireEvent.click(screen.getByTestId("button-save-menu-item"));
     expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
       profileId: "profile-1",
       itemId: "unconfirmed-1",
       data: expect.objectContaining({
         diet: "VEG",
-        dietConfirmed: true,
-        servesPeopleMin: null,
-        servesPeopleMax: null,
-        servingNote: null,
+        dietConfirmed: false,
+        servesPeopleMin: 2,
+        servesPeopleMax: 3,
+        servingNote: "Six pieces",
         servingConfirmed: false,
       }),
     }));
 
-    // Re-checking serving confirmation sends the confirmed serving range
+    // Editing the serving value itself accepts it as manager-supplied data.
     apiMocks.updateItem.mockReset();
-    fireEvent.click(servingCheckbox);
+    fireEvent.change(screen.getByTestId("input-menu-item-serving-note"), { target: { value: "Reviewed six pieces" } });
+    fireEvent.change(screen.getByTestId("select-menu-item-diet"), { target: { value: "NON_VEG" } });
     fireEvent.click(screen.getByTestId("button-save-menu-item"));
     expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         servesPeopleMin: 2,
         servesPeopleMax: 3,
-        servingNote: "Six pieces",
+        servingNote: "Reviewed six pieces",
         servingConfirmed: true,
+        diet: "NON_VEG",
+        dietConfirmed: true,
       }),
     }));
+  });
+});
+
+describe("Cafe menu badges, editor custom badge, serving typography, and two-toggle dietary filters", () => {
+  beforeEach(() => {
+    forgetGuestMenu("test-cafe");
+  });
+
+  it("renders independent badges in strict order on cards and detail views, without allergen-free claims when blank", () => {
+    const fullDish: CafeMenuItem = {
+      ...dish("full", null),
+      name: "Brioche Toast",
+      diet: "EGGETARIAN",
+      dietConfirmed: true,
+      badge: "Bestseller",
+      allergens: ["Wheat", "Milk", "Eggs"],
+      customBadge: "Weekend Only",
+      servesPeopleMin: 1,
+      servesPeopleMax: 2,
+      servingNote: "Two thick slices",
+    };
+    const bareDish: CafeMenuItem = {
+      ...dish("bare", null),
+      name: "House Water",
+      diet: "VEG",
+      dietConfirmed: false,
+      badge: null,
+      allergens: [],
+      customBadge: null,
+      servesPeopleMin: 1,
+      servesPeopleMax: 1,
+      servingNote: null,
+    };
+
+    const listView = renderPublicMenu([fullDish, bareDish], []);
+    const badges = screen.getByTestId("text-public-menu-item-badges-full");
+    const children = Array.from(badges.children);
+    expect(children).toHaveLength(4);
+    expect(children[0]).toHaveClass("gm-diet-eggetarian");
+    expect(children[0]).toHaveTextContent("Egg");
+    expect(children[1]).toHaveClass("gm-badge");
+    expect(children[1]).toHaveTextContent("Bestseller");
+    expect(children[2]).toHaveClass("gm-allergen-badge");
+    expect(children[2]).toHaveTextContent("Wheat, Milk, Eggs");
+    expect(children[2]).not.toHaveTextContent("Allergens:");
+    expect(children[3]).toHaveClass("gm-custom-badge");
+    expect(children[3]).toHaveTextContent("Weekend Only");
+
+    // Unconfirmed diet and absent badges produce no badge elements or allergen-free claims
+    const bareBadges = screen.getByTestId("text-public-menu-item-badges-bare");
+    expect(bareBadges.children).toHaveLength(0);
+    expect(screen.queryByText(/allergen.?free/i)).toBeNull();
+
+    // Serving typography: range + separator + note when both exist; no separator when only range exists
+    const fullServing = screen.getByTestId("text-public-menu-item-serving-full");
+    expect(fullServing.querySelector(".gm-serving-range")).toHaveTextContent("Serves 1–2 people");
+    expect(fullServing.querySelector(".gm-serving-separator")).toHaveTextContent("·");
+    expect(fullServing.querySelector(".gm-serving-note")).toHaveTextContent("Two thick slices");
+
+    const bareServing = screen.getByTestId("text-public-menu-item-serving-bare");
+    expect(bareServing.querySelector(".gm-serving-range")).toHaveTextContent("Serves 1 person");
+    expect(bareServing.querySelector(".gm-serving-separator")).toBeNull();
+    expect(bareServing.querySelector(".gm-serving-note")).toBeNull();
+    listView.unmount();
+
+    const detailLoc = memoryLocation({ path: "/cafe/test-cafe/menu/full" });
+    render(
+      <Router hook={detailLoc.hook}>
+        <Route path="/cafe/:slug/menu/:itemId">{() => <PublicCafeMenu detail />}</Route>
+      </Router>,
+    );
+    const detailBadges = screen.getByTestId("text-public-menu-item-detail-information-full");
+    const detailChildren = Array.from(detailBadges.children);
+    expect(detailChildren.map((el) => el.className)).toEqual([
+      "gm-diet gm-diet-eggetarian",
+      "gm-badge",
+      "gm-allergen-badge",
+      "gm-custom-badge",
+    ]);
+    expect(detailChildren[0]).toHaveTextContent("Eggetarian");
+    expect(detailChildren[2]).toHaveTextContent("Wheat, Milk, Eggs");
+    expect(detailChildren[2]).not.toHaveTextContent("Allergens:");
+    expect(detailChildren[3]).toHaveTextContent("Weekend Only");
+  });
+
+  it("uses exactly two toggle buttons (Veg and Non-Veg) with Egg grouped under Non-Veg and unconfirmed diets excluded", () => {
+    const items: CafeMenuItem[] = [
+      { ...dish("veg-1", null), name: "Paneer Tikka", diet: "VEG", dietConfirmed: true },
+      { ...dish("nonveg-1", null), name: "Chicken Roast", diet: "NON_VEG", dietConfirmed: true },
+      { ...dish("egg-1", null), name: "Masala Omelette", diet: "EGGETARIAN", dietConfirmed: true },
+      { ...dish("unconfirmed-1", null), name: "Mystery Soup", diet: "VEG", dietConfirmed: false },
+      { ...dish("unknown-1", null), name: "House Special", diet: null, dietConfirmed: false },
+    ];
+    renderPublicMenu(items, []);
+
+    const filterGroup = screen.getByRole("group", { name: "Dietary filters" });
+    const buttons = within(filterGroup).getAllByRole("button");
+    expect(buttons).toHaveLength(2);
+    const vegBtn = screen.getByTestId("button-filter-public-menu-veg");
+    const nonVegBtn = screen.getByTestId("button-filter-public-menu-non-veg");
+    expect(vegBtn).toHaveAttribute("aria-pressed", "false");
+    expect(nonVegBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Neither selected shows all 5 dishes
+    expect(screen.getByText("Paneer Tikka")).toBeInTheDocument();
+    expect(screen.getByText("Chicken Roast")).toBeInTheDocument();
+    expect(screen.getByText("Masala Omelette")).toBeInTheDocument();
+    expect(screen.getByText("Mystery Soup")).toBeInTheDocument();
+    expect(screen.getByText("House Special")).toBeInTheDocument();
+
+    // Select Veg: only confirmed Veg
+    fireEvent.click(vegBtn);
+    expect(vegBtn).toHaveAttribute("aria-pressed", "true");
+    expect(nonVegBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Paneer Tikka")).toBeInTheDocument();
+    expect(screen.queryByText("Chicken Roast")).toBeNull();
+    expect(screen.queryByText("Masala Omelette")).toBeNull();
+    expect(screen.queryByText("Mystery Soup")).toBeNull();
+    expect(screen.queryByText("House Special")).toBeNull();
+
+    // Switch directly to Non-Veg: includes confirmed Non-Veg + confirmed Egg (retaining Egg badge)
+    fireEvent.click(nonVegBtn);
+    expect(vegBtn).toHaveAttribute("aria-pressed", "false");
+    expect(nonVegBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Paneer Tikka")).toBeNull();
+    expect(screen.getByText("Chicken Roast")).toBeInTheDocument();
+    expect(screen.getByText("Masala Omelette")).toBeInTheDocument();
+    expect(screen.getByTestId("text-public-menu-item-badges-egg-1")).toHaveTextContent("Egg");
+    expect(screen.queryByText("Mystery Soup")).toBeNull();
+    expect(screen.queryByText("House Special")).toBeNull();
+
+    // Click Non-Veg again to clear
+    fireEvent.click(nonVegBtn);
+    expect(nonVegBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Paneer Tikka")).toBeInTheDocument();
+    expect(screen.getByText("Mystery Soup")).toBeInTheDocument();
+  });
+
+  it("removes Portion Label from the dish editor, supports optional Custom Badge with blue preview, and preserves legacy portionLabel", () => {
+    apiMocks.updateItem.mockReset();
+    const legacyDish: CafeMenuItem = {
+      ...dish("legacy-1", null),
+      name: "Classic Croissant",
+      portionLabel: "Legacy 120g",
+      badge: "Fresh",
+      customBadge: "Morning Batch",
+      allergens: ["Wheat", "Milk"],
+    };
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1",
+        timeZone: "Asia/Kolkata",
+        categories: [{ id: "category-1", name: "Bakery", sortOrder: 0, items: [legacyDish] }],
+        chefSpecials: [],
+        publication: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+      </QueryClientProvider>,
+    );
+
+    // Draft preview shows customBadge
+    fireEvent.click(screen.getByTestId("button-toggle-private-menu-draft-preview"));
+    expect(screen.getByTestId("draft-preview-item-custom-badge-legacy-1")).toHaveTextContent("Morning Batch");
+    const draftAllergenBadge = within(screen.getByTestId("draft-preview-item-badges-legacy-1")).getByText("Wheat, Milk");
+    expect(draftAllergenBadge).toHaveClass("gm-allergen-badge");
+    expect(draftAllergenBadge).not.toHaveTextContent("Allergens:");
+
+    // Open editor: no Portion Label input, Custom Badge input + blue preview present
+    fireEvent.click(screen.getByTestId("button-edit-menu-item-legacy-1"));
+    expect(screen.queryByLabelText(/portion label/i)).toBeNull();
+    const customInput = screen.getByTestId("input-menu-item-custom-badge") as HTMLInputElement;
+    expect(customInput.value).toBe("Morning Batch");
+    expect(screen.getByTestId("preview-menu-item-custom-badge")).toHaveTextContent("Morning Batch");
+
+    // Clear Custom Badge to blank and save: sends customBadge: null while preserving legacy portionLabel
+    fireEvent.change(customInput, { target: { value: "   " } });
+    fireEvent.click(screen.getByTestId("button-save-menu-item"));
+    expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
+      profileId: "profile-1",
+      itemId: "legacy-1",
+      data: expect.objectContaining({
+        portionLabel: "Legacy 120g",
+        badge: "Fresh",
+        customBadge: null,
+      }),
+    }));
+  });
+});
+
+
+describe("Cafe manager photo upload recovery", () => {
+  const originalPhoto = new File(["source photo"], "dish.jpg", { type: "image/jpeg" });
+  const optimizedPhoto = new File([new Uint8Array(10_000)], "dish.webp", { type: "image/webp" });
+  const optimized = { file: optimizedPhoto, bytes: optimizedPhoto.size, width: 320, height: 320, targetReached: true };
+
+  beforeEach(() => {
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1", timeZone: "Asia/Kolkata", chefSpecials: [], publication: null,
+        categories: [{ id: "category-1", name: "All day", sortOrder: 0, items: [dish("upload-1", null)] }],
+      },
+      isLoading: false, isError: false, refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    apiMocks.compressImage.mockReset().mockResolvedValue(optimized);
+    apiMocks.requestImage.mockReset().mockResolvedValue({ uploadURL: "https://example.test/photo", objectPath: "/objects/test" });
+    apiMocks.finalizeImage.mockReset().mockResolvedValue({ imageUrl: "/test/image", storedBytes: 9_800, width: 320, height: 320 });
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:optimized-menu-image") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function renderPhotoManager() {
+    render(<QueryClientProvider client={new QueryClient()}>
+      <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+    </QueryClientProvider>);
+    return screen.getByTestId("menu-item-upload-1");
+  }
+
+  it("keeps the preview and confirm action beside the selected dish and saves the optimized WebP", async () => {
+    const row = renderPhotoManager();
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    expect(await within(row).findByTestId("panel-optimized-menu-photo-upload-1")).toBeInTheDocument();
+    expect(apiMocks.requestImage).not.toHaveBeenCalled();
+    fireEvent.click(within(row).getByTestId("button-confirm-menu-photo-upload-1"));
+    expect(await within(row).findByTestId("status-finalized-menu-photo-upload-1")).toHaveTextContent("Stored photo:");
+    expect(apiMocks.requestImage).toHaveBeenCalledWith({ profileId: "profile-1", itemId: "upload-1", data: { name: "dish.webp", size: 10_000, contentType: "image/webp" } });
+    expect(fetch).toHaveBeenCalledWith("https://example.test/photo", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: optimizedPhoto });
+    expect(apiMocks.finalizeImage).toHaveBeenCalledWith({ profileId: "profile-1", itemId: "upload-1", data: { objectPath: "/objects/test" } });
+  });
+
+  it("keeps the page usable and allows upload if object URL preview creation throws", async () => {
+    vi.mocked(URL.createObjectURL).mockImplementation(() => { throw new TypeError("Invalid object URL"); });
+    const row = renderPhotoManager();
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    expect(await within(row).findByText(/Preview unavailable/)).toBeInTheDocument();
+    expect(screen.getByText("Dish upload-1")).toBeInTheDocument();
+    fireEvent.click(within(row).getByTestId("button-confirm-menu-photo-upload-1"));
+    expect(await within(row).findByTestId("status-finalized-menu-photo-upload-1")).toBeInTheDocument();
+  });
+
+  it("shows a failed upload beside the selected dish, does not finalize it, and allows retry", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: false, status: 403 } as Response);
+    const row = renderPhotoManager();
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    fireEvent.click(await within(row).findByTestId("button-confirm-menu-photo-upload-1"));
+    expect(await within(row).findByTestId("status-menu-photo-upload-error-upload-1")).toHaveTextContent("HTTP 403");
+    expect(apiMocks.finalizeImage).not.toHaveBeenCalled();
+    fireEvent.click(within(row).getByTestId("button-confirm-menu-photo-upload-1"));
+    expect(await within(row).findByTestId("status-finalized-menu-photo-upload-1")).toBeInTheDocument();
+  });
+
+  it("shows failed optimization beside the selected dish without requesting an upload", async () => {
+    apiMocks.compressImage.mockRejectedValueOnce(new Error("The selected image could not be opened."));
+    const row = renderPhotoManager();
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    expect(await within(row).findByTestId("status-menu-photo-error")).toHaveTextContent("The selected image could not be opened.");
+    expect(apiMocks.requestImage).not.toHaveBeenCalled();
+    expect(screen.getByText("Dish upload-1")).toBeInTheDocument();
   });
 });

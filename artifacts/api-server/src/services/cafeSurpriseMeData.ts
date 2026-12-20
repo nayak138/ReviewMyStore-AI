@@ -98,7 +98,7 @@ async function loadDraftMenu(
   profileId: string,
   user: User,
 ) {
-  const menu = await getCafeRestaurantMenu(profileId, user);
+  const menu = await getCafeRestaurantMenu(profileId, user, "verified");
   return menu;
 }
 

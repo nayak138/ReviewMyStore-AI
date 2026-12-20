@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
-import { ArrowRight, Share2, Coffee, MapPin, Sparkles, Utensils, Wifi, Gamepad2, Gift, Star } from "lucide-react";
+import { ArrowRight, Coffee, MapPin, Sparkles, Utensils, Wifi, Gamepad2, Gift, Star } from "lucide-react";
 import { getGetPublicCafeRestaurantQueryKey, getGetPublicCafeSurpriseMeSettingsQueryKey, getGetPublicCafeEngagementQueryKey, useGetPublicCafeRestaurant, useGetPublicCafeSurpriseMeSettings, useGetPublicCafeEngagement } from "@workspace/api-client-react";
 import { guestThemeStyle } from "./guestTheme";
-import { GoogleMark } from "./GuestPromotionArt";
+import { GuestLandingReview } from "./GuestLandingReview";
+import { GuestLandingHero } from "./GuestLandingHero";
 import "./guest-v3.css";
 import { CafePublicActions } from "@/components/cafe-restaurant/CafePublicActions";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
@@ -11,7 +12,7 @@ import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
 const features = [
   { key: "menu" as const, label: "Menu" },
-  { key: "surpriseMe" as const, label: "Surprise Me" },
+  { key: "surpriseMe" as const, label: "Waiter AI" },
   { key: "wifi" as const, label: "Wi-Fi" },
   { key: "games" as const, label: "Games" },
   { key: "googleReviews" as const, label: "Google Reviews" },
@@ -58,9 +59,6 @@ export default function PublicCafe() {
       trackCafeAnalyticsEvent(slug, "cafe_open");
     }
   }, [cafe, slug]);
-  const [failedImages, setFailedImages] = useState<string[]>([]);
-  const heroImage = [cafe?.coverUrl].find((url): url is string => Boolean(url && !failedImages.includes(url)));
-  const markImageFailed = (url: string) => setFailedImages((previous) => previous.includes(url) ? previous : [...previous, url]);
   const [shareNotice, setShareNotice] = useState("");
   const share = async () => {
     try {
@@ -110,31 +108,21 @@ export default function PublicCafe() {
 
   const hasMenu = visibleFeatures.some(({ key }) => key === "menu");
   const modules = {
-    surpriseMe: { icon: Sparkles, description: "Find your next bite", path: "surprise-me", tone: "discover" },
+    surpriseMe: { icon: Sparkles, description: "Find your perfect meal", path: "surprise-me", tone: "discover" },
     games: { icon: Gamepad2, description: "Play while you wait", path: "games", tone: "play" },
     wifi: { icon: Wifi, description: "Get connected", path: "wifi", tone: "utility" },
-    offers: { icon: Gift, description: "See what's available", path: "offers", tone: "offer" },
+    offers: { icon: Gift, description: "Deals just for you", path: "offers", tone: "offer" },
     googleReviews: { icon: Star, description: "Share your experience", path: "reviews", tone: "review" },
   } as const;
 
   const review = visibleFeatures.some(({key}) => key === "googleReviews");
   return <main className="cafe-page gv-home" style={guestThemeStyle(cafe.brandColor,cafe.guestTheme)}>
     <div className="gv-wrap">
-      <section className="gv-hero" aria-label="Restaurant" data-testid="cafe-guest-hero">
-        {heroImage && <div className="guest-cover gv-cover"><img key={heroImage} src={heroImage} alt="" onError={() => markImageFailed(heroImage)} /></div>}
-        <button type="button" className="gv-share" onClick={share} aria-label="Share restaurant"><Share2 size={22} aria-hidden="true"/></button>
-        <div className="gv-identity">
-          {cafe.logoUrl && !failedImages.includes(cafe.logoUrl) && <img src={cafe.logoUrl} alt="" className="gv-logo" data-testid="img-public-cafe-logo" onError={() => markImageFailed(cafe.logoUrl!)} />}
-          <h1 data-testid="text-public-cafe-name">{cafe.displayName}</h1>
-          {cafe.welcomeMessage && <p data-testid="text-public-cafe-welcome">{cafe.welcomeMessage}</p>}
-          {typeof cafe.googleRating === "number" && <div className="gv-rating" data-testid="text-cafe-google-rating"><span aria-label="Google">G</span> <strong>{cafe.googleRating.toFixed(1)}</strong> <Star size={16} fill="#ffc342" color="#ffc342" aria-hidden="true"/>{typeof cafe.googleReviewCount === "number" && <span className="gv-rating-count">{cafe.googleReviewCount.toLocaleString("en-IN")} reviews</span>}</div>}
-          {shareNotice && <p role="status">{shareNotice}</p>}
-        </div>
-      </section>
+      <GuestLandingHero name={cafe.displayName} coverUrl={cafe.coverUrl} rating={cafe.googleRating} reviewCount={cafe.googleReviewCount} onShare={share} shareNotice={shareNotice} />
       <div className="gv-body">
-        {hasMenu && <Link href={`/cafe/${slug}/menu`} className="gv-menu-banner" data-testid="tile-public-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div><span><ArrowRight size={27} aria-hidden="true"/></span></Link>}
+        {hasMenu && <Link href={`/cafe/${slug}/menu`} className="gv-menu-banner" data-testid="tile-public-cafe-feature-menu"><div><strong>Explore Our Menu</strong></div><span><ArrowRight size={27} aria-hidden="true"/></span></Link>}
         <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>visibleFeatures.some(f=>f.key===key)).map(key=>{const m=modules[key];const Icon=m.icon;return <Link key={key} href={`/cafe/${slug}/${m.path}`} className={`gv-tile gv-${m.tone}`} data-testid={`tile-public-cafe-feature-${key}`}><Icon size={30} strokeWidth={2} aria-hidden="true"/><strong>{key==="offers"?"Offers":features.find(f=>f.key===key)?.label}</strong><small>{m.description}</small></Link>})}</div>
-        {review && <Link href={`/cafe/${slug}/reviews`} className="gv-review" data-testid="tile-public-cafe-feature-googleReviews"><span className="gv-google" aria-hidden="true"><GoogleMark/></span><div><strong>How was your experience?</strong><small>Share a quick review on Google</small><span className="gv-review-cta">Write a review ↗</span></div></Link>}
+        {review && <Link href={`/cafe/${slug}/reviews`} className="gv-review" data-testid="tile-public-cafe-feature-googleReviews"><GuestLandingReview /></Link>}
         {cafe.operatingHours?.length === 7 && <section className="mt-5 rounded-2xl border border-[#dce2d9] bg-white/80 p-4 sm:p-5" aria-label="Opening hours" data-testid="section-public-cafe-hours">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 className="cafe-display text-xl font-medium text-[#263b3a]">Opening hours</h2>
@@ -152,7 +140,7 @@ export default function PublicCafe() {
             })}
           </dl>
         </section>}
-        <CafePublicActions name={cafe.displayName} contact={cafe.businessContact} xUrl={cafe.xUrl} youtubeUrl={cafe.youtubeUrl}/>
+        <CafePublicActions name={cafe.displayName} contact={cafe.businessContact} xUrl={cafe.xUrl} youtubeUrl={cafe.youtubeUrl} lobby/>
         {hasMenu && <nav className="gv-dock" aria-label="Guest navigation"><Link href={`/cafe/${slug}/menu`}><Utensils size={22} aria-hidden="true"/> View full menu</Link></nav>}
         {(cafe.description || cafe.businessContact.address) && <details className="gv-about"><summary>About this place</summary>{cafe.description && <p data-testid="text-public-cafe-description">{cafe.description}</p>}{cafe.businessContact.address && <p data-testid="text-public-cafe-address"><MapPin size={16} aria-hidden="true"/>{cafe.businessContact.address}</p>}</details>}
         <footer className="gv-footer"><a href="https://5-star.ai" target="_blank" rel="noreferrer" data-testid="link-powered-by-5star">Powered by 5-STAR.AI</a></footer>

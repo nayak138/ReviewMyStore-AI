@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookmarkPlus, Globe2, MapPin, Phone, Share2 } from "lucide-react";
+import { BookmarkPlus, IdCard, Globe2, Instagram, MapPin, Phone, Share2 } from "lucide-react";
 import { SiFacebook, SiInstagram, SiWhatsapp, SiX, SiYoutube } from "react-icons/si";
 import type { PublicCafe } from "@workspace/api-client-react";
 import { downloadVCard } from "@/lib/vcard";
@@ -45,11 +45,13 @@ export function CafePublicActions({
   contact,
   xUrl,
   youtubeUrl,
+  lobby = false,
 }: {
   name: string;
   contact: CafeContact;
   xUrl?: string | null;
   youtubeUrl?: string | null;
+  lobby?: boolean;
 }) {
   const [shareNotice, setShareNotice] = useState("");
   const phoneHref = safePhoneHref(contact.phone);
@@ -90,6 +92,33 @@ export function CafePublicActions({
       }
     }
   };
+
+  // The lobby uses the six compact shortcuts from the artwork design. The
+  // existing standalone action row is retained for any other consumers.
+  if (lobby) {
+    const socials = [
+      { label: "Instagram", href: instagramHref, Icon: SiInstagram },
+      { label: "Facebook", href: facebookHref, Icon: SiFacebook },
+      { label: "X/Twitter", href: validX, Icon: SiX },
+      { label: "YouTube", href: validYoutube, Icon: SiYoutube },
+    ].filter(item => item.href);
+    return (
+      <div className="gv-contact-grid" role="group" aria-label="Cafe contact actions" data-testid="cafe-public-action-row">
+        <SocialAction label="Call" href={phoneHref}><Phone size={24} strokeWidth={2.3} aria-hidden="true" /></SocialAction>
+        <SocialAction label="WhatsApp" href={whatsappHref}><SiWhatsapp size={24} aria-hidden="true" /></SocialAction>
+        <SocialAction label="Directions" href={directionsHref}><MapPin size={25} strokeWidth={2.5} aria-hidden="true" /></SocialAction>
+        <SocialAction label="Website" href={websiteHref}><Globe2 size={24} strokeWidth={2.1} aria-hidden="true" /></SocialAction>
+        {socials.length > 0 && <details className="gv-socials">
+          <summary aria-label="Socials" data-testid="button-cafe-action-socials"><span className="gv-social-icon"><Instagram size={22} strokeWidth={2.4} aria-hidden="true" /></span><span>Socials</span></summary>
+          <div className="gv-social-list">{socials.map(({label, href, Icon}) => <SocialAction key={label} label={label} href={href}><Icon size={19} aria-hidden="true" /></SocialAction>)}</div>
+        </details>}
+        {canSaveContact && <button type="button" onClick={() => downloadVCard({ name, phone: contact.phone, address: contact.address, website: contact.website })} aria-label="Save contact" title="Save contact" data-testid="button-cafe-action-save-contact">
+          <span><IdCard size={24} strokeWidth={2.2} aria-hidden="true" /></span>
+          <span>Save Contact</span>
+        </button>}
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-w-0 max-w-full">

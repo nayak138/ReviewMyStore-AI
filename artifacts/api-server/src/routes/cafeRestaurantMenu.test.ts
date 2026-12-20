@@ -825,7 +825,7 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
     assert.equal(bad.status, 400);
   }
 
-  // 2) Confirmed serving range, diet, and course role persist and publish
+  // 2) Explicit manager-supplied values are accepted without separate confirmation flags.
   const createRes = await request(`${menuPath()}/items`, {
     user: ownerClerkId,
     method: "POST",
@@ -834,14 +834,15 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
       name: "Mezze Platter",
       description: "Hummus, pita, falafel.",
       diet: "VEG",
-      dietConfirmed: true,
+      dietConfirmed: false,
       courseRole: "STARTER",
+      courseRoleConfirmed: false,
       allergens: ["sesame"],
       portionLabel: "Large platter",
       servesPeopleMin: 2,
       servesPeopleMax: 4,
       servingNote: "Six pita triangles",
-      servingConfirmed: true,
+      servingConfirmed: false,
       badge: null,
       available: true,
       variants: [
@@ -851,7 +852,7 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
           servesPeopleMin: 1,
           servesPeopleMax: 2,
           servingNote: "Three pita triangles",
-          servingConfirmed: true,
+          servingConfirmed: false,
         },
         {
           label: "Full",
@@ -982,16 +983,19 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
         id: string;
         servesPeopleMin: number | null;
         servesPeopleMax: number | null;
-        variants: Array<{ servesPeopleMin: number | null }>;
+        servingConfirmed: boolean;
+        variants: Array<{ servesPeopleMin: number | null; servingConfirmed: boolean }>;
       }>;
     }>;
   }>(await request(menuPath(), { user: ownerClerkId }));
   const staleMezze = draftAfterRename.categories
     .flatMap((c) => c.items)
     .find((i) => i.id === created.id);
-  assert.equal(staleMezze?.servesPeopleMin, null);
-  assert.equal(staleMezze?.servesPeopleMax, null);
-  assert.ok(staleMezze?.variants.every((v) => v.servesPeopleMin === null));
+  assert.equal(staleMezze?.servesPeopleMin, 2);
+  assert.equal(staleMezze?.servesPeopleMax, 4);
+  assert.equal(staleMezze?.servingConfirmed, false);
+  assert.equal(staleMezze?.variants[0].servesPeopleMin, 1);
+  assert.ok(staleMezze?.variants.every((v) => !v.servingConfirmed));
 
   // 6) Legacy backfill migrates only fingerprint-current, staff-verified rows and is idempotent
   const legacyDishRes = await request(`${menuPath()}/items`, {

@@ -67,6 +67,10 @@ const mockState = {
             name: "Tandoori Paneer Tikka",
             description: null,
             diet: "VEG",
+            dietConfirmed: false,
+            courseRole: "STARTER",
+            courseRoleConfirmed: false,
+            servesPeopleMin: 2, servesPeopleMax: 3, servingNote: "Draft only", servingConfirmed: false,
             allergens: [],
             portionLabel: null,
             badge: null,
@@ -74,7 +78,7 @@ const mockState = {
             sortOrder: 0,
             imageUrl: null,
             variants: [
-              { id: "var-1", label: "Regular", pricePaise: 24_000, sortOrder: 0 },
+              { id: "var-1", label: "Regular", pricePaise: 24_000, sortOrder: 0, servingNote: "Private variant", servingConfirmed: false },
             ],
           },
         ],
@@ -208,10 +212,10 @@ describe("CafeSurpriseMe UI", () => {
     updateMutate.mockClear();
   });
 
-  it("renders Surprise Me heading, compact guest stepper defaulting to 2, sensible default budget, diet cards, segmented budget mode, meal buttons, custom request preservation, and stale staff hiding", () => {
+  it("renders Waiter AI heading, compact guest stepper defaulting to 2, sensible default budget, diet cards, segmented budget mode, meal buttons, custom request preservation, and a single Try another action", () => {
     render(wrap(<CafeSurpriseMe />));
 
-    expect(screen.getByRole("heading", { name: "Surprise Me" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Waiter AI" })).toBeTruthy();
     expect(document.querySelector(".gu-page")).toHaveStyle({ "--gv-primary": "#253c68", "--gv-bg": "#f5f7fc" });
     expect(document.querySelector(".gu-header img")).toBeNull();
     expect(document.querySelector(".gu-art")).toBeInTheDocument();
@@ -307,16 +311,39 @@ describe("CafeSurpriseMe UI", () => {
     );
     expect(textarea.value).toBe("No rice");
 
-    // Staff revalidation returning STALE hides prior dish rows and disables Try another
-    fireEvent.click(screen.getByTestId("button-show-staff"));
-    expect(revalidateMutate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId("row-surprise-item-item-1-0")).toBeNull();
-    expect(
-      (screen.getByTestId("button-try-another-spread") as HTMLButtonElement).disabled,
-    ).toBe(true);
-    expect(screen.getByTestId("status-surprise-message").textContent).toContain(
-      "The published menu changed",
-    );
+    // Try another is the only result action; the optional staff revalidation is no longer exposed.
+    expect(screen.queryByTestId("button-show-staff")).toBeNull();
+    const tryAnother = screen.getByTestId("button-try-another-spread");
+    expect(tryAnother.parentElement?.querySelectorAll("button")).toHaveLength(1);
+    expect(tryAnother).not.toBeDisabled();
+    expect(revalidateMutate).not.toHaveBeenCalled();
+  });
+
+  it("smoothly scrolls the new recommendation into view after Find a spread succeeds", () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    try {
+      render(wrap(<CafeSurpriseMe />));
+      fireEvent.click(screen.getByTestId("button-get-surprise-recommendation"));
+
+      expect(screen.getByTestId("panel-surprise-result")).toBeInTheDocument();
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+
+  it("does not call imported suggestions verified in recommendation settings", () => {
+    render(wrap(<CafeSurpriseMeManager profileId="profile-1" slug="spice-garden" canManage />));
+    const summary = screen.getByTestId("text-surprise-menu-serving-item-1-var-1");
+    expect(summary.textContent).toBe("Serving range not specified");
+    expect(summary.parentElement?.parentElement?.textContent).not.toMatch(/Private variant|Draft only| · VEG| · starter/);
   });
 
   it("enforces read-only VIEW access in CafeSurpriseMeManager", () => {
