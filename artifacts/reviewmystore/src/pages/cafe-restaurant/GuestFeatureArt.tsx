@@ -57,7 +57,7 @@ export function GuestFeatureArt({kind}:{kind:"cloche"|"coffee"}) {
 
 export function GuestFeatureHeader({slug,title,description,kind,icon}:{slug:string;title:string;description:string;kind:"cloche"|"coffee";icon?:ReactNode}) {
   return <header className="gu-header">
-    <Link href={`/cafe/${slug}`} className="gu-back" data-testid={kind==="coffee"?"link-back-cafe":"link-surprise-back-cafe"}><ArrowLeft size={20} aria-hidden="true"/> Cafe home</Link>
+    <Link href={`/cafe/${slug}`} className="gu-back" data-testid={kind==="coffee"?"link-back-cafe":"link-surprise-back-cafe"}><ArrowLeft size={20} aria-hidden="true"/> Home</Link>
     <div className="gu-hero">
       <div className="gu-hero-copy">{icon&&<span className="gu-hero-icon">{icon}</span>}<h1 data-testid={kind==="coffee"?"text-cafe-utility-name":undefined}>{title}</h1><p>{description}</p></div>
       <GuestFeatureArt kind={kind}/>

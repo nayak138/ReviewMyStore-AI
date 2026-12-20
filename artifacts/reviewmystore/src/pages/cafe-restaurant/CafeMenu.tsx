@@ -779,7 +779,7 @@ function PublicMenuExperience({slug,itemId,detail}:{slug:string;itemId:string;de
   return <main className="cafe-page gm-page" style={style}>
     <div className="gm-shell">
       <header className="gm-heading">
-        <div className="gm-heading-nav"><Link href={`/cafe/${slug}`} onClick={backToCafe} className="gm-back" data-testid="link-public-menu-to-cafe"><ArrowLeft size={20} aria-hidden="true"/> Cafe home</Link><span className="gm-currency" data-testid="text-public-menu-currency-note">INR · ₹</span></div>
+        <div className="gm-heading-nav"><Link href={`/cafe/${slug}`} onClick={backToCafe} className="gm-back" data-testid="link-public-menu-to-cafe"><ArrowLeft size={20} aria-hidden="true"/> Home</Link><span className="gm-currency" data-testid="text-public-menu-currency-note">INR · ₹</span></div>
         <div className="gm-heading-copy"><div><h1 data-testid="text-public-menu-title">Our Menu</h1><p>{menu.displayName}</p></div></div>
         <svg viewBox="0 0 120 100" className="gm-leaf-art" aria-hidden="true"><path d="M120 0C42 3 8 42 0 100H120Z" fill="var(--gv-secondary)" opacity=".45"/><path d="M111 93Q75 42 71 10M85 48Q49 46 36 22Q73 20 85 48M94 63Q108 32 93 12Q76 39 94 63" fill="none" stroke="var(--gv-ink)" strokeOpacity=".25" strokeWidth="2" strokeLinecap="round"/></svg>
       </header>
