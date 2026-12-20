@@ -467,7 +467,7 @@ describe("verified serving ranges in public menu and editor", () => {
     expect(screen.getByTestId("status-menu-serving-error")).toHaveTextContent(/minimum no greater than the maximum/i);
   });
 
-  it("keeps imported serving suggestions out of the preview and requires independent staff confirmation", () => {
+  it("keeps unreviewed legacy suggestions editable but exposes no confirmation controls or preview claims", () => {
     apiMocks.updateItem.mockReset();
     const facts = { servesPeopleMin: 2, servesPeopleMax: 3, servingNote: "One sharing bowl", servingConfirmed: false };
     const corn: CafeMenuItem = {
@@ -491,25 +491,27 @@ describe("verified serving ranges in public menu and editor", () => {
       expect(get(`input-menu-item-${prefix}serving-note${suffix}`)).toHaveValue("One sharing bowl");
     }
     expect(get("select-menu-item-course-role")).toHaveValue("STARTER");
-    const checks = ["serving-confirmed", "variant-serving-confirmed-0", "course-confirmed", "diet-confirmed"]
-      .map(key => get(`checkbox-menu-item-${key}`));
-    for (const box of checks) expect(box).not.toBeChecked();
+    for (const id of [
+      "checkbox-menu-item-serving-confirmed",
+      "checkbox-menu-item-variant-serving-confirmed-0",
+      "checkbox-menu-item-course-confirmed",
+      "checkbox-menu-item-diet-confirmed",
+    ]) expect(() => get(id)).toThrow();
     fireEvent.change(get("input-menu-item-badge"), { target: { value: "New" } });
     fireEvent.click(get("button-save-menu-item"));
     expect(apiMocks.updateItem.mock.lastCall?.[0].data).toMatchObject({ ...facts, variants: [facts], courseRole: "STARTER", courseRoleConfirmed: false, dietConfirmed: false });
-    for (const box of checks.slice(0, 3)) fireEvent.click(box);
-    fireEvent.click(get("button-save-menu-item"));
-    expect(apiMocks.updateItem.mock.lastCall?.[0].data).toMatchObject({ servingConfirmed: true, variants: [{ servingConfirmed: true }], courseRoleConfirmed: true, dietConfirmed: false });
-    fireEvent.change(get("input-menu-item-serving-note"), { target: { value: "" } });
+    fireEvent.change(get("input-menu-item-serving-note"), { target: { value: "Edited manager note" } });
     fireEvent.change(get("input-menu-item-variant-serves-max-0"), { target: { value: "4" } });
     fireEvent.change(get("select-menu-item-course-role"), { target: { value: "MAIN" } });
     fireEvent.change(get("select-menu-item-diet"), { target: { value: "NON_VEG" } });
-    for (const box of checks) expect(box).not.toBeChecked();
     fireEvent.click(get("button-save-menu-item"));
-    expect(apiMocks.updateItem.mock.lastCall?.[0].data).toMatchObject({ servingNote: null, variants: [{ servesPeopleMax: 4, servingConfirmed: false }] });
+    expect(apiMocks.updateItem.mock.lastCall?.[0].data).toMatchObject({ servingConfirmed: true, variants: [{ servesPeopleMax: 4, servingConfirmed: true }], courseRoleConfirmed: true, dietConfirmed: true });
+    fireEvent.change(get("input-menu-item-serving-note"), { target: { value: "" } });
+    fireEvent.click(get("button-save-menu-item"));
+    expect(apiMocks.updateItem.mock.lastCall?.[0].data).toMatchObject({ servingNote: null, servingConfirmed: true, variants: [{ servesPeopleMax: 4, servingConfirmed: true }] });
   });
 
-  it("lets staff confirm an unconfirmed diet directly and re-confirm serving ranges after dish edits", () => {
+  it("does not lose legacy unverified facts on unrelated edits and accepts explicit value edits", () => {
     apiMocks.updateItem.mockReset();
     const unconfirmedDish: CafeMenuItem = {
       ...dish("unconfirmed-1", null),
@@ -518,7 +520,7 @@ describe("verified serving ranges in public menu and editor", () => {
       servesPeopleMin: 2,
       servesPeopleMax: 3,
       servingNote: "Six pieces",
-      servingConfirmed: true,
+      servingConfirmed: false,
     };
     apiMocks.getDraftMenu.mockReturnValue({
       data: {
@@ -541,25 +543,18 @@ describe("verified serving ranges in public menu and editor", () => {
     );
 
     fireEvent.click(screen.getByTestId("button-edit-menu-item-unconfirmed-1"));
-    const dietCheckbox = screen.getByTestId("checkbox-menu-item-diet-confirmed") as HTMLInputElement;
-    expect(dietCheckbox.checked).toBe(false);
-    fireEvent.click(dietCheckbox);
-    expect(dietCheckbox.checked).toBe(true);
-
-    // Editing the dish name visibly unchecks serving confirmation
-    const servingCheckbox = screen.getByTestId("checkbox-menu-item-serving-confirmed") as HTMLInputElement;
-    expect(servingCheckbox.checked).toBe(true);
+    expect(screen.queryByTestId("checkbox-menu-item-diet-confirmed")).toBeNull();
+    expect(screen.queryByTestId("checkbox-menu-item-serving-confirmed")).toBeNull();
     fireEvent.change(screen.getByTestId("input-menu-item-name"), { target: { value: "Renamed Dish" } });
-    expect(servingCheckbox.checked).toBe(false);
 
-    // Saving without re-confirming retains the draft facts
+    // Saving another field keeps unverified source facts stored for manager review.
     fireEvent.click(screen.getByTestId("button-save-menu-item"));
     expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
       profileId: "profile-1",
       itemId: "unconfirmed-1",
       data: expect.objectContaining({
         diet: "VEG",
-        dietConfirmed: true,
+        dietConfirmed: false,
         servesPeopleMin: 2,
         servesPeopleMax: 3,
         servingNote: "Six pieces",
@@ -567,16 +562,19 @@ describe("verified serving ranges in public menu and editor", () => {
       }),
     }));
 
-    // Re-checking serving confirmation sends the confirmed serving range
+    // Editing the serving value itself accepts it as manager-supplied data.
     apiMocks.updateItem.mockReset();
-    fireEvent.click(servingCheckbox);
+    fireEvent.change(screen.getByTestId("input-menu-item-serving-note"), { target: { value: "Reviewed six pieces" } });
+    fireEvent.change(screen.getByTestId("select-menu-item-diet"), { target: { value: "NON_VEG" } });
     fireEvent.click(screen.getByTestId("button-save-menu-item"));
     expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         servesPeopleMin: 2,
         servesPeopleMax: 3,
-        servingNote: "Six pieces",
+        servingNote: "Reviewed six pieces",
         servingConfirmed: true,
+        diet: "NON_VEG",
+        dietConfirmed: true,
       }),
     }));
   });

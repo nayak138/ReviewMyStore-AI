@@ -238,7 +238,7 @@ test("merge updates matching dish prices while retaining its ID, photo, availabi
   assert.equal(newVariantInsert?.values[3], 0);
 });
 
-test("extended fields persist on insert/update, blank MERGE cells preserve existing metadata, and source confirmation flags never set staff verification", async () => {
+test("extended fields persist on insert with manager provenance while legacy confirmation flags are ignored", async () => {
   const fake = fakeDatabase();
   const profileId = "profile-extended-1";
   const extendedDishes: SpreadsheetDish[] = [{
@@ -254,22 +254,22 @@ test("extended fields persist on insert/update, blank MERGE cells preserve exist
     servesPeopleMax: 4,
     servingNote: "Six pieces",
     available: false,
-    sourceDietConfirmed: true,
-    sourceServingConfirmed: true,
     variants: [
-      { label: "Regular", pricePaise: 28000, servesPeopleMin: 2, servesPeopleMax: 3, servingNote: "Regular portion", sourceServingConfirmed: true },
-      { label: "Sharing", pricePaise: 42000, servesPeopleMin: 3, servesPeopleMax: 5, servingNote: "Sharing portion", sourceServingConfirmed: true },
+      { label: "Regular", pricePaise: 28000, servesPeopleMin: 2, servesPeopleMax: 3, servingNote: "Regular portion" },
+      { label: "Sharing", pricePaise: 42000, servesPeopleMin: 3, servesPeopleMax: 5, servingNote: "Sharing portion" },
     ],
   }];
   const preview = await previewSpreadsheetImport(profileId, extendedDishes, "MERGE", fake.database);
   assert.equal(preview.canImport, true);
   assert.equal(preview.counts.added, 1);
 
-  await applySpreadsheetImport(profileId, extendedDishes, "MERGE", preview.fingerprint, true, false, fake.database);
+  await applySpreadsheetImport(profileId, extendedDishes, "MERGE", preview.fingerprint, true, false, fake.database, "manager-test");
 
   const itemInsert = fake.calls.find(({ sql }) => /INSERT INTO cafe_restaurant_menu_items/.test(sql));
   assert.ok(itemInsert);
-  assert.doesNotMatch(itemInsert.sql, /diet_verified_at|serving_verified_at|course_role_verified_at|verified_by_user_id/i);
+  assert.match(itemInsert.sql, /diet_verified_at/);
+  assert.match(itemInsert.sql, /course_role_verified_at/);
+  assert.match(itemInsert.sql, /serving_verified_at/);
   assert.equal(itemInsert.values[5], "STARTER");
   assert.deepEqual(itemInsert.values[6], ["Milk", "Wheat"]);
   assert.equal(itemInsert.values[7], "Staff pick");
@@ -278,11 +278,13 @@ test("extended fields persist on insert/update, blank MERGE cells preserve exist
   assert.equal(itemInsert.values[10], 4);
   assert.equal(itemInsert.values[11], "Six pieces");
   assert.equal(itemInsert.values[12], false);
+  assert.equal(itemInsert.values[14], "manager-test");
 
   const variantInserts = fake.calls.filter(({ sql }) => /INSERT INTO cafe_restaurant_menu_variants/.test(sql));
   assert.equal(variantInserts.length, 2);
   for (const call of variantInserts) {
-    assert.doesNotMatch(call.sql, /serving_verified_at|verified_by_user_id/i);
+    assert.match(call.sql, /serving_verified_at/);
+    assert.equal(call.values[7], "manager-test");
   }
   assert.equal(variantInserts[0].values[4], 2);
   assert.equal(variantInserts[0].values[5], 3);

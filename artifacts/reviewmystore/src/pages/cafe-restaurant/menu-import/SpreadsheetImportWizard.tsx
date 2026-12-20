@@ -262,14 +262,10 @@ export function SpreadsheetImportWizard({ profileId, initialSource, onBack, onCl
               {dish.servesPeopleMin && dish.servesPeopleMax ? `Serves ${dish.servesPeopleMin}${dish.servesPeopleMax !== dish.servesPeopleMin ? `–${dish.servesPeopleMax}` : ""}` : ""}
               {dish.servingNote ? `${dish.servesPeopleMin && dish.servesPeopleMax ? " · " : ""}${dish.servingNote}` : ""}
             </p>}
-            {(dish.sourceDietConfirmed !== undefined || dish.sourceServingConfirmed !== undefined) && <p className="mt-1 text-[11px] text-[#8a5a17]">
-              Source confirmation claims: {dish.sourceDietConfirmed !== undefined ? `Diet ${dish.sourceDietConfirmed ? "Yes" : "No"}` : ""}{dish.sourceDietConfirmed !== undefined && dish.sourceServingConfirmed !== undefined ? " · " : ""}{dish.sourceServingConfirmed !== undefined ? `Serving ${dish.sourceServingConfirmed ? "Yes" : "No"}` : ""}. These do not count as staff verification.
-            </p>}
             <ul className="mt-1 space-y-1 text-xs text-[#5f7168]">
               {dish.variants.map((variant) => <li key={variant.label}>
                 <span className="font-semibold">{variant.label}: {money(variant.pricePaise)}</span>
                 {(variant.servesPeopleMin || variant.servesPeopleMax || variant.servingNote) && <span className="ml-2">{variant.servesPeopleMin && variant.servesPeopleMax ? `Serves ${variant.servesPeopleMin}${variant.servesPeopleMax !== variant.servesPeopleMin ? `–${variant.servesPeopleMax}` : ""}` : ""}{variant.servingNote ? `${variant.servesPeopleMin && variant.servesPeopleMax ? " · " : ""}${variant.servingNote}` : ""}</span>}
-                {variant.sourceServingConfirmed !== undefined && <span className="ml-2 text-[#8a5a17]">Source says serving {variant.sourceServingConfirmed ? "Yes" : "No"}; not staff-verified.</span>}
               </li>)}
             </ul>
           </article>)}

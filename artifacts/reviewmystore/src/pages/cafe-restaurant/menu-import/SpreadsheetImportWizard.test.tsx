@@ -185,7 +185,7 @@ describe("structured spreadsheet menu import", () => {
     await waitFor(() => expect(screen.getByTestId("text-spreadsheet-error").textContent).toMatch(/Anyone with the link/));
   });
 
-  it("displays extended metadata and non-authoritative source confirmation notice in review", async () => {
+  it("displays imported manager facts and ignores deprecated source confirmation columns", async () => {
     const extendedParsed = {
       rowsRead: 1,
       issues: [],
@@ -217,6 +217,6 @@ describe("structured spreadsheet menu import", () => {
     expect(screen.getByText("Badge: Popular")).toBeTruthy();
     expect(screen.getByText("Milk, Wheat")).toBeTruthy();
     expect(screen.getByText("Custom: Chef Pick")).toBeTruthy();
-    expect(screen.getByText(/do not count as staff verification/i)).toBeTruthy();
+    expect(screen.queryByText(/source confirmation claims|staff verification/i)).toBeNull();
   });
 });

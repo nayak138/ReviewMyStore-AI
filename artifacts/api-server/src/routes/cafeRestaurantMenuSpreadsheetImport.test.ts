@@ -331,14 +331,14 @@ test("spreadsheet routes enforce Owner/MANAGE/VIEW/cross-tenant RBAC, preserve d
   assert.equal(publicAfter.categories[0].items[0].variants[0].pricePaise, 4000);
 });
 
-test("20-column import persists extended metadata, never auto-confirms staff facts, preserves metadata on 6-column MERGE, and publishes customBadge", async () => {
+test("legacy 20-column import treats explicit manager values as facts, ignores deprecated flags, preserves 6-column MERGE, and publishes", async () => {
   const sheetBase = `${base}/cafe-restaurant/profiles/${profileId}/menu/spreadsheet`;
   const menuBase = `${base}/cafe-restaurant/profiles/${profileId}/menu`;
 
   const csv20 = [
     "Category,Dish Name,Price,Variant,Diet,Description,Course Role,Allergens,Badge,Custom Badge,Minimum People,Maximum People,Serving Note,Diet Confirmed,Serving Confirmed,Available,Variant Minimum People,Variant Maximum People,Variant Serving Note,Variant Serving Confirmed",
-    'Starters,Smoked Paneer,280,Regular,Veg,Charred cottage cheese.,STARTER,"Milk, Wheat",Bestseller,Chef Pick,2,4,Six pieces,Yes,Yes,Yes,2,3,Regular plate,Yes',
-    'Starters,Smoked Paneer,420,Sharing,Veg,Charred cottage cheese.,STARTER,"Milk, Wheat",Bestseller,Chef Pick,2,4,Six pieces,Yes,Yes,Yes,3,5,Sharing platter,Yes',
+    'Starters,Smoked Paneer,280,Regular,Veg,Charred cottage cheese.,STARTER,"Milk, Wheat",Bestseller,Chef Pick,2,4,Six pieces,No,No,Yes,2,3,Regular plate,No',
+    'Starters,Smoked Paneer,420,Sharing,Veg,Charred cottage cheese.,STARTER,"Milk, Wheat",Bestseller,Chef Pick,2,4,Six pieces,No,No,Yes,3,5,Sharing platter,No',
   ].join("\n");
 
   const parseRes = await fetch(`${sheetBase}/file/csv`, {
@@ -371,7 +371,7 @@ test("20-column import persists extended metadata, never auto-confirms staff fac
   });
   assert.equal(applyRes.status, 200);
 
-  // Confirm DB row has extended metadata AND zero staff-verification timestamps despite Yes in CSV
+  // The deprecated confirmation columns say No, but explicit manager-supplied values are accepted.
   const dbRow = (await pool.query<{
     id: string;
     category_id: string;
@@ -399,8 +399,8 @@ test("20-column import persists extended metadata, never auto-confirms staff fac
   assert.equal(dbRow.serves_people_min, 2);
   assert.equal(dbRow.serves_people_max, 4);
   assert.equal(dbRow.serving_note, "Six pieces");
-  assert.equal(dbRow.diet_verified_at, null);
-  assert.equal(dbRow.serving_verified_at, null);
+  assert.ok(dbRow.diet_verified_at);
+  assert.ok(dbRow.serving_verified_at);
 
   const readDish = async (user: string) => {
     const response = await fetch(menuBase, { headers: { "x-test-clerk-id": user } });
@@ -420,12 +420,12 @@ test("20-column import persists extended metadata, never auto-confirms staff fac
   const imported = await readDish(managerClerkId);
   const saved = await save({ ...imported, available: false });
   for (const dish of [imported, saved]) {
-    assert.deepEqual([dish.courseRole, dish.courseRoleConfirmed, dish.dietConfirmed], ["STARTER", false, false]);
+    assert.deepEqual([dish.courseRole, dish.courseRoleConfirmed, dish.diet, dish.dietConfirmed], ["STARTER", true, "VEG", true]);
     assert.deepEqual([dish, ...dish.variants].map(v => [v.servesPeopleMin, v.servesPeopleMax, v.servingNote, v.servingConfirmed]), [
-      [2, 4, "Six pieces", false], [2, 3, "Regular plate", false], [3, 5, "Sharing platter", false],
+      [2, 4, "Six pieces", true], [2, 3, "Regular plate", true], [3, 5, "Sharing platter", true],
     ]);
   }
-  assert.equal((await readDish(viewerClerkId)).servingNote, null);
+  assert.equal((await readDish(viewerClerkId)).servingNote, "Six pieces");
   await save({ ...saved, available: true });
 
   // Seed legacy portion_label to verify 6-column MERGE preserves all existing metadata + portion_label
@@ -481,24 +481,35 @@ test("20-column import persists extended metadata, never auto-confirms staff fac
   });
   assert.equal(pubRes.status, 200);
   const publicMenu = (await (await fetch(`${base}/public/cafes/${profileSlug}/menu`)).json()) as {
-    categories: Array<{ items: Array<{ id: string; name: string; customBadge?: string | null; portionLabel?: string | null; dietConfirmed: boolean }> }>;
+    categories: Array<{ items: Array<{ id: string; name: string; customBadge?: string | null; portionLabel?: string | null; diet?: string | null; dietConfirmed: boolean; courseRole?: string | null; servesPeopleMin?: number | null; servesPeopleMax?: number | null; servingNote?: string | null; variants: Array<{servesPeopleMin?: number | null; servesPeopleMax?: number | null; servingNote?: string | null}> }> }>;
   };
   const publishedPaneer = publicMenu.categories.flatMap((c) => c.items).find((i) => i.name === "Smoked Paneer");
   assert.ok(publishedPaneer);
   assert.equal(publishedPaneer.customBadge, "Chef Pick");
   assert.equal(publishedPaneer.portionLabel, "Legacy 250g");
-  assert.equal(publishedPaneer.dietConfirmed, false);
+  assert.equal(publishedPaneer.diet, "VEG");
+  assert.equal(publishedPaneer.dietConfirmed, true);
+  assert.equal(publishedPaneer.courseRole, "STARTER");
+  assert.deepEqual(
+    [publishedPaneer.servesPeopleMin, publishedPaneer.servesPeopleMax, publishedPaneer.servingNote],
+    [2, 4, "Six pieces"],
+  );
+  assert.deepEqual(
+    publishedPaneer.variants.map((variant) => [variant.servesPeopleMin, variant.servesPeopleMax, variant.servingNote]),
+    [[2, 3, "Regular plate"], [3, 5, "Sharing platter"]],
+  );
 
   const latestSnapshot = async () => (await pool.query(
     `SELECT snapshot FROM cafe_restaurant_menu_revisions WHERE profile_id=$1 ORDER BY revision DESC LIMIT 1`, [profileId],
   )).rows[0].snapshot as CafeMenuDraft;
   for (const menu of [await latestSnapshot(), publicMenu as unknown as CafeMenuDraft]) {
     const row = menu.categories.flatMap(c => c.items).find(i => i.id === dbRow.id)!;
-    assert.equal(row.courseRole, null);
-    assert.equal(row.diet, null);
-    for (const v of [row, ...row.variants]) {
-      assert.deepEqual([v.servesPeopleMin, v.servesPeopleMax, v.servingNote], [null, null, null]);
-    }
+    assert.equal(row.courseRole, "STARTER");
+    assert.equal(row.diet, "VEG");
+    assert.deepEqual([row.servesPeopleMin, row.servesPeopleMax, row.servingNote], [2, 4, "Six pieces"]);
+    assert.deepEqual(row.variants.map((v) => [v.servesPeopleMin, v.servesPeopleMax, v.servingNote]), [
+      [2, 3, "Regular plate"], [3, 5, "Sharing platter"],
+    ]);
   }
   const merged = await readDish(managerClerkId);
   const verified = await save({ ...merged, servingConfirmed: true, courseRoleConfirmed: true,
@@ -506,14 +517,14 @@ test("20-column import persists extended metadata, never auto-confirms staff fac
   assert.equal(verified.servingConfirmed, true);
   assert.equal(verified.courseRoleConfirmed, true);
   assert.equal(verified.variants[0].servingConfirmed, true);
-  assert.equal(verified.dietConfirmed, false);
-  const revoked = await save({ ...verified, servingConfirmed: false, courseRoleConfirmed: false,
+  assert.equal(verified.dietConfirmed, true);
+  const resaved = await save({ ...verified, servingConfirmed: false, courseRoleConfirmed: false,
     variants: verified.variants.map(v => ({ ...v, servingConfirmed: false })) });
-  assert.equal(revoked.servingNote, "Six pieces");
-  assert.equal(revoked.variants[0].servingNote, "Regular plate");
-  assert.equal(revoked.servingConfirmed, false);
-  assert.equal(revoked.variants[0].servingConfirmed, false);
-  assert.equal(revoked.courseRoleConfirmed, false);
+  assert.equal(resaved.servingNote, "Six pieces");
+  assert.equal(resaved.variants[0].servingNote, "Regular plate");
+  assert.equal(resaved.servingConfirmed, true);
+  assert.equal(resaved.variants[0].servingConfirmed, true);
+  assert.equal(resaved.courseRoleConfirmed, true);
 
   // Clear customBadge via PATCH /menu/items/:id while preserving portionLabel
   const patchRes = await fetch(`${menuBase}/items/${dbRow.id}`, {

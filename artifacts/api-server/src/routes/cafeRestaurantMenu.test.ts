@@ -825,7 +825,7 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
     assert.equal(bad.status, 400);
   }
 
-  // 2) Confirmed serving range, diet, and course role persist and publish
+  // 2) Explicit manager-supplied values are accepted without separate confirmation flags.
   const createRes = await request(`${menuPath()}/items`, {
     user: ownerClerkId,
     method: "POST",
@@ -834,15 +834,15 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
       name: "Mezze Platter",
       description: "Hummus, pita, falafel.",
       diet: "VEG",
-      dietConfirmed: true,
+      dietConfirmed: false,
       courseRole: "STARTER",
-      courseRoleConfirmed: true,
+      courseRoleConfirmed: false,
       allergens: ["sesame"],
       portionLabel: "Large platter",
       servesPeopleMin: 2,
       servesPeopleMax: 4,
       servingNote: "Six pita triangles",
-      servingConfirmed: true,
+      servingConfirmed: false,
       badge: null,
       available: true,
       variants: [
@@ -852,7 +852,7 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
           servesPeopleMin: 1,
           servesPeopleMax: 2,
           servingNote: "Three pita triangles",
-          servingConfirmed: true,
+          servingConfirmed: false,
         },
         {
           label: "Full",

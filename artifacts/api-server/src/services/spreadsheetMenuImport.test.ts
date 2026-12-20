@@ -174,15 +174,14 @@ test("Excel parser reads the downloadable template through the production import
   assert.ok(instructionSheet);
   const menuSheet = instructionWorkbook.getWorksheet("Menu Import");
   assert.ok(menuSheet);
-  assert.equal(menuSheet.getRow(1).cellCount, 20);
+  assert.equal(menuSheet.getRow(1).cellCount, 17);
   const headerValues = menuSheet.getRow(1).values;
   assert.ok(Array.isArray(headerValues));
   assert.deepEqual(headerValues.slice(1), [
     "Category", "Dish Name", "Price", "Variant", "Diet", "Description", "Course Role",
     "Allergens", "Badge", "Custom Badge", "Minimum People", "Maximum People",
-    "Serving Note", "Diet Confirmed", "Serving Confirmed", "Available",
-    "Variant Minimum People", "Variant Maximum People", "Variant Serving Note",
-    "Variant Serving Confirmed",
+    "Serving Note", "Available", "Variant Minimum People", "Variant Maximum People",
+    "Variant Serving Note",
   ]);
   assert.equal(result.issues.length, 0);
   assert.equal(result.dishes.length, 3);
@@ -192,11 +191,11 @@ test("Excel parser reads the downloadable template through the production import
   assert.deepEqual(paneer?.allergens, ["Milk"]);
   assert.equal(paneer?.customBadge, "House favorite");
   assert.equal(paneer?.servesPeopleMin, 2);
-  assert.equal(paneer?.sourceDietConfirmed, false);
+  assert.equal("sourceDietConfirmed" in (paneer ?? {}), false);
   assert.equal(paneer?.variants[1].servingNote, "Larger sharing portion");
 });
 
-test("all 20 columns map through CSV, XLSX, and the public-sheet parser without confirming staff facts", async () => {
+test("all 20 legacy columns parse through CSV, XLSX, and public-sheet import while deprecated flags are ignored", async () => {
   const headers = [
     "Category", "Dish Name", "Price", "Variant", "Diet", "Description", "Course Role",
     "Allergens", "Badge", "Custom Badge", "Minimum People", "Maximum People",
@@ -207,9 +206,9 @@ test("all 20 columns map through CSV, XLSX, and the public-sheet parser without 
   const rows = [
     headers,
     ["Starters", "Sample Paneer", "280.50", "Regular", "Veg", "Chargrilled paneer", "STARTER",
-      "Milk, Wheat", "Popular", "Kitchen choice", "2", "4", "Six pieces", "Yes", "No", "Yes", "1", "2", "Small portion", "No"],
+      "Milk, Wheat", "Popular", "Kitchen choice", "2", "4", "Six pieces", "legacy claim", "invalid", "Yes", "1", "2", "Small portion", "legacy claim"],
     ["Starters", "Sample Paneer", "340", "Sharing", "Veg", "Chargrilled paneer", "STARTER",
-      "Milk, Wheat", "Popular", "Kitchen choice", "2", "4", "Six pieces", "Yes", "No", "Yes", "3", "5", "Large portion", "No"],
+      "Milk, Wheat", "Popular", "Kitchen choice", "2", "4", "Six pieces", "legacy claim", "invalid", "Yes", "3", "5", "Large portion", "legacy claim"],
   ];
   const csvText = rows.map((row) => row.map((cell) =>
     /[",\r\n]/.test(String(cell)) ? `"${String(cell).replaceAll('"', '""')}"` : String(cell),
@@ -240,14 +239,14 @@ test("all 20 columns map through CSV, XLSX, and the public-sheet parser without 
     assert.equal(dish.servesPeopleMin, 2);
     assert.equal(dish.servesPeopleMax, 4);
     assert.equal(dish.servingNote, "Six pieces");
-    assert.equal(dish.sourceDietConfirmed, true);
-    assert.equal(dish.sourceServingConfirmed, false);
+    assert.equal("sourceDietConfirmed" in dish, false);
+    assert.equal("sourceServingConfirmed" in dish, false);
     assert.equal(dish.available, true);
     assert.equal(dish.variants[0].pricePaise, 28050);
     assert.equal(dish.variants[1].servesPeopleMin, 3);
     assert.equal(dish.variants[1].servesPeopleMax, 5);
     assert.equal(dish.variants[1].servingNote, "Large portion");
-    assert.equal(dish.variants[1].sourceServingConfirmed, false);
+    assert.equal("sourceServingConfirmed" in dish.variants[1], false);
     assert.doesNotThrow(() => ParseCafeMenuSpreadsheetFileResponse.parse(result));
   }
 });
@@ -273,9 +272,8 @@ test("a synthetic 50-item sample preserves the requested category counts and met
   const headers = [
     "Category", "Dish Name", "Price", "Variant", "Diet", "Description", "Course Role",
     "Allergens", "Badge", "Custom Badge", "Minimum People", "Maximum People",
-    "Serving Note", "Diet Confirmed", "Serving Confirmed", "Available",
-    "Variant Minimum People", "Variant Maximum People", "Variant Serving Note",
-    "Variant Serving Confirmed",
+    "Serving Note", "Available", "Variant Minimum People", "Variant Maximum People",
+    "Variant Serving Note",
   ];
   const rows: Array<Array<string | number>> = [headers];
   const roles = ["STARTER", "MAIN", "SIDE", "BEVERAGE", "DESSERT"];
@@ -288,12 +286,11 @@ test("a synthetic 50-item sample preserves the requested category counts and met
         category, name, 100 + index, "Regular",
         index % 3 === 0 ? "Egg" : index % 2 === 0 ? "Non-Veg" : "Veg",
         `Synthetic description ${index}`, roles[index % roles.length], index % 2 ? "Milk, Wheat" : "Soy",
-        "Popular", "Test kitchen", 1, 3, "Sample portion", "No", "No", "Yes", 1, 2,
-        "Variant sample", "No",
+        "Popular", "Test kitchen", 1, 3, "Sample portion", "Yes", 1, 2, "Variant sample",
       ];
       rows.push(common);
       if (index % 7 === 0) {
-        rows.push([...common.slice(0, 3), "Large", ...common.slice(4, 16), 3, 5, "Larger sample", "No"]);
+        rows.push([...common.slice(0, 3), "Large", ...common.slice(4, 14), 3, 5, "Larger sample"]);
       }
     }
   }
@@ -315,7 +312,11 @@ test("a synthetic 50-item sample preserves the requested category counts and met
       ])),
       Object.fromEntries(categories),
     );
-    assert.ok(result.dishes.every((dish) => dish.sourceDietConfirmed === false && dish.sourceServingConfirmed === false));
+    assert.ok(result.dishes.every((dish) =>
+      !("sourceDietConfirmed" in dish) &&
+      !("sourceServingConfirmed" in dish) &&
+      dish.variants.every((variant) => !("sourceServingConfirmed" in variant)),
+    ));
     assert.ok(result.dishes.some((dish) => dish.variants.length === 2));
   }
 });

@@ -146,7 +146,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
     <details className="mt-5 rounded-xl border border-[#e2e7df] bg-[#fffefa]">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-semibold text-[#36564e]"><span>Optional menu details</span><ChevronDown className="h-4 w-4" /></summary>
       <div className="space-y-5 border-t border-[#e9ede6] p-4">
-        <p className="text-xs leading-5 text-[#7b8981]">Serving ranges, staff-confirmed diet and course roles come from the menu editor. Ingredient and allergen statements are only treated as verified when a manager explicitly confirms them.</p>
+        <p className="text-xs leading-5 text-[#7b8981]">Saved diet, course-role and serving details come from manager-entered menu data. Ingredient and allergen safety uses only statements the cafe has supplied; blank data never means allergen-free.</p>
         {categories.map((category) => {
           const meta = categoryMeta(category.id);
           return <div key={category.id} className="rounded-lg border border-[#e5eae2] p-3">

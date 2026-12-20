@@ -19,13 +19,10 @@ const headers = [
   "Minimum People",
   "Maximum People",
   "Serving Note",
-  "Diet Confirmed",
-  "Serving Confirmed",
   "Available",
   "Variant Minimum People",
   "Variant Maximum People",
   "Variant Serving Note",
-  "Variant Serving Confirmed",
 ];
 
 const workbook = new ExcelJS.Workbook();
@@ -56,34 +53,32 @@ const exampleRows = [
     Diet: "Veg", Description: "Chargrilled paneer with herbs.", "Course Role": "STARTER",
     Allergens: "Milk", Badge: "Staff pick", "Custom Badge": "House favorite",
     "Minimum People": 2, "Maximum People": 4, "Serving Note": "Six pieces",
-    "Diet Confirmed": "No", "Serving Confirmed": "No", Available: "Yes",
+    Available: "Yes",
     "Variant Minimum People": 2, "Variant Maximum People": 3,
-    "Variant Serving Note": "Regular portion", "Variant Serving Confirmed": "No",
+    "Variant Serving Note": "Regular portion",
   },
   {
     Category: "Starters", "Dish Name": "Sample Paneer Tikka", Price: 420, Variant: "Sharing",
     Diet: "Veg", Description: "Chargrilled paneer with herbs.", "Course Role": "STARTER",
     Allergens: "Milk", Badge: "Staff pick", "Custom Badge": "House favorite",
     "Minimum People": 2, "Maximum People": 4, "Serving Note": "Six pieces",
-    "Diet Confirmed": "No", "Serving Confirmed": "No", Available: "Yes",
+    Available: "Yes",
     "Variant Minimum People": 3, "Variant Maximum People": 5,
-    "Variant Serving Note": "Larger sharing portion", "Variant Serving Confirmed": "No",
+    "Variant Serving Note": "Larger sharing portion",
   },
   {
     Category: "Mains", "Dish Name": "Sample Pepper Chicken", Price: 360, Variant: "Regular",
     Diet: "Non-Veg", Description: "Pepper chicken with steamed rice.", "Course Role": "MAIN",
     Allergens: "", Badge: "", "Custom Badge": "", "Minimum People": "",
-    "Maximum People": "", "Serving Note": "", "Diet Confirmed": "No",
-    "Serving Confirmed": "No", Available: "Yes", "Variant Minimum People": "",
-    "Variant Maximum People": "", "Variant Serving Note": "", "Variant Serving Confirmed": "No",
+    "Maximum People": "", "Serving Note": "", Available: "Yes",
+    "Variant Minimum People": "", "Variant Maximum People": "", "Variant Serving Note": "",
   },
   {
     Category: "Drinks", "Dish Name": "Sample Filter Coffee", Price: 85, Variant: "Cup",
     Diet: "", Description: "Freshly brewed filter coffee.", "Course Role": "BEVERAGE",
     Allergens: "Milk", Badge: "", "Custom Badge": "", "Minimum People": "",
-    "Maximum People": "", "Serving Note": "", "Diet Confirmed": "No",
-    "Serving Confirmed": "No", Available: "Yes", "Variant Minimum People": "",
-    "Variant Maximum People": "", "Variant Serving Note": "", "Variant Serving Confirmed": "No",
+    "Maximum People": "", "Serving Note": "", Available: "Yes",
+    "Variant Minimum People": "", "Variant Maximum People": "", "Variant Serving Note": "",
   },
 ];
 for (const row of exampleRows) menu.addRow(headers.map((header) => row[header] ?? ""));
@@ -107,7 +102,7 @@ for (const column of ["Course Role"]) {
     if (rowNumber > 1) cell.dataValidation = { type: "list", formulae: ['"STARTER,MAIN,SIDE,BEVERAGE,DESSERT"'], allowBlank: true };
   });
 }
-for (const column of ["Diet Confirmed", "Serving Confirmed", "Available", "Variant Serving Confirmed"]) {
+for (const column of ["Available"]) {
   const index = headers.indexOf(column) + 1;
   menu.getColumn(index).eachCell((cell, rowNumber) => {
     if (rowNumber > 1) cell.dataValidation = { type: "list", formulae: ['"Yes,No"'], allowBlank: true };
@@ -125,8 +120,9 @@ guide.addRow(["Course Role", "Use STARTER, MAIN, SIDE, BEVERAGE, or DESSERT."]);
 guide.addRow(["Allergens", "Separate listed allergens with commas, for example Milk, Wheat. Blank means no allergen data was supplied; it does not mean allergen-free."]);
 guide.addRow(["Badge fields", "Badge is the regular light-gold label. Custom Badge is the optional blue label. Each can contain up to 40 characters."]);
 guide.addRow(["Serving ranges", "If either people value is entered, enter both whole numbers from 1 to 50 and keep Minimum People no greater than Maximum People. Variant serving columns override dish serving values when supplied."]);
-guide.addRow(["Yes / No fields", "Enter Yes or No for confirmation and availability columns. Blank optional cells are treated as not supplied."]);
-guide.addRow(["Confirmation safety", "Diet Confirmed, Serving Confirmed, and Variant Serving Confirmed are source claims shown for review only. They never set staff verification. An authorized staff member must verify facts in the dish editor."]);
+guide.addRow(["Availability", "Enter Yes or No. Blank optional cells are treated as not supplied."]);
+guide.addRow(["Manager-supplied facts", "Valid diet, course role, allergen labels, badges, and serving values are saved as entered by the authorized manager. Blank allergen data does not mean allergen-free."]);
+guide.addRow(["Older confirmation columns", "Diet Confirmed, Serving Confirmed, and Variant Serving Confirmed are accepted in older files for compatibility and ignored. They do not affect imported values."]);
 guide.addRow(["MERGE behavior", "For matched dishes, blank optional cells preserve existing metadata. For new dishes, blank optional values use safe defaults (available by default; no badges, allergens, diet, role, or serving facts). Use the dish editor to explicitly clear existing metadata."]);
 guide.addRow(["Draft only", "Spreadsheet import changes the private draft only. It never publishes the menu. Review the draft and publish separately."]);
 guide.addRow(["Supported inputs", "Public Google Sheets links, .xlsx, and .csv. The importer reads plain values only; formulas/macros are not executed."]);

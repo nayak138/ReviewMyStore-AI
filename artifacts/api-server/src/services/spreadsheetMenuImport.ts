@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import { pool } from "@workspace/db";
+import { itemSourceFingerprint } from "./cafeSurpriseMeLogic";
 
 export const SPREADSHEET_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export const SPREADSHEET_IMPORT_MAX_ROWS = 500;
@@ -24,7 +25,6 @@ export type SpreadsheetVariant = {
   servesPeopleMin?: number;
   servesPeopleMax?: number;
   servingNote?: string;
-  sourceServingConfirmed?: boolean;
 };
 export type SpreadsheetDish = {
   category: string;
@@ -39,8 +39,6 @@ export type SpreadsheetDish = {
   servesPeopleMax?: number;
   servingNote?: string;
   available?: boolean;
-  sourceDietConfirmed?: boolean;
-  sourceServingConfirmed?: boolean;
   variants: SpreadsheetVariant[];
 };
 export type SpreadsheetIssue = {
@@ -471,13 +469,13 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     "minimum people": "servesMin",
     "maximum people": "servesMax",
     "serving note": "servingNote",
-    "diet confirmed": "sourceDietConfirmed",
-    "serving confirmed": "sourceServingConfirmed",
+    "diet confirmed": "deprecatedDietConfirmed",
+    "serving confirmed": "deprecatedServingConfirmed",
     available: "available",
     "variant minimum people": "variantServesMin",
     "variant maximum people": "variantServesMax",
     "variant serving note": "variantServingNote",
-    "variant serving confirmed": "variantSourceServingConfirmed",
+    "variant serving confirmed": "deprecatedVariantServingConfirmed",
   };
   const columns = new Map<string, number>();
   header.values.forEach((value, index) => {
@@ -624,15 +622,9 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     if (servingNote && servingNote.length > 240) fieldIssue(row, category, name, "Serving Note", "VALUE_TOO_LONG", "Serving Note must be 240 characters or fewer.");
     if (variantServingNote && variantServingNote.length > 240) fieldIssue(row, category, name, "Variant Serving Note", "VALUE_TOO_LONG", "Variant Serving Note must be 240 characters or fewer.");
 
-    const sourceDietConfirmed = parseYesNo(cell(row, "sourceDietConfirmed"));
-    const sourceServingConfirmed = parseYesNo(cell(row, "sourceServingConfirmed"));
     const available = parseYesNo(cell(row, "available"));
-    const variantSourceServingConfirmed = parseYesNo(cell(row, "variantSourceServingConfirmed"));
     const yesNoFields: Array<[string, boolean | null | undefined]> = [
-      ["Diet Confirmed", sourceDietConfirmed],
-      ["Serving Confirmed", sourceServingConfirmed],
       ["Available", available],
-      ["Variant Serving Confirmed", variantSourceServingConfirmed],
     ];
     for (const [field, parsed] of yesNoFields) {
       if (parsed === null) fieldIssue(row, category, name, field, "INVALID_YES_NO", `${field} must be Yes or No.`);
@@ -654,15 +646,12 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
       ...(dishRange?.max !== undefined ? { servesPeopleMax: dishRange.max } : {}),
       ...(servingNote ? { servingNote } : {}),
       ...(available !== undefined ? { available: available as boolean } : {}),
-      ...(sourceDietConfirmed !== undefined ? { sourceDietConfirmed: sourceDietConfirmed as boolean } : {}),
-      ...(sourceServingConfirmed !== undefined ? { sourceServingConfirmed: sourceServingConfirmed as boolean } : {}),
       variants: [{
         label: variant,
         pricePaise: pricePaise!,
         ...(variantRange?.min !== undefined ? { servesPeopleMin: variantRange.min } : {}),
         ...(variantRange?.max !== undefined ? { servesPeopleMax: variantRange.max } : {}),
         ...(variantServingNote ? { servingNote: variantServingNote } : {}),
-        ...(variantSourceServingConfirmed !== undefined ? { sourceServingConfirmed: variantSourceServingConfirmed as boolean } : {}),
       }],
       rowNumber: row.rowNumber,
       variantSpecified: variant !== "",
@@ -745,8 +734,6 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     const badge = pickShared("Badge", (row) => row.badge);
     const customBadge = pickShared("Custom Badge", (row) => row.customBadge);
     const available = pickShared("Available", (row) => row.available);
-    const sourceDietConfirmed = pickShared("Diet Confirmed", (row) => row.sourceDietConfirmed);
-    const sourceServingConfirmed = pickShared("Serving Confirmed", (row) => row.sourceServingConfirmed);
     const dishRanges = group.filter((row) => row.servesPeopleMin !== undefined || row.servesPeopleMax !== undefined);
     const dishRange = dishRanges.length
       ? pickShared("Minimum People / Maximum People", (row) =>
@@ -799,7 +786,6 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
       if (sourceVariant.servesPeopleMin !== undefined) variant.servesPeopleMin = sourceVariant.servesPeopleMin;
       if (sourceVariant.servesPeopleMax !== undefined) variant.servesPeopleMax = sourceVariant.servesPeopleMax;
       if (sourceVariant.servingNote) variant.servingNote = sourceVariant.servingNote;
-      if (sourceVariant.sourceServingConfirmed !== undefined) variant.sourceServingConfirmed = sourceVariant.sourceServingConfirmed;
       variants.push(variant);
     }
     const dish: SpreadsheetDish = {
@@ -817,8 +803,6 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     if (dishRange?.max !== undefined) dish.servesPeopleMax = dishRange.max;
     if (group.some((row) => row.servingNote)) dish.servingNote = pickShared("Serving Note", (row) => row.servingNote);
     if (available !== undefined) dish.available = available;
-    if (sourceDietConfirmed !== undefined) dish.sourceDietConfirmed = sourceDietConfirmed;
-    if (sourceServingConfirmed !== undefined) dish.sourceServingConfirmed = sourceServingConfirmed;
     dishes.push(dish);
   }
 
@@ -1337,6 +1321,89 @@ export async function previewSpreadsheetImport(
   return spreadsheetPreviewDto(await buildSpreadsheetImportPlan(database, profileId, dishes, mode));
 }
 
+async function refreshSpreadsheetServingFingerprints(
+  client: Queryable,
+  profileId: string,
+  itemIds: string[],
+) {
+  if (!itemIds.length) return;
+  const items = (await client.query<{
+    id: string;
+    categoryId: string;
+    categoryName: string;
+    name: string;
+    description: string | null;
+    diet: SpreadsheetDiet | null;
+    allergens: string[] | null;
+    portionLabel: string | null;
+    available: boolean;
+    servingVerifiedAt: Date | null;
+  }>(
+    `SELECT i.id, i.category_id AS "categoryId", c.name AS "categoryName",
+            i.name, i.description, i.diet::text AS diet, i.allergens,
+            i.portion_label AS "portionLabel", i.available,
+            i.serving_verified_at AS "servingVerifiedAt"
+       FROM cafe_restaurant_menu_items i
+       JOIN cafe_restaurant_menu_categories c ON c.id = i.category_id
+      WHERE i.profile_id = $1 AND i.id = ANY($2::text[])`,
+    [profileId, itemIds],
+  )).rows;
+  const variants = (await client.query<{
+    id: string;
+    itemId: string;
+    label: string;
+    pricePaise: number;
+    servingVerifiedAt: Date | null;
+  }>(
+    `SELECT id, item_id AS "itemId", label, price_paise AS "pricePaise",
+            serving_verified_at AS "servingVerifiedAt"
+       FROM cafe_restaurant_menu_variants
+      WHERE item_id = ANY($1::text[])`,
+    [itemIds],
+  )).rows;
+  for (const item of items) {
+    const itemVariants = variants
+      .filter((variant) => variant.itemId === item.id)
+      .map((variant) => ({
+        id: variant.id,
+        label: variant.label,
+        pricePaise: Number(variant.pricePaise),
+      }));
+    const fingerprintItem = {
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      diet: item.diet,
+      allergens: item.allergens ?? [],
+      portionLabel: item.portionLabel,
+      available: item.available,
+      variants: itemVariants,
+    };
+    const category = { id: item.categoryId, name: item.categoryName };
+    if (item.servingVerifiedAt) {
+      await client.query(
+        `UPDATE cafe_restaurant_menu_items
+            SET serving_source_fingerprint = $1
+          WHERE id = $2 AND profile_id = $3`,
+        [itemSourceFingerprint(fingerprintItem, category, null), item.id, profileId],
+      );
+    }
+    for (const variant of variants.filter((candidate) => candidate.itemId === item.id)) {
+      if (!variant.servingVerifiedAt) continue;
+      await client.query(
+        `UPDATE cafe_restaurant_menu_variants
+            SET serving_source_fingerprint = $1
+          WHERE id = $2 AND item_id = $3`,
+        [itemSourceFingerprint(fingerprintItem, category, {
+          id: variant.id,
+          label: variant.label,
+          pricePaise: Number(variant.pricePaise),
+        }), variant.id, item.id],
+      );
+    }
+  }
+}
+
 export async function applySpreadsheetImport(
   profileId: string,
   dishes: SpreadsheetDish[],
@@ -1345,6 +1412,7 @@ export async function applySpreadsheetImport(
   confirmImport: boolean,
   confirmReplace: boolean,
   database: PoolLike = pool,
+  managerUserId?: string,
 ) {
   if (!confirmImport) {
     throw new SpreadsheetMenuImportError(
@@ -1377,6 +1445,7 @@ export async function applySpreadsheetImport(
       throw new SpreadsheetMenuImportError("IMPORT_BLOCKED", plan.problems[0], 422);
     }
     const dishOrder = new Map<string, number>();
+    const touchedItemIds = new Set<string>();
     const nextOrderByCategory = new Map<string, number>();
     for (const dish of dishes) {
       const categoryKey = nameKey(dish.category);
@@ -1432,22 +1501,27 @@ export async function applySpreadsheetImport(
       if (!categoryId || sortOrder === undefined) {
         throw new Error("The spreadsheet dish order could not be resolved.");
       }
+      touchedItemIds.add(existing.id);
+      const hasServingValues =
+        item.dish.servesPeopleMin !== undefined ||
+        item.dish.servesPeopleMax !== undefined ||
+        item.dish.servingNote !== undefined;
       await client.query(
         `UPDATE cafe_restaurant_menu_items
             SET description = COALESCE($3, description),
                 diet = COALESCE($4::cafe_menu_diet, diet),
                 diet_verified_by_user_id = CASE
-                  WHEN $4::cafe_menu_diet IS NOT NULL AND diet IS DISTINCT FROM $4::cafe_menu_diet THEN NULL
+                  WHEN $4::cafe_menu_diet IS NOT NULL THEN COALESCE($16, diet_verified_by_user_id)
                   ELSE diet_verified_by_user_id END,
                 diet_verified_at = CASE
-                  WHEN $4::cafe_menu_diet IS NOT NULL AND diet IS DISTINCT FROM $4::cafe_menu_diet THEN NULL
+                  WHEN $4::cafe_menu_diet IS NOT NULL THEN now()
                   ELSE diet_verified_at END,
                 course_role = COALESCE($5::cafe_menu_course, course_role),
                 course_role_verified_by_user_id = CASE
-                  WHEN $5::cafe_menu_course IS NOT NULL AND course_role IS DISTINCT FROM $5::cafe_menu_course THEN NULL
+                  WHEN $5::cafe_menu_course IS NOT NULL THEN COALESCE($16, course_role_verified_by_user_id)
                   ELSE course_role_verified_by_user_id END,
                 course_role_verified_at = CASE
-                  WHEN $5::cafe_menu_course IS NOT NULL AND course_role IS DISTINCT FROM $5::cafe_menu_course THEN NULL
+                  WHEN $5::cafe_menu_course IS NOT NULL THEN now()
                   ELSE course_role_verified_at END,
                 allergens = COALESCE($6::text[], allergens),
                 badge = COALESCE($7, badge),
@@ -1455,21 +1529,12 @@ export async function applySpreadsheetImport(
                 serves_people_min = COALESCE($9, serves_people_min),
                 serves_people_max = COALESCE($10, serves_people_max),
                 serving_note = COALESCE($11, serving_note),
-                serving_source_fingerprint = CASE
-                  WHEN ($9 IS NOT NULL AND serves_people_min IS DISTINCT FROM $9)
-                    OR ($10 IS NOT NULL AND serves_people_max IS DISTINCT FROM $10)
-                    OR ($11 IS NOT NULL AND serving_note IS DISTINCT FROM $11)
-                  THEN NULL ELSE serving_source_fingerprint END,
+                serving_source_fingerprint = CASE WHEN $15 THEN NULL ELSE serving_source_fingerprint END,
                 serving_verified_by_user_id = CASE
-                  WHEN ($9 IS NOT NULL AND serves_people_min IS DISTINCT FROM $9)
-                    OR ($10 IS NOT NULL AND serves_people_max IS DISTINCT FROM $10)
-                    OR ($11 IS NOT NULL AND serving_note IS DISTINCT FROM $11)
-                  THEN NULL ELSE serving_verified_by_user_id END,
+                  WHEN $15 THEN COALESCE($16, serving_verified_by_user_id)
+                  ELSE serving_verified_by_user_id END,
                 serving_verified_at = CASE
-                  WHEN ($9 IS NOT NULL AND serves_people_min IS DISTINCT FROM $9)
-                    OR ($10 IS NOT NULL AND serves_people_max IS DISTINCT FROM $10)
-                    OR ($11 IS NOT NULL AND serving_note IS DISTINCT FROM $11)
-                  THEN NULL ELSE serving_verified_at END,
+                  WHEN $15 THEN now() ELSE serving_verified_at END,
                 available = COALESCE($12, available),
                 category_id = $13, sort_order = $14, updated_at = now()
           WHERE id = $1 AND profile_id = $2`,
@@ -1479,7 +1544,7 @@ export async function applySpreadsheetImport(
           item.dish.badge ?? null, item.dish.customBadge ?? null,
           item.dish.servesPeopleMin ?? null, item.dish.servesPeopleMax ?? null,
           item.dish.servingNote ?? null, item.dish.available ?? null,
-          categoryId, sortOrder,
+          categoryId, sortOrder, hasServingValues, managerUserId ?? null,
         ],
       );
       const current = (await client.query<ExistingVariant>(
@@ -1492,6 +1557,10 @@ export async function applySpreadsheetImport(
       for (const [incomingOrder, incoming] of item.dish.variants.entries()) {
         const matched = current.find((variant) => nameKey(variant.label) === nameKey(incoming.label));
         if (matched) {
+          const hasVariantServing =
+            incoming.servesPeopleMin !== undefined ||
+            incoming.servesPeopleMax !== undefined ||
+            incoming.servingNote !== undefined;
           if (mode === "REPLACE") {
             await client.query(
               `UPDATE cafe_restaurant_menu_variants
@@ -1499,30 +1568,18 @@ export async function applySpreadsheetImport(
                       serves_people_min = COALESCE($4, serves_people_min),
                       serves_people_max = COALESCE($5, serves_people_max),
                       serving_note = COALESCE($6, serving_note),
-                      serving_source_fingerprint = CASE
-                        WHEN price_paise IS DISTINCT FROM $2
-                          OR ($4 IS NOT NULL AND serves_people_min IS DISTINCT FROM $4)
-                          OR ($5 IS NOT NULL AND serves_people_max IS DISTINCT FROM $5)
-                          OR ($6 IS NOT NULL AND serving_note IS DISTINCT FROM $6)
-                        THEN NULL ELSE serving_source_fingerprint END,
+                      serving_source_fingerprint = CASE WHEN $8 THEN NULL ELSE serving_source_fingerprint END,
                       serving_verified_by_user_id = CASE
-                        WHEN price_paise IS DISTINCT FROM $2
-                          OR ($4 IS NOT NULL AND serves_people_min IS DISTINCT FROM $4)
-                          OR ($5 IS NOT NULL AND serves_people_max IS DISTINCT FROM $5)
-                          OR ($6 IS NOT NULL AND serving_note IS DISTINCT FROM $6)
-                        THEN NULL ELSE serving_verified_by_user_id END,
+                        WHEN $8 THEN COALESCE($7, serving_verified_by_user_id)
+                        ELSE serving_verified_by_user_id END,
                       serving_verified_at = CASE
-                        WHEN price_paise IS DISTINCT FROM $2
-                          OR ($4 IS NOT NULL AND serves_people_min IS DISTINCT FROM $4)
-                          OR ($5 IS NOT NULL AND serves_people_max IS DISTINCT FROM $5)
-                          OR ($6 IS NOT NULL AND serving_note IS DISTINCT FROM $6)
-                        THEN NULL ELSE serving_verified_at END,
+                        WHEN $8 THEN now() ELSE serving_verified_at END,
                       updated_at = now()
                 WHERE id = $1`,
               [
                 matched.id, incoming.pricePaise, incomingOrder,
                 incoming.servesPeopleMin ?? null, incoming.servesPeopleMax ?? null,
-                incoming.servingNote ?? null,
+                incoming.servingNote ?? null, managerUserId ?? null, hasVariantServing,
               ],
             );
           } else {
@@ -1532,29 +1589,18 @@ export async function applySpreadsheetImport(
                       serves_people_min = COALESCE($3, serves_people_min),
                       serves_people_max = COALESCE($4, serves_people_max),
                       serving_note = COALESCE($5, serving_note),
-                      serving_source_fingerprint = CASE
-                        WHEN price_paise IS DISTINCT FROM $2
-                          OR ($3 IS NOT NULL AND serves_people_min IS DISTINCT FROM $3)
-                          OR ($4 IS NOT NULL AND serves_people_max IS DISTINCT FROM $4)
-                          OR ($5 IS NOT NULL AND serving_note IS DISTINCT FROM $5)
-                        THEN NULL ELSE serving_source_fingerprint END,
+                      serving_source_fingerprint = CASE WHEN $7 THEN NULL ELSE serving_source_fingerprint END,
                       serving_verified_by_user_id = CASE
-                        WHEN price_paise IS DISTINCT FROM $2
-                          OR ($3 IS NOT NULL AND serves_people_min IS DISTINCT FROM $3)
-                          OR ($4 IS NOT NULL AND serves_people_max IS DISTINCT FROM $4)
-                          OR ($5 IS NOT NULL AND serving_note IS DISTINCT FROM $5)
-                        THEN NULL ELSE serving_verified_by_user_id END,
+                        WHEN $7 THEN COALESCE($6, serving_verified_by_user_id)
+                        ELSE serving_verified_by_user_id END,
                       serving_verified_at = CASE
-                        WHEN price_paise IS DISTINCT FROM $2
-                          OR ($3 IS NOT NULL AND serves_people_min IS DISTINCT FROM $3)
-                          OR ($4 IS NOT NULL AND serves_people_max IS DISTINCT FROM $4)
-                          OR ($5 IS NOT NULL AND serving_note IS DISTINCT FROM $5)
-                        THEN NULL ELSE serving_verified_at END,
+                        WHEN $7 THEN now() ELSE serving_verified_at END,
                       updated_at = now()
                 WHERE id = $1`,
               [
                 matched.id, incoming.pricePaise, incoming.servesPeopleMin ?? null,
                 incoming.servesPeopleMax ?? null, incoming.servingNote ?? null,
+                managerUserId ?? null, hasVariantServing,
               ],
             );
           }
@@ -1562,12 +1608,18 @@ export async function applySpreadsheetImport(
           const newVariantSort = mode === "REPLACE" ? incomingOrder : sort++;
           await client.query(
             `INSERT INTO cafe_restaurant_menu_variants
-               (item_id, label, price_paise, sort_order, serves_people_min, serves_people_max, serving_note)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                 (item_id, label, price_paise, sort_order, serves_people_min, serves_people_max,
+                  serving_note, serving_verified_by_user_id, serving_verified_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7,
+                       CASE WHEN $9 THEN $8 ELSE NULL END,
+                       CASE WHEN $9 THEN now() ELSE NULL END)`,
             [
               existing.id, incoming.label.trim(), incoming.pricePaise, newVariantSort,
               incoming.servesPeopleMin ?? null, incoming.servesPeopleMax ?? null,
-              incoming.servingNote ?? null,
+                incoming.servingNote ?? null, managerUserId ?? null,
+                incoming.servesPeopleMin !== undefined ||
+                  incoming.servesPeopleMax !== undefined ||
+                  incoming.servingNote !== undefined,
             ],
           );
         }
@@ -1595,9 +1647,17 @@ export async function applySpreadsheetImport(
         `INSERT INTO cafe_restaurant_menu_items
            (profile_id, category_id, name, description, diet, course_role, allergens,
             badge, custom_badge, serves_people_min, serves_people_max, serving_note,
-            available, sort_order)
+             available, sort_order, diet_verified_by_user_id, diet_verified_at,
+             course_role_verified_by_user_id, course_role_verified_at,
+             serving_verified_by_user_id, serving_verified_at)
          VALUES ($1, $2, $3, $4, $5::cafe_menu_diet, $6::cafe_menu_course, $7::text[],
-                 $8, $9, $10, $11, $12, COALESCE($13, true), $14)
+                  $8, $9, $10, $11, $12, COALESCE($13, true), $14,
+                  CASE WHEN $5::cafe_menu_diet IS NOT NULL THEN $15 ELSE NULL END,
+                  CASE WHEN $5::cafe_menu_diet IS NOT NULL THEN now() ELSE NULL END,
+                  CASE WHEN $6::cafe_menu_course IS NOT NULL THEN $15 ELSE NULL END,
+                  CASE WHEN $6::cafe_menu_course IS NOT NULL THEN now() ELSE NULL END,
+                   CASE WHEN ($10::integer IS NOT NULL OR $11::integer IS NOT NULL OR $12::text IS NOT NULL) THEN $15 ELSE NULL END,
+                   CASE WHEN ($10::integer IS NOT NULL OR $11::integer IS NOT NULL OR $12::text IS NOT NULL) THEN now() ELSE NULL END)
          RETURNING id`,
         [
           profileId, categoryId, item.dish.name.trim(), item.dish.description,
@@ -1605,17 +1665,22 @@ export async function applySpreadsheetImport(
           item.dish.badge ?? null, item.dish.customBadge ?? null,
           item.dish.servesPeopleMin ?? null, item.dish.servesPeopleMax ?? null,
           item.dish.servingNote ?? null, item.dish.available ?? null, sort,
+          managerUserId ?? null,
         ],
       );
+      touchedItemIds.add(inserted.rows[0].id);
       for (const [sortOrder, variant] of item.dish.variants.entries()) {
         await client.query(
           `INSERT INTO cafe_restaurant_menu_variants
-             (item_id, label, price_paise, sort_order, serves_people_min, serves_people_max, serving_note)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+             (item_id, label, price_paise, sort_order, serves_people_min, serves_people_max,
+              serving_note, serving_verified_by_user_id, serving_verified_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7,
+                   CASE WHEN ($5::integer IS NOT NULL OR $6::integer IS NOT NULL OR $7::text IS NOT NULL) THEN $8 ELSE NULL END,
+                   CASE WHEN ($5::integer IS NOT NULL OR $6::integer IS NOT NULL OR $7::text IS NOT NULL) THEN now() ELSE NULL END)`,
           [
             inserted.rows[0].id, variant.label.trim(), variant.pricePaise, sortOrder,
             variant.servesPeopleMin ?? null, variant.servesPeopleMax ?? null,
-            variant.servingNote ?? null,
+            variant.servingNote ?? null, managerUserId ?? null,
           ],
         );
       }
@@ -1705,6 +1770,7 @@ export async function applySpreadsheetImport(
       }
     }
 
+    await refreshSpreadsheetServingFingerprints(client, profileId, [...touchedItemIds]);
     await client.query("COMMIT");
     return {
       added: plan.add.length,
