@@ -4180,6 +4180,21 @@ export const UpdateCafeMenuItemResponse = zod.object({
 
 
 /**
+ * @summary Delete a menu item and its draft variants
+ */
+export const DeleteCafeMenuItemParams = zod.object({
+  "profileId": zod.uuid(),
+  "itemId": zod.uuid()
+})
+
+export const DeleteCafeMenuItemResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.string(),
+  "profileId": zod.uuid().optional()
+})
+
+
+/**
  * @summary Duplicate a menu item and its variants within this Cafe
  */
 export const DuplicateCafeMenuItemParams = zod.object({
@@ -4217,21 +4232,6 @@ export const DuplicateCafeMenuItemResponse = zod.object({
   "servingNote": zod.string().nullable(),
   "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
-})
-
-
-/**
- * @summary Delete a menu item and its draft variants
- */
-export const DeleteCafeMenuItemParams = zod.object({
-  "profileId": zod.uuid(),
-  "itemId": zod.uuid()
-})
-
-export const DeleteCafeMenuItemResponse = zod.object({
-  "id": zod.uuid(),
-  "status": zod.string(),
-  "profileId": zod.uuid().optional()
 })
 
 

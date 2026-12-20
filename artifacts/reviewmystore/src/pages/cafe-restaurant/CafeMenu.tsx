@@ -204,9 +204,9 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
     refresh();
     void cache.invalidateQueries({ queryKey: getGetCafeMenuItemImageQueryKey(profileId, variables.itemId) });
   } } });
-  const removeImage = useRemoveCafeMenuItemImage({ mutation: { onSuccess: (_result, variables) => {
-    refresh();
-    void cache.invalidateQueries({ queryKey: getGetCafeMenuItemImageQueryKey(profileId, variables.itemId) });
+  const removeImage = useRemoveCafeMenuItemImage({ mutation: { onSuccess: async (_result, variables) => {
+    await refresh();
+    cache.removeQueries({ queryKey: getGetCafeMenuItemImageQueryKey(profileId, variables.itemId), exact: true });
   } } });
   const createSpecial = useCreateCafeChefSpecial({ mutation: { onSuccess: () => { clearSpecialForm(); refresh(); } } });
   const updateSpecial = useUpdateCafeChefSpecial({ mutation: { onSuccess: () => { clearSpecialForm(); refresh(); } } });

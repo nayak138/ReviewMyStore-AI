@@ -6059,6 +6059,79 @@ export const useUpdateCafeMenuItem = <TError = ErrorType<void>,
       return useMutation(getUpdateCafeMenuItemMutationOptions(options));
     }
 
+export const getDeleteCafeMenuItemUrl = (profileId: string,
+    itemId: string,) => {
+
+
+
+
+  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu/items/${itemId}`
+}
+
+/**
+ * @summary Delete a menu item and its draft variants
+ */
+export const deleteCafeMenuItem = async (profileId: string,
+    itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeActionResult> => {
+
+  return customFetch<CafeActionResult>(getDeleteCafeMenuItemUrl(profileId,itemId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCafeMenuItemMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCafeMenuItem>>, TError,{profileId: string;itemId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCafeMenuItem>>, TError,{profileId: string;itemId: string}, TContext> => {
+
+const mutationKey = ['deleteCafeMenuItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCafeMenuItem>>, {profileId: string;itemId: string}> = (props) => {
+          const {profileId,itemId} = props ?? {};
+
+          return  deleteCafeMenuItem(profileId,itemId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCafeMenuItemMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCafeMenuItem>>>
+
+    export type DeleteCafeMenuItemMutationError = ErrorType<void>
+
+    /**
+ * @summary Delete a menu item and its draft variants
+ */
+export const useDeleteCafeMenuItem = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCafeMenuItem>>, TError,{profileId: string;itemId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCafeMenuItem>>,
+        TError,
+        {profileId: string;itemId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteCafeMenuItemMutationOptions(options));
+    }
+
 export const getDuplicateCafeMenuItemUrl = (profileId: string,
     itemId: string,) => {
 
@@ -6130,79 +6203,6 @@ export const useDuplicateCafeMenuItem = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getDuplicateCafeMenuItemMutationOptions(options));
-    }
-
-export const getDeleteCafeMenuItemUrl = (profileId: string,
-    itemId: string,) => {
-
-
-
-
-  return `/api/v1/cafe-restaurant/profiles/${profileId}/menu/items/${itemId}/duplicate`
-}
-
-/**
- * @summary Delete a menu item and its draft variants
- */
-export const deleteCafeMenuItem = async (profileId: string,
-    itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<CafeActionResult> => {
-
-  return customFetch<CafeActionResult>(getDeleteCafeMenuItemUrl(profileId,itemId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-
-
-export const getDeleteCafeMenuItemMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCafeMenuItem>>, TError,{profileId: string;itemId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteCafeMenuItem>>, TError,{profileId: string;itemId: string}, TContext> => {
-
-const mutationKey = ['deleteCafeMenuItem'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCafeMenuItem>>, {profileId: string;itemId: string}> = (props) => {
-          const {profileId,itemId} = props ?? {};
-
-          return  deleteCafeMenuItem(profileId,itemId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type DeleteCafeMenuItemMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCafeMenuItem>>>
-
-    export type DeleteCafeMenuItemMutationError = ErrorType<void>
-
-    /**
- * @summary Delete a menu item and its draft variants
- */
-export const useDeleteCafeMenuItem = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCafeMenuItem>>, TError,{profileId: string;itemId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof deleteCafeMenuItem>>,
-        TError,
-        {profileId: string;itemId: string},
-        TContext
-      > => {
-      return useMutation(getDeleteCafeMenuItemMutationOptions(options));
     }
 
 export const getRequestCafeMenuImageUploadUrl = (profileId: string,

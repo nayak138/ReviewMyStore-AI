@@ -1075,6 +1075,17 @@ paths:
         "400": { description: Invalid price or item data }
         "403": { description: Manage permission required }
         "404": { description: Item not found }
+    delete:
+      operationId: deleteCafeMenuItem
+      tags: [cafe-restaurant]
+      summary: Delete a menu item and its draft variants
+      parameters:
+        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
+        "403": { description: Manage permission required }
+        "404": { description: Item not found }
   /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}/duplicate:
     post:
       operationId: duplicateCafeMenuItem
@@ -1085,17 +1096,6 @@ paths:
         - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "201": { description: Duplicated item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeMenuItem" } } } }
-        "403": { description: Manage permission required }
-        "404": { description: Item not found }
-    delete:
-      operationId: deleteCafeMenuItem
-      tags: [cafe-restaurant]
-      summary: Delete a menu item and its draft variants
-      parameters:
-        - { name: profileId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        "200": { description: Deleted item, content: { application/json: { schema: { $ref: "#/components/schemas/CafeActionResult" } } } }
         "403": { description: Manage permission required }
         "404": { description: Item not found }
   /v1/cafe-restaurant/profiles/{profileId}/menu/items/{itemId}/image/upload-url:
