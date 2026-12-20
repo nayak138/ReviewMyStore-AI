@@ -25,5 +25,5 @@ export function accessibleGuestInk(primary: string, background: string) {
 export function guestThemeStyle(primary?: string | null, theme?: CafeGuestTheme | null): CSSProperties {
   const p = hex(primary,"#06452f"), b = hex(theme?.background,defaultGuestTheme.background), s = hex(theme?.secondary,defaultGuestTheme.secondary), a = hex(theme?.accent,defaultGuestTheme.accent);
   const pos=typeof theme?.coverPosition==="number" && Number.isFinite(theme.coverPosition) ? Math.min(100,Math.max(0,theme.coverPosition)) : 50;
-  return {"--gv-primary":p,"--gv-on-primary":readableInk(p),"--gv-bg":b,"--gv-ink":readableInk(b),"--gv-secondary":s,"--gv-on-secondary":readableInk(s),"--gv-accent":a,"--gv-cover-position":pos+"%","--gm-title":accessibleGuestInk(p,b),"--gm-on-card":accessibleGuestInk(p,"#ffffff")} as CSSProperties;
+  return {"--gv-primary":p,"--gv-on-primary":readableInk(p),"--gv-primary-deep":`color-mix(in srgb, ${p} 76%, ${readableInk(p)==="#ffffff"?"#000000":"#ffffff"})`,"--gv-bg":b,"--gv-ink":readableInk(b),"--gv-secondary":s,"--gv-on-secondary":readableInk(s),"--gv-accent":a,"--gv-cover-position":pos+"%","--gm-title":accessibleGuestInk(p,b),"--gm-on-card":accessibleGuestInk(p,"#ffffff")} as CSSProperties;
 }

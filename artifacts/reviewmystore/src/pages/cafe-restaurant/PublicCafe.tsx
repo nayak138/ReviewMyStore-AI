@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
-import { ArrowRight, Share2, Coffee, MapPin, Sparkles, Utensils, Wifi, Gamepad2, Gift, Star } from "lucide-react";
+import { ArrowRight, Coffee, MapPin, Sparkles, Utensils, Wifi, Gamepad2, Tag, Star } from "lucide-react";
 import { getGetPublicCafeRestaurantQueryKey, getGetPublicCafeSurpriseMeSettingsQueryKey, getGetPublicCafeEngagementQueryKey, useGetPublicCafeRestaurant, useGetPublicCafeSurpriseMeSettings, useGetPublicCafeEngagement } from "@workspace/api-client-react";
 import { guestThemeStyle } from "./guestTheme";
 import { GoogleMark } from "./GuestPromotionArt";
+import { GuestLandingHero } from "./GuestLandingHero";
 import "./guest-v3.css";
 import { CafePublicActions } from "@/components/cafe-restaurant/CafePublicActions";
 import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
@@ -58,9 +59,6 @@ export default function PublicCafe() {
       trackCafeAnalyticsEvent(slug, "cafe_open");
     }
   }, [cafe, slug]);
-  const [failedImages, setFailedImages] = useState<string[]>([]);
-  const heroImage = [cafe?.coverUrl].find((url): url is string => Boolean(url && !failedImages.includes(url)));
-  const markImageFailed = (url: string) => setFailedImages((previous) => previous.includes(url) ? previous : [...previous, url]);
   const [shareNotice, setShareNotice] = useState("");
   const share = async () => {
     try {
@@ -113,24 +111,14 @@ export default function PublicCafe() {
     surpriseMe: { icon: Sparkles, description: "Find your next bite", path: "surprise-me", tone: "discover" },
     games: { icon: Gamepad2, description: "Play while you wait", path: "games", tone: "play" },
     wifi: { icon: Wifi, description: "Get connected", path: "wifi", tone: "utility" },
-    offers: { icon: Gift, description: "See what's available", path: "offers", tone: "offer" },
+    offers: { icon: Tag, description: "See what's available", path: "offers", tone: "offer" },
     googleReviews: { icon: Star, description: "Share your experience", path: "reviews", tone: "review" },
   } as const;
 
   const review = visibleFeatures.some(({key}) => key === "googleReviews");
   return <main className="cafe-page gv-home" style={guestThemeStyle(cafe.brandColor,cafe.guestTheme)}>
     <div className="gv-wrap">
-      <section className="gv-hero" aria-label="Restaurant" data-testid="cafe-guest-hero">
-        {heroImage && <div className="guest-cover gv-cover"><img key={heroImage} src={heroImage} alt="" onError={() => markImageFailed(heroImage)} /></div>}
-        <button type="button" className="gv-share" onClick={share} aria-label="Share restaurant"><Share2 size={22} aria-hidden="true"/></button>
-        <div className="gv-identity">
-          {cafe.logoUrl && !failedImages.includes(cafe.logoUrl) && <img src={cafe.logoUrl} alt="" className="gv-logo" data-testid="img-public-cafe-logo" onError={() => markImageFailed(cafe.logoUrl!)} />}
-          <h1 data-testid="text-public-cafe-name">{cafe.displayName}</h1>
-          {cafe.welcomeMessage && <p data-testid="text-public-cafe-welcome">{cafe.welcomeMessage}</p>}
-          {typeof cafe.googleRating === "number" && <div className="gv-rating" data-testid="text-cafe-google-rating"><span aria-label="Google">G</span> <strong>{cafe.googleRating.toFixed(1)}</strong> <Star size={16} fill="#ffc342" color="#ffc342" aria-hidden="true"/>{typeof cafe.googleReviewCount === "number" && <span className="gv-rating-count">{cafe.googleReviewCount.toLocaleString("en-IN")} reviews</span>}</div>}
-          {shareNotice && <p role="status">{shareNotice}</p>}
-        </div>
-      </section>
+      <GuestLandingHero name={cafe.displayName} coverUrl={cafe.coverUrl} rating={cafe.googleRating} reviewCount={cafe.googleReviewCount} onShare={share} shareNotice={shareNotice} />
       <div className="gv-body">
         {hasMenu && <Link href={`/cafe/${slug}/menu`} className="gv-menu-banner" data-testid="tile-public-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div><span><ArrowRight size={27} aria-hidden="true"/></span></Link>}
         <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>visibleFeatures.some(f=>f.key===key)).map(key=>{const m=modules[key];const Icon=m.icon;return <Link key={key} href={`/cafe/${slug}/${m.path}`} className={`gv-tile gv-${m.tone}`} data-testid={`tile-public-cafe-feature-${key}`}><Icon size={30} strokeWidth={2} aria-hidden="true"/><strong>{key==="offers"?"Offers":features.find(f=>f.key===key)?.label}</strong><small>{m.description}</small></Link>})}</div>
