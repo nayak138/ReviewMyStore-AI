@@ -199,8 +199,15 @@ function SurpriseGuest({slug}:{slug:string}) {
   }, [settings, slug]);
   const [form, setForm] = useState<GuestForm | null>(null);
   const [result, setResult] = useState<CafeSurpriseMeResult | null>(null);
+  const resultSectionRef = useRef<HTMLElement | null>(null);
+  const scrollToResultAfterCreate = useRef(false);
   const [message, setMessage] = useState("");
 
+  useEffect(() => {
+    if (!result || !scrollToResultAfterCreate.current) return;
+    scrollToResultAfterCreate.current = false;
+    resultSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [result]);
 
   useEffect(() => {
     if (!settings) return;
@@ -217,7 +224,7 @@ function SurpriseGuest({slug}:{slug:string}) {
     });
   }, [settings?.menuRevision]);
 
-  const create = useCreatePublicCafeSurpriseMeRecommendation({ mutation: { onSuccess: (value) => { setResult(value); setMessage(""); }, onError: (error) => setMessage(error.message || "We could not make a spread just now. Please try again.") } });
+  const create = useCreatePublicCafeSurpriseMeRecommendation({ mutation: { onSuccess: (value) => { setResult(value); setMessage(""); }, onError: (error) => { scrollToResultAfterCreate.current = false; setMessage(error.message || "We could not make a spread just now. Please try again."); } } });
   const formValid = useMemo(() => !!form &&
     form.partySize >= (settings?.minPartySize ?? 1) &&
     form.partySize <= (settings?.maxPartySize ?? 12) &&
@@ -270,6 +277,7 @@ function SurpriseGuest({slug}:{slug:string}) {
     if (create.isPending) return;
     if (!formValid) { setMessage("Choose a party size and budget within this cafe's published range."); return; }
     setMessage("");
+    scrollToResultAfterCreate.current = true;
     create.mutate({ slug, data: requestFromForm(null) });
   };
   const update = (patch: Partial<GuestForm>) => setForm((value) => value ? { ...value, ...patch } : value);
@@ -368,7 +376,7 @@ function SurpriseGuest({slug}:{slug:string}) {
       </form>
       {create.isError && <p className="mt-3 text-sm text-[#9b5b47]" role="alert">Your request did not go through. Adjust your choices or try again.</p>}
 
-      {result && <section className="gu-result" aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
+      {result && <section ref={resultSectionRef} className="gu-result" aria-labelledby="surprise-result-heading" data-testid="panel-surprise-result">
         <div className="gu-result-header">
           <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#535650]">{result.status === "RECOMMENDED" ? "From the published menu" : "A quick menu check"}</p>
           <h2 id="surprise-result-heading" className="gu-result-title">{result.status === "RECOMMENDED" ? result.isCompleteMeal ? "A complete meal for your table" : "Menu suggestions for your table" : "Let’s adjust the plan"}</h2>

@@ -319,6 +319,26 @@ describe("CafeSurpriseMe UI", () => {
     expect(revalidateMutate).not.toHaveBeenCalled();
   });
 
+  it("smoothly scrolls the new recommendation into view after Find a spread succeeds", () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    try {
+      render(wrap(<CafeSurpriseMe />));
+      fireEvent.click(screen.getByTestId("button-get-surprise-recommendation"));
+
+      expect(screen.getByTestId("panel-surprise-result")).toBeInTheDocument();
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+
   it("does not call imported suggestions verified in recommendation settings", () => {
     render(wrap(<CafeSurpriseMeManager profileId="profile-1" slug="spice-garden" canManage />));
     const summary = screen.getByTestId("text-surprise-menu-serving-item-1-var-1");
