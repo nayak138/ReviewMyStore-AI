@@ -44,6 +44,10 @@ vi.mock("@workspace/api-client-react", async (importOriginal) => {
   };
 });
 
+vi.mock("./CafeSurpriseMe", () => ({
+  CafeSurpriseMeManager: () => "Surprise Me settings panel",
+}));
+
 import { CafeMenuManager, PublicCafeMenu } from "./CafeMenu";
 
 const variant = {
@@ -375,6 +379,51 @@ describe("Import with AI entry point", () => {
   it("appears beside the menu actions for managers", () => {
     renderManager(true);
     expect(screen.getByTestId("button-import-menu-with-ai").textContent).toMatch(/Import with AI/);
+  });
+});
+
+describe("Cafe menu manager sections", () => {
+  beforeEach(() => {
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1",
+        timeZone: "Asia/Kolkata",
+        categories: [],
+        chefSpecials: [],
+        publication: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+  });
+
+  it("separates menu editing, menu settings, and Surprise Me settings", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByTestId("input-new-menu-category")).toBeVisible();
+    expect(screen.queryByTestId("input-cafe-menu-time-zone")).toBeNull();
+    expect(screen.queryByTestId("section-chef-special-settings")).toBeNull();
+    expect(screen.queryByText("Surprise Me settings panel")).not.toBeVisible();
+
+    fireEvent.click(screen.getByTestId("button-cafe-menu-view-settings"));
+    expect(screen.getByTestId("input-cafe-menu-time-zone")).toBeVisible();
+    expect(screen.getByTestId("section-chef-special-settings")).toBeVisible();
+    expect(screen.queryByTestId("input-new-menu-category")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("button-cafe-menu-view-surprise"));
+    expect(screen.getByText("Surprise Me settings panel")).toBeVisible();
+    expect(screen.queryByTestId("input-cafe-menu-time-zone")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("button-cafe-menu-view-menu"));
+    expect(screen.getByTestId("input-new-menu-category")).toBeVisible();
+    expect(screen.getByTestId("button-cafe-menu-view-menu")).toHaveAttribute("aria-pressed", "true");
   });
 });
 

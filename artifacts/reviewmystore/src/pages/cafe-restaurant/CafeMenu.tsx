@@ -128,6 +128,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   const cache = useQueryClient();
   const query = useGetCafeRestaurantMenu(profileId, { query: { queryKey: getGetCafeRestaurantMenuQueryKey(profileId) } });
   const draft = query.data;
+  const [activeView, setActiveView] = useState<"menu" | "settings" | "surprise">("menu");
   const [zone, setZone] = useState("Asia/Kolkata");
   const [categoryName, setCategoryName] = useState("");
   const [editingCategory, setEditingCategory] = useState("");
@@ -468,33 +469,47 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   return (
     <section className={`${panel} p-5 sm:p-7`} aria-labelledby="menu-manager-title">
       <header className="flex flex-col justify-between gap-4 border-b border-[#e6e9e1] pb-5 sm:flex-row sm:items-center">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]">Guest-facing menu</p><h2 id="menu-manager-title" className="cafe-display mt-1 text-3xl">Menu & specials</h2><p className="mt-1 text-sm text-[#71827b]">Edit the private draft, then publish when it is ready.</p></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]">Guest-facing menu</p><h2 id="menu-manager-title" className="cafe-display mt-1 text-3xl">Café menu</h2><p className="mt-1 text-sm text-[#71827b]">Edit dishes, adjust menu settings, and configure Surprise Me separately.</p></div>
         <div className="flex flex-wrap gap-2">
-          <button className={secondary} onClick={() => setDraftPreview((value) => !value)} aria-expanded={draftPreview} data-testid="button-toggle-private-menu-draft-preview">{draftPreview ? "Hide draft preview" : "Preview draft"}</button>
+          {activeView === "menu" && <button className={secondary} onClick={() => setDraftPreview((value) => !value)} aria-expanded={draftPreview} data-testid="button-toggle-private-menu-draft-preview">{draftPreview ? "Hide draft preview" : "Preview draft"}</button>}
           {draft.publication && <Link href={`/cafe/${slug}/menu`} target="_blank" rel="noreferrer" className={secondary} data-testid="link-public-published-menu">Public published menu <ArrowUpRight className="h-4 w-4" /></Link>}
-          {canManage && <button className={secondary} onClick={() => setImportOpen(true)} data-testid="button-import-menu-with-ai">Import with AI or spreadsheet</button>}
+          {canManage && activeView === "menu" && <button className={secondary} onClick={() => setImportOpen(true)} data-testid="button-import-menu-with-ai">Import with AI or spreadsheet</button>}
           {canManage && <button className={primary} disabled={publish.isPending} onClick={() => publish.mutate({ profileId })} data-testid="button-publish-cafe-menu">{publish.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}Publish menu</button>}
         </div>
       </header>
       {!canManage && <div className="mt-4 rounded-xl border border-[#e6e8da] bg-[#f5f5eb] p-3 text-sm text-[#66786f]">View access · You can preview and read this menu. Ask an owner or manager to make changes.</div>}
 
-      <div className="mt-5">
-        <CafeSurpriseMeManager profileId={profileId} slug={slug} canManage={canManage} />
-      </div>
+      <nav className="mt-5 grid grid-cols-3 gap-2" aria-label="Cafe menu sections" data-testid="nav-cafe-menu-sections">
+        {([
+          { id: "menu", label: "Edit menu", hint: "Dishes and sections" },
+          { id: "settings", label: "Menu settings", hint: "Time zone and specials" },
+          { id: "surprise", label: "Surprise Me", hint: "Recommendation settings" },
+        ] as const).map((view) => <button
+          key={view.id}
+          type="button"
+          aria-pressed={activeView === view.id}
+          onClick={() => setActiveView(view.id)}
+          className={`min-h-14 rounded-xl border px-2 py-2 text-center transition sm:px-4 ${activeView === view.id ? "border-[#36564e] bg-[#edf3eb] text-[#29463f] shadow-sm" : "border-[#dce2d9] bg-[#fffefa] text-[#6f7d74] hover:bg-[#f3f5ee]"}`}
+          data-testid={`button-cafe-menu-view-${view.id}`}
+        >
+          <span className="block text-xs font-semibold sm:text-sm">{view.label}</span>
+          <span className="mt-0.5 hidden text-[11px] text-[#849189] sm:block">{view.hint}</span>
+        </button>)}
+      </nav>
 
-      {draftPreview && <section className="mt-5 rounded-xl border border-[#d4ded2] bg-[#f4f6ef] p-4 sm:p-6" aria-label="Private draft preview" data-testid="panel-private-menu-draft-preview">
+      {activeView === "menu" && draftPreview && <section className="mt-5 rounded-xl border border-[#d4ded2] bg-[#f4f6ef] p-4 sm:p-6" aria-label="Private draft preview" data-testid="panel-private-menu-draft-preview">
         <p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#819187]">Private draft preview</p>
         <h3 className="cafe-display mt-1 text-2xl">{draft.categories.length ? "Your menu as it stands" : "The draft is ready for its first section"}</h3>
         {draft.categories.map((category) => <div key={category.id} className="mt-4 border-t border-[#dfe6dc] pt-3" data-testid={`draft-preview-category-${category.id}`}><h4 className="cafe-display text-xl">{category.name}</h4>{category.items.map((item) => <div key={item.id} className="flex items-center gap-3 border-b border-[#e5eae2] py-3" data-testid={`draft-preview-item-${item.id}`}><MenuPhoto profileId={profileId} item={item} context="draft-preview" /><div className="min-w-0 flex-1"><p className="font-semibold" data-testid={`draft-preview-item-name-${item.id}`}>{item.name}</p><div className="gm-badges" data-testid={`draft-preview-item-badges-${item.id}`}>{item.diet && item.dietConfirmed && <DietMark diet={item.diet} />}{item.badge && <span className="gm-badge">{item.badge}</span>}{item.allergens.length > 0 && <span className="gm-allergen-badge">{item.allergens.join(", ")}</span>}{item.customBadge && <span className="gm-custom-badge" data-testid={`draft-preview-item-custom-badge-${item.id}`}>{item.customBadge}</span>}</div><p className="mt-1 text-xs text-[#78877f]">{item.description}</p><ServingLines item={verifiedDraftItem(item)} className="mt-1" /></div><span className="text-sm font-semibold">{item.variants[0] ? money(item.variants[0].pricePaise) : ""}</span></div>)}</div>)}
         {!draft.categories.length && <p className="mt-2 text-sm text-[#71827b]">Create sections and dishes below. This preview uses your authorized draft data and is not public.</p>}
       </section>}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
+      {activeView === "menu" && <div className="mt-5 space-y-5">
+        <section className="rounded-xl border border-[#e2e7df] bg-[#f8f8f2] p-4">
+          <div className="flex items-center gap-2"><Search className="h-4 w-4 text-[#829389]" /><input className="min-w-0 flex-1 bg-transparent text-sm outline-none" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Find a dish" aria-label="Search draft dishes" data-testid="input-search-draft-menu" /></div>
+          <p className="mt-2 text-[11px] text-[#849189]">Search your private draft menu</p>
+        </section>
         <div className="space-y-5">
-          {canManage && <div className="flex flex-col gap-3 rounded-xl bg-[#f3f5ee] p-4 sm:flex-row sm:items-end">
-            <label className="flex-1 text-xs font-semibold text-[#64766d]">Restaurant time zone<input className={`${inputClass} mt-1`} list={`cafe-time-zones-${profileId}`} value={zone} onChange={(event) => setZone(event.target.value)} placeholder="Asia/Kolkata" data-testid="input-cafe-menu-time-zone" /><datalist id={`cafe-time-zones-${profileId}`}>{timezoneSuggestions.map((tz) => <option key={tz} value={tz} />)}</datalist></label>
-            <button className={secondary} onClick={() => settings.mutate({ profileId, data: { timeZone: zone.trim() } })} disabled={settings.isPending || !zone.trim()} data-testid="button-save-cafe-menu-time-zone">Save time zone</button>
-          </div>}
           {canManage && <div className="grid gap-3 rounded-xl border border-dashed border-[#cdd8cd] p-4 sm:grid-cols-[1fr_auto]"><input className={inputClass} placeholder="New section, e.g. Breakfast" value={categoryName} onChange={(event) => setCategoryName(event.target.value)} aria-label="New menu category" data-testid="input-new-menu-category" /><button className={secondary} disabled={!categoryName.trim() || addCategory.isPending} onClick={() => addCategory.mutate({ profileId, data: { name: categoryName.trim() } })} data-testid="button-create-menu-category"><Plus className="h-4 w-4" />Add category</button></div>}
           {draft.categories.length === 0 && <div className="rounded-xl border border-dashed border-[#cdd8cd] px-5 py-10 text-center"><Utensils className="mx-auto h-7 w-7 text-[#82968b]" /><h3 className="cafe-display mt-3 text-xl">Your menu begins with a section</h3><p className="mt-1 text-sm text-[#71827b]">Create a category, then add the dishes guests come back for.</p></div>}
           {filteredCategories.map((category, visibleIndex) => {
@@ -564,10 +579,18 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
           </section>}
           {finalizedPhoto && <p className="rounded-lg bg-[#edf4ea] p-3 text-sm text-[#496b58]" role="status" data-testid={`status-finalized-menu-photo-${finalizedPhoto.itemId}`}><Check className="mr-2 inline h-4 w-4" />Stored photo: {finalizedPhoto.storedBytes.toLocaleString()} bytes · {finalizedPhoto.width} × {finalizedPhoto.height}px</p>}
         </div>
+      </div>}
 
-        <aside className="space-y-5">
-          <section className="rounded-xl border border-[#e2e7df] bg-[#f8f8f2] p-4"><div className="flex items-center gap-2"><Search className="h-4 w-4 text-[#829389]" /><input className="min-w-0 flex-1 bg-transparent text-sm outline-none" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Find a dish" aria-label="Search draft dishes" data-testid="input-search-draft-menu" /></div><p className="mt-2 text-[11px] text-[#849189]">Search your private draft menu</p></section>
-          {canManage && <section className="rounded-xl border border-[#eadfc9] bg-[#fbf7ec] p-4">
+      {activeView === "settings" && <div className="mt-5 space-y-5" data-testid="panel-cafe-menu-settings">
+        {canManage ? <>
+          <section className="rounded-xl border border-[#dce2d9] bg-[#f3f5ee] p-4 sm:p-5">
+            <div className="mb-3"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#829389]">Menu timing</p><h3 className="cafe-display mt-1 text-2xl">Restaurant time zone</h3><p className="mt-1 text-xs leading-5 text-[#71827b]">Chef’s Special start and end times use this time zone.</p></div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <label className="flex-1 text-xs font-semibold text-[#64766d]">Time zone<input className={`${inputClass} mt-1`} list={`cafe-time-zones-${profileId}`} value={zone} onChange={(event) => setZone(event.target.value)} placeholder="Asia/Kolkata" data-testid="input-cafe-menu-time-zone" /><datalist id={`cafe-time-zones-${profileId}`}>{timezoneSuggestions.map((tz) => <option key={tz} value={tz} />)}</datalist></label>
+              <button className={secondary} onClick={() => settings.mutate({ profileId, data: { timeZone: zone.trim() } })} disabled={settings.isPending || !zone.trim()} data-testid="button-save-cafe-menu-time-zone">{settings.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}Save time zone</button>
+            </div>
+          </section>
+          <section className="rounded-xl border border-[#eadfc9] bg-[#fbf7ec] p-4 sm:p-5" data-testid="section-chef-special-settings">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#9b8057]">One-time schedule</p><h3 className="cafe-display mt-1 text-2xl">Chef’s Special</h3><p className="mt-1 text-xs leading-5 text-[#7f7968]">Choose a start and end in {editingSpecialId ? specialTimeZone : zone}. This schedule runs once; it will not repeat.</p>
             <input className={`${inputClass} mt-3`} placeholder="A short note" value={specialDescription} onChange={(event) => setSpecialDescription(event.target.value)} aria-label="Chef’s Special description" data-testid="input-chef-special-description" />
             <label className="mt-3 flex items-center gap-2 text-xs font-semibold text-[#66766d]"><input type="checkbox" checked={specialEnabled} onChange={(event) => setSpecialEnabled(event.target.checked)} className="accent-[#36564e]" data-testid="checkbox-chef-special-enabled" />Special is enabled</label>
@@ -587,8 +610,12 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
               const date = (value: string) => isoToLocalDateTime(value, special.timeZone || zone).replace("T", " ");
               return <div key={special.id} className="rounded-lg bg-white/70 p-3 text-xs" data-testid={`card-chef-special-${special.id}`}><div className="flex items-start justify-between gap-2"><span className="min-w-0 font-semibold" data-testid={`text-chef-special-description-${special.id}`}>{special.description || "Chef’s Special"}</span><span className={`rounded-full px-2 py-0.5 ${special.enabled ? "bg-[#e7f1e7] text-[#4c715a]" : "bg-[#eeeae0] text-[#817963]"}`} data-testid={`status-chef-special-enabled-${special.id}`}>{special.enabled ? "Enabled" : "Paused"}</span></div><p className="mt-1 leading-5 text-[#7d7a6c]" data-testid={`text-chef-special-schedule-${special.id}`}>{date(special.startsAt)} – {date(special.endsAt)}</p><div className="mt-2 flex flex-wrap gap-2"><button className="text-[#557168] underline" onClick={() => editSpecial(special)} data-testid={`button-edit-chef-special-${special.id}`}>Edit schedule</button><button className="text-[#557168] underline" onClick={() => updateSpecial.mutate({ profileId, specialId: special.id, data: { description: special.description, startsAt: special.startsAt, endsAt: special.endsAt, enabled: !special.enabled, items: special.items.map((item) => ({ itemId: item.itemId, specialPricePaise: item.specialPricePaise })) } })} data-testid={`button-toggle-chef-special-${special.id}`}>{special.enabled ? "Pause" : "Enable"}</button><button className="text-[#9a6658] underline" onClick={() => { if (window.confirm("Remove this scheduled special?")) deleteSpecial.mutate({ profileId, specialId: special.id }); }} data-testid={`button-delete-chef-special-${special.id}`}>Remove</button></div></div>;
             })}</div>
-          </section>}
-        </aside>
+          </section>
+        </> : <section className={`${panel} p-5`} data-testid="panel-cafe-menu-settings-readonly"><h3 className="cafe-display text-2xl">Menu settings</h3><p className="mt-2 text-sm text-[#71827b]">An owner or manager can update the restaurant time zone and Chef’s Special schedule.</p></section>}
+      </div>}
+
+      <div className="mt-5" hidden={activeView !== "surprise"} aria-hidden={activeView !== "surprise"} data-testid="panel-surprise-me-settings-view">
+        <CafeSurpriseMeManager profileId={profileId} slug={slug} canManage={canManage} />
       </div>
 
       {canManage && itemCategory && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#233630]/45 p-0 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-labelledby="dish-editor-title" data-testid={`dialog-menu-item-editor-${itemEdit?.id ?? `new-${itemCategory}`}`} onMouseDown={(event) => { if (event.target === event.currentTarget) closeItemForm(); }}>
