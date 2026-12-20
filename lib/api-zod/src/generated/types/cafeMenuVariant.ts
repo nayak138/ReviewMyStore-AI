@@ -17,4 +17,6 @@ export interface CafeMenuVariant {
   servesPeopleMax: number | null;
   /** @nullable */
   servingNote: string | null;
+  /** Current staff verification in the authorized draft. */
+  servingConfirmed?: boolean;
 }

@@ -15,3 +15,15 @@ export function servingFact(
     ? variant
     : item;
 }
+
+// Private previews and recommendation settings must mirror the published projection.
+export function verifiedDraftItem(item: CafeMenuItem) {
+  const hidden = { servesPeopleMin: null, servesPeopleMax: null, servingNote: null };
+  return {
+    ...item,
+    diet: item.dietConfirmed ? item.diet : null,
+    courseRole: item.courseRoleConfirmed ? item.courseRole : null,
+    ...(!item.servingConfirmed && hidden),
+    variants: item.variants.map((v) => v.servingConfirmed ? v : { ...v, ...hidden }),
+  };
+}

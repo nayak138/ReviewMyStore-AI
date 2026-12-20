@@ -836,6 +836,7 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
       diet: "VEG",
       dietConfirmed: true,
       courseRole: "STARTER",
+      courseRoleConfirmed: true,
       allergens: ["sesame"],
       portionLabel: "Large platter",
       servesPeopleMin: 2,
@@ -982,16 +983,19 @@ test("verified serving ranges, diet/course confirmation, fingerprint invalidatio
         id: string;
         servesPeopleMin: number | null;
         servesPeopleMax: number | null;
-        variants: Array<{ servesPeopleMin: number | null }>;
+        servingConfirmed: boolean;
+        variants: Array<{ servesPeopleMin: number | null; servingConfirmed: boolean }>;
       }>;
     }>;
   }>(await request(menuPath(), { user: ownerClerkId }));
   const staleMezze = draftAfterRename.categories
     .flatMap((c) => c.items)
     .find((i) => i.id === created.id);
-  assert.equal(staleMezze?.servesPeopleMin, null);
-  assert.equal(staleMezze?.servesPeopleMax, null);
-  assert.ok(staleMezze?.variants.every((v) => v.servesPeopleMin === null));
+  assert.equal(staleMezze?.servesPeopleMin, 2);
+  assert.equal(staleMezze?.servesPeopleMax, 4);
+  assert.equal(staleMezze?.servingConfirmed, false);
+  assert.equal(staleMezze?.variants[0].servesPeopleMin, 1);
+  assert.ok(staleMezze?.variants.every((v) => !v.servingConfirmed));
 
   // 6) Legacy backfill migrates only fingerprint-current, staff-verified rows and is idempotent
   const legacyDishRes = await request(`${menuPath()}/items`, {

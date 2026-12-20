@@ -3662,6 +3662,8 @@ export const GetCafeRestaurantMenuResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -3679,7 +3681,8 @@ export const GetCafeRestaurantMenuResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 }))
 })),
@@ -3733,6 +3736,8 @@ export const UpdateCafeRestaurantMenuSettingsResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -3750,7 +3755,8 @@ export const UpdateCafeRestaurantMenuSettingsResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 }))
 })),
@@ -3801,6 +3807,8 @@ export const CreateCafeMenuCategoryResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -3818,7 +3826,8 @@ export const CreateCafeMenuCategoryResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 }))
 })
@@ -3852,6 +3861,8 @@ export const UpdateCafeMenuCategoryResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -3869,7 +3880,8 @@ export const UpdateCafeMenuCategoryResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 }))
 })
@@ -3920,6 +3932,8 @@ export const ReorderCafeMenuResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -3937,7 +3951,8 @@ export const ReorderCafeMenuResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 }))
 })),
@@ -4009,6 +4024,7 @@ export const CreateCafeMenuItemBody = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean().optional(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullish(),
+  "courseRoleConfirmed": zod.boolean().optional(),
   "allergens": zod.array(zod.string().min(1).max(createCafeMenuItemBodyAllergensItemMax)).max(createCafeMenuItemBodyAllergensMax),
   "portionLabel": zod.string().max(createCafeMenuItemBodyPortionLabelMax).nullable(),
   "servesPeopleMin": zod.int().min(1).max(createCafeMenuItemBodyServesPeopleMinMax).nullish(),
@@ -4036,6 +4052,8 @@ export const CreateCafeMenuItemResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -4053,7 +4071,8 @@ export const CreateCafeMenuItemResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 })
 
@@ -4107,6 +4126,7 @@ export const UpdateCafeMenuItemBody = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean().optional(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullish(),
+  "courseRoleConfirmed": zod.boolean().optional(),
   "allergens": zod.array(zod.string().min(1).max(updateCafeMenuItemBodyAllergensItemMax)).max(updateCafeMenuItemBodyAllergensMax),
   "portionLabel": zod.string().max(updateCafeMenuItemBodyPortionLabelMax).nullable(),
   "servesPeopleMin": zod.int().min(1).max(updateCafeMenuItemBodyServesPeopleMinMax).nullish(),
@@ -4134,6 +4154,8 @@ export const UpdateCafeMenuItemResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -4151,7 +4173,8 @@ export const UpdateCafeMenuItemResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 })
 
@@ -4172,6 +4195,8 @@ export const DuplicateCafeMenuItemResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -4189,7 +4214,8 @@ export const DuplicateCafeMenuItemResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 })
 
@@ -4412,6 +4438,8 @@ export const PublishCafeRestaurantMenuResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -4429,7 +4457,8 @@ export const PublishCafeRestaurantMenuResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 }))
 })),
@@ -4983,6 +5012,8 @@ export const GetPublicCafeMenuResponse = zod.object({
   "diet": zod.union([zod.literal('VEG'),zod.literal('NON_VEG'),zod.literal('VEGAN'),zod.literal('EGGETARIAN'),zod.literal(null)]).nullable(),
   "dietConfirmed": zod.boolean(),
   "courseRole": zod.union([zod.literal('STARTER'),zod.literal('MAIN'),zod.literal('SIDE'),zod.literal('BEVERAGE'),zod.literal('DESSERT'),zod.literal(null)]).nullable(),
+  "courseRoleConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.'),
   "allergens": zod.array(zod.string()),
   "portionLabel": zod.string().nullable(),
   "servesPeopleMin": zod.int().nullable(),
@@ -5000,7 +5031,8 @@ export const GetPublicCafeMenuResponse = zod.object({
   "sortOrder": zod.int(),
   "servesPeopleMin": zod.int().nullable(),
   "servesPeopleMax": zod.int().nullable(),
-  "servingNote": zod.string().nullable()
+  "servingNote": zod.string().nullable(),
+  "servingConfirmed": zod.boolean().optional().describe('Current staff verification in the authorized draft.')
 }))
 }))
 })),

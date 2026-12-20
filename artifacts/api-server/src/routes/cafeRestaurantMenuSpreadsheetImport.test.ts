@@ -1,3 +1,4 @@
+import type { CafeMenuItem, CafeMenuDraft } from "@workspace/api-zod";
 import { assertIsolatedTestDatabase } from "../testSupport/isolatedTestDatabase.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -401,6 +402,32 @@ test("20-column import persists extended metadata, never auto-confirms staff fac
   assert.equal(dbRow.diet_verified_at, null);
   assert.equal(dbRow.serving_verified_at, null);
 
+  const readDish = async (user: string) => {
+    const response = await fetch(menuBase, { headers: { "x-test-clerk-id": user } });
+    assert.equal(response.status, 200);
+    const draft = await response.json() as CafeMenuDraft;
+    return draft.categories.flatMap(c => c.items).find(i => i.id === dbRow.id)!;
+  };
+  const save = async (dish: CafeMenuItem) => {
+    const response = await fetch(`${menuBase}/items/${dbRow.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", "x-test-clerk-id": managerClerkId },
+      body: JSON.stringify(dish),
+    });
+    assert.equal(response.status, 200);
+    return readDish(managerClerkId);
+  };
+  const imported = await readDish(managerClerkId);
+  const saved = await save({ ...imported, available: false });
+  for (const dish of [imported, saved]) {
+    assert.deepEqual([dish.courseRole, dish.courseRoleConfirmed, dish.dietConfirmed], ["STARTER", false, false]);
+    assert.deepEqual([dish, ...dish.variants].map(v => [v.servesPeopleMin, v.servesPeopleMax, v.servingNote, v.servingConfirmed]), [
+      [2, 4, "Six pieces", false], [2, 3, "Regular plate", false], [3, 5, "Sharing platter", false],
+    ]);
+  }
+  assert.equal((await readDish(viewerClerkId)).servingNote, null);
+  await save({ ...saved, available: true });
+
   // Seed legacy portion_label to verify 6-column MERGE preserves all existing metadata + portion_label
   await pool.query(
     `UPDATE cafe_restaurant_menu_items SET portion_label = 'Legacy 250g' WHERE id = $1`,
@@ -462,6 +489,32 @@ test("20-column import persists extended metadata, never auto-confirms staff fac
   assert.equal(publishedPaneer.portionLabel, "Legacy 250g");
   assert.equal(publishedPaneer.dietConfirmed, false);
 
+  const latestSnapshot = async () => (await pool.query(
+    `SELECT snapshot FROM cafe_restaurant_menu_revisions WHERE profile_id=$1 ORDER BY revision DESC LIMIT 1`, [profileId],
+  )).rows[0].snapshot as CafeMenuDraft;
+  for (const menu of [await latestSnapshot(), publicMenu as unknown as CafeMenuDraft]) {
+    const row = menu.categories.flatMap(c => c.items).find(i => i.id === dbRow.id)!;
+    assert.equal(row.courseRole, null);
+    assert.equal(row.diet, null);
+    for (const v of [row, ...row.variants]) {
+      assert.deepEqual([v.servesPeopleMin, v.servesPeopleMax, v.servingNote], [null, null, null]);
+    }
+  }
+  const merged = await readDish(managerClerkId);
+  const verified = await save({ ...merged, servingConfirmed: true, courseRoleConfirmed: true,
+    variants: merged.variants.map((v, i) => ({ ...v, servingConfirmed: i === 0 })) });
+  assert.equal(verified.servingConfirmed, true);
+  assert.equal(verified.courseRoleConfirmed, true);
+  assert.equal(verified.variants[0].servingConfirmed, true);
+  assert.equal(verified.dietConfirmed, false);
+  const revoked = await save({ ...verified, servingConfirmed: false, courseRoleConfirmed: false,
+    variants: verified.variants.map(v => ({ ...v, servingConfirmed: false })) });
+  assert.equal(revoked.servingNote, "Six pieces");
+  assert.equal(revoked.variants[0].servingNote, "Regular plate");
+  assert.equal(revoked.servingConfirmed, false);
+  assert.equal(revoked.variants[0].servingConfirmed, false);
+  assert.equal(revoked.courseRoleConfirmed, false);
+
   // Clear customBadge via PATCH /menu/items/:id while preserving portionLabel
   const patchRes = await fetch(`${menuBase}/items/${dbRow.id}`, {
     method: "PATCH",
@@ -484,4 +537,14 @@ test("20-column import persists extended metadata, never auto-confirms staff fac
   const patched = (await patchRes.json()) as { customBadge?: string | null; portionLabel?: string | null };
   assert.equal(patched.customBadge, null);
   assert.equal(patched.portionLabel, "Legacy 250g");
+  const retained = await readDish(managerClerkId);
+  assert.equal(retained.servingNote, "Six pieces");
+  assert.equal(retained.variants[0].servingNote, "Regular plate");
+  assert.equal(retained.courseRole, "STARTER");
+  const blank = { servesPeopleMin: null, servesPeopleMax: null, servingNote: null };
+  const cleared = await save({ ...retained, ...blank, courseRole: null, variants: retained.variants.map(v => ({ ...v, ...blank })) });
+  assert.equal(cleared.courseRole, null);
+  for (const v of [cleared, ...cleared.variants]) {
+    assert.deepEqual([v.servesPeopleMin, v.servesPeopleMax, v.servingNote, v.servingConfirmed], [null, null, null, false]);
+  }
 });

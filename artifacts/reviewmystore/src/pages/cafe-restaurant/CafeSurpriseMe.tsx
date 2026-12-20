@@ -1,4 +1,4 @@
-import { servingFact } from "./menuServing";
+import { servingFact, verifiedDraftItem } from "./menuServing";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
@@ -78,7 +78,9 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
       onError: (error) => setSaveMessage(error.message || "Settings could not be saved. Try again."),
     },
   });
-  const categories = [...(menu.data?.categories ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  const categories = (menu.data?.categories ?? [])
+    .map(category => ({ ...category, items: category.items.map(verifiedDraftItem) }))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
   const menuItems = categories.flatMap((category) => category.items.map((item) => ({ ...item, categoryName: category.name })));
 
   if (query.isLoading || menu.isLoading) return <section className={`${panel} p-5`} role="status" aria-label="Loading Surprise Me settings"><div className="h-5 w-48 animate-pulse rounded bg-[#e5ebe2]" /><div className="mt-4 h-24 animate-pulse rounded-xl bg-[#e5ebe2]" /></section>;

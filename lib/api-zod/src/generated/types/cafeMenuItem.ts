@@ -19,6 +19,10 @@ export interface CafeMenuItem {
   diet: CafeMenuItemDiet;
   dietConfirmed: boolean;
   courseRole: CafeSurpriseMeCourse | null;
+  /** Current staff verification in the authorized draft. */
+  courseRoleConfirmed?: boolean;
+  /** Current staff verification in the authorized draft. */
+  servingConfirmed?: boolean;
   allergens: string[];
   /** @nullable */
   portionLabel: string | null;

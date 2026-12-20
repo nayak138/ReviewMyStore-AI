@@ -4401,6 +4401,7 @@ export interface CafeMenuItemInput {
   diet: CafeMenuItemInputDiet;
   dietConfirmed?: boolean;
   courseRole?: CafeSurpriseMeCourse | null;
+  courseRoleConfirmed?: boolean;
   /**
      * @maxItems 20
      * @items.minLength 1
@@ -4472,6 +4473,8 @@ export interface CafeMenuVariant {
   servesPeopleMax: number | null;
   /** @nullable */
   servingNote: string | null;
+  /** Current staff verification in the authorized draft. */
+  servingConfirmed?: boolean;
 }
 
 export interface CafeMenuItem {
@@ -4484,6 +4487,10 @@ export interface CafeMenuItem {
   diet: CafeMenuItemDiet;
   dietConfirmed: boolean;
   courseRole: CafeSurpriseMeCourse | null;
+  /** Current staff verification in the authorized draft. */
+  courseRoleConfirmed?: boolean;
+  /** Current staff verification in the authorized draft. */
+  servingConfirmed?: boolean;
   allergens: string[];
   /** @nullable */
   portionLabel: string | null;

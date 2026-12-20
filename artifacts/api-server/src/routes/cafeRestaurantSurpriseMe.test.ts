@@ -301,6 +301,7 @@ before(async () => {
           diet,
           dietConfirmed: true,
           courseRole,
+          courseRoleConfirmed: true,
           allergens: [],
           portionLabel: null,
           badge: null,

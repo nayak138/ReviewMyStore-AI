@@ -265,6 +265,7 @@ function toItemDto(
   variants: RawMenuData["variants"],
   category: RawMenuData["categories"][number],
   imageUrl: (itemId: string) => string,
+  includeSuggestions = true,
 ) {
   const itemVariants = variants.filter((variant) => variant.itemId === item.id);
   const fingerprintItem = fingerprintMenuItem(item, variants);
@@ -280,12 +281,14 @@ function toItemDto(
     description: item.description,
     diet: item.diet,
     dietConfirmed: Boolean(item.dietVerifiedAt),
-    courseRole: item.courseRoleVerifiedAt ? item.courseRole : null,
+    courseRole: includeSuggestions || item.courseRoleVerifiedAt ? item.courseRole : null,
+    courseRoleConfirmed: Boolean(item.courseRole && item.courseRoleVerifiedAt),
+    servingConfirmed: itemServingCurrent,
     allergens: item.allergens,
     portionLabel: item.portionLabel,
-    servesPeopleMin: itemServingCurrent ? item.servesPeopleMin : null,
-    servesPeopleMax: itemServingCurrent ? item.servesPeopleMax : null,
-    servingNote: itemServingCurrent ? item.servingNote : null,
+    servesPeopleMin: includeSuggestions || itemServingCurrent ? item.servesPeopleMin : null,
+    servesPeopleMax: includeSuggestions || itemServingCurrent ? item.servesPeopleMax : null,
+    servingNote: includeSuggestions || itemServingCurrent ? item.servingNote : null,
     badge: item.badge,
     customBadge: item.customBadge,
     available: item.available,
@@ -302,15 +305,16 @@ function toItemDto(
         label: variant.label,
         pricePaise: variant.pricePaise,
         sortOrder: variant.sortOrder,
-        servesPeopleMin: variantServingCurrent ? variant.servesPeopleMin : null,
-        servesPeopleMax: variantServingCurrent ? variant.servesPeopleMax : null,
-        servingNote: variantServingCurrent ? variant.servingNote : null,
+        servingConfirmed: variantServingCurrent,
+        servesPeopleMin: includeSuggestions || variantServingCurrent ? variant.servesPeopleMin : null,
+        servesPeopleMax: includeSuggestions || variantServingCurrent ? variant.servesPeopleMax : null,
+        servingNote: includeSuggestions || variantServingCurrent ? variant.servingNote : null,
       };
     }),
   };
 }
 
-function toDraftDto(profileId: string, raw: RawMenuData) {
+function toDraftDto(profileId: string, raw: RawMenuData, includeSuggestions: boolean) {
   const imageUrl = (itemId: string) => internalMenuImageUrl(profileId, itemId);
   return {
     profileId,
@@ -321,7 +325,7 @@ function toDraftDto(profileId: string, raw: RawMenuData) {
       sortOrder: category.sortOrder,
       items: raw.items
         .filter((item) => item.categoryId === category.id)
-        .map((item) => toItemDto(item, raw.variants, category, imageUrl)),
+        .map((item) => toItemDto(item, raw.variants, category, imageUrl, includeSuggestions)),
     })),
     chefSpecials: raw.specials.map((special) => ({
       id: special.id,
@@ -445,9 +449,9 @@ function normalizeItemInput(input: CafeMenuItemInput) {
   const name = input.name.trim();
   if (!name) throw new CafeInvalidInputError("Enter a dish name.");
   const variants = input.variants.map((variant, index) => {
-    const servesPeopleMin = variant.servingConfirmed ? variant.servesPeopleMin ?? null : null;
-    const servesPeopleMax = variant.servingConfirmed ? variant.servesPeopleMax ?? null : null;
-    const servingNote = variant.servingConfirmed ? variant.servingNote?.trim() || null : null;
+    const servesPeopleMin = variant.servesPeopleMin ?? null;
+    const servesPeopleMax = variant.servesPeopleMax ?? null;
+    const servingNote = variant.servingNote?.trim() || null;
     const hasServing = servesPeopleMin !== null || servingNote !== null;
     return {
       label: variant.label.trim(),
@@ -481,15 +485,15 @@ function normalizeItemInput(input: CafeMenuItemInput) {
     }
   };
   validateServingRange(
-    input.servingConfirmed ? input.servesPeopleMin ?? null : null,
-    input.servingConfirmed ? input.servesPeopleMax ?? null : null,
+    input.servesPeopleMin ?? null,
+    input.servesPeopleMax ?? null,
   );
   for (const variant of variants) {
     validateServingRange(variant.servesPeopleMin, variant.servesPeopleMax);
   }
-  const itemServesPeopleMin = input.servingConfirmed ? input.servesPeopleMin ?? null : null;
-  const itemServesPeopleMax = input.servingConfirmed ? input.servesPeopleMax ?? null : null;
-  const itemServingNote = input.servingConfirmed ? input.servingNote?.trim() || null : null;
+  const itemServesPeopleMin = input.servesPeopleMin ?? null;
+  const itemServesPeopleMax = input.servesPeopleMax ?? null;
+  const itemServingNote = input.servingNote?.trim() || null;
   const hasItemServing = itemServesPeopleMin !== null || itemServingNote !== null;
   return {
     categoryId: input.categoryId,
@@ -498,6 +502,7 @@ function normalizeItemInput(input: CafeMenuItemInput) {
     diet: input.diet ?? null,
     dietConfirmed: Boolean(input.dietConfirmed && input.diet !== null),
     courseRole: input.courseRole ?? null,
+    courseRoleConfirmed: Boolean(input.courseRole && input.courseRoleConfirmed),
     allergens: [...new Set(input.allergens.map((value) => value.trim()).filter(Boolean))],
     portionLabel: input.portionLabel?.trim() || null,
     servesPeopleMin: itemServesPeopleMin,
@@ -533,9 +538,9 @@ async function insertVariants(
       label: variant.label,
       pricePaise: variant.pricePaise,
       sortOrder: variant.sortOrder,
-      servesPeopleMin: variant.servingConfirmed ? variant.servesPeopleMin : null,
-      servesPeopleMax: variant.servingConfirmed ? variant.servesPeopleMax : null,
-      servingNote: variant.servingConfirmed ? variant.servingNote : null,
+      servesPeopleMin: variant.servesPeopleMin,
+      servesPeopleMax: variant.servesPeopleMax,
+      servingNote: variant.servingNote,
       servingVerifiedByUserId: variant.servingConfirmed ? userId : null,
       servingVerifiedAt: variant.servingConfirmed ? new Date() : null,
     })),
@@ -545,10 +550,11 @@ async function insertVariants(
 export async function getCafeRestaurantMenu(
   profileId: string,
   user: User,
+  projection: "draft" | "verified" = "draft",
 ) {
-  await requireCafeAccess(profileId, user);
+  const access = await requireCafeAccess(profileId, user);
   const raw = await loadRawMenu(profileId);
-  return toDraftDto(profileId, raw);
+  return toDraftDto(profileId, raw, projection === "draft" && (access.isOwner || access.permission === "MANAGE"));
 }
 
 export async function updateCafeRestaurantMenuSettings(
@@ -709,8 +715,8 @@ export async function createCafeMenuItem(
         dietVerifiedByUserId: normalized.dietConfirmed ? user.id : null,
         dietVerifiedAt: normalized.dietConfirmed ? new Date() : null,
         courseRole: normalized.courseRole,
-        courseRoleVerifiedByUserId: normalized.courseRole ? user.id : null,
-        courseRoleVerifiedAt: normalized.courseRole ? new Date() : null,
+        courseRoleVerifiedByUserId: normalized.courseRoleConfirmed ? user.id : null,
+        courseRoleVerifiedAt: normalized.courseRoleConfirmed ? new Date() : null,
         allergens: normalized.allergens,
         portionLabel: normalized.portionLabel,
         servesPeopleMin: normalized.servesPeopleMin,
@@ -749,8 +755,7 @@ export async function updateCafeMenuItem(
   user: User,
 ) {
   await requireCafeAccess(profileId, user, true);
-  const normalized = normalizeItemInput(input);
-  await assertCategoryBelongsToProfile(profileId, normalized.categoryId);
+  await assertCategoryBelongsToProfile(profileId, input.categoryId);
   const [existing] = await db
     .select()
     .from(cafeRestaurantMenuItemsTable)
@@ -762,6 +767,25 @@ export async function updateCafeMenuItem(
     )
     .limit(1);
   if (!existing) throw new CafeNotFoundError("Menu item not found.");
+  // Older PATCH clients may omit optional fields. Only explicit null clears them.
+  const storedVariants = await db.select().from(cafeRestaurantMenuVariantsTable)
+    .where(eq(cafeRestaurantMenuVariantsTable.itemId, itemId));
+  const normalized = normalizeItemInput({
+    courseRole: existing.courseRole,
+    servesPeopleMin: existing.servesPeopleMin,
+    servesPeopleMax: existing.servesPeopleMax,
+    servingNote: existing.servingNote,
+    ...input,
+    variants: input.variants.map((variant) => {
+      const stored = storedVariants.find((row) => row.label.toLowerCase() === variant.label.trim().toLowerCase());
+      return {
+        servesPeopleMin: stored?.servesPeopleMin,
+        servesPeopleMax: stored?.servesPeopleMax,
+        servingNote: stored?.servingNote,
+        ...variant,
+      };
+    }),
+  });
   const [order] = existing.categoryId !== normalized.categoryId
     ? await db
         .select({
@@ -787,8 +811,8 @@ export async function updateCafeMenuItem(
         dietVerifiedByUserId: normalized.dietConfirmed ? user.id : null,
         dietVerifiedAt: normalized.dietConfirmed ? new Date() : null,
         courseRole: normalized.courseRole,
-        courseRoleVerifiedByUserId: normalized.courseRole ? user.id : null,
-        courseRoleVerifiedAt: normalized.courseRole ? new Date() : null,
+        courseRoleVerifiedByUserId: normalized.courseRoleConfirmed ? user.id : null,
+        courseRoleVerifiedAt: normalized.courseRoleConfirmed ? new Date() : null,
         allergens: normalized.allergens,
         portionLabel: normalized.portionLabel,
         servesPeopleMin: normalized.servesPeopleMin,

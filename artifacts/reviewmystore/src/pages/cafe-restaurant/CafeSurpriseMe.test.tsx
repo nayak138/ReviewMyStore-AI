@@ -67,6 +67,10 @@ const mockState = {
             name: "Tandoori Paneer Tikka",
             description: null,
             diet: "VEG",
+            dietConfirmed: false,
+            courseRole: "STARTER",
+            courseRoleConfirmed: false,
+            servesPeopleMin: 2, servesPeopleMax: 3, servingNote: "Draft only", servingConfirmed: false,
             allergens: [],
             portionLabel: null,
             badge: null,
@@ -74,7 +78,7 @@ const mockState = {
             sortOrder: 0,
             imageUrl: null,
             variants: [
-              { id: "var-1", label: "Regular", pricePaise: 24_000, sortOrder: 0 },
+              { id: "var-1", label: "Regular", pricePaise: 24_000, sortOrder: 0, servingNote: "Private variant", servingConfirmed: false },
             ],
           },
         ],
@@ -317,6 +321,13 @@ describe("CafeSurpriseMe UI", () => {
     expect(screen.getByTestId("status-surprise-message").textContent).toContain(
       "The published menu changed",
     );
+  });
+
+  it("does not call imported suggestions verified in recommendation settings", () => {
+    render(wrap(<CafeSurpriseMeManager profileId="profile-1" slug="spice-garden" canManage />));
+    const summary = screen.getByTestId("text-surprise-menu-serving-item-1-var-1");
+    expect(summary.textContent).toBe("Serving range not specified");
+    expect(summary.parentElement?.parentElement?.textContent).not.toMatch(/Private variant|Draft only| · VEG| · starter/);
   });
 
   it("enforces read-only VIEW access in CafeSurpriseMeManager", () => {

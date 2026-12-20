@@ -25,6 +25,7 @@ export interface CafeMenuItemInput {
   diet: CafeMenuItemInputDiet;
   dietConfirmed?: boolean;
   courseRole?: CafeSurpriseMeCourse | null;
+  courseRoleConfirmed?: boolean;
   /**
      * @maxItems 20
      * @items.minLength 1

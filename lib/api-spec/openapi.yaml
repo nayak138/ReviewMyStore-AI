@@ -9229,6 +9229,7 @@ components:
         diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
         dietConfirmed: { type: boolean }
         courseRole: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
+        courseRoleConfirmed: { type: boolean }
         allergens:
           type: array
           maxItems: 20
@@ -9269,6 +9270,7 @@ components:
         servesPeopleMin: { type: ["integer", "null"] }
         servesPeopleMax: { type: ["integer", "null"] }
         servingNote: { type: ["string", "null"] }
+        servingConfirmed: { type: boolean, description: Current staff verification in the authorized draft. }
       required: [id, label, pricePaise, sortOrder, servesPeopleMin, servesPeopleMax, servingNote]
 
     CafeMenuItem:
@@ -9281,6 +9283,8 @@ components:
         diet: { type: ["string", "null"], enum: [VEG, NON_VEG, VEGAN, EGGETARIAN, null] }
         dietConfirmed: { type: boolean }
         courseRole: { $ref: "#/components/schemas/CafeSurpriseMeCourse" }
+        courseRoleConfirmed: { type: boolean, description: Current staff verification in the authorized draft. }
+        servingConfirmed: { type: boolean, description: Current staff verification in the authorized draft. }
         allergens: { type: array, items: { type: string } }
         portionLabel: { type: ["string", "null"] }
         servesPeopleMin: { type: ["integer", "null"] }
