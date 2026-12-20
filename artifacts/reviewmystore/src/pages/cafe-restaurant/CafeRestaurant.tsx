@@ -3,7 +3,7 @@ import { cafeEditableForm, cafeFormSignature } from "./guestProfileForm";
 import { defaultGuestTheme, guestPresets, guestThemeStyle } from "./guestTheme";
 import "./guest-v3.css";
 import { GuestLandingHero } from "./GuestLandingHero";
-import { GoogleMark } from "./GuestPromotionArt";
+import { GuestLandingReview } from "./GuestLandingReview";
 import { Link, useParams, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ import {
   Gamepad2,
   Sparkles,
   Star,
-  Tag,
+  Gift,
   Eye,
   EyeOff,
   Trash2,
@@ -91,7 +91,7 @@ const FEATURE_TILES: {
   { key: "wifi", label: "Wi-Fi", icon: Wifi },
   { key: "games", label: "Games", icon: Gamepad2 },
   { key: "googleReviews", label: "Google Reviews", icon: Star },
-  { key: "offers", label: "Offers & Discounts", icon: Tag },
+  { key: "offers", label: "Offers & Discounts", icon: Gift },
 ];
 
 const CAFE_WEEK_DAYS = [
@@ -842,7 +842,7 @@ export default function CafeRestaurant() {
                 <section className="rounded-2xl border border-[#dce2d9] bg-[#fbfaf5] p-5 sm:p-7" aria-labelledby="cafe-images-heading">
                   <div className="mb-5">
                     <h2 id="cafe-images-heading" className="cafe-display text-2xl font-medium">Hero artwork</h2>
-                    <p className="mt-2 text-sm text-[#73837b]">Upload one branded image with the cafe name, logo, and tagline already in the artwork. Recommended: 1200 × 800 px (3:2), JPG, PNG or WebP. Keep important content away from the edges. If there’s no artwork, the public page shows the cafe name on a themed background.</p>
+                    <p className="mt-2 text-sm text-[#73837b]">Upload one branded image with the cafe name, logo, and tagline already in the artwork. Recommended: 1200 × 800 px (3:2), JPG, PNG or WebP. Keep important content away from the edges. Without artwork, the hero stays compact and displays only available rating and share controls.</p>
                   </div>
                   <div className="grid gap-3">
                     <AssetUpload label="Hero artwork" imageUrl={profile.coverUrl ?? undefined} disabled={requestAsset.isPending || finalizeAsset.isPending} onSelect={(file) => void uploadAsset(file, "cover")} testId="cafe-cover" wide />
@@ -862,8 +862,8 @@ export default function CafeRestaurant() {
                     <GuestLandingHero name={form.displayName || "Your Cafe name"} coverUrl={profile.coverUrl} preview />
                     <div className="gv-body">
                       {form.features.menu && <div className="gv-menu-banner" data-testid="status-preview-cafe-feature-menu"><div><small>EXPLORE OUR MENU</small><strong>What would you like to have today?</strong></div><span><ArrowRight size={23} aria-hidden="true" /></span></div>}
-                      <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>form.features[key]).map(key=>{const tile=FEATURE_TILES.find(item=>item.key===key)!;const Icon=tile.icon;const description={wifi:"Get connected",surpriseMe:"Find your next bite",games:"Play while you wait",offers:"See what's available"}[key];return <div key={key} className={`gv-tile gv-${key==="wifi"?"utility":key==="surpriseMe"?"discover":key==="games"?"play":"offer"}`} data-testid={`status-preview-cafe-feature-${key}`}><Icon size={26} aria-hidden="true"/><strong>{key==="offers"?"Offers":tile.label}</strong><small>{description}</small></div>})}</div>
-                      {form.features.googleReviews && <div className="gv-review" data-testid="status-preview-cafe-feature-googleReviews"><span className="gv-google" aria-hidden="true"><GoogleMark /></span><div><strong>How was your experience?</strong><small>Share a quick review on Google</small><span className="gv-review-cta">Write a review ↗</span></div></div>}
+                      <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>form.features[key]).map(key=>{const tile=FEATURE_TILES.find(item=>item.key===key)!;const Icon=tile.icon;const description={wifi:"Get connected",surpriseMe:"Find your next bite",games:"Play while you wait",offers:"Deals just for you"}[key];return <div key={key} className={`gv-tile gv-${key==="wifi"?"utility":key==="surpriseMe"?"discover":key==="games"?"play":"offer"}`} data-testid={`status-preview-cafe-feature-${key}`}><Icon size={26} aria-hidden="true"/><strong>{key==="offers"?"Offers":tile.label}</strong><small>{description}</small></div>})}</div>
+                      {form.features.googleReviews && <div className="gv-review" data-testid="status-preview-cafe-feature-googleReviews"><GuestLandingReview /></div>}
                       {form.features.menu && <div className="gv-dock"><span className="gv-dock-button"><Utensils size={20} aria-hidden="true" /> View full menu</span></div>}
                     </div>
                   </div>

@@ -90,13 +90,15 @@ describe("PublicCafe cafe_open instrumentation", () => {
     expect(cafeOpenCalls()).toHaveLength(1);
   });
 
-  it("removes the cover container when the image fails", () => {
+  it("removes the cover container when the image fails and keeps the name semantic only", () => {
     mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({ ...cafeData(), coverUrl: "/broken.jpg" } as unknown as ReturnType<typeof cafeData>));
     const { container } = render(<PublicCafe />);
-    const image = container.querySelector(".guest-cover img");
+    const image = container.querySelector(".gv-cover img");
     expect(image).not.toBeNull();
     fireEvent.error(image!);
-    expect(container.querySelector(".guest-cover")).toBeNull();
+    expect(container.querySelector(".gv-cover")).toBeNull();
+    expect(screen.getByTestId("cafe-guest-hero")).toHaveClass("gv-hero--fallback");
+    expect(screen.getByTestId("text-public-cafe-name").parentElement).toHaveClass("gv-visually-hidden");
     expect(screen.getByTestId("tile-public-cafe-feature-menu")).toBeInTheDocument();
     expect(cafeOpenCalls()).toHaveLength(1);
   });
@@ -113,9 +115,22 @@ describe("PublicCafe cafe_open instrumentation", () => {
   it("uses only uploaded covers and does not invent ratings", () => {
     mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({...cafeData(),businessContact:{address:null,placeImageUrl:"/place.jpg"}} as unknown as ReturnType<typeof cafeData>));
     const {container}=render(<PublicCafe/>);
-    expect(container.querySelector(".guest-cover")).toBeNull();
+    expect(container.querySelector(".gv-cover")).toBeNull();
     expect(screen.queryByTestId("text-cafe-google-rating")).toBeNull();
     expect(screen.getByTestId("cafe-guest-hero")).toBeInTheDocument();
+    expect(screen.getByTestId("text-public-cafe-name").parentElement).toHaveClass("gv-visually-hidden");
+  });
+
+  it("never adds a cafe logo, a platform logo, or a tagline on top of artwork", () => {
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({
+      ...cafeData(), coverUrl: "/hero.jpg", logoUrl: "/old-logo.png", welcomeMessage: "Old tagline"
+    } as unknown as ReturnType<typeof cafeData>));
+    const { container } = render(<PublicCafe />);
+    const hero = screen.getByTestId("cafe-guest-hero");
+    expect(hero.querySelectorAll("img")).toHaveLength(1);
+    expect(container.querySelector(".gv-cover img")).toHaveAttribute("src", "/hero.jpg");
+    expect(screen.getByTestId("text-public-cafe-name").parentElement).toHaveClass("gv-visually-hidden");
+    expect(screen.queryByText("Old tagline")).not.toBeInTheDocument();
   });
 
   it("counts a new open when the guest navigates to a different Cafe", () => {

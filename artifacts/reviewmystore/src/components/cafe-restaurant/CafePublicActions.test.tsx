@@ -68,4 +68,30 @@ describe("Cafe public contact actions", () => {
     expect(queryByRole("button", { name: "Save contact" })).not.toBeInTheDocument();
     expect(queryByRole("button", { name: "Share" })).toBeInTheDocument();
   });
+
+  it("renders the six lobby shortcuts in reference order and groups configured social links", () => {
+    render(<CafePublicActions lobby name="Test Cafe" contact={{
+      ...emptyContact,
+      address: "1 Test Street",
+      phone: "+911234567890",
+      whatsappNumber: "+911234567890",
+      website: "https://example.com",
+      instagramUrl: "https://instagram.com/test",
+      facebookUrl: "https://facebook.com/test",
+    }} />);
+    const row = screen.getByTestId("cafe-public-action-row");
+    const labels = Array.from(row.children).map(element =>
+      element.tagName === "DETAILS" ? element.querySelector("summary")?.getAttribute("aria-label") : element.getAttribute("aria-label")
+    );
+    expect(labels).toEqual(["Call", "WhatsApp", "Directions", "Website", "Socials", "Save contact"]);
+    expect(screen.getByTestId("link-cafe-action-instagram")).toHaveAttribute("href", "https://instagram.com/test");
+    expect(screen.getByTestId("link-cafe-action-facebook")).toHaveAttribute("href", "https://facebook.com/test");
+    expect(screen.queryByTestId("link-cafe-action-youtube")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("button-cafe-action-share")).not.toBeInTheDocument();
+  });
+
+  it("does not show fake contacts in the lobby when no destinations are configured", () => {
+    render(<CafePublicActions lobby name="Test Cafe" contact={emptyContact} />);
+    expect(screen.getByTestId("cafe-public-action-row").children).toHaveLength(0);
+  });
 });
