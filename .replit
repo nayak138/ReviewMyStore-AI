@@ -9,7 +9,6 @@ args = ["pnpm", "store", "prune"]
 env = { "CI" = "true" }
 
 [deployment.database]
-replitManagedMigrations = false
 
 [workflows]
 runButton = "Project"
