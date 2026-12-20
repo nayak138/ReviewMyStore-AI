@@ -19,8 +19,8 @@ function canvasBlob(canvas: HTMLCanvasElement, quality: number) {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
-        if (!blob) {
-          reject(new Error("Your browser could not create a WebP image."));
+        if (!blob || blob.size === 0 || blob.type.toLowerCase() !== "image/webp") {
+          reject(new Error("Your browser could not create a WebP image. Try a current browser."));
           return;
         }
         resolve(blob);
@@ -31,18 +31,56 @@ function canvasBlob(canvas: HTMLCanvasElement, quality: number) {
   });
 }
 
-function decodeImage(file: File): Promise<ImageBitmap> {
-  if (typeof createImageBitmap !== "function") {
-    return Promise.reject(
-      new Error("This browser cannot prepare a menu image. Try a current browser."),
-    );
+type DecodedImage = {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  dispose: () => void;
+};
+
+async function decodeImage(file: File): Promise<DecodedImage> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return { source: bitmap, width: bitmap.width, height: bitmap.height, dispose: () => bitmap.close() };
+    } catch {
+      // Some mobile and embedded browsers support HTML image decoding but not
+      // ImageBitmap for every format. Try the regular image element decoder.
+    }
   }
-  return createImageBitmap(file).catch(() => {
-    throw new Error("The selected image could not be opened.");
-  });
+
+  let url: string;
+  try {
+    url = URL.createObjectURL(file);
+  } catch {
+    throw new Error("This browser cannot prepare a menu image. Try a current browser.");
+  }
+  const image = new Image();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("The selected image could not be opened."));
+      image.src = url;
+    });
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error("The selected image could not be opened.");
+    return {
+      source: image,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      dispose: () => {
+        image.onload = null;
+        image.onerror = null;
+        image.removeAttribute("src");
+        URL.revokeObjectURL(url);
+      },
+    };
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
 }
 
-function centerCrop(bitmap: ImageBitmap, dimension: number) {
+function centerCrop(bitmap: DecodedImage, dimension: number) {
   const side = Math.min(bitmap.width, bitmap.height);
   const sourceX = Math.floor((bitmap.width - side) / 2);
   const sourceY = Math.floor((bitmap.height - side) / 2);
@@ -53,7 +91,7 @@ function centerCrop(bitmap: ImageBitmap, dimension: number) {
   const context = canvas.getContext("2d", { alpha: true });
   if (!context) throw new Error("The browser could not prepare this image.");
   context.drawImage(
-    bitmap,
+    bitmap.source,
     sourceX,
     sourceY,
     side,
@@ -104,7 +142,7 @@ export async function compressCafeMenuImage(
       }
     }
   } finally {
-    bitmap.close();
+    bitmap.dispose();
   }
 
   if (!firstUnderHardLimit) {

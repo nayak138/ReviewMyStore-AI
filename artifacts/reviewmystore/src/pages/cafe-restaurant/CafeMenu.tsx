@@ -40,10 +40,20 @@ const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "curren
 function useBlobUrl(blob: Blob | undefined) {
   const [url, setUrl] = useState("");
   useEffect(() => {
-    if (!blob) { setUrl(""); return; }
-    const next = URL.createObjectURL(blob);
+    // Image requests and embedded browsers may return unusable data or reject
+    // object URLs. A missing thumbnail must never unmount the entire menu.
+    setUrl("");
+    if (!(blob instanceof Blob) || blob.size === 0) return;
+    let next: string;
+    try {
+      next = URL.createObjectURL(blob);
+    } catch {
+      return;
+    }
     setUrl(next);
-    return () => URL.revokeObjectURL(next);
+    return () => {
+      try { URL.revokeObjectURL(next); } catch { /* Preview cleanup is best-effort. */ }
+    };
   }, [blob]);
   return url;
 }
@@ -166,6 +176,8 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   const [photoError, setPhotoError] = useState("");
   const [servingError, setServingError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoPreparing, setPhotoPreparing] = useState(false);
+  const [photoTargetId, setPhotoTargetId] = useState<string | null>(null);
   const [finalizedPhoto, setFinalizedPhoto] = useState<{ itemId: string; storedBytes: number; width: number; height: number } | null>(null);
   const previewUrl = useBlobUrl(prepared?.image.file);
   const [specialDescription, setSpecialDescription] = useState("");
@@ -332,26 +344,32 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   }
 
   async function preparePhoto(file: File, itemId: string) {
+    if (photoPreparing || photoBusy) return;
+    setPhotoTargetId(itemId);
+    setPrepared(null);
     setPhotoError("");
     setFinalizedPhoto(null);
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type.toLowerCase())) {
       setPhotoError("Choose a JPG, PNG, or WebP image.");
       return;
     }
+    setPhotoPreparing(true);
     try {
       const image = await compressCafeMenuImage(file);
-      if (image.file.type !== "image/webp" || image.bytes > CAFE_MENU_IMAGE_MAX_BYTES) {
+      if (image.file.type !== "image/webp" || image.file.size < 1 || image.file.size > CAFE_MENU_IMAGE_MAX_BYTES) {
         throw new Error("The optimized WebP must be no larger than 20,000 bytes.");
       }
       setPrepared({ itemId, sourceName: file.name, image });
     } catch (error) {
       setPrepared(null);
       setPhotoError(error instanceof Error ? error.message : "The selected image could not be optimized.");
+    } finally {
+      setPhotoPreparing(false);
     }
   }
 
   async function confirmPhotoUpload() {
-    if (!prepared) return;
+    if (!prepared || photoBusy || photoPreparing) return;
     setPhotoBusy(true);
     setPhotoError("");
     try {
@@ -360,13 +378,23 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
         itemId: prepared.itemId,
         data: { name: prepared.image.file.name, size: prepared.image.file.size, contentType: "image/webp" },
       });
+      if (!upload?.uploadURL || !upload.objectPath) {
+        throw new Error("The photo upload link could not be created. Please try again.");
+      }
       const response = await fetch(upload.uploadURL, {
         method: "PUT",
         headers: { "Content-Type": "image/webp" },
         body: prepared.image.file,
       });
-      if (!response.ok) throw new Error("The photo upload did not complete.");
+      if (!response.ok) throw new Error(`The photo upload did not complete (HTTP ${response.status}). Please try again.`);
       const stored = await finalizeImage.mutateAsync({ profileId, itemId: prepared.itemId, data: { objectPath: upload.objectPath } });
+      if (!stored || !Number.isFinite(stored.storedBytes) || !Number.isFinite(stored.width) || !Number.isFinite(stored.height)) {
+        // A successful server response without usable metadata should not crash
+        // the manager. Refresh the menu to check whether the image was saved.
+        setPrepared(null);
+        refresh();
+        throw new Error("Could not verify the saved photo. Refresh the menu before trying again.");
+      }
       setFinalizedPhoto({ itemId: prepared.itemId, storedBytes: stored.storedBytes, width: stored.width, height: stored.height });
       setPrepared(null);
       refresh();
@@ -557,27 +585,28 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
                   {canManage && <div className="flex flex-wrap items-center gap-1">
                     <button className={secondary} disabled={itemIndex === 0 || reorder.isPending} aria-label={`Move ${item.name} up`} onClick={() => moveItem(item.id, -1)} data-testid={`button-move-menu-item-up-${item.id}`}><ArrowUp className="h-4 w-4" /></button>
                     <button className={secondary} disabled={itemIndex === category.items.length - 1 || reorder.isPending} aria-label={`Move ${item.name} down`} onClick={() => moveItem(item.id, 1)} data-testid={`button-move-menu-item-down-${item.id}`}><ArrowDown className="h-4 w-4" /></button>
-                    <label className={secondary} data-testid={`label-menu-item-photo-${item.id}`}><ImagePlus className="h-4 w-4" />{item.imageUrl ? "Replace photo" : "Add photo"}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${item.imageUrl ? "Replace" : "Add"} photo for ${item.name}`} data-testid={`input-menu-item-photo-${item.id}`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void preparePhoto(file, item.id); event.currentTarget.value = ""; }} /></label>
+                    <label className={secondary} data-testid={`label-menu-item-photo-${item.id}`}><ImagePlus className="h-4 w-4" />{item.imageUrl ? "Replace photo" : "Add photo"}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${item.imageUrl ? "Replace" : "Add"} photo for ${item.name}`} data-testid={`input-menu-item-photo-${item.id}`} disabled={photoPreparing || photoBusy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void preparePhoto(file, item.id); event.currentTarget.value = ""; }} /></label>
                     {item.imageUrl && <button className={secondary} disabled={removeImage.isPending} onClick={() => { if (window.confirm(`Remove the photo for ${item.name}?`)) removeImage.mutate({ profileId, itemId: item.id }); }} data-testid={`button-remove-menu-item-photo-${item.id}`}>Remove photo</button>}
                     <button className={secondary} aria-label={`Edit ${item.name}`} onClick={() => startEditItem(item, category.id)} data-testid={`button-edit-menu-item-${item.id}`}>Edit</button>
                     <button className={secondary} aria-label={`Duplicate ${item.name}`} disabled={duplicateItem.isPending} onClick={() => duplicateItem.mutate({ profileId, itemId: item.id })} data-testid={`button-duplicate-menu-item-${item.id}`}><Copy className="h-4 w-4" />Duplicate</button>
                     <select aria-label={`Move ${item.name} to category`} className="h-9 max-w-36 rounded-lg border border-[#d5ded5] bg-[#fffefa] px-2 text-xs" value="" onChange={(event) => { if (event.target.value) moveItemToCategory(item.id, event.target.value); }} data-testid={`select-move-menu-item-category-${item.id}`}><option value="">Move to…</option>{orderedCategories.filter((entry) => entry.id !== category.id).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select>
                     <button aria-label={`Delete ${item.name}`} className="rounded-lg p-2 text-[#9a6658] hover:bg-[#f8ebe5]" onClick={() => { if (window.confirm(`Delete ${item.name}?`)) deleteItem.mutate({ profileId, itemId: item.id }); }} data-testid={`button-delete-menu-item-${item.id}`}><Trash2 className="h-4 w-4" /></button>
                   </div>}
-                  {canManage && photoError && prepared?.itemId === item.id && <p className="w-full text-xs text-[#a34f42]" role="alert">{photoError}</p>}
+                  {canManage && photoTargetId === item.id && photoPreparing && <p className="w-full text-sm text-[#557168]" role="status" data-testid={`status-preparing-menu-photo-${item.id}`}><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" />Optimizing photo…</p>}
+                  {canManage && photoTargetId === item.id && photoError && !prepared && <p className="w-full text-sm text-[#a34f42]" role="alert" data-testid="status-menu-photo-error">{photoError}</p>}
+                  {canManage && prepared?.itemId === item.id && <section className="w-full rounded-xl border border-[#d2ddd0] bg-[#f4f7f1] p-4" aria-label="Optimized photo preview" data-testid={`panel-optimized-menu-photo-${prepared.itemId}`}>
+                    <div className="flex flex-wrap items-start gap-4">{previewUrl && <img src={previewUrl} alt="Optimized menu photo preview" className="h-24 w-24 rounded-xl object-cover" data-testid={`image-optimized-menu-photo-${prepared.itemId}`} />}<div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#71877b]">Ready to upload · WebP</p><h3 className="mt-1 font-semibold" data-testid={`text-optimized-menu-photo-name-${prepared.itemId}`}>{prepared.sourceName}</h3><p className="mt-1 text-xs text-[#71827b]" data-testid={`text-optimized-menu-photo-metadata-${prepared.itemId}`}>{prepared.image.bytes.toLocaleString()} bytes · {prepared.image.width} × {prepared.image.height}px</p><p className="mt-1 text-xs font-medium text-[#557168]" data-testid={`status-optimized-menu-photo-range-${prepared.itemId}`}>{prepared.image.targetReached ? "Preferred 8–12 KB range reached." : "Preferred 8–12 KB range not reached; optimized file is still under the 20,000-byte maximum."}</p>{!previewUrl && <p className="mt-1 text-xs text-[#71827b]">Preview unavailable; you can still upload the optimized photo.</p>}<p className="mt-1 text-xs text-[#71827b]">Nothing is uploaded until you confirm.</p></div></div>
+                    {photoError && <p className="mt-3 text-sm text-[#a34f42]" role="alert" data-testid={`status-menu-photo-upload-error-${prepared.itemId}`}>{photoError}</p>}
+                    <div className="mt-4 flex flex-wrap justify-end gap-2"><button className={secondary} disabled={photoBusy} onClick={() => { setPrepared(null); setPhotoTargetId(null); setPhotoError(""); }} data-testid={`button-cancel-menu-photo-${prepared.itemId}`}>Cancel</button><button className={primary} disabled={photoBusy} onClick={() => void confirmPhotoUpload()} data-testid={`button-confirm-menu-photo-${prepared.itemId}`}>{photoBusy && <LoaderCircle className="h-4 w-4 animate-spin" />}Confirm and upload</button></div>
+                  </section>}
+                  {canManage && finalizedPhoto?.itemId === item.id && <p className="w-full rounded-lg bg-[#edf4ea] p-3 text-sm text-[#496b58]" role="status" data-testid={`status-finalized-menu-photo-${finalizedPhoto.itemId}`}><Check className="mr-2 inline h-4 w-4" />Stored photo: {finalizedPhoto.storedBytes.toLocaleString()} bytes · {finalizedPhoto.width} × {finalizedPhoto.height}px</p>}
                 </div>)}
               </div>}
               {filter && visibleIndex === filteredCategories.length - 1 && <p className="mt-3 text-[11px] text-[#87958c]">Ordering controls use the complete menu, not these filtered results.</p>}
             </section>;
           })}
           {filter && filteredCategories.length === 0 && <div className={`${panel} p-6 text-center text-sm text-[#71827b}`} role="status" data-testid="status-menu-search-empty">No dishes match “{filter}”.</div>}
-          {photoError && !prepared && <p className="text-sm text-[#a34f42]" role="alert" data-testid="status-menu-photo-error">{photoError}</p>}
-          {prepared && <section className="rounded-xl border border-[#d2ddd0] bg-[#f4f7f1] p-4" aria-label="Optimized photo preview" data-testid={`panel-optimized-menu-photo-${prepared.itemId}`}>
-            <div className="flex flex-wrap items-start gap-4">{previewUrl && <img src={previewUrl} alt="Optimized menu photo preview" className="h-24 w-24 rounded-xl object-cover" data-testid={`image-optimized-menu-photo-${prepared.itemId}`} />}<div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#71877b]">Ready to upload · WebP</p><h3 className="mt-1 font-semibold" data-testid={`text-optimized-menu-photo-name-${prepared.itemId}`}>{prepared.sourceName}</h3><p className="mt-1 text-xs text-[#71827b]" data-testid={`text-optimized-menu-photo-metadata-${prepared.itemId}`}>{prepared.image.bytes.toLocaleString()} bytes · {prepared.image.width} × {prepared.image.height}px</p><p className="mt-1 text-xs font-medium text-[#557168]" data-testid={`status-optimized-menu-photo-range-${prepared.itemId}`}>{prepared.image.targetReached ? "Preferred 8–12 KB range reached." : "Preferred 8–12 KB range not reached; optimized file is still under the 20,000-byte maximum."}</p><p className="mt-1 text-xs text-[#71827b]">Nothing is uploaded until you confirm.</p></div></div>
-            {photoError && <p className="mt-3 text-sm text-[#a34f42]" role="alert" data-testid={`status-menu-photo-upload-error-${prepared.itemId}`}>{photoError}</p>}
-            <div className="mt-4 flex flex-wrap justify-end gap-2"><button className={secondary} disabled={photoBusy} onClick={() => setPrepared(null)} data-testid={`button-cancel-menu-photo-${prepared.itemId}`}>Cancel</button><button className={primary} disabled={photoBusy} onClick={() => void confirmPhotoUpload()} data-testid={`button-confirm-menu-photo-${prepared.itemId}`}>{photoBusy && <LoaderCircle className="h-4 w-4 animate-spin" />}Confirm and upload</button></div>
-          </section>}
-          {finalizedPhoto && <p className="rounded-lg bg-[#edf4ea] p-3 text-sm text-[#496b58]" role="status" data-testid={`status-finalized-menu-photo-${finalizedPhoto.itemId}`}><Check className="mr-2 inline h-4 w-4" />Stored photo: {finalizedPhoto.storedBytes.toLocaleString()} bytes · {finalizedPhoto.width} × {finalizedPhoto.height}px</p>}
+
         </div>
       </div>}
 

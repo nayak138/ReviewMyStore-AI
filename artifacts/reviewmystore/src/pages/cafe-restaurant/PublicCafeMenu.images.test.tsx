@@ -13,6 +13,9 @@ const apiMocks = vi.hoisted(() => ({
   getPrivateImage: vi.fn(),
   reorderMutate: vi.fn(),
   updateItem: vi.fn(),
+  requestImage: vi.fn(),
+  finalizeImage: vi.fn(),
+  compressImage: vi.fn(),
 }));
 
 vi.mock("@workspace/api-client-react", async (importOriginal) => {
@@ -34,8 +37,8 @@ vi.mock("@workspace/api-client-react", async (importOriginal) => {
     useUpdateCafeMenuItem: () => ({ mutate: apiMocks.updateItem, isPending: false }),
     useDeleteCafeMenuItem: noopMutation,
     useDuplicateCafeMenuItem: noopMutation,
-    useRequestCafeMenuImageUpload: noopMutation,
-    useFinalizeCafeMenuImageUpload: noopMutation,
+    useRequestCafeMenuImageUpload: () => ({ mutateAsync: apiMocks.requestImage, isPending: false }),
+    useFinalizeCafeMenuImageUpload: () => ({ mutateAsync: apiMocks.finalizeImage, isPending: false }),
     useRemoveCafeMenuItemImage: noopMutation,
     useCreateCafeChefSpecial: noopMutation,
     useUpdateCafeChefSpecial: noopMutation,
@@ -43,6 +46,11 @@ vi.mock("@workspace/api-client-react", async (importOriginal) => {
     usePublishCafeRestaurantMenu: noopMutation,
   };
 });
+
+vi.mock("./cafeMenuImageCompression", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./cafeMenuImageCompression")>(),
+  compressCafeMenuImage: apiMocks.compressImage,
+}));
 
 vi.mock("./CafeSurpriseMe", () => ({
   CafeSurpriseMeManager: () => "Waiter AI settings panel",
@@ -145,6 +153,20 @@ describe("public Cafe menu image layouts", () => {
     await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(2));
     expect(screen.getByTestId("link-public-menu-item-text-1")).toBeInTheDocument();
     expect(screen.getAllByText("Made fresh for guests.")).toHaveLength(3);
+  });
+
+  it("does not blank the public menu if an image response is not a Blob", async () => {
+    apiMocks.getMenu.mockReturnValue({
+      data: menu([dish("bad-image", "/images/bad")]),
+      isLoading: false, isError: false, refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: { error: "Unexpected response" } });
+    const location = memoryLocation({ path: "/cafe/test-cafe/menu" });
+    render(<Router hook={location.hook}><Route path="/cafe/:slug/menu" component={PublicCafeMenu} /></Router>);
+    expect(await screen.findByText("Dish bad-image")).toBeInTheDocument();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: "Dish bad-image" })).toBeNull();
   });
 
   it("lets photo-free dishes use the full row without image elements", async () => {
@@ -821,5 +843,84 @@ describe("Cafe menu badges, editor custom badge, serving typography, and two-tog
         customBadge: null,
       }),
     }));
+  });
+});
+
+
+describe("Cafe manager photo upload recovery", () => {
+  const originalPhoto = new File(["source photo"], "dish.jpg", { type: "image/jpeg" });
+  const optimizedPhoto = new File([new Uint8Array(10_000)], "dish.webp", { type: "image/webp" });
+  const optimized = { file: optimizedPhoto, bytes: optimizedPhoto.size, width: 320, height: 320, targetReached: true };
+
+  beforeEach(() => {
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1", timeZone: "Asia/Kolkata", chefSpecials: [], publication: null,
+        categories: [{ id: "category-1", name: "All day", sortOrder: 0, items: [dish("upload-1", null)] }],
+      },
+      isLoading: false, isError: false, refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    apiMocks.compressImage.mockReset().mockResolvedValue(optimized);
+    apiMocks.requestImage.mockReset().mockResolvedValue({ uploadURL: "https://example.test/photo", objectPath: "/objects/test" });
+    apiMocks.finalizeImage.mockReset().mockResolvedValue({ imageUrl: "/test/image", storedBytes: 9_800, width: 320, height: 320 });
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:optimized-menu-image") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function renderPhotoManager() {
+    render(<QueryClientProvider client={new QueryClient()}>
+      <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+    </QueryClientProvider>);
+    return screen.getByTestId("menu-item-upload-1");
+  }
+
+  it("keeps the preview and confirm action beside the selected dish and saves the optimized WebP", async () => {
+    const row = renderPhotoManager();
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    expect(await within(row).findByTestId("panel-optimized-menu-photo-upload-1")).toBeInTheDocument();
+    expect(apiMocks.requestImage).not.toHaveBeenCalled();
+    fireEvent.click(within(row).getByTestId("button-confirm-menu-photo-upload-1"));
+    expect(await within(row).findByTestId("status-finalized-menu-photo-upload-1")).toHaveTextContent("Stored photo:");
+    expect(apiMocks.requestImage).toHaveBeenCalledWith({ profileId: "profile-1", itemId: "upload-1", data: { name: "dish.webp", size: 10_000, contentType: "image/webp" } });
+    expect(fetch).toHaveBeenCalledWith("https://example.test/photo", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: optimizedPhoto });
+    expect(apiMocks.finalizeImage).toHaveBeenCalledWith({ profileId: "profile-1", itemId: "upload-1", data: { objectPath: "/objects/test" } });
+  });
+
+  it("keeps the page usable and allows upload if object URL preview creation throws", async () => {
+    vi.mocked(URL.createObjectURL).mockImplementation(() => { throw new TypeError("Invalid object URL"); });
+    const row = renderPhotoManager();
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    expect(await within(row).findByText(/Preview unavailable/)).toBeInTheDocument();
+    expect(screen.getByText("Dish upload-1")).toBeInTheDocument();
+    fireEvent.click(within(row).getByTestId("button-confirm-menu-photo-upload-1"));
+    expect(await within(row).findByTestId("status-finalized-menu-photo-upload-1")).toBeInTheDocument();
+  });
+
+  it("shows a failed upload beside the selected dish, does not finalize it, and allows retry", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: false, status: 403 } as Response);
+    const row = renderPhotoManager();
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    fireEvent.click(await within(row).findByTestId("button-confirm-menu-photo-upload-1"));
+    expect(await within(row).findByTestId("status-menu-photo-upload-error-upload-1")).toHaveTextContent("HTTP 403");
+    expect(apiMocks.finalizeImage).not.toHaveBeenCalled();
+    fireEvent.click(within(row).getByTestId("button-confirm-menu-photo-upload-1"));
+    expect(await within(row).findByTestId("status-finalized-menu-photo-upload-1")).toBeInTheDocument();
+  });
+
+  it("shows failed optimization beside the selected dish without requesting an upload", async () => {
+    apiMocks.compressImage.mockRejectedValueOnce(new Error("The selected image could not be opened."));
+    const row = renderPhotoManager();
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    expect(await within(row).findByTestId("status-menu-photo-error")).toHaveTextContent("The selected image could not be opened.");
+    expect(apiMocks.requestImage).not.toHaveBeenCalled();
+    expect(screen.getByText("Dish upload-1")).toBeInTheDocument();
   });
 });
