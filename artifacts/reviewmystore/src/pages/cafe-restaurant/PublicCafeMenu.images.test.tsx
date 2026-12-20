@@ -196,13 +196,14 @@ describe("public Cafe menu image layouts", () => {
       <Route path="/cafe/:slug/menu">{()=> <PublicCafeMenu/>}</Route>
     </Switch></Router>);
     fireEvent.change(screen.getByTestId("input-search-public-menu"),{target:{value:"Dish one"}});
-    fireEvent.change(screen.getByTestId("select-filter-public-menu-diet"),{target:{value:"VEG"}});
+    fireEvent.click(screen.getByTestId("button-filter-public-menu-veg"));
     fireEvent.click(screen.getByTestId("button-filter-public-menu-category-category-1"));
     fireEvent.click(screen.getByTestId("link-public-menu-item-one"));
     expect(screen.getByTestId("article-public-menu-item-one")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("link-back-to-public-menu-item-one"));
     expect(screen.getByTestId("input-search-public-menu")).toHaveValue("Dish one");
-    expect(screen.getByTestId("select-filter-public-menu-diet")).toHaveValue("VEG");
+    expect(screen.getByTestId("button-filter-public-menu-veg")).toHaveAttribute("aria-pressed","true");
+    expect(screen.getByTestId("button-filter-public-menu-non-veg")).toHaveAttribute("aria-pressed","false");
     expect(screen.getByTestId("button-filter-public-menu-category-category-1")).toHaveAttribute("aria-pressed","true");
     expect(screen.queryByText("Dish two")).not.toBeInTheDocument();
     scroll.mockRestore();
@@ -417,7 +418,10 @@ describe("verified serving ranges in public menu and editor", () => {
     const listView = renderPublicMenu([sharingDish, plainDish], []);
     expect(screen.getByTestId("text-public-menu-item-course-platter")).toHaveTextContent("STARTER");
     expect(screen.getByTestId("text-public-menu-item-portion-platter")).toHaveTextContent("Large platter");
-    expect(screen.getByTestId("text-public-menu-item-serving-platter")).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles · Full: Serves 2–4 people · Six pita triangles");
+    const servingLines = screen.getByTestId("text-public-menu-item-serving-platter").querySelectorAll(".gm-serving-line");
+    expect(servingLines).toHaveLength(2);
+    expect(servingLines[0]).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles");
+    expect(servingLines[1]).toHaveTextContent("Full: Serves 2–4 people · Six pita triangles");
     expect(screen.queryByTestId("text-public-menu-item-serving-plain")).toBeNull();
     listView.unmount();
 
@@ -428,7 +432,6 @@ describe("verified serving ranges in public menu and editor", () => {
       </Router>,
     );
     expect(screen.getByTestId("text-public-menu-item-detail-course-platter")).toHaveTextContent("STARTER");
-    expect(screen.getByTestId("text-public-menu-item-detail-serving-platter")).toHaveTextContent("Half: Serves 1–2 people · Three pita triangles · Full: Serves 2–4 people · Six pita triangles");
     expect(screen.getByTestId("text-public-menu-item-variant-serving-v-half")).toHaveTextContent("Serves 1–2 people · Three pita triangles");
     expect(screen.getByTestId("text-public-menu-item-variant-serving-v-full")).toHaveTextContent("Serves 2–4 people · Six pita triangles");
   });
@@ -531,6 +534,195 @@ describe("verified serving ranges in public menu and editor", () => {
         servesPeopleMax: 3,
         servingNote: "Six pieces",
         servingConfirmed: true,
+      }),
+    }));
+  });
+});
+
+describe("Cafe menu badges, editor custom badge, serving typography, and two-toggle dietary filters", () => {
+  beforeEach(() => {
+    forgetGuestMenu("test-cafe");
+  });
+
+  it("renders independent badges in strict order on cards and detail views, without allergen-free claims when blank", () => {
+    const fullDish: CafeMenuItem = {
+      ...dish("full", null),
+      name: "Brioche Toast",
+      diet: "EGGETARIAN",
+      dietConfirmed: true,
+      badge: "Bestseller",
+      allergens: ["Wheat", "Milk", "Eggs"],
+      customBadge: "Weekend Only",
+      servesPeopleMin: 1,
+      servesPeopleMax: 2,
+      servingNote: "Two thick slices",
+    };
+    const bareDish: CafeMenuItem = {
+      ...dish("bare", null),
+      name: "House Water",
+      diet: "VEG",
+      dietConfirmed: false,
+      badge: null,
+      allergens: [],
+      customBadge: null,
+      servesPeopleMin: 1,
+      servesPeopleMax: 1,
+      servingNote: null,
+    };
+
+    const listView = renderPublicMenu([fullDish, bareDish], []);
+    const badges = screen.getByTestId("text-public-menu-item-badges-full");
+    const children = Array.from(badges.children);
+    expect(children).toHaveLength(4);
+    expect(children[0]).toHaveClass("gm-diet-eggetarian");
+    expect(children[0]).toHaveTextContent("Egg");
+    expect(children[1]).toHaveClass("gm-badge");
+    expect(children[1]).toHaveTextContent("Bestseller");
+    expect(children[2]).toHaveClass("gm-allergen-badge");
+    expect(children[2]).toHaveTextContent("Allergens: Wheat, Milk, Eggs");
+    expect(children[3]).toHaveClass("gm-custom-badge");
+    expect(children[3]).toHaveTextContent("Weekend Only");
+
+    // Unconfirmed diet and absent badges produce no badge elements or allergen-free claims
+    const bareBadges = screen.getByTestId("text-public-menu-item-badges-bare");
+    expect(bareBadges.children).toHaveLength(0);
+    expect(screen.queryByText(/allergen.?free/i)).toBeNull();
+
+    // Serving typography: range + separator + note when both exist; no separator when only range exists
+    const fullServing = screen.getByTestId("text-public-menu-item-serving-full");
+    expect(fullServing.querySelector(".gm-serving-range")).toHaveTextContent("Serves 1–2 people");
+    expect(fullServing.querySelector(".gm-serving-separator")).toHaveTextContent("·");
+    expect(fullServing.querySelector(".gm-serving-note")).toHaveTextContent("Two thick slices");
+
+    const bareServing = screen.getByTestId("text-public-menu-item-serving-bare");
+    expect(bareServing.querySelector(".gm-serving-range")).toHaveTextContent("Serves 1 person");
+    expect(bareServing.querySelector(".gm-serving-separator")).toBeNull();
+    expect(bareServing.querySelector(".gm-serving-note")).toBeNull();
+    listView.unmount();
+
+    const detailLoc = memoryLocation({ path: "/cafe/test-cafe/menu/full" });
+    render(
+      <Router hook={detailLoc.hook}>
+        <Route path="/cafe/:slug/menu/:itemId">{() => <PublicCafeMenu detail />}</Route>
+      </Router>,
+    );
+    const detailBadges = screen.getByTestId("text-public-menu-item-detail-information-full");
+    const detailChildren = Array.from(detailBadges.children);
+    expect(detailChildren.map((el) => el.className)).toEqual([
+      "gm-diet gm-diet-eggetarian",
+      "gm-badge",
+      "gm-allergen-badge",
+      "gm-custom-badge",
+    ]);
+    expect(detailChildren[0]).toHaveTextContent("Eggetarian");
+    expect(detailChildren[2]).toHaveTextContent("Allergens: Wheat, Milk, Eggs");
+    expect(detailChildren[3]).toHaveTextContent("Weekend Only");
+  });
+
+  it("uses exactly two toggle buttons (Veg and Non-Veg) with Egg grouped under Non-Veg and unconfirmed diets excluded", () => {
+    const items: CafeMenuItem[] = [
+      { ...dish("veg-1", null), name: "Paneer Tikka", diet: "VEG", dietConfirmed: true },
+      { ...dish("nonveg-1", null), name: "Chicken Roast", diet: "NON_VEG", dietConfirmed: true },
+      { ...dish("egg-1", null), name: "Masala Omelette", diet: "EGGETARIAN", dietConfirmed: true },
+      { ...dish("unconfirmed-1", null), name: "Mystery Soup", diet: "VEG", dietConfirmed: false },
+      { ...dish("unknown-1", null), name: "House Special", diet: null, dietConfirmed: false },
+    ];
+    renderPublicMenu(items, []);
+
+    const filterGroup = screen.getByRole("group", { name: "Dietary filters" });
+    const buttons = within(filterGroup).getAllByRole("button");
+    expect(buttons).toHaveLength(2);
+    const vegBtn = screen.getByTestId("button-filter-public-menu-veg");
+    const nonVegBtn = screen.getByTestId("button-filter-public-menu-non-veg");
+    expect(vegBtn).toHaveAttribute("aria-pressed", "false");
+    expect(nonVegBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Neither selected shows all 5 dishes
+    expect(screen.getByText("Paneer Tikka")).toBeInTheDocument();
+    expect(screen.getByText("Chicken Roast")).toBeInTheDocument();
+    expect(screen.getByText("Masala Omelette")).toBeInTheDocument();
+    expect(screen.getByText("Mystery Soup")).toBeInTheDocument();
+    expect(screen.getByText("House Special")).toBeInTheDocument();
+
+    // Select Veg: only confirmed Veg
+    fireEvent.click(vegBtn);
+    expect(vegBtn).toHaveAttribute("aria-pressed", "true");
+    expect(nonVegBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Paneer Tikka")).toBeInTheDocument();
+    expect(screen.queryByText("Chicken Roast")).toBeNull();
+    expect(screen.queryByText("Masala Omelette")).toBeNull();
+    expect(screen.queryByText("Mystery Soup")).toBeNull();
+    expect(screen.queryByText("House Special")).toBeNull();
+
+    // Switch directly to Non-Veg: includes confirmed Non-Veg + confirmed Egg (retaining Egg badge)
+    fireEvent.click(nonVegBtn);
+    expect(vegBtn).toHaveAttribute("aria-pressed", "false");
+    expect(nonVegBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Paneer Tikka")).toBeNull();
+    expect(screen.getByText("Chicken Roast")).toBeInTheDocument();
+    expect(screen.getByText("Masala Omelette")).toBeInTheDocument();
+    expect(screen.getByTestId("text-public-menu-item-badges-egg-1")).toHaveTextContent("Egg");
+    expect(screen.queryByText("Mystery Soup")).toBeNull();
+    expect(screen.queryByText("House Special")).toBeNull();
+
+    // Click Non-Veg again to clear
+    fireEvent.click(nonVegBtn);
+    expect(nonVegBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Paneer Tikka")).toBeInTheDocument();
+    expect(screen.getByText("Mystery Soup")).toBeInTheDocument();
+  });
+
+  it("removes Portion Label from the dish editor, supports optional Custom Badge with blue preview, and preserves legacy portionLabel", () => {
+    apiMocks.updateItem.mockReset();
+    const legacyDish: CafeMenuItem = {
+      ...dish("legacy-1", null),
+      name: "Classic Croissant",
+      portionLabel: "Legacy 120g",
+      badge: "Fresh",
+      customBadge: "Morning Batch",
+      allergens: ["Wheat", "Milk"],
+    };
+    apiMocks.getDraftMenu.mockReturnValue({
+      data: {
+        profileId: "profile-1",
+        timeZone: "Asia/Kolkata",
+        categories: [{ id: "category-1", name: "Bakery", sortOrder: 0, items: [legacyDish] }],
+        chefSpecials: [],
+        publication: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
+      </QueryClientProvider>,
+    );
+
+    // Draft preview shows customBadge
+    fireEvent.click(screen.getByTestId("button-toggle-private-menu-draft-preview"));
+    expect(screen.getByTestId("draft-preview-item-custom-badge-legacy-1")).toHaveTextContent("Morning Batch");
+
+    // Open editor: no Portion Label input, Custom Badge input + blue preview present
+    fireEvent.click(screen.getByTestId("button-edit-menu-item-legacy-1"));
+    expect(screen.queryByLabelText(/portion label/i)).toBeNull();
+    const customInput = screen.getByTestId("input-menu-item-custom-badge") as HTMLInputElement;
+    expect(customInput.value).toBe("Morning Batch");
+    expect(screen.getByTestId("preview-menu-item-custom-badge")).toHaveTextContent("Morning Batch");
+
+    // Clear Custom Badge to blank and save: sends customBadge: null while preserving legacy portionLabel
+    fireEvent.change(customInput, { target: { value: "   " } });
+    fireEvent.click(screen.getByTestId("button-save-menu-item"));
+    expect(apiMocks.updateItem).toHaveBeenCalledWith(expect.objectContaining({
+      profileId: "profile-1",
+      itemId: "legacy-1",
+      data: expect.objectContaining({
+        portionLabel: "Legacy 120g",
+        badge: "Fresh",
+        customBadge: null,
       }),
     }));
   });

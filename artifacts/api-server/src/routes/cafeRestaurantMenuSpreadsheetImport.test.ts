@@ -269,7 +269,7 @@ test("spreadsheet routes enforce Owner/MANAGE/VIEW/cross-tenant RBAC, preserve d
   assert.equal(parseXlsxRes.status, 200);
   const parsedTemplate = (await parseXlsxRes.json()) as { dishes: unknown[]; issues: unknown[] };
   assert.equal(parsedTemplate.issues.length, 0);
-  assert.ok(parsedTemplate.dishes.length >= 8);
+  assert.equal(parsedTemplate.dishes.length, 3);
 
   // Parse CSV that updates Masala Chai price to Rs 55 and adds Filter Coffee
   const parseCsvRes = await fetch(`${sheetBase}/file/csv`, {
@@ -328,4 +328,160 @@ test("spreadsheet routes enforce Owner/MANAGE/VIEW/cross-tenant RBAC, preserve d
   assert.equal(publicAfter.publication.revision, publicBefore.publication.revision);
   assert.equal(publicAfter.categories[0].items.length, 1);
   assert.equal(publicAfter.categories[0].items[0].variants[0].pricePaise, 4000);
+});
+
+test("20-column import persists extended metadata, never auto-confirms staff facts, preserves metadata on 6-column MERGE, and publishes customBadge", async () => {
+  const sheetBase = `${base}/cafe-restaurant/profiles/${profileId}/menu/spreadsheet`;
+  const menuBase = `${base}/cafe-restaurant/profiles/${profileId}/menu`;
+
+  const csv20 = [
+    "Category,Dish Name,Price,Variant,Diet,Description,Course Role,Allergens,Badge,Custom Badge,Minimum People,Maximum People,Serving Note,Diet Confirmed,Serving Confirmed,Available,Variant Minimum People,Variant Maximum People,Variant Serving Note,Variant Serving Confirmed",
+    'Starters,Smoked Paneer,280,Regular,Veg,Charred cottage cheese.,STARTER,"Milk, Wheat",Bestseller,Chef Pick,2,4,Six pieces,Yes,Yes,Yes,2,3,Regular plate,Yes',
+    'Starters,Smoked Paneer,420,Sharing,Veg,Charred cottage cheese.,STARTER,"Milk, Wheat",Bestseller,Chef Pick,2,4,Six pieces,Yes,Yes,Yes,3,5,Sharing platter,Yes',
+  ].join("\n");
+
+  const parseRes = await fetch(`${sheetBase}/file/csv`, {
+    method: "POST",
+    headers: { "content-type": "text/csv", "x-test-clerk-id": managerClerkId },
+    body: csv20,
+  });
+  assert.equal(parseRes.status, 200);
+  const parsed = (await parseRes.json()) as { dishes: unknown[]; issues: unknown[] };
+  assert.equal(parsed.issues.length, 0);
+
+  const previewRes = await fetch(`${sheetBase}/preview`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": managerClerkId },
+    body: JSON.stringify({ mode: "MERGE", dishes: parsed.dishes }),
+  });
+  assert.equal(previewRes.status, 200);
+  const preview = (await previewRes.json()) as { fingerprint: string };
+
+  const applyRes = await fetch(`${sheetBase}/import`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": managerClerkId },
+    body: JSON.stringify({
+      mode: "MERGE",
+      dishes: parsed.dishes,
+      fingerprint: preview.fingerprint,
+      confirmImport: true,
+      confirmReplace: false,
+    }),
+  });
+  assert.equal(applyRes.status, 200);
+
+  // Confirm DB row has extended metadata AND zero staff-verification timestamps despite Yes in CSV
+  const dbRow = (await pool.query<{
+    id: string;
+    category_id: string;
+    course_role: string | null;
+    allergens: string[];
+    badge: string | null;
+    custom_badge: string | null;
+    serves_people_min: number | null;
+    serves_people_max: number | null;
+    serving_note: string | null;
+    diet_verified_at: string | null;
+    serving_verified_at: string | null;
+  }>(
+    `SELECT id, category_id, course_role::text, allergens, badge, custom_badge,
+            serves_people_min, serves_people_max, serving_note, diet_verified_at, serving_verified_at
+       FROM cafe_restaurant_menu_items
+      WHERE profile_id = $1 AND name = 'Smoked Paneer'`,
+    [profileId],
+  )).rows[0];
+  assert.ok(dbRow);
+  assert.equal(dbRow.course_role, "STARTER");
+  assert.deepEqual(dbRow.allergens, ["Milk", "Wheat"]);
+  assert.equal(dbRow.badge, "Bestseller");
+  assert.equal(dbRow.custom_badge, "Chef Pick");
+  assert.equal(dbRow.serves_people_min, 2);
+  assert.equal(dbRow.serves_people_max, 4);
+  assert.equal(dbRow.serving_note, "Six pieces");
+  assert.equal(dbRow.diet_verified_at, null);
+  assert.equal(dbRow.serving_verified_at, null);
+
+  // Seed legacy portion_label to verify 6-column MERGE preserves all existing metadata + portion_label
+  await pool.query(
+    `UPDATE cafe_restaurant_menu_items SET portion_label = 'Legacy 250g' WHERE id = $1`,
+    [dbRow.id],
+  );
+  const parse6Res = await fetch(`${sheetBase}/file/csv`, {
+    method: "POST",
+    headers: { "content-type": "text/csv", "x-test-clerk-id": managerClerkId },
+    body: "Category,Dish Name,Price,Variant,Diet,Description\nStarters,Smoked Paneer,295,Regular,Veg,",
+  });
+  const parsed6 = (await parse6Res.json()) as { dishes: unknown[] };
+  const preview6 = (await (await fetch(`${sheetBase}/preview`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": managerClerkId },
+    body: JSON.stringify({ mode: "MERGE", dishes: parsed6.dishes }),
+  })).json()) as { fingerprint: string };
+  const apply6Res = await fetch(`${sheetBase}/import`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-clerk-id": managerClerkId },
+    body: JSON.stringify({
+      mode: "MERGE",
+      dishes: parsed6.dishes,
+      fingerprint: preview6.fingerprint,
+      confirmImport: true,
+      confirmReplace: false,
+    }),
+  });
+  assert.equal(apply6Res.status, 200);
+
+  const afterMerge = (await pool.query<{
+    badge: string | null;
+    custom_badge: string | null;
+    portion_label: string | null;
+    allergens: string[];
+    course_role: string | null;
+  }>(
+    `SELECT badge, custom_badge, portion_label, allergens, course_role::text
+       FROM cafe_restaurant_menu_items WHERE id = $1`,
+    [dbRow.id],
+  )).rows[0];
+  assert.equal(afterMerge.badge, "Bestseller");
+  assert.equal(afterMerge.custom_badge, "Chef Pick");
+  assert.equal(afterMerge.portion_label, "Legacy 250g");
+  assert.deepEqual(afterMerge.allergens, ["Milk", "Wheat"]);
+  assert.equal(afterMerge.course_role, "STARTER");
+
+  // Publish and verify customBadge + portionLabel travel to public menu
+  const pubRes = await fetch(`${menuBase}/publish`, {
+    method: "POST",
+    headers: { "x-test-clerk-id": ownerClerkId },
+  });
+  assert.equal(pubRes.status, 200);
+  const publicMenu = (await (await fetch(`${base}/public/cafes/${profileSlug}/menu`)).json()) as {
+    categories: Array<{ items: Array<{ id: string; name: string; customBadge?: string | null; portionLabel?: string | null; dietConfirmed: boolean }> }>;
+  };
+  const publishedPaneer = publicMenu.categories.flatMap((c) => c.items).find((i) => i.name === "Smoked Paneer");
+  assert.ok(publishedPaneer);
+  assert.equal(publishedPaneer.customBadge, "Chef Pick");
+  assert.equal(publishedPaneer.portionLabel, "Legacy 250g");
+  assert.equal(publishedPaneer.dietConfirmed, false);
+
+  // Clear customBadge via PATCH /menu/items/:id while preserving portionLabel
+  const patchRes = await fetch(`${menuBase}/items/${dbRow.id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", "x-test-clerk-id": ownerClerkId },
+    body: JSON.stringify({
+      categoryId: dbRow.category_id,
+      name: "Smoked Paneer",
+      description: "Charred cottage cheese.",
+      diet: "VEG",
+      dietConfirmed: true,
+      allergens: ["Milk", "Wheat"],
+      portionLabel: "Legacy 250g",
+      badge: "Bestseller",
+      customBadge: null,
+      available: true,
+      variants: [{ label: "Regular", pricePaise: 29500 }],
+    }),
+  });
+  assert.equal(patchRes.status, 200);
+  const patched = (await patchRes.json()) as { customBadge?: string | null; portionLabel?: string | null };
+  assert.equal(patched.customBadge, null);
+  assert.equal(patched.portionLabel, "Legacy 250g");
 });

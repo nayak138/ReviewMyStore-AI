@@ -287,6 +287,7 @@ function toItemDto(
     servesPeopleMax: itemServingCurrent ? item.servesPeopleMax : null,
     servingNote: itemServingCurrent ? item.servingNote : null,
     badge: item.badge,
+    customBadge: item.customBadge,
     available: item.available,
     sortOrder: item.sortOrder,
     imageUrl: item.imageObjectPath ? imageUrl(item.id) : null,
@@ -377,6 +378,7 @@ function toSnapshot(raw: RawMenuData): CafePublishedMenuSnapshot {
           servesPeopleMax: itemServingCurrent ? item.servesPeopleMax : null,
           servingNote: itemServingCurrent ? item.servingNote : null,
           badge: item.badge,
+          customBadge: item.customBadge,
           available: item.available,
           sortOrder: item.sortOrder,
           imageObjectPath: item.imageObjectPath,
@@ -503,6 +505,9 @@ function normalizeItemInput(input: CafeMenuItemInput) {
     servingNote: itemServingNote,
     servingConfirmed: Boolean(input.servingConfirmed && hasItemServing),
     badge: input.badge?.trim() || null,
+    customBadge: input.customBadge === undefined
+      ? undefined
+      : input.customBadge?.trim() || null,
     available: input.available,
     variants,
   };
@@ -714,6 +719,7 @@ export async function createCafeMenuItem(
         servingVerifiedByUserId: normalized.servingConfirmed ? user.id : null,
         servingVerifiedAt: normalized.servingConfirmed ? new Date() : null,
         badge: normalized.badge,
+        customBadge: normalized.customBadge ?? null,
         available: normalized.available,
         sortOrder: Number(order?.nextOrder ?? 0),
       })
@@ -792,6 +798,9 @@ export async function updateCafeMenuItem(
         servingVerifiedByUserId: normalized.servingConfirmed ? user.id : null,
         servingVerifiedAt: normalized.servingConfirmed ? new Date() : null,
         badge: normalized.badge,
+        ...(normalized.customBadge !== undefined
+          ? { customBadge: normalized.customBadge }
+          : {}),
         available: normalized.available,
         sortOrder: Number(order?.nextOrder ?? 0),
         updatedAt: new Date(),
@@ -874,6 +883,7 @@ export async function duplicateCafeMenuItem(
         allergens: source.allergens,
         portionLabel: source.portionLabel,
         badge: source.badge,
+        customBadge: source.customBadge,
         available: source.available,
         sortOrder: Number(order?.nextOrder ?? 0),
         imageObjectPath: source.imageObjectPath,
@@ -1399,6 +1409,7 @@ function snapshotItemDto(
     servesPeopleMax: item.servesPeopleMax ?? null,
     servingNote: item.servingNote ?? null,
     badge: item.badge,
+    customBadge: item.customBadge ?? null,
     available: item.available,
     sortOrder: item.sortOrder,
     imageUrl: item.imageObjectPath ? publicMenuImageUrl(slug, item.id) : null,

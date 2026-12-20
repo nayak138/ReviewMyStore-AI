@@ -510,6 +510,7 @@ try {
           "src/services/cafeMenuImageOptimization.test.ts",
           "src/routes/cafeRestaurant.test.ts",
           "src/routes/cafeRestaurantMenu.test.ts",
+          "src/routes/cafeRestaurantMenuSpreadsheetImport.test.ts",
         ]
       : cafeMenuSchemaInit
         ? ["../../scripts/src/cafeMenuSchemaInitialization.test.ts"]

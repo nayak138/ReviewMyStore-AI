@@ -17,4 +17,18 @@ export interface CafeSpreadsheetMenuImportVariant {
      * @maximum 100000000
      */
   pricePaise: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  servesPeopleMin?: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  servesPeopleMax?: number;
+  /** @maxLength 240 */
+  servingNote?: string;
+  /** Spreadsheet claim shown for review only; never marks serving facts as staff-confirmed. */
+  sourceServingConfirmed?: boolean;
 }

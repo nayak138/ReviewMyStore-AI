@@ -17,18 +17,37 @@ const XLSX_MIME =
 
 export type SpreadsheetImportMode = "MERGE" | "REPLACE";
 export type SpreadsheetDiet = "VEG" | "NON_VEG" | "EGGETARIAN";
-export type SpreadsheetVariant = { label: string; pricePaise: number };
+export type SpreadsheetCourseRole = "STARTER" | "MAIN" | "SIDE" | "BEVERAGE" | "DESSERT";
+export type SpreadsheetVariant = {
+  label: string;
+  pricePaise: number;
+  servesPeopleMin?: number;
+  servesPeopleMax?: number;
+  servingNote?: string;
+  sourceServingConfirmed?: boolean;
+};
 export type SpreadsheetDish = {
   category: string;
   name: string;
   description: string | null;
   diet: SpreadsheetDiet | null;
+  courseRole?: SpreadsheetCourseRole;
+  allergens?: string[];
+  badge?: string;
+  customBadge?: string;
+  servesPeopleMin?: number;
+  servesPeopleMax?: number;
+  servingNote?: string;
+  available?: boolean;
+  sourceDietConfirmed?: boolean;
+  sourceServingConfirmed?: boolean;
   variants: SpreadsheetVariant[];
 };
 export type SpreadsheetIssue = {
   rowNumber: number;
   code: string;
   message: string;
+  field?: string;
   category?: string;
   dish?: string;
 };
@@ -93,6 +112,34 @@ function parseDiet(value: string): SpreadsheetDiet | null | undefined {
   if (key === "nonveg" || key === "nonvegetarian") return "NON_VEG";
   if (key === "egg" || key === "eggetarian") return "EGGETARIAN";
   return undefined;
+}
+
+function parseCourseRole(value: string): SpreadsheetCourseRole | null | undefined {
+  if (!value) return null;
+  const key = normalized(value).replace(/[\s_-]+/g, "");
+  const roles: Record<string, SpreadsheetCourseRole> = {
+    starter: "STARTER",
+    main: "MAIN",
+    side: "SIDE",
+    beverage: "BEVERAGE",
+    dessert: "DESSERT",
+  };
+  return roles[key];
+}
+
+function parseYesNo(value: string): boolean | null | undefined {
+  if (!value) return undefined;
+  const key = normalized(value);
+  if (["yes", "y", "true"].includes(key)) return true;
+  if (["no", "n", "false"].includes(key)) return false;
+  return null;
+}
+
+function parsePeople(value: string): number | null | undefined {
+  if (!value) return undefined;
+  if (!/^\d+$/.test(value)) return null;
+  const count = Number(value);
+  return Number.isInteger(count) && count >= 1 && count <= 50 ? count : null;
 }
 
 function parseCsv(text: string): { rows: RawRow[]; issue: SpreadsheetIssue | null } {
@@ -410,7 +457,6 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     issues.push({ rowNumber: 1, code: "EMPTY_FILE", message: "The spreadsheet is empty." });
     return { dishes: [], issues, rowsRead: 0 };
   }
-  const headerNames = header.values.map((value) => normalized(cleanCell(value)));
   const aliases: Record<string, string> = {
     category: "category",
     "dish name": "dish",
@@ -418,16 +464,32 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     variant: "variant",
     diet: "diet",
     description: "description",
+    "course role": "courseRole",
+    allergens: "allergens",
+    badge: "badge",
+    "custom badge": "customBadge",
+    "minimum people": "servesMin",
+    "maximum people": "servesMax",
+    "serving note": "servingNote",
+    "diet confirmed": "sourceDietConfirmed",
+    "serving confirmed": "sourceServingConfirmed",
+    available: "available",
+    "variant minimum people": "variantServesMin",
+    "variant maximum people": "variantServesMax",
+    "variant serving note": "variantServingNote",
+    "variant serving confirmed": "variantSourceServingConfirmed",
   };
   const columns = new Map<string, number>();
-  headerNames.forEach((name, index) => {
-    const key = aliases[name];
+  header.values.forEach((value, index) => {
+    const label = cleanCell(value);
+    const key = aliases[normalized(label)];
     if (!key) return;
     if (columns.has(key)) {
       issues.push({
         rowNumber: header.rowNumber,
         code: "DUPLICATE_HEADER",
-        message: `The ${cleanCell(header.values[index])} column appears more than once.`,
+        field: label,
+        message: `The ${label} column appears more than once.`,
       });
     } else {
       columns.set(key, index);
@@ -435,10 +497,12 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
   });
   for (const required of ["category", "dish", "price"]) {
     if (!columns.has(required)) {
+      const label = required === "dish" ? "Dish Name" : required[0].toUpperCase() + required.slice(1);
       issues.push({
         rowNumber: header.rowNumber,
         code: "MISSING_HEADER",
-        message: `Add the required ${required === "dish" ? "Dish Name" : required[0].toUpperCase() + required.slice(1)} column.`,
+        field: label,
+        message: `Add the required ${label} column.`,
       });
     }
   }
@@ -446,7 +510,6 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     return { dishes: [], issues, rowsRead: Math.max(0, rows.length - 1) };
   }
 
-  const rawDishes: Array<SpreadsheetDish & { rowNumber: number; variantSpecified: boolean }> = [];
   const dataRows = rows.slice(1);
   if (dataRows.length === 0) {
     issues.push({
@@ -464,66 +527,170 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     });
   }
 
-  for (const row of dataRows.slice(0, SPREADSHEET_IMPORT_MAX_ROWS)) {
-    const category = cleanCell(row.values[columns.get("category")!]);
-    const name = cleanCell(row.values[columns.get("dish")!]);
-    const priceText = cleanCell(row.values[columns.get("price")!]);
-    const variant = columns.has("variant") ? cleanCell(row.values[columns.get("variant")!]) : "";
-    const dietText = columns.has("diet") ? cleanCell(row.values[columns.get("diet")!]) : "";
-    const description = columns.has("description")
-      ? cleanCell(row.values[columns.get("description")!]) || null
-      : null;
-    const issue = (code: string, message: string) => issues.push({
+  type ParsedRowDish = SpreadsheetDish & { rowNumber: number; variantSpecified: boolean };
+  const rawDishes: ParsedRowDish[] = [];
+  const cell = (row: RawRow, key: string) =>
+    columns.has(key) ? cleanCell(row.values[columns.get(key)!]) : "";
+  const fieldIssue = (row: RawRow, category: string, name: string, field: string, code: string, message: string) => {
+    issues.push({
       rowNumber: row.rowNumber,
       code,
+      field,
       message,
       ...(category ? { category } : {}),
       ...(name ? { dish: name } : {}),
     });
+  };
+  const readRange = (
+    row: RawRow,
+    category: string,
+    name: string,
+    minKey: string,
+    maxKey: string,
+    minField: string,
+    maxField: string,
+  ): { min?: number; max?: number } | null => {
+    const minText = cell(row, minKey);
+    const maxText = cell(row, maxKey);
+    if (!minText && !maxText) return {};
+    const min = parsePeople(minText);
+    const max = parsePeople(maxText);
+    let invalid = false;
+    if (min === null) {
+      fieldIssue(row, category, name, minField, "INVALID_SERVING_RANGE", `${minField} must be a whole number from 1 to 50.`);
+      invalid = true;
+    } else if (min === undefined) {
+      fieldIssue(row, category, name, minField, `${minField.toUpperCase().replaceAll(" ", "_")}_REQUIRED`, `Enter ${minField} when ${maxField} is provided.`);
+      invalid = true;
+    }
+    if (max === null) {
+      fieldIssue(row, category, name, maxField, "INVALID_SERVING_RANGE", `${maxField} must be a whole number from 1 to 50.`);
+      invalid = true;
+    } else if (max === undefined) {
+      fieldIssue(row, category, name, maxField, `${maxField.toUpperCase().replaceAll(" ", "_")}_REQUIRED`, `Enter ${maxField} when ${minField} is provided.`);
+      invalid = true;
+    }
+    if (!invalid && min !== null && min !== undefined && max !== null && max !== undefined && max < min) {
+      fieldIssue(row, category, name, maxField, "INVALID_SERVING_RANGE", `${maxField} must be greater than or equal to ${minField}.`);
+      invalid = true;
+    }
+    return invalid ? null : { min: min!, max: max! };
+  };
 
+  for (const row of dataRows.slice(0, SPREADSHEET_IMPORT_MAX_ROWS)) {
+    const before = issues.length;
+    const category = cell(row, "category");
+    const name = cell(row, "dish");
+    const priceText = cell(row, "price");
+    const variant = cell(row, "variant");
+    const description = cell(row, "description") || null;
     if (row.formulaColumns.length) {
-      issue("FORMULA_NOT_ALLOWED", "Replace formulas with plain values before importing.");
+      fieldIssue(row, category, name, "Spreadsheet row", "FORMULA_NOT_ALLOWED", "Replace formulas with plain values before importing.");
       continue;
     }
-    if (!category || !name || !priceText) {
-      issue("MISSING_VALUE", "Category, Dish Name, and Price are required on every menu row.");
-      continue;
-    }
-    if (category.length > 80 || name.length > 120 || (description?.length ?? 0) > 500 || variant.length > 80) {
-      issue("VALUE_TOO_LONG", "A category, dish, variant, or description is longer than the supported limit.");
-      continue;
-    }
+    if (!category) fieldIssue(row, category, name, "Category", "MISSING_VALUE", "Category is required on every menu row.");
+    if (!name) fieldIssue(row, category, name, "Dish Name", "MISSING_VALUE", "Dish Name is required on every menu row.");
+    if (!priceText) fieldIssue(row, category, name, "Price", "MISSING_VALUE", "Price is required on every menu row.");
+    if (!category || !name || !priceText) continue;
+
+    if (category.length > 80) fieldIssue(row, category, name, "Category", "VALUE_TOO_LONG", "Category must be 80 characters or fewer.");
+    if (name.length > 120) fieldIssue(row, category, name, "Dish Name", "VALUE_TOO_LONG", "Dish Name must be 120 characters or fewer.");
+    if (variant.length > 80) fieldIssue(row, category, name, "Variant", "VALUE_TOO_LONG", "Variant must be 80 characters or fewer.");
+    if ((description?.length ?? 0) > 500) fieldIssue(row, category, name, "Description", "VALUE_TOO_LONG", "Description must be 500 characters or fewer.");
     const pricePaise = parsePrice(priceText);
-    if (pricePaise === null) {
-      issue("INVALID_PRICE", "Enter a positive INR price with no more than two decimal places.");
-      continue;
+    if (pricePaise === null) fieldIssue(row, category, name, "Price", "INVALID_PRICE", "Enter a positive INR price with no more than two decimal places.");
+
+    const diet = parseDiet(cell(row, "diet"));
+    if (diet === undefined) fieldIssue(row, category, name, "Diet", "INVALID_DIET", "Diet must be Veg, Non-Veg, or Egg.");
+    const roleText = cell(row, "courseRole");
+    const courseRole = parseCourseRole(roleText);
+    if (courseRole === undefined) fieldIssue(row, category, name, "Course Role", "INVALID_COURSE_ROLE", "Course Role must be STARTER, MAIN, SIDE, BEVERAGE, or DESSERT.");
+    const allergensText = cell(row, "allergens");
+    const allergens = allergensText
+      ? [...new Set(allergensText.split(",").map((entry) => entry.trim()).filter(Boolean))]
+      : undefined;
+    if (allergensText && !allergens?.length) {
+      fieldIssue(row, category, name, "Allergens", "INVALID_ALLERGENS", "Enter one or more allergen labels separated by commas.");
     }
-    const diet = parseDiet(dietText);
-    if (diet === undefined) {
-      issue("INVALID_DIET", "Diet must be Veg, Non-Veg, or Egg.");
-      continue;
+    if (allergens && allergens.length > 20) fieldIssue(row, category, name, "Allergens", "TOO_MANY_ALLERGENS", "Enter no more than 20 comma-separated allergens.");
+    if (allergens?.some((entry) => entry.length > 40)) fieldIssue(row, category, name, "Allergens", "ALLERGEN_TOO_LONG", "Each allergen must be 40 characters or fewer.");
+
+    const badge = cell(row, "badge") || undefined;
+    const customBadge = cell(row, "customBadge") || undefined;
+    if (badge && badge.length > 40) fieldIssue(row, category, name, "Badge", "VALUE_TOO_LONG", "Badge must be 40 characters or fewer.");
+    if (customBadge && customBadge.length > 40) fieldIssue(row, category, name, "Custom Badge", "VALUE_TOO_LONG", "Custom Badge must be 40 characters or fewer.");
+    const servingNote = cell(row, "servingNote") || undefined;
+    const variantServingNote = cell(row, "variantServingNote") || undefined;
+    if (servingNote && servingNote.length > 240) fieldIssue(row, category, name, "Serving Note", "VALUE_TOO_LONG", "Serving Note must be 240 characters or fewer.");
+    if (variantServingNote && variantServingNote.length > 240) fieldIssue(row, category, name, "Variant Serving Note", "VALUE_TOO_LONG", "Variant Serving Note must be 240 characters or fewer.");
+
+    const sourceDietConfirmed = parseYesNo(cell(row, "sourceDietConfirmed"));
+    const sourceServingConfirmed = parseYesNo(cell(row, "sourceServingConfirmed"));
+    const available = parseYesNo(cell(row, "available"));
+    const variantSourceServingConfirmed = parseYesNo(cell(row, "variantSourceServingConfirmed"));
+    const yesNoFields: Array<[string, boolean | null | undefined]> = [
+      ["Diet Confirmed", sourceDietConfirmed],
+      ["Serving Confirmed", sourceServingConfirmed],
+      ["Available", available],
+      ["Variant Serving Confirmed", variantSourceServingConfirmed],
+    ];
+    for (const [field, parsed] of yesNoFields) {
+      if (parsed === null) fieldIssue(row, category, name, field, "INVALID_YES_NO", `${field} must be Yes or No.`);
     }
+
+    const dishRange = readRange(row, category, name, "servesMin", "servesMax", "Minimum People", "Maximum People");
+    const variantRange = readRange(row, category, name, "variantServesMin", "variantServesMax", "Variant Minimum People", "Variant Maximum People");
+    if (issues.length !== before) continue;
     rawDishes.push({
       category,
       name,
       description,
-      diet,
-      variants: [{ label: variant, pricePaise }],
+      diet: diet ?? null,
+      ...(courseRole ? { courseRole } : {}),
+      ...(allergens ? { allergens } : {}),
+      ...(badge ? { badge } : {}),
+      ...(customBadge ? { customBadge } : {}),
+      ...(dishRange?.min !== undefined ? { servesPeopleMin: dishRange.min } : {}),
+      ...(dishRange?.max !== undefined ? { servesPeopleMax: dishRange.max } : {}),
+      ...(servingNote ? { servingNote } : {}),
+      ...(available !== undefined ? { available: available as boolean } : {}),
+      ...(sourceDietConfirmed !== undefined ? { sourceDietConfirmed: sourceDietConfirmed as boolean } : {}),
+      ...(sourceServingConfirmed !== undefined ? { sourceServingConfirmed: sourceServingConfirmed as boolean } : {}),
+      variants: [{
+        label: variant,
+        pricePaise: pricePaise!,
+        ...(variantRange?.min !== undefined ? { servesPeopleMin: variantRange.min } : {}),
+        ...(variantRange?.max !== undefined ? { servesPeopleMax: variantRange.max } : {}),
+        ...(variantServingNote ? { servingNote: variantServingNote } : {}),
+        ...(variantSourceServingConfirmed !== undefined ? { sourceServingConfirmed: variantSourceServingConfirmed as boolean } : {}),
+      }],
       rowNumber: row.rowNumber,
       variantSpecified: variant !== "",
     });
   }
 
-  const groups = new Map<string, typeof rawDishes>();
+  const groups = new Map<string, ParsedRowDish[]>();
   const rowSignatures = new Map<string, number>();
   for (const dish of rawDishes) {
     const groupKey = `${normalized(dish.category)}\u0000${normalized(dish.name)}`;
+    const rowVariant = dish.variants[0];
     const signature = [
       groupKey,
-      normalized(dish.variants[0].label),
-      dish.variants[0].pricePaise,
+      normalized(rowVariant.label),
+      rowVariant.pricePaise,
       normalized(dish.description ?? ""),
       dish.diet ?? "",
+      dish.courseRole ?? "",
+      JSON.stringify(dish.allergens ?? []),
+      dish.badge ?? "",
+      dish.customBadge ?? "",
+      dish.servesPeopleMin ?? "",
+      dish.servesPeopleMax ?? "",
+      dish.servingNote ?? "",
+      dish.available ?? "",
+      rowVariant.servesPeopleMin ?? "",
+      rowVariant.servesPeopleMax ?? "",
+      rowVariant.servingNote ?? "",
     ].join("\u0000");
     const firstDuplicate = rowSignatures.get(signature);
     if (firstDuplicate !== undefined) {
@@ -546,22 +713,64 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
     const seenVariants = new Map<string, { rowNumber: number; pricePaise: number }>();
     const variants: SpreadsheetVariant[] = [];
     const description = group.find((row) => row.description)?.description ?? null;
-    const diets = [...new Set(group.map((row) => row.diet).filter((value): value is SpreadsheetDiet => !!value))];
-    if (diets.length > 1) {
+    const firstDiet = group.find((row) => row.diet)?.diet ?? null;
+    const rowIssue = (row: ParsedRowDish, field: string) => issues.push({
+      rowNumber: row.rowNumber,
+      code: "CONFLICTING_DISH_FIELD",
+      field,
+      message: `Repeated rows for "${first.name}" must use the same ${field} value.`,
+      category: first.category,
+      dish: first.name,
+    });
+    const pickShared = <T,>(
+      field: string,
+      get: (row: ParsedRowDish) => T | null | undefined,
+      keyOf: (value: T) => string = (value) => JSON.stringify(value),
+    ): T | undefined => {
+      let chosen: T | undefined;
+      let chosenKey: string | undefined;
+      for (const row of group) {
+        const value = get(row);
+        if (value === undefined || value === null) continue;
+        const key = keyOf(value);
+        if (chosenKey === undefined) {
+          chosen = value;
+          chosenKey = key;
+        } else if (key !== chosenKey) rowIssue(row, field);
+      }
+      return chosen;
+    };
+    const courseRole = pickShared("Course Role", (row) => row.courseRole);
+    const allergens = pickShared("Allergens", (row) => row.allergens, (value) => value.map(normalized).sort().join(","));
+    const badge = pickShared("Badge", (row) => row.badge);
+    const customBadge = pickShared("Custom Badge", (row) => row.customBadge);
+    const available = pickShared("Available", (row) => row.available);
+    const sourceDietConfirmed = pickShared("Diet Confirmed", (row) => row.sourceDietConfirmed);
+    const sourceServingConfirmed = pickShared("Serving Confirmed", (row) => row.sourceServingConfirmed);
+    const dishRanges = group.filter((row) => row.servesPeopleMin !== undefined || row.servesPeopleMax !== undefined);
+    const dishRange = dishRanges.length
+      ? pickShared("Minimum People / Maximum People", (row) =>
+          row.servesPeopleMin !== undefined || row.servesPeopleMax !== undefined
+            ? { min: row.servesPeopleMin, max: row.servesPeopleMax }
+            : undefined)
+      : undefined;
+    if (group.length > 1 && group.some((row) => !row.variantSpecified)) {
       issues.push({
-        rowNumber: group[1]?.rowNumber ?? first.rowNumber,
-        code: "CONFLICTING_DIET",
-        message: `Repeated dish "${first.name}" has conflicting dietary classifications.`,
+        rowNumber: group.find((row) => !row.variantSpecified)?.rowNumber ?? first.rowNumber,
+        code: "AMBIGUOUS_VARIANTS",
+        field: "Variant",
+        message: `Repeated dish "${first.name}" needs a distinct Variant on every row.`,
         category: first.category,
         dish: first.name,
       });
       continue;
     }
-    if (group.length > 1 && group.some((row) => !row.variantSpecified)) {
+    if (new Set(group.map((row) => row.diet).filter((value) => !!value)).size > 1) {
       issues.push({
-        rowNumber: group.find((row) => !row.variantSpecified)?.rowNumber ?? first.rowNumber,
-        code: "AMBIGUOUS_VARIANTS",
-        message: `Repeated dish "${first.name}" needs a distinct Variant on every row.`,
+        rowNumber: group[1]?.rowNumber ?? first.rowNumber,
+        code: "CONFLICTING_DIET",
+        field: "Diet",
+        message: `Repeated dish "${first.name}" has conflicting dietary classifications.`,
         category: first.category,
         dish: first.name,
       });
@@ -576,6 +785,7 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
         issues.push({
           rowNumber: row.rowNumber,
           code: previous.pricePaise === sourceVariant.pricePaise ? "DUPLICATE_VARIANT" : "CONFLICTING_PRICE",
+          field: "Variant",
           message: previous.pricePaise === sourceVariant.pricePaise
             ? `Variant "${label}" duplicates row ${previous.rowNumber}.`
             : `Variant "${label}" has a different price than row ${previous.rowNumber}.`,
@@ -585,15 +795,31 @@ function validateRows(rows: RawRow[], initialIssue: SpreadsheetIssue | null): Sp
         continue;
       }
       seenVariants.set(key, { rowNumber: row.rowNumber, pricePaise: sourceVariant.pricePaise });
-      variants.push({ label, pricePaise: sourceVariant.pricePaise });
+      const variant: SpreadsheetVariant = { label, pricePaise: sourceVariant.pricePaise };
+      if (sourceVariant.servesPeopleMin !== undefined) variant.servesPeopleMin = sourceVariant.servesPeopleMin;
+      if (sourceVariant.servesPeopleMax !== undefined) variant.servesPeopleMax = sourceVariant.servesPeopleMax;
+      if (sourceVariant.servingNote) variant.servingNote = sourceVariant.servingNote;
+      if (sourceVariant.sourceServingConfirmed !== undefined) variant.sourceServingConfirmed = sourceVariant.sourceServingConfirmed;
+      variants.push(variant);
     }
-    dishes.push({
+    const dish: SpreadsheetDish = {
       category: first.category,
       name: first.name,
       description,
-      diet: diets[0] ?? null,
+      diet: firstDiet,
       variants,
-    });
+    };
+    if (courseRole) dish.courseRole = courseRole;
+    if (allergens) dish.allergens = allergens;
+    if (badge) dish.badge = badge;
+    if (customBadge) dish.customBadge = customBadge;
+    if (dishRange?.min !== undefined) dish.servesPeopleMin = dishRange.min;
+    if (dishRange?.max !== undefined) dish.servesPeopleMax = dishRange.max;
+    if (group.some((row) => row.servingNote)) dish.servingNote = pickShared("Serving Note", (row) => row.servingNote);
+    if (available !== undefined) dish.available = available;
+    if (sourceDietConfirmed !== undefined) dish.sourceDietConfirmed = sourceDietConfirmed;
+    if (sourceServingConfirmed !== undefined) dish.sourceServingConfirmed = sourceServingConfirmed;
+    dishes.push(dish);
   }
 
   return {
@@ -816,11 +1042,29 @@ type ExistingItem = {
   id: string;
   category_id: string;
   name: string;
+  description: string | null;
+  diet: SpreadsheetDiet | null;
+  allergens: string[];
+  course_role: SpreadsheetCourseRole | null;
+  badge: string | null;
+  custom_badge: string | null;
+  serves_people_min: number | null;
+  serves_people_max: number | null;
+  serving_note: string | null;
   image_object_path: string | null;
   available: boolean;
   sort_order: number;
 };
-type ExistingVariant = { id: string; item_id: string; label: string; price_paise: number; sort_order: number };
+type ExistingVariant = {
+  id: string;
+  item_id: string;
+  label: string;
+  price_paise: number;
+  sort_order: number;
+  serves_people_min: number | null;
+  serves_people_max: number | null;
+  serving_note: string | null;
+};
 type CategoryPlan = { name: string; index: number; existingId: string | null };
 type ItemPlan = { dish: SpreadsheetDish; categoryId: string | null; existing: ExistingItem | null };
 
@@ -833,6 +1077,7 @@ export type SpreadsheetImportPlan = {
   add: ItemPlan[];
   update: ItemPlan[];
   remove: ExistingItem[];
+  variantsRemoved: number;
   categoriesToRemove: ExistingCategory[];
   chefSpecial: { itemLinksRemoved: number; specialsRemoved: number; affectedItemNames: string[] };
   problems: string[];
@@ -847,13 +1092,17 @@ async function fingerprintMenu(q: Queryable, profileId: string): Promise<string>
       [profileId],
     ),
     q.query(
-      `SELECT id, category_id, name, description, diet::text, available, sort_order,
-              image_object_path, updated_at
+      `SELECT id, category_id, name, description, diet::text, diet_verified_at,
+              course_role::text, course_role_verified_at, allergens, badge, custom_badge,
+              serves_people_min, serves_people_max, serving_note, serving_verified_at,
+              serving_source_fingerprint, available, sort_order, image_object_path, updated_at
          FROM cafe_restaurant_menu_items WHERE profile_id = $1 ORDER BY id`,
       [profileId],
     ),
     q.query(
-      `SELECT v.id, v.item_id, v.label, v.price_paise, v.sort_order, v.updated_at
+      `SELECT v.id, v.item_id, v.label, v.price_paise, v.sort_order,
+              v.serves_people_min, v.serves_people_max, v.serving_note,
+              v.serving_verified_at, v.serving_source_fingerprint, v.updated_at
          FROM cafe_restaurant_menu_variants v
          JOIN cafe_restaurant_menu_items i ON i.id = v.item_id
         WHERE i.profile_id = $1 ORDER BY v.id`,
@@ -893,12 +1142,15 @@ export async function buildSpreadsheetImportPlan(
     [profileId],
   )).rows;
   const itemRows = (await q.query<ExistingItem>(
-    `SELECT id, category_id, name, image_object_path, available, sort_order
+    `SELECT id, category_id, name, description, diet::text, allergens, course_role::text,
+            badge, custom_badge, serves_people_min, serves_people_max, serving_note,
+            image_object_path, available, sort_order
        FROM cafe_restaurant_menu_items WHERE profile_id = $1`,
     [profileId],
   )).rows;
   const variants = (await q.query<ExistingVariant>(
-    `SELECT v.id, v.item_id, v.label, v.price_paise, v.sort_order
+    `SELECT v.id, v.item_id, v.label, v.price_paise, v.sort_order,
+            v.serves_people_min, v.serves_people_max, v.serving_note
        FROM cafe_restaurant_menu_variants v
        JOIN cafe_restaurant_menu_items i ON i.id = v.item_id
       WHERE i.profile_id = $1`,
@@ -944,6 +1196,23 @@ export async function buildSpreadsheetImportPlan(
     if (dish.variants.length < 1 || dish.variants.length > 12) {
       problems.push(`"${dish.name}" must have between 1 and 12 price options.`);
     }
+    const validateRange = (min: number | undefined, max: number | undefined, label: string) => {
+      if (min === undefined && max === undefined) return;
+      if (
+        min === undefined || max === undefined ||
+        !Number.isInteger(min) || !Number.isInteger(max) ||
+        min < 1 || max < min || max > 50
+      ) problems.push(`"${dish.name}" has an invalid ${label}; enter both whole numbers from 1 to 50.`);
+    };
+    validateRange(dish.servesPeopleMin, dish.servesPeopleMax, "dish serving range");
+    if (dish.servingNote && dish.servingNote.length > 240) {
+      problems.push(`"${dish.name}" has a Serving Note longer than 240 characters.`);
+    }
+    if (dish.badge && dish.badge.length > 40) problems.push(`"${dish.name}" has a Badge longer than 40 characters.`);
+    if (dish.customBadge && dish.customBadge.length > 40) problems.push(`"${dish.name}" has a Custom Badge longer than 40 characters.`);
+    if ((dish.allergens?.length ?? 0) > 20 || dish.allergens?.some((allergen) => !allergen.trim() || allergen.length > 40)) {
+      problems.push(`"${dish.name}" has invalid allergens; use at most 20 labels of 1 to 40 characters.`);
+    }
     const variantKeys = new Set<string>();
     for (const variant of dish.variants) {
       const label = nameKey(variant.label);
@@ -951,6 +1220,10 @@ export async function buildSpreadsheetImportPlan(
       variantKeys.add(label);
       if (!Number.isSafeInteger(variant.pricePaise) || variant.pricePaise < 1 || variant.pricePaise > SPREADSHEET_IMPORT_MAX_PRICE_PAISE) {
         problems.push(`"${dish.name}" has an invalid price.`);
+      }
+      validateRange(variant.servesPeopleMin, variant.servesPeopleMax, `serving range for ${variant.label}`);
+      if (variant.servingNote && variant.servingNote.length > 240) {
+        problems.push(`"${dish.name}" has a variant Serving Note longer than 240 characters.`);
       }
     }
     plannedItems.push({ dish, categoryId: category.existingId, existing });
@@ -988,6 +1261,7 @@ export async function buildSpreadsheetImportPlan(
     }
   }
 
+  let variantsRemoved = 0;
   for (const item of update) {
     const existingLabels = variants
       .filter((variant) => variant.item_id === item.existing!.id)
@@ -996,8 +1270,14 @@ export async function buildSpreadsheetImportPlan(
     if (new Set(existingLabels).size !== existingLabels.length) {
       problems.push(`"${item.dish.name}" already has duplicate price options. Fix them before importing.`);
     }
-    if (new Set([...existingLabels, ...incoming]).size > 12) {
+    const resultingLabels = mode === "REPLACE" ? incoming : [...existingLabels, ...incoming];
+    if (new Set(resultingLabels).size > 12) {
       problems.push(`"${item.dish.name}" would have more than 12 price options.`);
+    }
+    if (mode === "REPLACE") {
+      variantsRemoved += variants.filter((variant) =>
+        variant.item_id === item.existing!.id && !incoming.includes(nameKey(variant.label)),
+      ).length;
     }
   }
 
@@ -1010,6 +1290,7 @@ export async function buildSpreadsheetImportPlan(
     add,
     update,
     remove,
+    variantsRemoved,
     categoriesToRemove,
     chefSpecial,
     problems: [...new Set(problems)],
@@ -1026,6 +1307,7 @@ export function spreadsheetPreviewDto(plan: SpreadsheetImportPlan) {
       added: plan.add.length,
       matchedUpdated: plan.update.length,
       removed: plan.remove.length,
+        variantsRemoved: plan.variantsRemoved,
       categoriesAdded: plan.categories.filter((category) => !category.existingId).length,
       categoriesRemoved: plan.categoriesToRemove.length,
       excluded: 0,
@@ -1154,12 +1436,56 @@ export async function applySpreadsheetImport(
         `UPDATE cafe_restaurant_menu_items
             SET description = COALESCE($3, description),
                 diet = COALESCE($4::cafe_menu_diet, diet),
-                category_id = $5, sort_order = $6, updated_at = now()
+                diet_verified_by_user_id = CASE
+                  WHEN $4::cafe_menu_diet IS NOT NULL AND diet IS DISTINCT FROM $4::cafe_menu_diet THEN NULL
+                  ELSE diet_verified_by_user_id END,
+                diet_verified_at = CASE
+                  WHEN $4::cafe_menu_diet IS NOT NULL AND diet IS DISTINCT FROM $4::cafe_menu_diet THEN NULL
+                  ELSE diet_verified_at END,
+                course_role = COALESCE($5::cafe_menu_course, course_role),
+                course_role_verified_by_user_id = CASE
+                  WHEN $5::cafe_menu_course IS NOT NULL AND course_role IS DISTINCT FROM $5::cafe_menu_course THEN NULL
+                  ELSE course_role_verified_by_user_id END,
+                course_role_verified_at = CASE
+                  WHEN $5::cafe_menu_course IS NOT NULL AND course_role IS DISTINCT FROM $5::cafe_menu_course THEN NULL
+                  ELSE course_role_verified_at END,
+                allergens = COALESCE($6::text[], allergens),
+                badge = COALESCE($7, badge),
+                custom_badge = COALESCE($8, custom_badge),
+                serves_people_min = COALESCE($9, serves_people_min),
+                serves_people_max = COALESCE($10, serves_people_max),
+                serving_note = COALESCE($11, serving_note),
+                serving_source_fingerprint = CASE
+                  WHEN ($9 IS NOT NULL AND serves_people_min IS DISTINCT FROM $9)
+                    OR ($10 IS NOT NULL AND serves_people_max IS DISTINCT FROM $10)
+                    OR ($11 IS NOT NULL AND serving_note IS DISTINCT FROM $11)
+                  THEN NULL ELSE serving_source_fingerprint END,
+                serving_verified_by_user_id = CASE
+                  WHEN ($9 IS NOT NULL AND serves_people_min IS DISTINCT FROM $9)
+                    OR ($10 IS NOT NULL AND serves_people_max IS DISTINCT FROM $10)
+                    OR ($11 IS NOT NULL AND serving_note IS DISTINCT FROM $11)
+                  THEN NULL ELSE serving_verified_by_user_id END,
+                serving_verified_at = CASE
+                  WHEN ($9 IS NOT NULL AND serves_people_min IS DISTINCT FROM $9)
+                    OR ($10 IS NOT NULL AND serves_people_max IS DISTINCT FROM $10)
+                    OR ($11 IS NOT NULL AND serving_note IS DISTINCT FROM $11)
+                  THEN NULL ELSE serving_verified_at END,
+                available = COALESCE($12, available),
+                category_id = $13, sort_order = $14, updated_at = now()
           WHERE id = $1 AND profile_id = $2`,
-        [existing.id, profileId, item.dish.description, item.dish.diet, categoryId, sortOrder],
+        [
+          existing.id, profileId, item.dish.description, item.dish.diet,
+          item.dish.courseRole ?? null, item.dish.allergens ?? null,
+          item.dish.badge ?? null, item.dish.customBadge ?? null,
+          item.dish.servesPeopleMin ?? null, item.dish.servesPeopleMax ?? null,
+          item.dish.servingNote ?? null, item.dish.available ?? null,
+          categoryId, sortOrder,
+        ],
       );
-      const current = (await client.query<{ id: string; label: string; sort_order: number }>(
-        `SELECT id, label, sort_order FROM cafe_restaurant_menu_variants WHERE item_id = $1`,
+      const current = (await client.query<ExistingVariant>(
+        `SELECT id, item_id, label, price_paise, sort_order,
+                serves_people_min, serves_people_max, serving_note
+           FROM cafe_restaurant_menu_variants WHERE item_id = $1`,
         [existing.id],
       )).rows;
       let sort = current.reduce((max, variant) => Math.max(max, variant.sort_order + 1), 0);
@@ -1169,22 +1495,92 @@ export async function applySpreadsheetImport(
           if (mode === "REPLACE") {
             await client.query(
               `UPDATE cafe_restaurant_menu_variants
-                  SET price_paise = $2, sort_order = $3, updated_at = now()
+                  SET price_paise = $2, sort_order = $3,
+                      serves_people_min = COALESCE($4, serves_people_min),
+                      serves_people_max = COALESCE($5, serves_people_max),
+                      serving_note = COALESCE($6, serving_note),
+                      serving_source_fingerprint = CASE
+                        WHEN price_paise IS DISTINCT FROM $2
+                          OR ($4 IS NOT NULL AND serves_people_min IS DISTINCT FROM $4)
+                          OR ($5 IS NOT NULL AND serves_people_max IS DISTINCT FROM $5)
+                          OR ($6 IS NOT NULL AND serving_note IS DISTINCT FROM $6)
+                        THEN NULL ELSE serving_source_fingerprint END,
+                      serving_verified_by_user_id = CASE
+                        WHEN price_paise IS DISTINCT FROM $2
+                          OR ($4 IS NOT NULL AND serves_people_min IS DISTINCT FROM $4)
+                          OR ($5 IS NOT NULL AND serves_people_max IS DISTINCT FROM $5)
+                          OR ($6 IS NOT NULL AND serving_note IS DISTINCT FROM $6)
+                        THEN NULL ELSE serving_verified_by_user_id END,
+                      serving_verified_at = CASE
+                        WHEN price_paise IS DISTINCT FROM $2
+                          OR ($4 IS NOT NULL AND serves_people_min IS DISTINCT FROM $4)
+                          OR ($5 IS NOT NULL AND serves_people_max IS DISTINCT FROM $5)
+                          OR ($6 IS NOT NULL AND serving_note IS DISTINCT FROM $6)
+                        THEN NULL ELSE serving_verified_at END,
+                      updated_at = now()
                 WHERE id = $1`,
-              [matched.id, incoming.pricePaise, incomingOrder],
+              [
+                matched.id, incoming.pricePaise, incomingOrder,
+                incoming.servesPeopleMin ?? null, incoming.servesPeopleMax ?? null,
+                incoming.servingNote ?? null,
+              ],
             );
           } else {
             await client.query(
-              `UPDATE cafe_restaurant_menu_variants SET price_paise = $2, updated_at = now() WHERE id = $1`,
-              [matched.id, incoming.pricePaise],
+              `UPDATE cafe_restaurant_menu_variants
+                  SET price_paise = $2,
+                      serves_people_min = COALESCE($3, serves_people_min),
+                      serves_people_max = COALESCE($4, serves_people_max),
+                      serving_note = COALESCE($5, serving_note),
+                      serving_source_fingerprint = CASE
+                        WHEN price_paise IS DISTINCT FROM $2
+                          OR ($3 IS NOT NULL AND serves_people_min IS DISTINCT FROM $3)
+                          OR ($4 IS NOT NULL AND serves_people_max IS DISTINCT FROM $4)
+                          OR ($5 IS NOT NULL AND serving_note IS DISTINCT FROM $5)
+                        THEN NULL ELSE serving_source_fingerprint END,
+                      serving_verified_by_user_id = CASE
+                        WHEN price_paise IS DISTINCT FROM $2
+                          OR ($3 IS NOT NULL AND serves_people_min IS DISTINCT FROM $3)
+                          OR ($4 IS NOT NULL AND serves_people_max IS DISTINCT FROM $4)
+                          OR ($5 IS NOT NULL AND serving_note IS DISTINCT FROM $5)
+                        THEN NULL ELSE serving_verified_by_user_id END,
+                      serving_verified_at = CASE
+                        WHEN price_paise IS DISTINCT FROM $2
+                          OR ($3 IS NOT NULL AND serves_people_min IS DISTINCT FROM $3)
+                          OR ($4 IS NOT NULL AND serves_people_max IS DISTINCT FROM $4)
+                          OR ($5 IS NOT NULL AND serving_note IS DISTINCT FROM $5)
+                        THEN NULL ELSE serving_verified_at END,
+                      updated_at = now()
+                WHERE id = $1`,
+              [
+                matched.id, incoming.pricePaise, incoming.servesPeopleMin ?? null,
+                incoming.servesPeopleMax ?? null, incoming.servingNote ?? null,
+              ],
             );
           }
         } else {
           const newVariantSort = mode === "REPLACE" ? incomingOrder : sort++;
           await client.query(
-            `INSERT INTO cafe_restaurant_menu_variants (item_id, label, price_paise, sort_order)
-             VALUES ($1, $2, $3, $4)`,
-            [existing.id, incoming.label.trim(), incoming.pricePaise, newVariantSort],
+            `INSERT INTO cafe_restaurant_menu_variants
+               (item_id, label, price_paise, sort_order, serves_people_min, serves_people_max, serving_note)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+              existing.id, incoming.label.trim(), incoming.pricePaise, newVariantSort,
+              incoming.servesPeopleMin ?? null, incoming.servesPeopleMax ?? null,
+              incoming.servingNote ?? null,
+            ],
+          );
+        }
+      }
+      if (mode === "REPLACE") {
+        const kept = new Set(item.dish.variants.map((variant) => nameKey(variant.label)));
+        const removedVariantIds = current
+          .filter((variant) => !kept.has(nameKey(variant.label)))
+          .map((variant) => variant.id);
+        if (removedVariantIds.length) {
+          await client.query(
+            `DELETE FROM cafe_restaurant_menu_variants WHERE item_id = $1 AND id = ANY($2::text[])`,
+            [existing.id, removedVariantIds],
           );
         }
       }
@@ -1197,16 +1593,30 @@ export async function applySpreadsheetImport(
       if (sort === undefined) throw new Error("The spreadsheet dish order could not be resolved.");
       const inserted = await client.query<{ id: string }>(
         `INSERT INTO cafe_restaurant_menu_items
-           (profile_id, category_id, name, description, diet, allergens, available, sort_order)
-         VALUES ($1, $2, $3, $4, $5::cafe_menu_diet, '{}'::text[], true, $6)
+           (profile_id, category_id, name, description, diet, course_role, allergens,
+            badge, custom_badge, serves_people_min, serves_people_max, serving_note,
+            available, sort_order)
+         VALUES ($1, $2, $3, $4, $5::cafe_menu_diet, $6::cafe_menu_course, $7::text[],
+                 $8, $9, $10, $11, $12, COALESCE($13, true), $14)
          RETURNING id`,
-        [profileId, categoryId, item.dish.name.trim(), item.dish.description, item.dish.diet, sort],
+        [
+          profileId, categoryId, item.dish.name.trim(), item.dish.description,
+          item.dish.diet, item.dish.courseRole ?? null, item.dish.allergens ?? [],
+          item.dish.badge ?? null, item.dish.customBadge ?? null,
+          item.dish.servesPeopleMin ?? null, item.dish.servesPeopleMax ?? null,
+          item.dish.servingNote ?? null, item.dish.available ?? null, sort,
+        ],
       );
       for (const [sortOrder, variant] of item.dish.variants.entries()) {
         await client.query(
-          `INSERT INTO cafe_restaurant_menu_variants (item_id, label, price_paise, sort_order)
-           VALUES ($1, $2, $3, $4)`,
-          [inserted.rows[0].id, variant.label.trim(), variant.pricePaise, sortOrder],
+          `INSERT INTO cafe_restaurant_menu_variants
+             (item_id, label, price_paise, sort_order, serves_people_min, serves_people_max, serving_note)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            inserted.rows[0].id, variant.label.trim(), variant.pricePaise, sortOrder,
+            variant.servesPeopleMin ?? null, variant.servesPeopleMax ?? null,
+            variant.servingNote ?? null,
+          ],
         );
       }
     }

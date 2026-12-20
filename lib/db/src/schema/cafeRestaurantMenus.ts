@@ -52,6 +52,7 @@ export type CafeMenuItemSnapshot = {
   dietConfirmed: boolean;
   allergens: string[];
   portionLabel: string | null;
+  customBadge?: string | null;
   servesPeopleMin: number | null;
   servesPeopleMax: number | null;
   servingNote: string | null;
@@ -219,6 +220,7 @@ export const cafeRestaurantMenuItemsTable = pgTable(
     }),
     allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
     portionLabel: text("portion_label"),
+    customBadge: text("custom_badge"),
     servesPeopleMin: integer("serves_people_min"),
     servesPeopleMax: integer("serves_people_max"),
     servingNote: text("serving_note"),

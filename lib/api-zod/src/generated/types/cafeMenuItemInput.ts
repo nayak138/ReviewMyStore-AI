@@ -59,6 +59,11 @@ export interface CafeMenuItemInput {
      * @nullable
      */
   badge: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  customBadge?: string | null;
   available: boolean;
   /**
      * @minItems 1

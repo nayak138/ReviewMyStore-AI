@@ -30,6 +30,8 @@ export interface CafeMenuItem {
   servingNote: string | null;
   /** @nullable */
   badge: string | null;
+  /** @nullable */
+  customBadge?: string | null;
   available: boolean;
   sortOrder: number;
   /** @nullable */

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CafeSpreadsheetMenuImportCourseRole } from './cafeSpreadsheetMenuImportCourseRole';
 import type { CafeSpreadsheetMenuImportDiet } from './cafeSpreadsheetMenuImportDiet';
 import type { CafeSpreadsheetMenuImportVariant } from './cafeSpreadsheetMenuImportVariant';
 
@@ -25,6 +26,34 @@ export interface CafeSpreadsheetMenuImportDish {
      */
   description: string | null;
   diet: CafeSpreadsheetMenuImportDiet | null;
+  courseRole?: CafeSpreadsheetMenuImportCourseRole;
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 40
+     */
+  allergens?: string[];
+  /** @maxLength 40 */
+  badge?: string;
+  /** @maxLength 40 */
+  customBadge?: string;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  servesPeopleMin?: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  servesPeopleMax?: number;
+  /** @maxLength 240 */
+  servingNote?: string;
+  available?: boolean;
+  /** Spreadsheet claim shown for review only; never marks diet as staff-confirmed. */
+  sourceDietConfirmed?: boolean;
+  /** Spreadsheet claim shown for review only; never marks serving facts as staff-confirmed. */
+  sourceServingConfirmed?: boolean;
   /**
      * @minItems 1
      * @maxItems 12

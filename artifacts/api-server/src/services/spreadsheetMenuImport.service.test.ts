@@ -150,11 +150,10 @@ test("merge updates matching dish prices while retaining its ID, photo, availabi
     let rows: Array<Record<string, unknown>> = [];
     if (/SELECT id, name, sort_order FROM cafe_restaurant_menu_categories/i.test(sql)) rows = [category];
     else if (/SELECT id, name, sort_order, updated_at FROM cafe_restaurant_menu_categories/i.test(sql)) rows = [category];
-    else if (/SELECT id, category_id, name, image_object_path, available/i.test(sql)) rows = [item, untouchedItem];
-    else if (/SELECT id, category_id, name, description, diet::text, available/i.test(sql)) rows = [item, untouchedItem];
-    else if (/SELECT v\.id, v\.item_id, v\.label, v\.price_paise, v\.sort_order FROM/i.test(sql)) rows = [variant];
-    else if (/SELECT v\.id, v\.item_id, v\.label, v\.price_paise, v\.sort_order, v\.updated_at/i.test(sql)) rows = [variant];
-    else if (/SELECT id, label, sort_order FROM cafe_restaurant_menu_variants/i.test(sql)) rows = [variant];
+    else if (/SELECT id, category_id, name, description, diet::text, allergens/i.test(sql)) rows = [item, untouchedItem];
+    else if (/SELECT id, category_id, name, description, diet::text, diet_verified_at/i.test(sql)) rows = [item, untouchedItem];
+    else if (/SELECT v\.id, v\.item_id, v\.label, v\.price_paise, v\.sort_order,\s+v\.serves_people_min/i.test(sql)) rows = [variant];
+    else if (/SELECT id, item_id, label, price_paise, sort_order,\s+serves_people_min/i.test(sql)) rows = [variant];
     else if (/INSERT INTO cafe_restaurant_menu_items/i.test(sql)) rows = [{ id: "dish-created" }];
     else if (sql === "COMMIT") committed = true;
     return { rows: rows as R[], rowCount: rows.length };
@@ -188,8 +187,8 @@ test("merge updates matching dish prices while retaining its ID, photo, availabi
   assert.ok(calls.some(({ sql, values }) => /UPDATE cafe_restaurant_menu_variants/.test(sql) && values[0] === "variant-existing"));
   assert.ok(calls.every(({ sql }) => !/UPDATE cafe_restaurant_menu_items[\s\S]*image_object_path|DELETE FROM cafe_restaurant_chef_special_items/.test(sql)));
   assert.equal(calls.some(({ sql }) => /DELETE FROM cafe_restaurant_chef_special_items/.test(sql)), false);
-  assert.ok(calls.some(({ sql, values }) => /INSERT INTO cafe_restaurant_menu_items/.test(sql) && values[2] === "Aloo Tikki" && values[5] === 0));
-  assert.ok(calls.some(({ sql, values }) => /UPDATE cafe_restaurant_menu_items/.test(sql) && values[0] === "dish-existing" && values[5] === 1));
+  assert.ok(calls.some(({ sql, values }) => /INSERT INTO cafe_restaurant_menu_items/.test(sql) && values[2] === "Aloo Tikki" && values[13] === 0));
+  assert.ok(calls.some(({ sql, values }) => /UPDATE cafe_restaurant_menu_items/.test(sql) && values[0] === "dish-existing" && values[13] === 1));
   assert.ok(calls.some(({ sql, values }) => /UPDATE cafe_restaurant_menu_items/.test(sql) && values[0] === "dish-untouched" && values[2] === 2));
 
   calls.length = 0;
@@ -230,11 +229,65 @@ test("merge updates matching dish prices while retaining its ID, photo, availabi
   const newVariantInsert = calls.find(({ sql }) => /INSERT INTO cafe_restaurant_menu_variants/.test(sql));
   assert.equal(categoryUpdate?.values[2], 0);
   assert.equal(existingDishUpdate?.values[0], "dish-existing");
-  assert.equal(existingDishUpdate?.values[5], 1);
+  assert.equal(existingDishUpdate?.values[13], 1);
   assert.equal(newDishInsert?.values[2], "Aloo Tikki");
-  assert.equal(newDishInsert?.values[5], 0);
+  assert.equal(newDishInsert?.values[13], 0);
   assert.equal(existingVariantUpdate?.values[0], "variant-existing");
   assert.equal(existingVariantUpdate?.values[2], 1);
   assert.equal(newVariantInsert?.values[1], "Pot");
   assert.equal(newVariantInsert?.values[3], 0);
+});
+
+test("extended fields persist on insert/update, blank MERGE cells preserve existing metadata, and source confirmation flags never set staff verification", async () => {
+  const fake = fakeDatabase();
+  const profileId = "profile-extended-1";
+  const extendedDishes: SpreadsheetDish[] = [{
+    category: "Starters",
+    name: "Sample Paneer",
+    description: "Chargrilled paneer.",
+    diet: "VEG",
+    courseRole: "STARTER",
+    allergens: ["Milk", "Wheat"],
+    badge: "Staff pick",
+    customBadge: "Chef note",
+    servesPeopleMin: 2,
+    servesPeopleMax: 4,
+    servingNote: "Six pieces",
+    available: false,
+    sourceDietConfirmed: true,
+    sourceServingConfirmed: true,
+    variants: [
+      { label: "Regular", pricePaise: 28000, servesPeopleMin: 2, servesPeopleMax: 3, servingNote: "Regular portion", sourceServingConfirmed: true },
+      { label: "Sharing", pricePaise: 42000, servesPeopleMin: 3, servesPeopleMax: 5, servingNote: "Sharing portion", sourceServingConfirmed: true },
+    ],
+  }];
+  const preview = await previewSpreadsheetImport(profileId, extendedDishes, "MERGE", fake.database);
+  assert.equal(preview.canImport, true);
+  assert.equal(preview.counts.added, 1);
+
+  await applySpreadsheetImport(profileId, extendedDishes, "MERGE", preview.fingerprint, true, false, fake.database);
+
+  const itemInsert = fake.calls.find(({ sql }) => /INSERT INTO cafe_restaurant_menu_items/.test(sql));
+  assert.ok(itemInsert);
+  assert.doesNotMatch(itemInsert.sql, /diet_verified_at|serving_verified_at|course_role_verified_at|verified_by_user_id/i);
+  assert.equal(itemInsert.values[5], "STARTER");
+  assert.deepEqual(itemInsert.values[6], ["Milk", "Wheat"]);
+  assert.equal(itemInsert.values[7], "Staff pick");
+  assert.equal(itemInsert.values[8], "Chef note");
+  assert.equal(itemInsert.values[9], 2);
+  assert.equal(itemInsert.values[10], 4);
+  assert.equal(itemInsert.values[11], "Six pieces");
+  assert.equal(itemInsert.values[12], false);
+
+  const variantInserts = fake.calls.filter(({ sql }) => /INSERT INTO cafe_restaurant_menu_variants/.test(sql));
+  assert.equal(variantInserts.length, 2);
+  for (const call of variantInserts) {
+    assert.doesNotMatch(call.sql, /serving_verified_at|verified_by_user_id/i);
+  }
+  assert.equal(variantInserts[0].values[4], 2);
+  assert.equal(variantInserts[0].values[5], 3);
+  assert.equal(variantInserts[0].values[6], "Regular portion");
+  assert.equal(variantInserts[1].values[4], 3);
+  assert.equal(variantInserts[1].values[5], 5);
+  assert.equal(variantInserts[1].values[6], "Sharing portion");
 });
