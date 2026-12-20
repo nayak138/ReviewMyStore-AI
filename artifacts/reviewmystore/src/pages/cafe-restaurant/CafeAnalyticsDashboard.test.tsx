@@ -125,6 +125,8 @@ describe("CafeAnalyticsDashboard and event instrumentation", () => {
     expect(screen.getByTestId("value-kpi-feature-opens").textContent).toBe("86");
     expect(screen.getByTestId("value-kpi-review-drafts").textContent).toBe("19");
     expect(screen.getByTestId("value-kpi-google-review-clicks").textContent).toBe("11");
+    expect(screen.getByTestId("row-analytics-feature-surprise_me")).toHaveTextContent("Waiter AI");
+    expect(screen.getByText("Waiter AI results")).toBeInTheDocument();
     expect(screen.getByText(/Link clicks, not submitted reviews/i)).toBeTruthy();
     expect(screen.getByText(/Detail views, not redemptions/i)).toBeTruthy();
     expect(screen.getByTestId("banner-cafe-analytics-coverage").getAttribute("data-coverage-status")).toBe("PARTIAL");

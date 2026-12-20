@@ -212,10 +212,10 @@ describe("CafeSurpriseMe UI", () => {
     updateMutate.mockClear();
   });
 
-  it("renders Surprise Me heading, compact guest stepper defaulting to 2, sensible default budget, diet cards, segmented budget mode, meal buttons, custom request preservation, and a single Try another action", () => {
+  it("renders Waiter AI heading, compact guest stepper defaulting to 2, sensible default budget, diet cards, segmented budget mode, meal buttons, custom request preservation, and a single Try another action", () => {
     render(wrap(<CafeSurpriseMe />));
 
-    expect(screen.getByRole("heading", { name: "Surprise Me" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Waiter AI" })).toBeTruthy();
     expect(document.querySelector(".gu-page")).toHaveStyle({ "--gv-primary": "#253c68", "--gv-bg": "#f5f7fc" });
     expect(document.querySelector(".gu-header img")).toBeNull();
     expect(document.querySelector(".gu-art")).toBeInTheDocument();

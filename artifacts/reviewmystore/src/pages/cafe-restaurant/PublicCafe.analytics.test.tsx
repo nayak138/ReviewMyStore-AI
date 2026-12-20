@@ -5,6 +5,7 @@ import PublicCafe from "./PublicCafe";
 const mocked = vi.hoisted(() => ({
   slug: "saffron-courtyard",
   useGetPublicCafeRestaurant: vi.fn(),
+  useGetPublicCafeSurpriseMeSettings: vi.fn(),
   track: vi.fn(),
 }));
 
@@ -21,7 +22,7 @@ vi.mock("@workspace/api-client-react", () => ({
   getGetPublicCafeSurpriseMeSettingsQueryKey: (slug: string) => ["public-surprise", slug],
   getGetPublicCafeEngagementQueryKey: (slug: string) => ["public-engagement", slug],
   useGetPublicCafeRestaurant: mocked.useGetPublicCafeRestaurant,
-  useGetPublicCafeSurpriseMeSettings: () => ({ isSuccess: false, data: undefined }),
+  useGetPublicCafeSurpriseMeSettings: mocked.useGetPublicCafeSurpriseMeSettings,
   useGetPublicCafeEngagement: () => ({ isSuccess: false, data: undefined }),
 }));
 
@@ -50,8 +51,23 @@ describe("PublicCafe cafe_open instrumentation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocked.slug = "saffron-courtyard";
+    mocked.useGetPublicCafeSurpriseMeSettings.mockReturnValue({ isSuccess: false, data: undefined });
   });
   afterEach(() => cleanup());
+
+  it("brands the recommendation tile as Waiter AI without changing the existing guest route or enablement gate", () => {
+    const data = cafeData();
+    mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded({ ...data, features: { ...data.features, surpriseMe: true } }));
+    const view = render(<PublicCafe />);
+    expect(screen.queryByTestId("tile-public-cafe-feature-surpriseMe")).toBeNull();
+    mocked.useGetPublicCafeSurpriseMeSettings.mockReturnValue({ isSuccess: true, data: {} });
+    view.rerender(<PublicCafe />);
+    const tile = screen.getByTestId("tile-public-cafe-feature-surpriseMe");
+    expect(tile).toHaveTextContent("Waiter AI");
+    expect(tile).toHaveTextContent("Find your perfect meal");
+    expect(tile).toHaveAttribute("href", "/cafe/saffron-courtyard/surprise-me");
+    expect(screen.queryByText("Surprise Me")).toBeNull();
+  });
 
   it("only shows published hours and identifies overnight closing times", () => {
     mocked.useGetPublicCafeRestaurant.mockReturnValue(loaded());

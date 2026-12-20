@@ -469,7 +469,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   return (
     <section className={`${panel} p-5 sm:p-7`} aria-labelledby="menu-manager-title">
       <header className="flex flex-col justify-between gap-4 border-b border-[#e6e9e1] pb-5 sm:flex-row sm:items-center">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]">Guest-facing menu</p><h2 id="menu-manager-title" className="cafe-display mt-1 text-3xl">Café menu</h2><p className="mt-1 text-sm text-[#71827b]">Edit dishes, adjust menu settings, and configure Surprise Me separately.</p></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#829389]">Guest-facing menu</p><h2 id="menu-manager-title" className="cafe-display mt-1 text-3xl">Café menu</h2><p className="mt-1 text-sm text-[#71827b]">Edit dishes, adjust menu settings, and configure Waiter AI separately.</p></div>
         <div className="flex flex-wrap gap-2">
           {activeView === "menu" && <button className={secondary} onClick={() => setDraftPreview((value) => !value)} aria-expanded={draftPreview} data-testid="button-toggle-private-menu-draft-preview">{draftPreview ? "Hide draft preview" : "Preview draft"}</button>}
           {draft.publication && <Link href={`/cafe/${slug}/menu`} target="_blank" rel="noreferrer" className={secondary} data-testid="link-public-published-menu">Public published menu <ArrowUpRight className="h-4 w-4" /></Link>}
@@ -483,7 +483,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
         {([
           { id: "menu", label: "Edit menu", hint: "Dishes and sections" },
           { id: "settings", label: "Menu settings", hint: "Time zone and specials" },
-          { id: "surprise", label: "Surprise Me", hint: "Recommendation settings" },
+          { id: "surprise", label: "Waiter AI", hint: "Recommendation settings" },
         ] as const).map((view) => <button
           key={view.id}
           type="button"

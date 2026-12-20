@@ -12,7 +12,7 @@ import "@/pages/cafe-restaurant/cafe-restaurant.css";
 
 const features = [
   { key: "menu" as const, label: "Menu" },
-  { key: "surpriseMe" as const, label: "Surprise Me" },
+  { key: "surpriseMe" as const, label: "Waiter AI" },
   { key: "wifi" as const, label: "Wi-Fi" },
   { key: "games" as const, label: "Games" },
   { key: "googleReviews" as const, label: "Google Reviews" },
@@ -108,7 +108,7 @@ export default function PublicCafe() {
 
   const hasMenu = visibleFeatures.some(({ key }) => key === "menu");
   const modules = {
-    surpriseMe: { icon: Sparkles, description: "Find your next bite", path: "surprise-me", tone: "discover" },
+    surpriseMe: { icon: Sparkles, description: "Find your perfect meal", path: "surprise-me", tone: "discover" },
     games: { icon: Gamepad2, description: "Play while you wait", path: "games", tone: "play" },
     wifi: { icon: Wifi, description: "Get connected", path: "wifi", tone: "utility" },
     offers: { icon: Gift, description: "Deals just for you", path: "offers", tone: "offer" },

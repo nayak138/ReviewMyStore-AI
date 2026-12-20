@@ -87,7 +87,7 @@ const FEATURE_TILES: {
   icon: typeof Utensils;
 }[] = [
   { key: "menu", label: "Menu", icon: Utensils },
-  { key: "surpriseMe", label: "Surprise Me", icon: Sparkles },
+  { key: "surpriseMe", label: "Waiter AI", icon: Sparkles },
   { key: "wifi", label: "Wi-Fi", icon: Wifi },
   { key: "games", label: "Games", icon: Gamepad2 },
   { key: "googleReviews", label: "Google Reviews", icon: Star },
@@ -831,7 +831,7 @@ export default function CafeRestaurant() {
                       <label key={key} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${form.features[key] ? "border-[#cbd9cd] bg-[#f0f4ec]" : "border-[#e3e7df] bg-[#fcfbf7]"}`}>
                         <span className="flex min-w-0 items-center gap-3">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e1eae0] text-[#527a70]"><Icon className="h-4 w-4" /></span>
-                          <span className="min-w-0"><span className="block truncate text-sm font-semibold" data-testid={`text-cafe-feature-label-${key}`}>{label}</span><span className="text-[11px] text-[#87968d]" data-testid={`status-cafe-feature-${key}`}>{key === "menu" ? "Guest menu is ready to publish" : key === "surpriseMe" ? "Configured in Surprise Me settings" : "Configure in Guest experience settings"}</span></span>
+                          <span className="min-w-0"><span className="block truncate text-sm font-semibold" data-testid={`text-cafe-feature-label-${key}`}>{label}</span><span className="text-[11px] text-[#87968d]" data-testid={`status-cafe-feature-${key}`}>{key === "menu" ? "Guest menu is ready to publish" : key === "surpriseMe" ? "Configured in Waiter AI settings" : "Configure in Guest experience settings"}</span></span>
                         </span>
                         <input type="checkbox" checked={form.features[key]} onChange={(event) => setForm((prev) => ({ ...prev, features: { ...prev.features, [key]: event.target.checked } }))} aria-label={`Show ${label} tile`} className="h-4 w-4 accent-[#527a70]" data-testid={`toggle-cafe-feature-${key}`} />
                       </label>
@@ -862,7 +862,7 @@ export default function CafeRestaurant() {
                     <GuestLandingHero name={form.displayName || "Your Cafe name"} coverUrl={profile.coverUrl} preview />
                     <div className="gv-body">
                       {form.features.menu && <div className="gv-menu-banner" data-testid="status-preview-cafe-feature-menu"><div><strong>Explore Our Menu</strong></div><span><ArrowRight size={23} aria-hidden="true" /></span></div>}
-                      <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>form.features[key]).map(key=>{const tile=FEATURE_TILES.find(item=>item.key===key)!;const Icon=tile.icon;const description={wifi:"Get connected",surpriseMe:"Find your next bite",games:"Play while you wait",offers:"Deals just for you"}[key];return <div key={key} className={`gv-tile gv-${key==="wifi"?"utility":key==="surpriseMe"?"discover":key==="games"?"play":"offer"}`} data-testid={`status-preview-cafe-feature-${key}`}><Icon size={26} aria-hidden="true"/><strong>{key==="offers"?"Offers":tile.label}</strong><small>{description}</small></div>})}</div>
+                      <div className="gv-grid">{(["wifi","surpriseMe","games","offers"] as const).filter(key=>form.features[key]).map(key=>{const tile=FEATURE_TILES.find(item=>item.key===key)!;const Icon=tile.icon;const description={wifi:"Get connected",surpriseMe:"Find your perfect meal",games:"Play while you wait",offers:"Deals just for you"}[key];return <div key={key} className={`gv-tile gv-${key==="wifi"?"utility":key==="surpriseMe"?"discover":key==="games"?"play":"offer"}`} data-testid={`status-preview-cafe-feature-${key}`}><Icon size={26} aria-hidden="true"/><strong>{key==="offers"?"Offers":tile.label}</strong><small>{description}</small></div>})}</div>
                       {form.features.googleReviews && <div className="gv-review" data-testid="status-preview-cafe-feature-googleReviews"><GuestLandingReview /></div>}
                       {form.features.menu && <div className="gv-dock"><span className="gv-dock-button"><Utensils size={20} aria-hidden="true" /> View full menu</span></div>}
                     </div>

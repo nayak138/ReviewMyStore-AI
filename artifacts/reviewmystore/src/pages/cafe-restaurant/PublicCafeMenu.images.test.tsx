@@ -45,7 +45,7 @@ vi.mock("@workspace/api-client-react", async (importOriginal) => {
 });
 
 vi.mock("./CafeSurpriseMe", () => ({
-  CafeSurpriseMeManager: () => "Surprise Me settings panel",
+  CafeSurpriseMeManager: () => "Waiter AI settings panel",
 }));
 
 import { CafeMenuManager, PublicCafeMenu } from "./CafeMenu";
@@ -400,7 +400,7 @@ describe("Cafe menu manager sections", () => {
     apiMocks.getImage.mockReturnValue({ data: undefined });
   });
 
-  it("separates menu editing, menu settings, and Surprise Me settings", () => {
+  it("separates menu editing, menu settings, and Waiter AI settings", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <CafeMenuManager profileId="profile-1" slug="test-cafe" canManage />
@@ -410,15 +410,16 @@ describe("Cafe menu manager sections", () => {
     expect(screen.getByTestId("input-new-menu-category")).toBeVisible();
     expect(screen.queryByTestId("input-cafe-menu-time-zone")).toBeNull();
     expect(screen.queryByTestId("section-chef-special-settings")).toBeNull();
-    expect(screen.queryByText("Surprise Me settings panel")).not.toBeVisible();
+    expect(screen.queryByText("Waiter AI settings panel")).not.toBeVisible();
 
     fireEvent.click(screen.getByTestId("button-cafe-menu-view-settings"));
     expect(screen.getByTestId("input-cafe-menu-time-zone")).toBeVisible();
     expect(screen.getByTestId("section-chef-special-settings")).toBeVisible();
     expect(screen.queryByTestId("input-new-menu-category")).toBeNull();
 
+    expect(screen.getByTestId("button-cafe-menu-view-surprise")).toHaveTextContent("Waiter AI");
     fireEvent.click(screen.getByTestId("button-cafe-menu-view-surprise"));
-    expect(screen.getByText("Surprise Me settings panel")).toBeVisible();
+    expect(screen.getByText("Waiter AI settings panel")).toBeVisible();
     expect(screen.queryByTestId("input-cafe-menu-time-zone")).toBeNull();
 
     fireEvent.click(screen.getByTestId("button-cafe-menu-view-menu"));
