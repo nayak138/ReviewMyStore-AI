@@ -32,10 +32,10 @@ import type {
 import {
   ObjectNotFoundError,
   ObjectStorageService,
+  objectStorageClient,
 } from "../lib/objectStorage";
+import type { File } from "@google-cloud/storage";
 import {
-  ObjectPermission,
-  canAccessObject,
   getObjectAclPolicy,
   setObjectAclPolicy,
 } from "../lib/objectAcl";
@@ -43,6 +43,13 @@ import {
   sendCafeRestaurantInvitationEmail,
   type InvitationDeliveryResult,
 } from "./notificationService";
+import {
+  appendImageVersion,
+  ensurePersistentCafeHeroDerivatives,
+  readPublicCafeAssetBytes,
+  type CafeHeroVariantWidth,
+  type PublicImagePayload,
+} from "./cafePublicImageDelivery";
 import { assertCafeRestaurantSchemaReady } from "./cafeRestaurantSchemaReadiness";
 import {
   ensureCafeQrLinkInTransaction,
@@ -96,6 +103,39 @@ export class CafeAllowanceExceededError extends CafeConflictError {}
 
 type CafePermission = "VIEW" | "MANAGE";
 type CafeAssetType = "logo" | "cover";
+
+function publicCafeObjectFile(objectPath: string): File {
+  const entityParts = objectPath.slice("/objects/".length).split("/");
+  if (
+    !objectPath.startsWith("/objects/") ||
+    entityParts.length < 2 ||
+    entityParts.some((part) => !part || part === "." || part === "..")
+  ) {
+    throw new CafeNotFoundError("Cafe image not found.");
+  }
+
+  let privateDir = objectStorage.getPrivateObjectDir();
+  if (!privateDir.startsWith("/")) privateDir = `/${privateDir}`;
+  if (!privateDir.endsWith("/")) privateDir = `${privateDir}/`;
+  const fullPath = `${privateDir}${entityParts.join("/")}`;
+  const pathParts = fullPath.slice(1).split("/");
+  const bucketName = pathParts[0];
+  const objectName = pathParts.slice(1).join("/");
+  if (!bucketName || !objectName) {
+    throw new CafeNotFoundError("Cafe image not found.");
+  }
+  // Avoid a separate GCS exists() round-trip; the ACL metadata check below
+  // also returns 404 for a missing original object.
+  return objectStorageClient.bucket(bucketName).file(objectName);
+}
+
+function isStorageNotFound(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const detail = error as { code?: unknown; status?: unknown; statusCode?: unknown };
+  return [detail.code, detail.status, detail.statusCode].some(
+    (value) => Number(value) === 404,
+  );
+}
 
 interface CafeProfileAccess {
   profile: CafeRestaurantProfile;
@@ -216,8 +256,13 @@ function internalAssetUrl(profileId: string, assetType: CafeAssetType) {
   return `/api/v1/cafe-restaurant/profiles/${encodeURIComponent(profileId)}/assets/${assetType}`;
 }
 
-function publicAssetUrl(slug: string, assetType: CafeAssetType) {
-  return `/api/v1/public/cafes/${encodeURIComponent(slug)}/assets/${assetType}`;
+function publicAssetUrl(
+  slug: string,
+  assetType: CafeAssetType,
+  objectPath?: string | null,
+) {
+  const base = `/api/v1/public/cafes/${encodeURIComponent(slug)}/assets/${assetType}`;
+  return objectPath ? appendImageVersion(base, objectPath) : base;
 }
 
 function businessContact(profile?: CafeRestaurantProfile) {
@@ -665,6 +710,12 @@ async function setAssetVisibility(
   await setObjectAclPolicy(file, { ...current, visibility });
 }
 
+async function ensureCafeHeroDerivatives(objectPath: string | null | undefined) {
+  if (!objectPath) return;
+  const file = await objectStorage.getObjectEntityFile(objectPath);
+  await ensurePersistentCafeHeroDerivatives(file);
+}
+
 function snapshotAssetPaths(snapshot: Record<string, unknown> | null) {
   if (!snapshot) return [];
   return [snapshot.logoObjectPath, snapshot.coverObjectPath].filter(
@@ -714,6 +765,7 @@ export async function publishCafeRestaurantProfile(
     access.profile.logoObjectPath,
     access.profile.coverObjectPath,
   ].filter((value): value is string => !!value);
+  await ensureCafeHeroDerivatives(access.profile.coverObjectPath);
   for (const path of new Set(nextPaths)) await setAssetVisibility(path, access.profile.disabledAt ? "private" : "public");
   for (const path of new Set(previousPaths)) {
     if (!nextPaths.includes(path)) await setAssetVisibility(path, "private");
@@ -914,8 +966,8 @@ export async function getPublicCafeRestaurant(slug: string) {
       typeof snapshot.welcomeMessage === "string"
         ? snapshot.welcomeMessage
         : null,
-    logoUrl: logoObjectPath ? publicAssetUrl(slug, "logo") : null,
-    coverUrl: coverObjectPath ? publicAssetUrl(slug, "cover") : null,
+    logoUrl: logoObjectPath ? publicAssetUrl(slug, "logo", logoObjectPath) : null,
+    coverUrl: coverObjectPath ? publicAssetUrl(slug, "cover", coverObjectPath) : null,
     xUrl: typeof snapshot.xUrl === "string" ? snapshot.xUrl : null,
     youtubeUrl: typeof snapshot.youtubeUrl === "string" ? snapshot.youtubeUrl : null,
     features: safeFeatures(snapshot.features as CafeFeatures | null),
@@ -951,7 +1003,8 @@ export async function getCafeProfileAsset(
 export async function getPublicCafeAsset(
   slug: string,
   assetType: CafeAssetType,
-) {
+  options?: { acceptsWebp?: boolean; requestedWidth?: number | null },
+): Promise<PublicImagePayload> {
   await assertCafeRestaurantSchemaReady();
   const [row] = await db
     .select({ profile: cafeRestaurantProfilesTable })
@@ -978,13 +1031,50 @@ export async function getPublicCafeAsset(
   if (typeof objectPath !== "string" || !objectPath.startsWith("/objects/")) {
     throw new CafeNotFoundError("Cafe image not found.");
   }
-  const file = await objectStorage.getObjectEntityFile(objectPath);
-  const allowed = await canAccessObject({
-    objectFile: file,
-    requestedPermission: ObjectPermission.READ,
+  let authorizedFile: File | null = null;
+  return readPublicCafeAssetBytes({
+    objectPath,
+    assetType,
+    acceptsWebp: options?.acceptsWebp === true,
+    requestedWidth: options?.requestedWidth ?? null,
+    authorizeSource: async () => {
+      authorizedFile = publicCafeObjectFile(objectPath);
+      const policy = await getObjectAclPolicy(authorizedFile);
+      if (policy?.visibility !== "public") {
+        throw new CafeNotFoundError("Cafe image not found.");
+      }
+    },
+    loadAuthorizedOriginal: async () => {
+      if (!authorizedFile) throw new CafeNotFoundError("Cafe image not found.");
+      const [metadata] = await authorizedFile.getMetadata();
+      const [buffer] = await authorizedFile.download();
+      const rawType =
+        typeof metadata.contentType === "string"
+          ? metadata.contentType.split(";", 1)[0].trim().toLowerCase()
+          : "";
+      const contentType =
+        rawType === "image/png" ||
+        rawType === "image/jpeg" ||
+        rawType === "image/webp" ||
+        rawType === "image/gif"
+          ? rawType
+          : "application/octet-stream";
+      return { buffer, contentType };
+    },
+    loadPersistentHeroDerivative: async (width: CafeHeroVariantWidth) => {
+      if (!authorizedFile) throw new CafeNotFoundError("Cafe image not found.");
+      const derivative = authorizedFile.bucket.file(
+        `${authorizedFile.name}.cafe-hero-${width}.webp`,
+      );
+      try {
+        const [buffer] = await derivative.download();
+        return buffer;
+      } catch (error) {
+        if (isStorageNotFound(error)) return null;
+        throw error;
+      }
+    },
   });
-  if (!allowed) throw new CafeNotFoundError("Cafe image not found.");
-  return objectStorage.downloadObject(file);
 }
 
 export async function requestCafeAssetUpload(
@@ -1062,6 +1152,9 @@ export async function finalizeCafeAssetUpload(
       owner: user.clerkUserId,
       visibility: "private",
     });
+  }
+  if (input.assetType === "cover") {
+    await ensurePersistentCafeHeroDerivatives(file, contentType);
   }
   await db
     .update(objectUploadsTable)

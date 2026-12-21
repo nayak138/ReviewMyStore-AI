@@ -43,6 +43,11 @@ import { itemSourceFingerprint } from "./cafeSurpriseMeLogic";
 import { CafeMenuImageValidationError, optimizeCafeMenuImage } from "./cafeMenuImageOptimization";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 import { getObjectAclPolicy, setObjectAclPolicy } from "../lib/objectAcl";
+import {
+  appendImageVersion,
+  readPublicMenuWebpBytes,
+  type PublicImagePayload,
+} from "./cafePublicImageDelivery";
 
 const objectStorage = new ObjectStorageService();
 const DEFAULT_TIME_ZONE = "Asia/Kolkata";
@@ -63,8 +68,13 @@ function internalMenuImageUrl(profileId: string, itemId: string) {
   return `/api/v1/cafe-restaurant/profiles/${encodeURIComponent(profileId)}/menu/items/${encodeURIComponent(itemId)}/image`;
 }
 
-function publicMenuImageUrl(slug: string, itemId: string) {
-  return `/api/v1/public/cafes/${encodeURIComponent(slug)}/menu/items/${encodeURIComponent(itemId)}/image`;
+function publicMenuImageUrl(
+  slug: string,
+  itemId: string,
+  objectPath?: string | null,
+) {
+  const base = `/api/v1/public/cafes/${encodeURIComponent(slug)}/menu/items/${encodeURIComponent(itemId)}/image`;
+  return objectPath ? appendImageVersion(base, objectPath) : base;
 }
 
 function assertValidTimeZone(timeZone: string) {
@@ -1519,7 +1529,9 @@ function snapshotItemDto(
     customBadge: item.customBadge ?? null,
     available: item.available,
     sortOrder: item.sortOrder,
-    imageUrl: item.imageObjectPath ? publicMenuImageUrl(slug, item.id) : null,
+    imageUrl: item.imageObjectPath
+      ? publicMenuImageUrl(slug, item.id, item.imageObjectPath)
+      : null,
     variants: item.variants.map((variant) => ({
       ...variant,
       servesPeopleMin: variant.servesPeopleMin ?? null,
@@ -1604,7 +1616,7 @@ export async function getCafeMenuItemImage(
 export async function getPublicCafeMenuItemImage(
   slug: string,
   itemId: string,
-) {
+): Promise<PublicImagePayload> {
   const record = await getPublishedRecord(slug);
   const snapshot = record.revision?.snapshot as CafePublishedMenuSnapshot | undefined;
   const item = snapshot?.categories
@@ -1613,8 +1625,10 @@ export async function getPublicCafeMenuItemImage(
   if (!item?.imageObjectPath) {
     throw new CafeNotFoundError("Published menu image not found.");
   }
-  const file = await objectStorage.getObjectEntityFile(item.imageObjectPath);
-  return objectStorage.downloadObject(file);
+  const objectPath = item.imageObjectPath;
+  return readPublicMenuWebpBytes(objectPath, () =>
+    objectStorage.getObjectEntityFile(objectPath),
+  );
 }
 
 export async function requestCafeMenuImageUpload(

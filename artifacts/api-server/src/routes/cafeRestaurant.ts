@@ -53,6 +53,11 @@ import {
 } from "../middlewares/requireAuth";
 import { publicOrigin } from "../lib/publicOrigin";
 import {
+  clientAcceptsWebp,
+  parseHeroRequestedWidth,
+  sendPublicImagePayload,
+} from "../services/cafePublicImageDelivery";
+import {
   acceptCafeRestaurantInvitation,
   CafeConflictError,
   CafeForbiddenError,
@@ -181,7 +186,7 @@ async function sendImage(
   );
   res.setHeader("Content-Disposition", "inline");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Cache-Control", "private, no-store");
   Readable.fromWeb(response.body as import("node:stream/web").ReadableStream).pipe(res);
 }
 
@@ -801,8 +806,13 @@ router.get(
       return;
     }
     try {
-      await sendImage(res, () => getPublicCafeAsset(params.slug, assetType));
+      const payload = await getPublicCafeAsset(params.slug, assetType, {
+        acceptsWebp: clientAcceptsWebp(req),
+        requestedWidth: parseHeroRequestedWidth(req),
+      });
+      sendPublicImagePayload(req, res, payload);
     } catch (error) {
+      res.setHeader("Cache-Control", "no-store");
       sendError(res, error);
     }
   },

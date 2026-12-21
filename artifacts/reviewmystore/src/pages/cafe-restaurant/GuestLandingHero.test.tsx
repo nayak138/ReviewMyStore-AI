@@ -33,4 +33,21 @@ describe("artwork-first cafe landing hero", () => {
     expect(screen.queryByRole("button", { name: "Share restaurant" })).toBeNull();
     expect(screen.getByTestId("text-preview-cafe-name").textContent).toBe("Cafe");
   });
+
+  it("uses responsive srcSet, explicit dimensions, and high priority for public cover assets", () => {
+    render(
+      <GuestLandingHero
+        name="Saffron Courtyard"
+        coverUrl="/api/v1/public/cafes/saffron/assets/cover?v=abc123def456"
+      />,
+    );
+    const img = screen.getByAltText("Saffron Courtyard hero artwork");
+    expect(img).toHaveAttribute("width", "1200");
+    expect(img).toHaveAttribute("height", "800");
+    expect(img).toHaveAttribute("loading", "eager");
+    expect(img).toHaveAttribute("fetchpriority", "high");
+    expect(img.getAttribute("srcset")).toContain("w=800 800w");
+    expect(img.getAttribute("srcset")).toContain("w=1200 1200w");
+    expect(img).toHaveAttribute("sizes", "(max-width: 680px) 100vw, 680px");
+  });
 });

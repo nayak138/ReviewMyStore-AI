@@ -137,4 +137,35 @@ describe("menu photo browser compression", () => {
   it("keeps the source pixel limit aligned with the advertised maximum", () => {
     expect(CAFE_MENU_IMAGE_MAX_SOURCE_PIXELS).toBe(64_000_000);
   });
+
+  it("downsamples large smartphone images during ImageBitmap decode to bound memory", async () => {
+    vi.mocked(createImageBitmap).mockResolvedValueOnce({ width: 853, height: 640, close } as ImageBitmap);
+    const result = await compressCafeMenuImage(jpegFile(4000, 3000));
+    expect(createImageBitmap).toHaveBeenCalledWith(
+      expect.any(File),
+      expect.objectContaining({ resizeWidth: 853, resizeQuality: "high" }),
+    );
+    expect(result.width).toBe(320);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("accepts a valid JPEG when the browser leaves file.type empty", async () => {
+    const validBytes = new Uint8Array(21);
+    validBytes.set([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0xe0, 0x02, 0x80], 0);
+    const typelessJpeg = new File([validBytes], "dish.jpg", { type: "" });
+    const result = await compressCafeMenuImage(typelessJpeg);
+    expect(result.file.type).toBe("image/webp");
+  });
+
+  it("rejects corrupt or non-image bytes renamed to .jpg before decoding", async () => {
+    const fake = new File(["<html>not an image</html>"], "dish.jpg", { type: "image/jpeg" });
+    await expect(compressCafeMenuImage(fake)).rejects.toThrow("dimensions could not be read safely");
+    expect(createImageBitmap).not.toHaveBeenCalled();
+  });
+
+  it("rejects empty zero-byte files cleanly", async () => {
+    const empty = new File([], "empty.png", { type: "image/png" });
+    await expect(compressCafeMenuImage(empty)).rejects.toThrow("empty");
+    expect(createImageBitmap).not.toHaveBeenCalled();
+  });
 });
