@@ -188,7 +188,6 @@ function parseBody<T>(
 async function sendImage(
   res: Response,
   getResponse: () => Promise<globalThis.Response>,
-  isPublic = false,
 ) {
   const response = await getResponse();
   if (!response.ok || !response.body) {
@@ -205,7 +204,7 @@ async function sendImage(
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader(
     "Cache-Control",
-    isPublic ? "public, max-age=60, stale-while-revalidate=60" : "private, no-store",
+    "private, no-store",
   );
   Readable.fromWeb(response.body as import("node:stream/web").ReadableStream).pipe(res);
 }
