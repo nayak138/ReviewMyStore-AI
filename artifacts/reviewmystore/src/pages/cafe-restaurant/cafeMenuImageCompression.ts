@@ -10,6 +10,24 @@ export const CAFE_MENU_IMAGE_MAX_SOURCE_PIXELS = 64_000_000;
 const dimensionSteps = [320, 288, 256, 224, 192, 160];
 const qualitySteps = [0.84, 0.8, 0.76, 0.72, 0.68, 0.64, 0.6, 0.56, 0.52, 0.48, 0.44];
 const JPEG_DIMENSION_SCAN_LIMIT = 4 * 1024 * 1024;
+const IMAGE_DECODE_TIMEOUT_MS = 15_000;
+const CANVAS_ENCODE_TIMEOUT_MS = 15_000;
+const MAX_DOWNSAMPLE_RESIZE_WIDTH = 2048;
+const SAFE_DOWNSAMPLE_SHORT_SIDE = 640;
+
+export type CafeMenuImageCompressionStep =
+  | "mime_checked"
+  | "headers_read"
+  | "decode_started"
+  | "decode_finished"
+  | "compress_finished";
+
+export type CafeMenuImageCompressionOptions = {
+  onStep?: (
+    step: CafeMenuImageCompressionStep,
+    meta?: { width?: number; height?: number },
+  ) => void;
+};
 
 type ImageDimensions = { width: number; height: number };
 
@@ -168,17 +186,33 @@ export type CafeMenuCompressedImage = {
 
 function canvasBlob(canvas: HTMLCanvasElement, quality: number) {
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob || blob.size === 0 || blob.type.toLowerCase() !== "image/webp") {
-          reject(new Error("Your browser could not create a WebP image. Try a current browser."));
-          return;
-        }
-        resolve(blob);
-      },
-      "image/webp",
-      quality,
-    );
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("Your browser took too long to optimize this photo. Choose a smaller image and try again."));
+    }, CANVAS_ENCODE_TIMEOUT_MS);
+    try {
+      canvas.toBlob(
+        (blob) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (!blob || blob.size === 0 || blob.type.toLowerCase() !== "image/webp") {
+            reject(new Error("Your browser could not create a WebP image. Try a current browser."));
+            return;
+          }
+          resolve(blob);
+        },
+        "image/webp",
+        quality,
+      );
+    } catch {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error("Your browser could not create a WebP image. Try a current browser."));
+    }
   });
 }
 
@@ -189,8 +223,36 @@ type DecodedImage = {
   dispose: () => void;
 };
 
-async function decodeImage(file: File): Promise<DecodedImage> {
+function downsampleOptionsFor(sourceDimensions?: ImageDimensions): ImageBitmapOptions | undefined {
+  if (!sourceDimensions) return undefined;
+  const shortSide = Math.min(sourceDimensions.width, sourceDimensions.height);
+  const longSide = Math.max(sourceDimensions.width, sourceDimensions.height);
+  if (shortSide <= SAFE_DOWNSAMPLE_SHORT_SIDE) return undefined;
+  // For normal aspect ratios (up to 2.5:1), passing resizeWidth alone preserves
+  // aspect ratio even under 90°/270° EXIF rotation while cutting RAM by 10–95x.
+  if (longSide / shortSide > 2.5) return undefined;
+  const scale = SAFE_DOWNSAMPLE_SHORT_SIDE / shortSide;
+  const resizeWidth = Math.min(
+    MAX_DOWNSAMPLE_RESIZE_WIDTH,
+    Math.max(SAFE_DOWNSAMPLE_SHORT_SIDE, Math.round(longSide * scale)),
+  );
+  return { resizeWidth, resizeQuality: "high" };
+}
+
+async function decodeImage(file: File, sourceDimensions?: ImageDimensions): Promise<DecodedImage> {
   if (typeof createImageBitmap === "function") {
+    const resizeOptions = downsampleOptionsFor(sourceDimensions);
+    if (resizeOptions) {
+      try {
+        const bitmap = await createImageBitmap(file, resizeOptions);
+        if (bitmap && bitmap.width > 0 && bitmap.height > 0) {
+          return { source: bitmap, width: bitmap.width, height: bitmap.height, dispose: () => bitmap.close() };
+        }
+        bitmap?.close?.();
+      } catch {
+        // Fall through to standard ImageBitmap decode if resize options aren't supported.
+      }
+    }
     try {
       const bitmap = await createImageBitmap(file);
       return { source: bitmap, width: bitmap.width, height: bitmap.height, dispose: () => bitmap.close() };
@@ -209,8 +271,26 @@ async function decodeImage(file: File): Promise<DecodedImage> {
   const image = new Image();
   try {
     await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("The selected image could not be opened."));
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        image.onload = null;
+        image.onerror = null;
+        reject(new Error("The selected image took too long to open. Choose a smaller photo."));
+      }, IMAGE_DECODE_TIMEOUT_MS);
+      image.onload = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      image.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error("The selected image could not be opened."));
+      };
       image.src = url;
     });
     if (!image.naturalWidth || !image.naturalHeight) throw new Error("The selected image could not be opened.");
@@ -226,6 +306,9 @@ async function decodeImage(file: File): Promise<DecodedImage> {
       },
     };
   } catch (error) {
+    image.onload = null;
+    image.onerror = null;
+    image.removeAttribute("src");
     URL.revokeObjectURL(url);
     throw error;
   }
@@ -240,7 +323,11 @@ function centerCrop(bitmap: DecodedImage, dimension: number) {
   canvas.width = outputSide;
   canvas.height = outputSide;
   const context = canvas.getContext("2d", { alpha: true });
-  if (!context) throw new Error("The browser could not prepare this image.");
+  if (!context) {
+    canvas.width = 0;
+    canvas.height = 0;
+    throw new Error("The browser could not prepare this image.");
+  }
   context.drawImage(
     bitmap.source,
     sourceX,
@@ -255,24 +342,40 @@ function centerCrop(bitmap: DecodedImage, dimension: number) {
   return canvas;
 }
 
+const ACCEPTED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/pjpeg",
+  "image/png",
+  "image/webp",
+]);
+
+export function isAcceptedSourceImageMime(mimeType: string | null | undefined): boolean {
+  const normalized = (mimeType ?? "").trim().toLowerCase();
+  // Empty MIME type is allowed through to magic-byte inspection because some
+  // desktop and mobile pickers omit file.type for valid .jpg/.webp files.
+  return normalized === "" || ACCEPTED_IMAGE_MIME_TYPES.has(normalized);
+}
+
 export async function compressCafeMenuImage(
   sourceFile: File,
+  options?: CafeMenuImageCompressionOptions,
 ): Promise<CafeMenuCompressedImage> {
-  if (
-    !["image/jpeg", "image/png", "image/webp"].includes(
-      sourceFile.type.toLowerCase(),
-    )
-  ) {
+  if (!isAcceptedSourceImageMime(sourceFile.type)) {
     throw new Error("Choose a JPG, PNG, or WebP image.");
   }
+  options?.onStep?.("mime_checked");
   if (sourceFile.size < 1) {
     throw new Error("The selected image is empty.");
   }
   if (sourceFile.size > CAFE_MENU_IMAGE_MAX_SOURCE_BYTES) {
     throw new Error("Photos must be no larger than 50 MB. Choose a smaller photo.");
   }
-  await readSourceDimensions(sourceFile);
-  const bitmap = await decodeImage(sourceFile);
+  const sourceDimensions = await readSourceDimensions(sourceFile);
+  options?.onStep?.("headers_read", sourceDimensions);
+  options?.onStep?.("decode_started", sourceDimensions);
+  const bitmap = await decodeImage(sourceFile, sourceDimensions);
+  options?.onStep?.("decode_finished", { width: bitmap.width, height: bitmap.height });
   let firstUnderHardLimit: { blob: Blob; width: number; height: number } | undefined;
   try {
     assertSafeDimensions({ width: bitmap.width, height: bitmap.height });
@@ -284,20 +387,28 @@ export async function compressCafeMenuImage(
       );
       if (!dimension) continue;
       const canvas = centerCrop(bitmap, dimension);
-      for (const quality of qualitySteps) {
-        const blob = await canvasBlob(canvas, quality);
-        if (blob.size > CAFE_MENU_IMAGE_MAX_BYTES) continue;
-        firstUnderHardLimit ??= {
-          blob,
-          width: canvas.width,
-          height: canvas.height,
-        };
-        if (
-          blob.size >= CAFE_MENU_IMAGE_PREFERRED_MIN_BYTES &&
-          blob.size <= CAFE_MENU_IMAGE_PREFERRED_MAX_BYTES
-        ) {
-          return toCompressedImage(blob, canvas.width, canvas.height, sourceFile.name);
+      try {
+        for (const quality of qualitySteps) {
+          const blob = await canvasBlob(canvas, quality);
+          if (blob.size > CAFE_MENU_IMAGE_MAX_BYTES) continue;
+          firstUnderHardLimit ??= {
+            blob,
+            width: canvas.width,
+            height: canvas.height,
+          };
+          if (
+            blob.size >= CAFE_MENU_IMAGE_PREFERRED_MIN_BYTES &&
+            blob.size <= CAFE_MENU_IMAGE_PREFERRED_MAX_BYTES
+          ) {
+            const result = toCompressedImage(blob, canvas.width, canvas.height, sourceFile.name);
+            options?.onStep?.("compress_finished", { width: result.width, height: result.height });
+            return result;
+          }
         }
+      } finally {
+        // Release GPU/RAM backing store for each temporary canvas immediately.
+        canvas.width = 0;
+        canvas.height = 0;
       }
     }
   } finally {
@@ -309,12 +420,14 @@ export async function compressCafeMenuImage(
       "This image could not be compressed below the 20,000-byte maximum. Choose a simpler or smaller image.",
     );
   }
-  return toCompressedImage(
+  const result = toCompressedImage(
     firstUnderHardLimit.blob,
     firstUnderHardLimit.width,
     firstUnderHardLimit.height,
     sourceFile.name,
   );
+  options?.onStep?.("compress_finished", { width: result.width, height: result.height });
+  return result;
 }
 
 function toCompressedImage(

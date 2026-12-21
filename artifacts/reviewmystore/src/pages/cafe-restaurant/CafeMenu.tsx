@@ -1,5 +1,5 @@
 import { servingFact, verifiedDraftItem } from "./menuServing";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "wouter";
 import { guestThemeStyle } from "./guestTheme";
 import { forgetGuestMenu, getGuestMenuReturn, rememberGuestMenu } from "./guestMenuState";
@@ -8,7 +8,7 @@ import { trackCafeAnalyticsEvent } from "./cafeAnalyticsTracker";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, Clock3, Copy, ImagePlus, LoaderCircle,
-  Plus, Search, Trash2, Utensils, X, ChevronRight, ChevronDown, Leaf, Coffee, Soup, Salad, CakeSlice, Pizza, ConciergeBell, Fish, Sandwich, CupSoda,
+  Plus, Search, Trash2, Utensils, X, ChevronRight, ChevronDown, Leaf, Coffee, Soup, Salad, CakeSlice, Pizza, ConciergeBell, Fish, Sandwich, CupSoda, UsersRound,
 } from "lucide-react";
 import {
   getGetCafeRestaurantMenuQueryKey, getGetPublicCafeMenuQueryKey,
@@ -23,8 +23,18 @@ import {
   type CafeMenuCategory, type CafeMenuItem, type CafeMenuItemInput, type PublicCafeMenu,
 } from "@workspace/api-client-react";
 import {
-  CAFE_MENU_IMAGE_MAX_BYTES, compressCafeMenuImage, type CafeMenuCompressedImage,
+  CAFE_MENU_IMAGE_MAX_BYTES, compressCafeMenuImage, isAcceptedSourceImageMime, type CafeMenuCompressedImage,
 } from "@/pages/cafe-restaurant/cafeMenuImageCompression";
+import {
+  classifyMegapixelBucket,
+  classifyMimeCategory,
+  classifySizeBucket,
+  clearPhotoDiagnostics,
+  readInterruptedPhotoDiagnostic,
+  recordPhotoDiagnosticStep,
+  startPhotoDiagnosticAttempt,
+  type CafePhotoDiagState,
+} from "@/pages/cafe-restaurant/cafeMenuPhotoDiagnostics";
 import { isoToLocalDateTime, localDateTimeToIso } from "@/pages/cafe-restaurant/cafeMenuTimeZone";
 import { MenuImportOptions } from "@/pages/cafe-restaurant/menu-import/MenuImportOptions";
 import { CafeSurpriseMeManager } from "@/pages/cafe-restaurant/CafeSurpriseMe";
@@ -58,22 +68,88 @@ function useBlobUrl(blob: Blob | undefined) {
   return url;
 }
 
-function MenuPhoto({ profileId, item, publicSlug, context }: { profileId?: string; item: CafeMenuItem; publicSlug?: string; context: string }) {
-  const privateImage = useGetCafeMenuItemImage(profileId ?? "", item.id, {
-    query: { enabled: !!profileId && !!item.imageUrl, queryKey: getGetCafeMenuItemImageQueryKey(profileId ?? "", item.id) },
+function PrivateMenuPhoto({ profileId, item, context }: { profileId: string; item: CafeMenuItem; context: string }) {
+  const privateImage = useGetCafeMenuItemImage(profileId, item.id, {
+    query: { enabled: !!profileId && !!item.imageUrl, queryKey: getGetCafeMenuItemImageQueryKey(profileId, item.id) },
   });
-  const publicImage = useGetPublicCafeMenuItemImage(publicSlug ?? "", item.id, {
-    query: { enabled: !!publicSlug && !!item.imageUrl, queryKey: getGetPublicCafeMenuItemImageQueryKey(publicSlug ?? "", item.id) },
-  });
-  const url = useBlobUrl((profileId ? privateImage.data : publicImage.data) as Blob | undefined);
+  const url = useBlobUrl(privateImage.data as Blob | undefined);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [item.imageUrl, url]);
   if (!item.imageUrl || !url || failed) return null;
-  const imageClass =
-    context === "public-detail"
-      ? "mt-5 h-56 w-full max-w-sm rounded-2xl object-cover"
-      : context === "public-list" ? "gm-photo" : "h-16 w-16 shrink-0 rounded-xl object-cover";
-  return <img src={url} alt={item.name} loading={context === "public-list" ? "lazy" : undefined} decoding="async" onError={() => setFailed(true)} className={imageClass} data-testid={`img-menu-item-photo-${context}-${item.id}`} />;
+  return <img src={url} alt={item.name} width={64} height={64} decoding="async" onError={() => setFailed(true)} className="h-16 w-16 shrink-0 rounded-xl object-cover" data-testid={`img-menu-item-photo-${context}-${item.id}`} />;
+}
+
+function PublicMenuPhoto({
+  item,
+  context,
+  eager = false,
+  highPriority = false,
+  onError,
+}: {
+  item: CafeMenuItem;
+  context: "public-list" | "public-detail";
+  eager?: boolean;
+  highPriority?: boolean;
+  onError?: () => void;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = item.imageUrl && item.imageUrl !== failedSrc ? item.imageUrl : null;
+  if (!src) return null;
+  const isDetail = context === "public-detail";
+  const imageClass = isDetail
+    ? "mt-5 h-56 w-full max-w-sm rounded-2xl object-cover"
+    : "gm-photo";
+  return (
+    <img
+      src={src}
+      alt={item.name}
+      width={isDetail ? 320 : 104}
+      height={isDetail ? 320 : 104}
+      loading={isDetail || eager ? "eager" : "lazy"}
+      fetchPriority={isDetail || highPriority ? "high" : eager ? "auto" : "low"}
+      decoding="async"
+      onError={() => {
+        setFailedSrc(src);
+        onError?.();
+      }}
+      className={imageClass}
+      data-testid={`img-menu-item-photo-${context}-${item.id}`}
+    />
+  );
+}
+
+function MenuPhoto({
+  profileId,
+  item,
+  publicSlug,
+  context,
+  eager = false,
+  highPriority = false,
+  onError,
+}: {
+  profileId?: string;
+  item: CafeMenuItem;
+  publicSlug?: string;
+  context: string;
+  eager?: boolean;
+  highPriority?: boolean;
+  onError?: () => void;
+}) {
+  if (profileId) {
+    return <PrivateMenuPhoto profileId={profileId} item={item} context={context} />;
+  }
+  if (publicSlug && (context === "public-list" || context === "public-detail")) {
+    return (
+      <PublicMenuPhoto
+        item={item}
+        context={context}
+        eager={eager}
+        highPriority={highPriority}
+        onError={onError}
+      />
+    );
+  }
+  return null;
 }
 
 function itemOrderData(categories: CafeMenuCategory[]) {
@@ -134,7 +210,56 @@ function ServingFactText({ item, variant, testId }: { item: CafeMenuItem; varian
   </small>;
 }
 
-export function CafeMenuManager({ profileId, slug, canManage }: { profileId: string; slug: string; canManage: boolean }) {
+class CafeMenuErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    recordPhotoDiagnosticStep("error_boundary", { errorCode: "render_error" });
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <section
+          className={`${panel} p-6`}
+          role="alert"
+          data-testid="status-cafe-menu-error-boundary"
+        >
+          <h2 className="cafe-display text-2xl">The menu editor hit an unexpected error</h2>
+          <p className="mt-2 text-sm text-[#71827b]">
+            Your saved menu is still safe. Reload the menu editor below to continue.
+          </p>
+          <button
+            type="button"
+            className={`${secondary} mt-4`}
+            onClick={() => this.setState({ hasError: false })}
+            data-testid="button-recover-cafe-menu"
+          >
+            Reload menu editor
+          </button>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export function CafeMenuManager(props: { profileId: string; slug: string; canManage: boolean }) {
+  return (
+    <CafeMenuErrorBoundary>
+      <CafeMenuManagerContent {...props} />
+    </CafeMenuErrorBoundary>
+  );
+}
+
+function CafeMenuManagerContent({ profileId, slug, canManage }: { profileId: string; slug: string; canManage: boolean }) {
   const cache = useQueryClient();
   const query = useGetCafeRestaurantMenu(profileId, { query: { queryKey: getGetCafeRestaurantMenuQueryKey(profileId) } });
   const draft = query.data;
@@ -179,7 +304,76 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
   const [photoPreparing, setPhotoPreparing] = useState(false);
   const [photoTargetId, setPhotoTargetId] = useState<string | null>(null);
   const [finalizedPhoto, setFinalizedPhoto] = useState<{ itemId: string; storedBytes: number; width: number; height: number } | null>(null);
+  const [interruptedPhotoDiag, setInterruptedPhotoDiag] = useState<CafePhotoDiagState | null>(() => readInterruptedPhotoDiagnostic());
   const previewUrl = useBlobUrl(prepared?.image.file);
+  const dishRowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const photoFlowActiveRef = useRef(false);
+  const photoTargetIdRef = useRef<string | null>(null);
+  const photoRequestSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const keepDishInView = useCallback((itemId: string | null) => {
+    if (!itemId || typeof window === "undefined") return;
+    const row = dishRowRefs.current.get(itemId);
+    if (!row || typeof row.getBoundingClientRect !== "function") return;
+    const rect = row.getBoundingClientRect();
+    const outOfView = rect.top < 0 || rect.bottom > window.innerHeight;
+    if (outOfView) {
+      row.scrollIntoView?.({ block: "nearest" });
+    }
+  }, []);
+  useEffect(() => {
+    if (prepared?.itemId) {
+      recordPhotoDiagnosticStep("preview_rendered");
+      keepDishInView(prepared.itemId);
+    }
+  }, [prepared?.itemId, keepDishInView]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onBlur = () => {
+      if (photoFlowActiveRef.current) recordPhotoDiagnosticStep("window_blur");
+    };
+    const onFocus = () => {
+      if (!photoFlowActiveRef.current) return;
+      recordPhotoDiagnosticStep("window_focus");
+      window.requestAnimationFrame(() => keepDishInView(photoTargetIdRef.current));
+    };
+    const onVisibility = () => {
+      if (!photoFlowActiveRef.current) return;
+      recordPhotoDiagnosticStep(document.visibilityState === "hidden" ? "visibility_hidden" : "visibility_visible");
+      if (document.visibilityState === "visible") {
+        window.requestAnimationFrame(() => keepDishInView(photoTargetIdRef.current));
+      }
+    };
+    const onPageHide = () => {
+      if (photoFlowActiveRef.current) recordPhotoDiagnosticStep("pagehide");
+    };
+    const onWindowError = () => {
+      if (photoFlowActiveRef.current) recordPhotoDiagnosticStep("window_error", { errorCode: "runtime_error" });
+    };
+    const onUnhandledRejection = () => {
+      if (photoFlowActiveRef.current) recordPhotoDiagnosticStep("unhandledrejection", { errorCode: "unhandled_promise" });
+    };
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("error", onWindowError);
+    window.addEventListener("unhandledrejection", onUnhandledRejection);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("error", onWindowError);
+      window.removeEventListener("unhandledrejection", onUnhandledRejection);
+    };
+  }, [keepDishInView]);
   const [specialDescription, setSpecialDescription] = useState("");
   const [specialStart, setSpecialStart] = useState("");
   const [specialEnd, setSpecialEnd] = useState("");
@@ -345,34 +539,70 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
 
   async function preparePhoto(file: File, itemId: string) {
     if (photoPreparing || photoBusy) return;
+    const seq = ++photoRequestSeqRef.current;
+    photoFlowActiveRef.current = true;
+    photoTargetIdRef.current = itemId;
+    setInterruptedPhotoDiag(null);
+    startPhotoDiagnosticAttempt("file_selected", {
+      mimeCategory: classifyMimeCategory(file.type),
+      sizeBucket: classifySizeBucket(file.size),
+    });
     setPhotoTargetId(itemId);
     setPrepared(null);
     setPhotoError("");
     setFinalizedPhoto(null);
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type.toLowerCase())) {
+    keepDishInView(itemId);
+    if (!isAcceptedSourceImageMime(file.type)) {
+      recordPhotoDiagnosticStep("error", { errorCode: "unsupported_type" });
+      photoFlowActiveRef.current = false;
       setPhotoError("Choose a JPG, PNG, or WebP image.");
       return;
     }
     setPhotoPreparing(true);
     try {
-      const image = await compressCafeMenuImage(file);
+      const image = await compressCafeMenuImage(file, {
+        onStep: (step, meta) => {
+          recordPhotoDiagnosticStep(
+            step,
+            meta?.width && meta?.height
+              ? { megapixelBucket: classifyMegapixelBucket(meta.width, meta.height) }
+              : undefined,
+          );
+        },
+      });
+      if (!mountedRef.current || photoRequestSeqRef.current !== seq) return;
       if (image.file.type !== "image/webp" || image.file.size < 1 || image.file.size > CAFE_MENU_IMAGE_MAX_BYTES) {
         throw new Error("The optimized WebP must be no larger than 20,000 bytes.");
       }
+      recordPhotoDiagnosticStep("preview_ready", {
+        sizeBucket: classifySizeBucket(image.file.size),
+      });
       setPrepared({ itemId, sourceName: file.name, image });
+      keepDishInView(itemId);
     } catch (error) {
+      if (!mountedRef.current || photoRequestSeqRef.current !== seq) return;
+      recordPhotoDiagnosticStep("error", { errorCode: "prepare_failed" });
+      photoFlowActiveRef.current = false;
       setPrepared(null);
       setPhotoError(error instanceof Error ? error.message : "The selected image could not be optimized.");
+      keepDishInView(itemId);
     } finally {
-      setPhotoPreparing(false);
+      if (mountedRef.current && photoRequestSeqRef.current === seq) {
+        setPhotoPreparing(false);
+      }
     }
   }
 
   async function confirmPhotoUpload() {
     if (!prepared || photoBusy || photoPreparing) return;
+    photoFlowActiveRef.current = true;
+    photoTargetIdRef.current = prepared.itemId;
     setPhotoBusy(true);
     setPhotoError("");
     try {
+      recordPhotoDiagnosticStep("upload_url_requested", {
+        sizeBucket: classifySizeBucket(prepared.image.file.size),
+      });
       const upload = await requestImage.mutateAsync({
         profileId,
         itemId: prepared.itemId,
@@ -381,12 +611,14 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
       if (!upload?.uploadURL || !upload.objectPath) {
         throw new Error("The photo upload link could not be created. Please try again.");
       }
+      recordPhotoDiagnosticStep("upload_put_started");
       const response = await fetch(upload.uploadURL, {
         method: "PUT",
         headers: { "Content-Type": "image/webp" },
         body: prepared.image.file,
       });
       if (!response.ok) throw new Error(`The photo upload did not complete (HTTP ${response.status}). Please try again.`);
+      recordPhotoDiagnosticStep("upload_put_finished");
       const stored = await finalizeImage.mutateAsync({ profileId, itemId: prepared.itemId, data: { objectPath: upload.objectPath } });
       if (!stored || !Number.isFinite(stored.storedBytes) || !Number.isFinite(stored.width) || !Number.isFinite(stored.height)) {
         // A successful server response without usable metadata should not crash
@@ -395,11 +627,18 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
         refresh();
         throw new Error("Could not verify the saved photo. Refresh the menu before trying again.");
       }
+      recordPhotoDiagnosticStep("finalize_finished", {
+        sizeBucket: classifySizeBucket(stored.storedBytes),
+      });
+      photoFlowActiveRef.current = false;
       setFinalizedPhoto({ itemId: prepared.itemId, storedBytes: stored.storedBytes, width: stored.width, height: stored.height });
       setPrepared(null);
       refresh();
+      keepDishInView(prepared.itemId);
     } catch (error) {
+      recordPhotoDiagnosticStep("error", { errorCode: "upload_failed" });
       setPhotoError(error instanceof Error ? error.message : "Photo upload failed. Try again.");
+      keepDishInView(prepared.itemId);
     } finally {
       setPhotoBusy(false);
     }
@@ -506,6 +745,34 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
         </div>
       </header>
       {!canManage && <div className="mt-4 rounded-xl border border-[#e6e8da] bg-[#f5f5eb] p-3 text-sm text-[#66786f]">View access · You can preview and read this menu. Ask an owner or manager to make changes.</div>}
+      {import.meta.env.DEV && interruptedPhotoDiag && (
+        <div
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3d2be] bg-[#fbf5ec] px-4 py-3 text-xs text-[#6e5234]"
+          role="status"
+          data-testid="banner-dev-photo-diagnostics"
+        >
+          <div>
+            <p className="font-semibold">
+              Development photo diagnostics: previous photo step was interrupted before finishing.
+            </p>
+            <p className="mt-1">
+              Last completed step: <strong>{interruptedPhotoDiag.lastStep}</strong> · Trail:{" "}
+              {interruptedPhotoDiag.steps.map((entry) => entry.step).join(" → ")}
+            </p>
+          </div>
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => {
+              clearPhotoDiagnostics();
+              setInterruptedPhotoDiag(null);
+            }}
+            data-testid="button-dismiss-dev-photo-diagnostics"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <nav className="mt-5 grid grid-cols-3 gap-2" aria-label="Cafe menu sections" data-testid="nav-cafe-menu-sections">
         {([
@@ -565,7 +832,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
                 }} data-testid={`button-delete-menu-category-${category.id}`}>Delete</button>}
               </div>
               {category.items.length === 0 ? <p className="mt-4 text-sm text-[#86948c]" data-testid={`status-empty-menu-category-${category.id}`}>No dishes in this section yet.</p> : <div className="mt-3 divide-y divide-[#edf0e9]">
-                {[...category.items].sort((a, b) => a.sortOrder - b.sortOrder).map((item, itemIndex) => <div key={item.id} draggable={canManage} onDragStart={() => setDragItemId(item.id)} onDragEnd={() => setDragItemId("")} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+                {[...category.items].sort((a, b) => a.sortOrder - b.sortOrder).map((item, itemIndex) => <div key={item.id} ref={(node) => { if (node) dishRowRefs.current.set(item.id, node); else dishRowRefs.current.delete(item.id); }} draggable={canManage} onDragStart={() => setDragItemId(item.id)} onDragEnd={() => setDragItemId("")} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
                   event.stopPropagation();
                   if (dragItemId === item.id || !dragItemId || !draft) return;
                   const categories = draft.categories.map((entry) => ({ ...entry, items: [...entry.items].sort((a, b) => a.sortOrder - b.sortOrder) }));
@@ -585,7 +852,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
                   {canManage && <div className="flex flex-wrap items-center gap-1">
                     <button className={secondary} disabled={itemIndex === 0 || reorder.isPending} aria-label={`Move ${item.name} up`} onClick={() => moveItem(item.id, -1)} data-testid={`button-move-menu-item-up-${item.id}`}><ArrowUp className="h-4 w-4" /></button>
                     <button className={secondary} disabled={itemIndex === category.items.length - 1 || reorder.isPending} aria-label={`Move ${item.name} down`} onClick={() => moveItem(item.id, 1)} data-testid={`button-move-menu-item-down-${item.id}`}><ArrowDown className="h-4 w-4" /></button>
-                    <label className={secondary} data-testid={`label-menu-item-photo-${item.id}`}><ImagePlus className="h-4 w-4" />{item.imageUrl ? "Replace photo" : "Add photo"}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${item.imageUrl ? "Replace" : "Add"} photo for ${item.name}`} data-testid={`input-menu-item-photo-${item.id}`} disabled={photoPreparing || photoBusy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void preparePhoto(file, item.id); event.currentTarget.value = ""; }} /></label>
+                    <label className={`${secondary} relative cursor-pointer`} draggable={false} onDragStart={(event) => event.stopPropagation()} onClick={() => { photoFlowActiveRef.current = true; photoTargetIdRef.current = item.id; startPhotoDiagnosticAttempt("picker_clicked"); }} data-testid={`label-menu-item-photo-${item.id}`}><ImagePlus className="h-4 w-4" />{item.imageUrl ? "Replace photo" : "Add photo"}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label={`${item.imageUrl ? "Replace" : "Add"} photo for ${item.name}`} data-testid={`input-menu-item-photo-${item.id}`} disabled={photoPreparing || photoBusy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void preparePhoto(file, item.id); else { photoFlowActiveRef.current = false; recordPhotoDiagnosticStep("cancelled"); } event.currentTarget.value = ""; }} /></label>
                     {item.imageUrl && <button className={secondary} disabled={removeImage.isPending} onClick={() => { if (window.confirm(`Remove the photo for ${item.name}?`)) removeImage.mutate({ profileId, itemId: item.id }); }} data-testid={`button-remove-menu-item-photo-${item.id}`}>Remove photo</button>}
                     <button className={secondary} aria-label={`Edit ${item.name}`} onClick={() => startEditItem(item, category.id)} data-testid={`button-edit-menu-item-${item.id}`}>Edit</button>
                     <button className={secondary} aria-label={`Duplicate ${item.name}`} disabled={duplicateItem.isPending} onClick={() => duplicateItem.mutate({ profileId, itemId: item.id })} data-testid={`button-duplicate-menu-item-${item.id}`}><Copy className="h-4 w-4" />Duplicate</button>
@@ -597,7 +864,7 @@ export function CafeMenuManager({ profileId, slug, canManage }: { profileId: str
                   {canManage && prepared?.itemId === item.id && <section className="w-full rounded-xl border border-[#d2ddd0] bg-[#f4f7f1] p-4" aria-label="Optimized photo preview" data-testid={`panel-optimized-menu-photo-${prepared.itemId}`}>
                     <div className="flex flex-wrap items-start gap-4">{previewUrl && <img src={previewUrl} alt="Optimized menu photo preview" className="h-24 w-24 rounded-xl object-cover" data-testid={`image-optimized-menu-photo-${prepared.itemId}`} />}<div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#71877b]">Ready to upload · WebP</p><h3 className="mt-1 font-semibold" data-testid={`text-optimized-menu-photo-name-${prepared.itemId}`}>{prepared.sourceName}</h3><p className="mt-1 text-xs text-[#71827b]" data-testid={`text-optimized-menu-photo-metadata-${prepared.itemId}`}>{prepared.image.bytes.toLocaleString()} bytes · {prepared.image.width} × {prepared.image.height}px</p><p className="mt-1 text-xs font-medium text-[#557168]" data-testid={`status-optimized-menu-photo-range-${prepared.itemId}`}>{prepared.image.targetReached ? "Preferred 8–12 KB range reached." : "Preferred 8–12 KB range not reached; optimized file is still under the 20,000-byte maximum."}</p>{!previewUrl && <p className="mt-1 text-xs text-[#71827b]">Preview unavailable; you can still upload the optimized photo.</p>}<p className="mt-1 text-xs text-[#71827b]">Nothing is uploaded until you confirm.</p></div></div>
                     {photoError && <p className="mt-3 text-sm text-[#a34f42]" role="alert" data-testid={`status-menu-photo-upload-error-${prepared.itemId}`}>{photoError}</p>}
-                    <div className="mt-4 flex flex-wrap justify-end gap-2"><button className={secondary} disabled={photoBusy} onClick={() => { setPrepared(null); setPhotoTargetId(null); setPhotoError(""); }} data-testid={`button-cancel-menu-photo-${prepared.itemId}`}>Cancel</button><button className={primary} disabled={photoBusy} onClick={() => void confirmPhotoUpload()} data-testid={`button-confirm-menu-photo-${prepared.itemId}`}>{photoBusy && <LoaderCircle className="h-4 w-4 animate-spin" />}Confirm and upload</button></div>
+                    <div className="mt-4 flex flex-wrap justify-end gap-2"><button className={secondary} disabled={photoBusy} onClick={() => { photoRequestSeqRef.current += 1; photoFlowActiveRef.current = false; recordPhotoDiagnosticStep("cancelled"); setPrepared(null); setPhotoTargetId(null); setPhotoError(""); }} data-testid={`button-cancel-menu-photo-${prepared.itemId}`}>Cancel</button><button className={primary} disabled={photoBusy} onClick={() => void confirmPhotoUpload()} data-testid={`button-confirm-menu-photo-${prepared.itemId}`}>{photoBusy && <LoaderCircle className="h-4 w-4 animate-spin" />}Confirm and upload</button></div>
                   </section>}
                   {canManage && finalizedPhoto?.itemId === item.id && <p className="w-full rounded-lg bg-[#edf4ea] p-3 text-sm text-[#496b58]" role="status" data-testid={`status-finalized-menu-photo-${finalizedPhoto.itemId}`}><Check className="mr-2 inline h-4 w-4" />Stored photo: {finalizedPhoto.storedBytes.toLocaleString()} bytes · {finalizedPhoto.width} × {finalizedPhoto.height}px</p>}
                 </div>)}
@@ -683,31 +950,47 @@ function DietMark({diet,full=false}:{diet:NonNullable<CafeMenuItem["diet"]>;full
   const mark = diet === "VEG" || diet === "VEGAN" ? "veg" : diet === "NON_VEG" ? "non-veg" : "egg";
   return <span className={`gm-diet gm-diet-${diet.toLowerCase()}`} aria-label={guestDietLabels[diet]}><span className={`gm-diet-symbol gm-diet-symbol-${mark}`} aria-hidden="true"/>{full?guestDietLabels[diet]:shortDiet[diet]}</span>;
 }
-function PublicMenuItem({slug,item,menu,onOpen}:{slug:string;item:CafeMenuItem;menu:PublicCafeMenu;onOpen:()=>void}) {
-  return <Link href={`/cafe/${slug}/menu/${item.id}`} onClick={onOpen} aria-label={`View ${item.name} on ${menu.displayName} menu`} className="gm-dish" data-testid={`link-public-menu-item-${item.id}`}>
-    <MenuPhoto publicSlug={slug} item={item} context="public-list"/>
-    <div className="gm-dish-copy">
-      <div className="gm-dish-title">
-        <span data-testid={`text-public-menu-item-name-${item.id}`}>{item.name}</span>
-        <span className="gm-price" data-testid={`text-public-menu-item-price-${item.id}`}>{item.variants.length>1&&<small>From</small>}{item.variants.length?guestMoney(Math.min(...item.variants.map(v=>v.pricePaise))):""}</span>
-      </div>
-      <div className="gm-badges" data-testid={`text-public-menu-item-badges-${item.id}`}>
-        {item.diet&&item.dietConfirmed&&<DietMark diet={item.diet}/>}
-        {item.badge&&<span className="gm-badge" data-testid={`text-public-menu-item-badge-${item.id}`}>{item.badge}</span>}
-        {item.allergens.length>0&&<span className="gm-allergen-badge" data-testid={`text-public-menu-item-allergen-badge-${item.id}`}>{item.allergens.join(", ")}</span>}
-        {item.customBadge&&<span className="gm-custom-badge" data-testid={`text-public-menu-item-custom-badge-${item.id}`}>{item.customBadge}</span>}
-        {!item.available&&<span className="gm-unavailable" data-testid={`status-public-menu-item-unavailable-${item.id}`}>Currently unavailable</span>}
-      </div>
-      {item.courseRole&&<p className="gm-course-role" data-testid={`text-public-menu-item-course-${item.id}`}>{item.courseRole.replace("_"," ")}</p>}
-      <div className="gm-dish-meta-row">
-        <div className="gm-dish-meta-copy">
-          {item.description&&<p className="gm-description" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</p>}
-          {item.portionLabel&&<p className="gm-legacy-portion" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</p>}
-          <ServingLines item={item} className="gm-serving-summary" testId={`text-public-menu-item-serving-${item.id}`} />
+function GuestServingRow({item}:{item:CafeMenuItem}) {
+  const lines=menuServingLines(item);
+  if(!lines.length)return null;
+  return <div className="gm-dish-footer" data-testid={`text-public-menu-item-serving-${item.id}`}>
+    <UsersRound className="gm-serving-icon" size={15} strokeWidth={1.8} aria-hidden="true"/>
+    <div className="gm-serving-lines">
+      {lines.map((line,index)=><p className="gm-serving-line" key={`${line.label??"dish"}-${index}`}>
+        {line.label&&<span className="gm-serving-variant">{line.label}: </span>}
+        {line.range&&<span className="gm-serving-range">{line.range}</span>}
+        {line.range&&line.note&&<span className="gm-serving-separator" aria-hidden="true"> · </span>}
+        {line.note&&<span className="gm-serving-note">{line.note}</span>}
+      </p>)}
+    </div>
+    <ChevronRight className="gm-dish-open" size={19} aria-hidden="true"/>
+  </div>;
+}
+function PublicMenuItem({slug,item,menu,onOpen,eagerPhoto=false,highPriorityPhoto=false}:{slug:string;item:CafeMenuItem;menu:PublicCafeMenu;onOpen:()=>void;eagerPhoto?:boolean;highPriorityPhoto?:boolean}) {
+  const [failedPhotoSrc, setFailedPhotoSrc] = useState<string | null>(null);
+  const hasPhoto = Boolean(item.imageUrl && item.imageUrl !== failedPhotoSrc);
+  const hasServing=menuServingLines(item).length>0;
+  return <Link href={`/cafe/${slug}/menu/${item.id}`} onClick={onOpen} aria-label={`View ${item.name} on ${menu.displayName} menu`} className={`gm-dish${hasServing?"":" gm-dish--no-serving"}`} data-testid={`link-public-menu-item-${item.id}`}>
+    <div className={`gm-dish-main${hasPhoto?"":" gm-dish-main--no-photo"}`}>
+      {hasPhoto&&<MenuPhoto publicSlug={slug} item={item} context="public-list" eager={eagerPhoto} highPriority={highPriorityPhoto} onError={() => setFailedPhotoSrc(item.imageUrl ?? null)}/>}
+      <div className="gm-dish-copy">
+        <div className="gm-dish-title">
+          <span data-testid={`text-public-menu-item-name-${item.id}`}>{item.name}</span>
+          <span className="gm-price" data-testid={`text-public-menu-item-price-${item.id}`}>{item.variants.length>1&&<small>From</small>}{item.variants.length?guestMoney(Math.min(...item.variants.map(v=>v.pricePaise))):""}</span>
         </div>
-        <span className="gm-dish-open" aria-hidden="true"><ChevronRight size={20}/></span>
+        <div className="gm-badges" data-testid={`text-public-menu-item-badges-${item.id}`}>
+          {item.diet&&item.dietConfirmed&&<DietMark diet={item.diet}/>}
+          {item.badge&&<span className="gm-badge" data-testid={`text-public-menu-item-badge-${item.id}`}>{item.badge}</span>}
+          {item.allergens.length>0&&<span className="gm-allergen-badge" data-testid={`text-public-menu-item-allergen-badge-${item.id}`}>{item.allergens.join(", ")}</span>}
+          {item.customBadge&&<span className="gm-custom-badge" data-testid={`text-public-menu-item-custom-badge-${item.id}`}>{item.customBadge}</span>}
+          {item.courseRole&&<span className="gm-course-role gm-course-role--inline" data-testid={`text-public-menu-item-course-${item.id}`}>{item.courseRole.replace("_"," ")}</span>}
+          {!item.available&&<span className="gm-unavailable" data-testid={`status-public-menu-item-unavailable-${item.id}`}>Currently unavailable</span>}
+        </div>
+        {item.description&&<p className="gm-description gm-description--clamped" data-testid={`text-public-menu-item-description-${item.id}`}>{item.description}</p>}
+        {item.portionLabel&&<p className="gm-legacy-portion" data-testid={`text-public-menu-item-portion-${item.id}`}>{item.portionLabel}</p>}
       </div>
     </div>
+    {hasServing?<GuestServingRow item={item}/>:<ChevronRight className="gm-dish-open gm-dish-open--solo" size={19} aria-hidden="true"/>}
   </Link>;
 }
 
@@ -717,7 +1000,7 @@ export function PublicCafeMenu({detail=false}:{detail?:boolean}) {
   return <PublicMenuExperience key={slug} slug={slug} itemId={itemId} detail={detail}/>;
 }
 function PublicMenuExperience({slug,itemId,detail}:{slug:string;itemId:string;detail:boolean}) {
-  const query=useGetPublicCafeMenu(slug,{query:{enabled:!!slug,queryKey:getGetPublicCafeMenuQueryKey(slug)}});
+  const query=useGetPublicCafeMenu(slug,{query:{enabled:!!slug,staleTime:30_000,queryKey:getGetPublicCafeMenuQueryKey(slug)}});
   const [initial]=useState(()=>getGuestMenuReturn(slug));
   const [search,setSearch]=useState(initial.search);
   const [diet,setDiet]=useState<"ALL"|"VEG"|"NON_VEG">(
@@ -832,7 +1115,7 @@ function PublicMenuExperience({slug,itemId,detail}:{slug:string;itemId:string;de
       <div className="gm-results"><h2>{activeCategory==="ALL"?"All dishes":categoryName}</h2><span role="status">{matchCount} {matchCount===1?"dish":"dishes"}</span></div>
       {matchCount===0&&<section className="gm-state" data-testid="status-public-menu-no-results"><Utensils size={32} aria-hidden="true"/><h2>No dishes found</h2><p>{filteredMode?"Try a different search or clear your filters.":"The restaurant has not published dishes yet."}</p>{filteredMode&&<button type="button" onClick={reset} className="gm-primary" data-testid="button-reset-public-menu-filters">Clear filters</button>}</section>}
       {special&&!filteredMode&&<section className="gm-special" data-testid={`section-public-active-chef-special-${special.id}`}><div className="gm-special-title"><Clock3 size={18} aria-hidden="true"/> Chef’s Special · On now</div>{special.description&&<p data-testid={`text-public-chef-special-description-${special.id}`}>{special.description}</p>}{special.items.map(si=>{const dish=items.find(item=>item.id===si.itemId);return dish&&dish.available?<div className="gm-special-row" key={si.itemId} data-testid={`row-public-chef-special-item-${si.itemId}`}><Link onClick={remember} href={`/cafe/${slug}/menu/${dish.id}`} data-testid={`link-public-chef-special-item-${si.itemId}`}>{dish.name}</Link><strong data-testid={`text-public-chef-special-price-${si.itemId}`}>{si.specialPricePaise!=null?guestMoney(si.specialPricePaise):dish.variants.length?guestMoney(Math.min(...dish.variants.map(v=>v.pricePaise))):""}</strong></div>:null})}</section>}
-      <div className="gm-sections">{filtered.map(entry=>entry.items.length?<section className="gm-section" key={entry.id} data-testid={`section-public-menu-category-${entry.id}`}><div className="gm-section-heading"><h2 data-testid={`text-public-menu-category-name-${entry.id}`}>{entry.name}</h2><span data-testid={`status-public-menu-category-count-${entry.id}`}>{entry.items.length} {entry.items.length===1?"dish":"dishes"}</span></div><div className="gm-dish-list">{entry.items.map(item=><PublicMenuItem key={item.id} slug={slug} item={item} menu={menu} onOpen={remember}/>)}</div></section>:null)}</div>
+      <div className="gm-sections">{(()=>{let photoIdx=0;return filtered.map(entry=>entry.items.length?<section className="gm-section" key={entry.id} data-testid={`section-public-menu-category-${entry.id}`}><div className="gm-section-heading"><h2 data-testid={`text-public-menu-category-name-${entry.id}`}>{entry.name}</h2><span data-testid={`status-public-menu-category-count-${entry.id}`}>{entry.items.length} {entry.items.length===1?"dish":"dishes"}</span></div><div className="gm-dish-list">{entry.items.map(item=>{const currentPhotoIdx=item.imageUrl?photoIdx++:-1;return <PublicMenuItem key={item.id} slug={slug} item={item} menu={menu} onOpen={remember} eagerPhoto={currentPhotoIdx>=0&&currentPhotoIdx<4} highPriorityPhoto={currentPhotoIdx>=0&&currentPhotoIdx<2}/>;})}</div></section>:null);})()}</div>
       {matchCount>0&&<div className="gm-bottom"><button className="gm-primary" type="button" onClick={()=>{if(filteredMode)reset();window.scrollTo(0,0)}}>{filteredMode?<Utensils size={20} aria-hidden="true"/>:<ArrowUp size={20} aria-hidden="true"/>}{filteredMode?"View full menu":"Back to top"}</button></div>}
     </div>
   </main>;

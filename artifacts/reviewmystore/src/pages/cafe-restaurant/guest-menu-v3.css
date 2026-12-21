@@ -55,15 +55,16 @@
 .gm-section{min-width:0}.gm-section-heading{margin:0 2px 6px}
 .gm-section-heading h2{font-size:16px;font-weight:750;line-height:1.25;margin:0;min-width:0}
 .gm-dish-list{display:grid;gap:9px;min-width:0}
-.gm-dish{position:relative;min-width:0;display:flex;align-items:flex-start;gap:10px;min-height:100px;padding:8px;border-radius:17px;border:1px solid #eaeae4;background:#fff;color:var(--gm-card-ink);text-decoration:none;box-shadow:0 5px 13px #0000000a}
-.gm-photo{display:block;flex:0 0 clamp(74px,24vw,112px);width:clamp(74px,24vw,112px);height:clamp(82px,24vw,112px);object-fit:cover;border-radius:12px}
-.gm-dish-copy{min-width:0;flex:1;padding:2px 2px 4px}
-/* A separate lower grid track prevents a decorative chevron overlapping prices or text. */
-.gm-dish-meta-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:5px;min-width:0}
-.gm-dish-meta-copy{min-width:0}
-.gm-dish-title{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;font-size:16px;font-weight:800;line-height:1.18;letter-spacing:-.015em}
+.gm-dish{position:relative;min-width:0;display:grid;align-items:start;gap:0;min-height:100px;padding:8px;border-radius:17px;border:1px solid #eaeae4;background:#fff;color:var(--gm-card-ink);text-decoration:none;box-shadow:0 5px 13px #0000000a}
+.gm-dish:focus-visible{outline:3px solid color-mix(in srgb,var(--gv-primary) 55%,white);outline-offset:2px}
+.gm-dish-main{display:flex;align-items:center;gap:10px;min-width:0}
+.gm-dish-main--no-photo .gm-dish-copy{width:100%}
+.gm-photo{display:block;flex:0 0 clamp(68px,22vw,104px);width:clamp(68px,22vw,104px);height:clamp(68px,22vw,104px);aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#f2f1eb}
+.gm-dish-copy{min-width:0;flex:1;padding:2px}
+.gm-dish--no-serving .gm-dish-copy{padding-right:30px}
+.gm-dish-title{display:flex;align-items:flex-start;justify-content:space-between;gap:7px;min-width:0;font-size:16px;font-weight:800;line-height:1.18;letter-spacing:-.015em}
 .gm-dish-title>span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
-.gm-price{display:grid;justify-items:end;flex:0 1 auto;max-width:46%;font-size:16px;line-height:1.25;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+.gm-price{display:grid;justify-items:end;flex:0 0 auto;max-width:48%;white-space:nowrap;font-size:16px;line-height:1.25;font-weight:800;letter-spacing:-.02em}
 .gm-price small{font-size:10px;font-weight:550;color:var(--gm-card-muted)}
 .gm-badges{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:5px}
 .gm-badges:empty{display:none}
@@ -80,16 +81,23 @@
 .gm-custom-badge{background:#e8f1ff;border-color:#60a5fa;color:#1e40af}
 .gm-meta{background:var(--gm-tint);color:var(--gm-card-ink)}
 .gm-course-role{margin:4px 0 0;color:var(--gm-card-muted);font-size:10px;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+.gm-course-role--inline{display:inline-flex;align-items:center;border:1px solid #e8e4d6;border-radius:6px;background:#f7f5ed;padding:3px 6px;line-height:1.3}
 .gm-unavailable{background:#fce8e3;color:#882e24}
 .gm-description{font-size:13px;line-height:1.4;color:var(--gm-card-muted);margin:5px 0 0}
+.gm-description--clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;text-overflow:ellipsis}
 .gm-legacy-portion{font-size:11px;line-height:1.35;color:#68736c;font-style:italic;margin:4px 0 0}
 .gm-serving-summary{margin-top:4px}
+.gm-dish-footer{display:flex;align-items:center;gap:7px;min-width:0;margin-top:8px;padding-top:7px;border-top:1px solid #e7ece7}
+.gm-serving-icon{flex:none;color:#6d8b7b}
+.gm-serving-lines{min-width:0;flex:1}
+.gm-dish-footer .gm-serving-line{font-size:11px;line-height:1.35}
 .gm-serving-line{display:block;margin:0;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
 .gm-serving-range{font-size:11px;font-weight:650;color:#476e62}
 .gm-serving-separator{color:#7d8981}
 .gm-serving-note{font-size:11px;font-style:italic;font-weight:450;color:#68736c}
 .gm-serving-variant{font-size:10px;font-weight:700;color:var(--gm-card-muted)}
-.gm-dish-open{width:26px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--gm-tint);color:var(--gm-card-ink)}
+.gm-dish-open{flex:none;width:26px;height:28px;display:grid;place-items:center;border-radius:9px;background:var(--gm-tint);color:var(--gm-card-ink)}
+.gm-dish-open--solo{position:absolute;right:8px;bottom:8px}
 .gm-special{padding:15px;border:1px solid #d9c6a0;border-radius:17px;background:var(--gm-accent-tint);color:var(--gm-card-ink);margin-bottom:16px;min-width:0}
 .gm-special-title{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px}
 .gm-special>p{margin:8px 0;font-size:14px;line-height:1.45}
@@ -120,8 +128,8 @@
 .gm-variant:last-child{border-bottom:0;padding-bottom:0}.gm-variant strong{flex-shrink:0;font-weight:800}
 .gm-allergen p{font-size:14px;line-height:1.45;margin:5px 0;color:var(--gm-card-muted)}
 .gm-return{margin-top:17px}
-@media(max-width:350px){.gm-shell{padding-inline:10px}.gm-photo{flex-basis:68px;width:68px;height:80px}.gm-dish{gap:7px}.gm-dish-open{width:22px}.gm-dish-title,.gm-price{font-size:15px}.gm-filter-row{gap:6px}.gm-diet-toggles{gap:3px}.gm-diet-toggles button{gap:4px;padding-inline:4px;font-size:12px}.gm-select{padding-inline:6px}.gm-select>svg{display:none}}
-@media(min-width:600px){.gm-shell{padding-inline:22px}.gm-dish{padding:11px;gap:14px}.gm-dish-title,.gm-price{font-size:18px}.gm-description{font-size:14px}.gm-categories button{flex-basis:90px}.gm-dish-open{width:34px}}
+@media(max-width:350px){.gm-shell{padding-inline:10px}.gm-dish{padding:7px}.gm-dish-main{gap:7px}.gm-photo{flex-basis:68px;width:68px}.gm-dish-open{width:22px}.gm-dish-title,.gm-price{font-size:15px}.gm-filter-row{gap:6px}.gm-diet-toggles{gap:3px}.gm-diet-toggles button{gap:4px;padding-inline:4px;font-size:12px}.gm-select{padding-inline:6px}.gm-select>svg{display:none}}
+@media(min-width:600px){.gm-shell{padding-inline:22px}.gm-dish{padding:11px}.gm-dish-main{gap:14px}.gm-photo{flex-basis:104px;width:104px}.gm-dish-title,.gm-price{font-size:18px}.gm-description{font-size:14px}.gm-categories button{flex-basis:90px}.gm-dish-open{width:34px}}
 @media(prefers-reduced-motion:no-preference){.gm-dish,.gm-categories button,.gm-primary{transition:box-shadow 150ms ease,transform 150ms ease}.gm-dish:active,.gm-categories button:active,.gm-primary:active{transform:scale(.99)}}
 
 /* 6B: shared cafe-page foreground must not override the published guest theme. */

@@ -9,6 +9,7 @@ import sharp from "sharp";
 import {
   businessesTable,
   cafeRestaurantMembershipsTable,
+  cafeRestaurantProfilesTable,
   cafeRestaurantMenuRevisionAssetsTable,
   db,
   objectUploadsTable,
@@ -722,6 +723,20 @@ test("photo replacement, deletion, orphan cleanup, and server-side >20KB finaliz
   assert.equal(publicImg.status, 200);
   assert.equal(publicImg.headers.get("content-type"), "image/webp");
 
+  const imageUrl = new URL(publicImg.url);
+  const etag = publicImg.headers.get("etag")!;
+  imageUrl.searchParams.set("v", etag.slice(1, 13));
+  const revalidate = () => fetch(imageUrl, { headers: { "If-None-Match": etag } });
+  assert.equal((await revalidate()).status, 304);
+  for (const state of [{ disabledAt: new Date() }, { disabledAt: null, status: "DRAFT" as const }]) {
+    await db.update(cafeRestaurantProfilesTable).set(state).where(eq(cafeRestaurantProfilesTable.id, profileId));
+    const denied = await revalidate();
+    assert.equal(denied.status, 404);
+    assert.equal(denied.headers.get("cache-control"), "no-store");
+  }
+  await db.update(cafeRestaurantProfilesTable).set({ status: "PUBLISHED" }).where(eq(cafeRestaurantProfilesTable.id, profileId));
+  assert.equal((await revalidate()).status, 304);
+
   // 3) Replace with draft-only photo #2 — photo #1 must stay preserved because published revision references it
   const photo2 = await makeWebpBuffer({ r: 60, g: 160, b: 120 });
   const secondUpload = await uploadAndFinalize(photo2);
@@ -764,6 +779,9 @@ test("photo replacement, deletion, orphan cleanup, and server-side >20KB finaliz
     .flatMap((c) => c.items)
     .find((i) => i.id === dish.id);
   assert.equal(updatedDish?.imageUrl, null);
+  assert.equal((await revalidate()).status, 304);
+  assert.equal((await request(`${menuPath()}/publish`, { user: ownerClerkId, method: "POST", body: {} })).status, 200);
+  assert.equal((await revalidate()).status, 404);
 
   await request(`${menuPath()}/items/${dish.id}`, {
     user: ownerClerkId,

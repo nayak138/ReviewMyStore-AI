@@ -64,6 +64,7 @@ import {
   CafeMenuSchemaNotReadyError,
   CAFE_MENU_SCHEMA_NOT_READY_CODE,
 } from "../services/cafeMenuSchemaReadiness";
+import { sendPublicImagePayload } from "../services/cafePublicImageDelivery";
 import {
   createCafeChefSpecial,
   createCafeMenuCategory,
@@ -187,7 +188,6 @@ function parseBody<T>(
 async function sendImage(
   res: Response,
   getResponse: () => Promise<globalThis.Response>,
-  isPublic = false,
 ) {
   const response = await getResponse();
   if (!response.ok || !response.body) {
@@ -204,7 +204,7 @@ async function sendImage(
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader(
     "Cache-Control",
-    isPublic ? "public, max-age=60, stale-while-revalidate=300" : "no-store",
+    "private, no-store",
   );
   Readable.fromWeb(response.body as import("node:stream/web").ReadableStream).pipe(res);
 }
@@ -629,12 +629,10 @@ router.get(
     const params = parseParams(GetPublicCafeMenuItemImageParams, req.params, res);
     if (!params) return;
     try {
-      await sendImage(
-        res,
-        () => getPublicCafeMenuItemImage(params.slug, params.itemId),
-        true,
-      );
+      const payload = await getPublicCafeMenuItemImage(params.slug, params.itemId);
+      sendPublicImagePayload(req, res, payload);
     } catch (error) {
+      res.setHeader("Cache-Control", "no-store");
       sendError(res, error);
     }
   },

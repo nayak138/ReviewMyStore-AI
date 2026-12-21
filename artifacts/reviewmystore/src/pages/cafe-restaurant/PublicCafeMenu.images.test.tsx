@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Route, Router, Switch } from "wouter";
-import { forgetGuestMenu } from "./guestMenuState";
+import { forgetGuestMenu, getGuestMenuReturn } from "./guestMenuState";
 import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CafeMenuItem, PublicCafeMenu } from "@workspace/api-client-react";
@@ -141,32 +141,51 @@ describe("public Cafe menu image layouts", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders dishes with photos, without photos, and in a mixed menu", async () => {
+  it("renders dishes with photos, without photos, and in a mixed menu using native img tags", async () => {
+    apiMocks.getImage.mockClear();
     renderPublicMenu(
-      [dish("photo-1", "/images/one"), dish("text-1", null), dish("photo-2", "/images/two")],
-      ["photo-1", "photo-2"],
+      [
+        dish("photo-1", "/api/v1/public/cafes/test-cafe/menu/items/photo-1/image?v=aaa111"),
+        dish("text-1", null),
+        dish("photo-2", "/api/v1/public/cafes/test-cafe/menu/items/photo-2/image?v=bbb222"),
+        dish("photo-3", "/api/v1/public/cafes/test-cafe/menu/items/photo-3/image?v=ccc333"),
+        dish("photo-4", "/api/v1/public/cafes/test-cafe/menu/items/photo-4/image?v=ddd444"),
+        dish("photo-5", "/api/v1/public/cafes/test-cafe/menu/items/photo-5/image?v=eee555"),
+      ],
+      [],
     );
 
     expect(await screen.findByText("Dish photo-1")).toBeInTheDocument();
     expect(screen.getByText("Dish text-1")).toBeInTheDocument();
-    expect(screen.getByText("Dish photo-2")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(2));
-    expect(screen.getByTestId("link-public-menu-item-text-1")).toBeInTheDocument();
-    expect(screen.getAllByText("Made fresh for guests.")).toHaveLength(3);
+    expect(apiMocks.getImage).not.toHaveBeenCalled();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+
+    const img1 = screen.getByTestId("img-menu-item-photo-public-list-photo-1");
+    const img5 = screen.getByTestId("img-menu-item-photo-public-list-photo-5");
+    expect(img1).toHaveAttribute("src", "/api/v1/public/cafes/test-cafe/menu/items/photo-1/image?v=aaa111");
+    expect(img1).toHaveAttribute("loading", "eager");
+    expect(img1).toHaveAttribute("fetchpriority", "high");
+    expect(img1).toHaveAttribute("width", "104");
+    expect(img1).toHaveAttribute("height", "104");
+    expect(img5).toHaveAttribute("loading", "lazy");
+    expect(img5).toHaveAttribute("fetchpriority", "low");
+    expect(screen.getAllByRole("img")).toHaveLength(5);
   });
 
-  it("does not blank the public menu if an image response is not a Blob", async () => {
+  it("hides a failed public dish photo cleanly without blanking the menu or leaving empty space", async () => {
     apiMocks.getMenu.mockReturnValue({
-      data: menu([dish("bad-image", "/images/bad")]),
+      data: menu([dish("bad-image", "/images/bad?v=123")]),
       isLoading: false, isError: false, refetch: vi.fn(),
     });
     apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
-    apiMocks.getImage.mockReturnValue({ data: { error: "Unexpected response" } });
     const location = memoryLocation({ path: "/cafe/test-cafe/menu" });
     render(<Router hook={location.hook}><Route path="/cafe/:slug/menu" component={PublicCafeMenu} /></Router>);
     expect(await screen.findByText("Dish bad-image")).toBeInTheDocument();
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    const img = screen.getByRole("img", { name: "Dish bad-image" });
+    fireEvent.error(img);
     expect(screen.queryByRole("img", { name: "Dish bad-image" })).toBeNull();
+    expect(screen.getByTestId("link-public-menu-item-bad-image").querySelector(".gm-dish-main--no-photo")).toBeInTheDocument();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
   it("lets photo-free dishes use the full row without image elements", async () => {
@@ -178,6 +197,91 @@ describe("public Cafe menu image layouts", () => {
     expect(await screen.findByText("Dish text-1")).toBeInTheDocument();
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container.querySelectorAll('[data-testid^="link-public-menu-item-"]')).toHaveLength(2);
+  });
+
+  it("shows short, long, and missing descriptions naturally and preserves full detail plus menu state", async () => {
+    const longDescription =
+      "Slow-roasted tomatoes with toasted sourdough, whipped ricotta, fresh basil, cracked pepper, and a bright finish from lemon zest.";
+    const longDish: CafeMenuItem = {
+      ...dish("long-copy", null),
+      name: "Long description dish",
+      description: longDescription,
+      badge: "Chef’s pick",
+      courseRole: "STARTER",
+      servesPeopleMin: 2,
+      servesPeopleMax: 3,
+      servingNote: "One sharing bowl",
+    };
+    const shortDish: CafeMenuItem = {
+      ...dish("short-copy", null),
+      name: "Short description dish",
+      description: "Freshly brewed tea.",
+    };
+    const missingDish: CafeMenuItem = {
+      ...dish("missing-copy", null),
+      name: "No description dish",
+      description: "",
+      servesPeopleMin: null,
+      servesPeopleMax: null,
+      servingNote: null,
+    };
+    apiMocks.getMenu.mockReturnValue({
+      data: menu([longDish, shortDish, missingDish]),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiMocks.getImage.mockReturnValue({ data: undefined });
+    apiMocks.getPrivateImage.mockReturnValue({ data: undefined });
+    const loc = memoryLocation({ path: "/cafe/test-cafe/menu" });
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const originalScrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 420 });
+    render(<Router hook={loc.hook}><Switch>
+      <Route path="/cafe/:slug/menu/:itemId">{() => <PublicCafeMenu detail />}</Route>
+      <Route path="/cafe/:slug/menu">{() => <PublicCafeMenu />}</Route>
+    </Switch></Router>);
+
+    const longCard = screen.getByTestId("link-public-menu-item-long-copy");
+    expect(longCard.tagName).toBe("A");
+    expect(longCard).toHaveAttribute("href", "/cafe/test-cafe/menu/long-copy");
+    expect(longCard).toHaveAttribute("aria-label", "View Long description dish on Test Cafe menu");
+    expect(longCard).toHaveClass("gm-dish");
+    expect(longCard.querySelector(".gm-dish-main--no-photo")).toBeInTheDocument();
+    expect(screen.getByTestId("text-public-menu-item-description-long-copy")).toHaveTextContent(longDescription);
+    expect(screen.getByTestId("text-public-menu-item-description-long-copy")).toHaveClass("gm-description--clamped");
+    expect(screen.getByTestId("text-public-menu-item-description-short-copy")).toHaveTextContent("Freshly brewed tea.");
+    expect(screen.queryByTestId("text-public-menu-item-description-missing-copy")).toBeNull();
+    expect(screen.getByTestId("text-public-menu-item-course-long-copy")).toHaveTextContent("STARTER");
+    expect(screen.getByTestId("text-public-menu-item-serving-long-copy")).toHaveTextContent("Serves 2–3 people · One sharing bowl");
+    expect(screen.getByTestId("text-public-menu-item-serving-long-copy").querySelector(".gm-serving-icon")).toBeInTheDocument();
+    expect(screen.getByTestId("text-public-menu-item-serving-long-copy").querySelector(".gm-dish-open")).toBeInTheDocument();
+    expect(screen.queryByTestId("text-public-menu-item-serving-short-copy")).toBeNull();
+    expect(screen.getByTestId("link-public-menu-item-short-copy")).toHaveClass("gm-dish--no-serving");
+    expect(screen.getByTestId("link-public-menu-item-short-copy").querySelector(".gm-dish-main--no-photo")).toBeInTheDocument();
+    expect(screen.getByTestId("link-public-menu-item-short-copy").querySelector(".gm-dish-open--solo")).toBeInTheDocument();
+    expect(screen.queryByTestId("text-public-menu-item-serving-missing-copy")).toBeNull();
+    expect(screen.getByTestId("link-public-menu-item-missing-copy").querySelector(".gm-dish-open--solo")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("input-search-public-menu"), { target: { value: "Long description" } });
+    fireEvent.click(screen.getByTestId("button-filter-public-menu-veg"));
+    fireEvent.click(screen.getByTestId("button-filter-public-menu-category-category-1"));
+    fireEvent.click(longCard);
+    expect(screen.getByTestId("text-public-menu-item-detail-description-long-copy")).toHaveTextContent(longDescription);
+    expect(getGuestMenuReturn("test-cafe")).toEqual({
+      search: "Long description",
+      diet: "VEG",
+      category: "category-1",
+      scroll: 420,
+    });
+    fireEvent.click(screen.getByTestId("link-back-to-public-menu-item-long-copy"));
+    expect(screen.getByTestId("input-search-public-menu")).toHaveValue("Long description");
+    expect(screen.getByTestId("button-filter-public-menu-veg")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("button-filter-public-menu-category-category-1")).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(scroll).toHaveBeenLastCalledWith(0, 420));
+    scroll.mockRestore();
+    if (originalScrollY) Object.defineProperty(window, "scrollY", originalScrollY);
+    else delete (window as { scrollY?: number }).scrollY;
   });
 
   it("uses singular and plural category counts correctly", () => {
@@ -922,5 +1026,49 @@ describe("Cafe manager photo upload recovery", () => {
     expect(await within(row).findByTestId("status-menu-photo-error")).toHaveTextContent("The selected image could not be opened.");
     expect(apiMocks.requestImage).not.toHaveBeenCalled();
     expect(screen.getByText("Dish upload-1")).toBeInTheDocument();
+  });
+
+  it("anchors the hidden file input to the dish label and allows immediate retry after a failed photo without losing search state", async () => {
+    apiMocks.compressImage
+      .mockRejectedValueOnce(new Error("The selected image could not be opened."))
+      .mockResolvedValueOnce(optimized);
+    const row = renderPhotoManager();
+    const label = within(row).getByTestId("label-menu-item-photo-upload-1");
+    expect(label.className).toContain("relative");
+    const search = screen.getByTestId("input-search-draft-menu");
+    fireEvent.change(search, { target: { value: "upload-1" } });
+
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    expect(await within(row).findByTestId("status-menu-photo-error")).toHaveTextContent("The selected image could not be opened.");
+    expect((search as HTMLInputElement).value).toBe("upload-1");
+
+    fireEvent.change(within(row).getByTestId("input-menu-item-photo-upload-1"), { target: { files: [originalPhoto] } });
+    expect(await within(row).findByTestId("panel-optimized-menu-photo-upload-1")).toBeInTheDocument();
+    expect((search as HTMLInputElement).value).toBe("upload-1");
+  });
+
+  it("surfaces reload-surviving Development diagnostics for an interrupted photo step without logging filenames or credentials", () => {
+    window.sessionStorage.setItem(
+      "rms_dev_menu_photo_diag_v1",
+      JSON.stringify({
+        attemptId: "p-test",
+        inFlight: true,
+        lastStep: "decode_started",
+        updatedAt: "2026-12-20T12:00:00.000Z",
+        steps: [
+          { step: "picker_clicked", ts: "2026-12-20T11:59:58.000Z" },
+          { step: "file_selected", ts: "2026-12-20T11:59:59.000Z", mimeCategory: "jpeg", sizeBucket: "<5MB" },
+          { step: "decode_started", ts: "2026-12-20T12:00:00.000Z", megapixelBucket: "12-50MP" },
+        ],
+      }),
+    );
+    renderPhotoManager();
+    const banner = screen.getByTestId("banner-dev-photo-diagnostics");
+    expect(banner).toHaveTextContent("decode_started");
+    expect(banner).toHaveTextContent("picker_clicked → file_selected → decode_started");
+    expect(banner.textContent).not.toContain("dish.jpg");
+    fireEvent.click(screen.getByTestId("button-dismiss-dev-photo-diagnostics"));
+    expect(screen.queryByTestId("banner-dev-photo-diagnostics")).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem("rms_dev_menu_photo_diag_v1")).toBeNull();
   });
 });
