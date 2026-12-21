@@ -438,6 +438,7 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
       body: JSON.stringify({
         enabled: true,
         customPreferencesEnabled: true,
+        quickRequests: ["No rice", "Two mocktails"],
         minPartySize: 1,
         maxPartySize: 10,
         minBudgetPaise: 10_000,
@@ -475,6 +476,7 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
       body: JSON.stringify({
         enabled: true,
         customPreferencesEnabled: true,
+        quickRequests: [" No rice ", "no RICE", "Two mocktails"],
         minPartySize: 1,
         maxPartySize: 10,
         minBudgetPaise: 10_000,
@@ -532,11 +534,12 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
   assert.equal(save.status, 200);
   const saved = await readJson<{
     canManage: boolean;
-    settings: { enabled: boolean };
+    settings: { enabled: boolean; quickRequests: string[] };
     items: Array<{ itemId: string; verifiedIngredients: string[] }>;
   }>(save);
   assert.equal(saved.canManage, true);
   assert.equal(saved.settings.enabled, true);
+  assert.deepEqual(saved.settings.quickRequests, ["No rice", "Two mocktails"]);
   assert.ok(
     saved.items.find((i) => i.itemId === paneerItemId)?.verifiedIngredients
       .length === 3,
@@ -565,6 +568,7 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
       body: JSON.stringify({
         enabled: false,
         customPreferencesEnabled: true,
+        quickRequests: ["No rice", "Two mocktails"],
         minPartySize: 1,
         maxPartySize: 10,
         minBudgetPaise: 10_000,
@@ -589,9 +593,10 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
   );
   assert.equal(afterPublic.status, 200);
   const theme = { secondary: "#e0e7f5", accent: "#d7a64a", background: "#f5f7fc" };
-  const publicSettings = await readJson<{ brandColor: string; guestTheme: typeof theme }>(afterPublic);
+  const publicSettings = await readJson<{ brandColor: string; guestTheme: typeof theme; quickRequests: string[] }>(afterPublic);
   assert.equal(publicSettings.brandColor, "#253c68");
   assert.deepEqual(publicSettings.guestTheme, theme);
+  assert.deepEqual(publicSettings.quickRequests, ["No rice", "Two mocktails"]);
   const { updateCafeRestaurantProfile } = await import("../services/cafeRestaurantService.ts");
   await updateCafeRestaurantProfile(profileId, { brandColor: "#80365f", guestTheme: { ...theme, accent: "#bf6c90" } }, owner);
   const afterDraft = await readJson<{ brandColor: string; guestTheme: typeof theme }>(await fetch(`${base}/public/cafes/${profileSlug}/surprise-me/settings`));
@@ -976,6 +981,7 @@ test("public Surprise Me returns 404 when all published menu items are excluded"
       body: JSON.stringify({
         enabled: true,
         customPreferencesEnabled: true,
+        quickRequests: ["No rice", "Two mocktails"],
         minPartySize: 1,
         maxPartySize: 10,
         minBudgetPaise: 10_000,

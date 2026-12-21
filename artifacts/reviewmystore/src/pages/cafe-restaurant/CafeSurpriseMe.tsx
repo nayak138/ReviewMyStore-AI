@@ -29,6 +29,15 @@ const field = "mt-1 h-10 w-full rounded-lg border border-[#d5ded5] bg-[#fffefa] 
 const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#36564e] px-4 text-sm font-semibold text-[#fbfaf5] transition hover:bg-[#29463f] disabled:cursor-not-allowed disabled:opacity-50";
 const quietButton = "inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d5ded5] bg-[#fffefa] px-3 text-xs font-semibold text-[#36564e] hover:bg-[#f1f4ec]";
 const currency = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(paise / 100);
+const defaultQuickRequests = [
+  "No rice",
+  "Two mocktails",
+  "Light / less spicy",
+  "Dessert for everyone",
+  "More starters, fewer mains",
+  "No mushrooms",
+  "Prefer North Indian",
+];
 
 const diets: { value: CafeSurpriseMeDiet; label: string; shortLabel: string }[] = [
   { value: "VEG", label: "Vegetarian", shortLabel: "Veg" },
@@ -38,7 +47,6 @@ const diets: { value: CafeSurpriseMeDiet; label: string; shortLabel: string }[] 
 const styles: { value: CafeSurpriseMeMealStyle; label: string }[] = [
   { value: "FULL_MEAL", label: "Full meal" }, { value: "SNACKS", label: "Snacks" }, { value: "BEVERAGES", label: "Beverages" }, { value: "ANYTHING", label: "Anything" },
 ];
-const quickRequests = ["No rice", "Two mocktails", "Light / less spicy", "Dessert for everyone", "More starters, fewer mains", "No mushrooms", "Prefer North Indian"];
 const totalBudgetShortcuts = [50_000, 100_000, 150_000, 250_000];
 const perPersonBudgetShortcuts = [30_000, 50_000, 80_000, 120_000];
 const defaultBudgetForSettings = (minPaise: number, maxPaise: number) =>
@@ -64,7 +72,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
   const [saveMessage, setSaveMessage] = useState("");
 
   useEffect(() => {
-    if (current) setForm({ ...current.settings, categoryMetadata: current.settings.categoryMetadata.map((entry) => ({ ...entry, cuisineTags: [...entry.cuisineTags] })), itemMetadata: current.settings.itemMetadata.map((entry) => ({ ...entry, verifiedIngredients: [...entry.verifiedIngredients], verifiedAllergenAbsence: [...entry.verifiedAllergenAbsence] })) });
+    if (current) setForm({ ...current.settings, quickRequests: current.settings.quickRequests ?? defaultQuickRequests, categoryMetadata: current.settings.categoryMetadata.map((entry) => ({ ...entry, cuisineTags: [...entry.cuisineTags] })), itemMetadata: current.settings.itemMetadata.map((entry) => ({ ...entry, verifiedIngredients: [...entry.verifiedIngredients], verifiedAllergenAbsence: [...entry.verifiedAllergenAbsence] })) });
   }, [current?.settingsVersion]);
 
   const save = useUpdateCafeSurpriseMeSettings({
@@ -86,6 +94,19 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
   if (query.isError || menu.isError || !current || !form) return <section className={`${panel} p-5`} role="alert"><h3 className="cafe-display text-xl">Waiter AI settings unavailable</h3><p className="mt-2 text-sm text-[#71827b]">Settings and current menu details could not be loaded.</p><button className={`${quietButton} mt-4`} onClick={() => { void query.refetch(); void menu.refetch(); }} data-testid="button-retry-surprise-management">Try again</button></section>;
 
   const change = (patch: Partial<CafeSurpriseMeManagementInput>) => setForm((value) => value ? { ...value, ...patch } : value);
+  const updateQuickRequest = (index: number, value: string) => change({
+    quickRequests: form.quickRequests.map((entry, entryIndex) =>
+      entryIndex === index ? value : entry,
+    ),
+  });
+  const removeQuickRequest = (index: number) => change({
+    quickRequests: form.quickRequests.filter((_, entryIndex) => entryIndex !== index),
+  });
+  const addQuickRequest = () => {
+    if (form.quickRequests.length < 12) {
+      change({ quickRequests: [...form.quickRequests, ""] });
+    }
+  };
   const checkedToggle = (key: "allowedDiets" | "mealStyles", item: CafeSurpriseMeDiet | CafeSurpriseMeMealStyle) => {
     const values = form[key] as string[];
     const next = values.includes(item) ? values.filter((value) => value !== item) : [...values, item];
@@ -103,7 +124,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
     const next = existing ? form.itemMetadata.map((entry) => entry.itemId === itemId && entry.variantId === variantId ? { ...entry, ...patch } : entry) : [...form.itemMetadata, { itemId, variantId, ingredientListComplete: false, verifiedIngredients: [], verifiedAllergenAbsence: [], ...patch }];
     change({ itemMetadata: next });
   };
-  const saveDisabled = !canManage || save.isPending || !form.allowedDiets.length || !form.mealStyles.length || form.minPartySize > form.maxPartySize || form.minBudgetPaise > form.maxBudgetPaise;
+  const saveDisabled = !canManage || save.isPending || !form.allowedDiets.length || !form.mealStyles.length || form.minPartySize > form.maxPartySize || form.minBudgetPaise > form.maxBudgetPaise || form.quickRequests.some((entry) => !entry.trim());
 
   return <section className={`${panel} p-5 sm:p-7`} aria-labelledby="surprise-me-manager-heading" data-testid="panel-surprise-me-settings">
     <header className="flex flex-col justify-between gap-3 border-b border-[#e6e9e1] pb-5 sm:flex-row sm:items-start">
@@ -128,6 +149,50 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
         <ToggleRow title="Tax-inclusive prices confirmed" note="Only select this when published prices include applicable taxes." checked={form.taxInclusiveConfirmed} disabled={!canManage} onChange={(taxInclusiveConfirmed) => change({ taxInclusiveConfirmed })} testId="toggle-surprise-tax-confirmed" />
         <ToggleRow title="Prioritize Chef's Specials" checked={form.prioritizeChefSpecials} disabled={!canManage} onChange={(prioritizeChefSpecials) => change({ prioritizeChefSpecials })} testId="toggle-surprise-chef-specials" />
         <ToggleRow title="Prefer category variety" checked={form.preferCategoryDiversity} disabled={!canManage} onChange={(preferCategoryDiversity) => change({ preferCategoryDiversity })} testId="toggle-surprise-category-diversity" />
+        <div className="mt-4 rounded-xl border border-[#e2e7df] bg-[#fffefa] p-3" data-testid="panel-surprise-quick-requests">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h4 className="text-sm font-semibold text-[#36564e]">Guest request suggestions</h4>
+              <p className="mt-1 text-xs leading-5 text-[#71827b]">These chips appear below the guest’s special-request field. Add up to 12 suggestions, each up to 48 characters.</p>
+            </div>
+            <span className="shrink-0 text-xs text-[#71827b]" data-testid="text-surprise-quick-request-count">{form.quickRequests.length}/12</span>
+          </div>
+          <div className="mt-3 space-y-2">
+            {form.quickRequests.map((suggestion, index) => (
+              <div className="flex items-center gap-2" key={index}>
+                <label className="sr-only" htmlFor={`surprise-quick-request-${index}`}>Guest request suggestion {index + 1}</label>
+                <input
+                  id={`surprise-quick-request-${index}`}
+                  className={field}
+                  value={suggestion}
+                  maxLength={48}
+                  disabled={!canManage}
+                  onChange={(event) => updateQuickRequest(index, event.target.value)}
+                  data-testid={`input-surprise-quick-request-${index}`}
+                />
+                <button
+                  type="button"
+                  className={`${quietButton} shrink-0`}
+                  aria-label={`Remove suggestion ${index + 1}`}
+                  disabled={!canManage}
+                  onClick={() => removeQuickRequest(index)}
+                  data-testid={`button-remove-surprise-quick-request-${index}`}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={`${quietButton} mt-3`}
+            disabled={!canManage || form.quickRequests.length >= 12}
+            onClick={addQuickRequest}
+            data-testid="button-add-surprise-quick-request"
+          >
+            <Plus className="h-4 w-4" /> Add suggestion
+          </button>
+        </div>
       </div>
       <div className="rounded-xl bg-[#f5f6ef] p-4">
         <h3 className="text-sm font-semibold text-[#36564e]">Exclude from suggestions</h3>
@@ -367,7 +432,7 @@ function SurpriseGuest({slug}:{slug:string}) {
         {settings.customPreferencesEnabled&&<div className="gu-block"><label htmlFor="surprise-custom-request" className="gu-label"><PenLine size={22} aria-hidden="true"/> Any special requests? <span className="gu-optional">(Optional)</span></label>
           <textarea id="surprise-custom-request" maxLength={300} value={form.customRequest} onChange={event=>update({customRequest:event.target.value.slice(0,300)})} placeholder="I want Tandoori starters and Chinese main course." data-testid="textarea-surprise-custom-request"/>
           <div className="gu-counter"><span>Optional</span><span data-testid="text-surprise-character-count">{form.customRequest.length}/300</span></div>
-          <div className="gu-chips gu-request-chips">{quickRequests.map(chip=><button type="button" key={chip} onClick={()=>update({customRequest:joinRequest(form.customRequest,chip)})} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`}>{chip}</button>)}</div>
+          <div className="gu-chips gu-request-chips">{(settings.quickRequests ?? defaultQuickRequests).map(chip=><button type="button" key={chip} onClick={()=>update({customRequest:joinRequest(form.customRequest,chip)})} data-testid={`button-add-request-${chip.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`}>{chip}</button>)}</div>
         </div>}
         {settings.allergenOptions.length>0&&<details className="gu-block gu-ingredients"><summary><Leaf size={22} aria-hidden="true"/><span>Ingredients to avoid</span><ChevronDown size={20} aria-hidden="true"/></summary><div className="gu-allergen-options">{settings.allergenOptions.map(allergen=><label key={allergen}><input type="checkbox" checked={form.allergenExclusions.includes(allergen)} onChange={event=>update({allergenExclusions:event.target.checked?[...form.allergenExclusions,allergen]:form.allergenExclusions.filter(entry=>entry!==allergen)})}/>{allergen}</label>)}</div><p>Not an allergen safety guarantee. Please confirm with staff.</p></details>}
         <p className="gu-note">Quantities are suggestions unless verified serving info is shown. Confirm portions and allergens with staff.</p>

@@ -18,6 +18,15 @@ import type {
 export const DEFAULT_SURPRISE_ME_SETTINGS: CafeSurpriseMeManagementInput = {
   enabled: false,
   customPreferencesEnabled: true,
+  quickRequests: [
+    "No rice",
+    "Two mocktails",
+    "Light / less spicy",
+    "Dessert for everyone",
+    "More starters, fewer mains",
+    "No mushrooms",
+    "Prefer North Indian",
+  ],
   minPartySize: 1,
   maxPartySize: 12,
   minBudgetPaise: 10_000,

@@ -36,6 +36,12 @@ async function queryReadiness(): Promise<boolean> {
         AND to_regclass('public.cafe_restaurant_surprise_me_item_metadata') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_surprise_me_usage_periods') IS NOT NULL
         AND to_regclass('public.cafe_restaurant_surprise_me_reservations') IS NOT NULL
+        AND EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'cafe_restaurant_surprise_me_settings'
+            AND column_name = 'quick_requests'
+        )
         AS ready
     `);
     cachedReady = result.rows[0]?.ready === true;

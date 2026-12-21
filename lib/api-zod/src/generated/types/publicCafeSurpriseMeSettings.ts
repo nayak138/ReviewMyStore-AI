@@ -21,6 +21,12 @@ export interface PublicCafeSurpriseMeSettings {
   allowedDiets: CafeSurpriseMeDiet[];
   mealStyles: CafeSurpriseMeMealStyle[];
   customPreferencesEnabled: boolean;
+  /**
+     * @maxItems 12
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  quickRequests: string[];
   taxInclusiveConfirmed: boolean;
   allergenOptions: string[];
   menuRevision: number;

@@ -26,6 +26,12 @@ export const cafeRestaurantSurpriseMeSettingsTable = pgTable(
     customPreferencesEnabled: boolean("custom_preferences_enabled")
       .notNull()
       .default(true),
+    quickRequests: text("quick_requests")
+      .array()
+      .notNull()
+      .default(
+        sql`ARRAY['No rice','Two mocktails','Light / less spicy','Dessert for everyone','More starters, fewer mains','No mushrooms','Prefer North Indian']::text[]`,
+      ),
     minPartySize: integer("min_party_size").notNull().default(1),
     maxPartySize: integer("max_party_size").notNull().default(12),
     minBudgetPaise: integer("min_budget_paise").notNull().default(10_000),

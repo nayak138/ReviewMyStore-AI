@@ -4489,6 +4489,10 @@ export const GetCafeSurpriseMeSettingsParams = zod.object({
   "profileId": zod.uuid()
 })
 
+export const getCafeSurpriseMeSettingsResponseSettingsQuickRequestsItemMax = 48;
+
+export const getCafeSurpriseMeSettingsResponseSettingsQuickRequestsMax = 12;
+
 export const getCafeSurpriseMeSettingsResponseSettingsMinPartySizeMax = 12;
 
 export const getCafeSurpriseMeSettingsResponseSettingsMaxPartySizeMax = 12;
@@ -4536,6 +4540,7 @@ export const GetCafeSurpriseMeSettingsResponse = zod.object({
   "settings": zod.object({
   "enabled": zod.boolean(),
   "customPreferencesEnabled": zod.boolean(),
+  "quickRequests": zod.array(zod.string().min(1).max(getCafeSurpriseMeSettingsResponseSettingsQuickRequestsItemMax)).max(getCafeSurpriseMeSettingsResponseSettingsQuickRequestsMax),
   "minPartySize": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsMinPartySizeMax),
   "maxPartySize": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsMaxPartySizeMax),
   "minBudgetPaise": zod.int().min(1).max(getCafeSurpriseMeSettingsResponseSettingsMinBudgetPaiseMax),
@@ -4597,6 +4602,10 @@ export const UpdateCafeSurpriseMeSettingsParams = zod.object({
   "profileId": zod.uuid()
 })
 
+export const updateCafeSurpriseMeSettingsBodyQuickRequestsItemMax = 48;
+
+export const updateCafeSurpriseMeSettingsBodyQuickRequestsMax = 12;
+
 export const updateCafeSurpriseMeSettingsBodyMinPartySizeMax = 12;
 
 export const updateCafeSurpriseMeSettingsBodyMaxPartySizeMax = 12;
@@ -4634,6 +4643,7 @@ export const updateCafeSurpriseMeSettingsBodyItemMetadataMax = 6000;
 export const UpdateCafeSurpriseMeSettingsBody = zod.object({
   "enabled": zod.boolean(),
   "customPreferencesEnabled": zod.boolean(),
+  "quickRequests": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyQuickRequestsItemMax)).max(updateCafeSurpriseMeSettingsBodyQuickRequestsMax),
   "minPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMinPartySizeMax),
   "maxPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMaxPartySizeMax),
   "minBudgetPaise": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMinBudgetPaiseMax),
@@ -4658,6 +4668,10 @@ export const UpdateCafeSurpriseMeSettingsBody = zod.object({
   "verifiedAllergenAbsence": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedAllergenAbsenceItemMax)).max(updateCafeSurpriseMeSettingsBodyItemMetadataItemVerifiedAllergenAbsenceMax)
 })).max(updateCafeSurpriseMeSettingsBodyItemMetadataMax)
 })
+
+export const updateCafeSurpriseMeSettingsResponseSettingsQuickRequestsItemMax = 48;
+
+export const updateCafeSurpriseMeSettingsResponseSettingsQuickRequestsMax = 12;
 
 export const updateCafeSurpriseMeSettingsResponseSettingsMinPartySizeMax = 12;
 
@@ -4706,6 +4720,7 @@ export const UpdateCafeSurpriseMeSettingsResponse = zod.object({
   "settings": zod.object({
   "enabled": zod.boolean(),
   "customPreferencesEnabled": zod.boolean(),
+  "quickRequests": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsQuickRequestsItemMax)).max(updateCafeSurpriseMeSettingsResponseSettingsQuickRequestsMax),
   "minPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsMinPartySizeMax),
   "maxPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsMaxPartySizeMax),
   "minBudgetPaise": zod.int().min(1).max(updateCafeSurpriseMeSettingsResponseSettingsMinBudgetPaiseMax),
@@ -4776,6 +4791,10 @@ export const getPublicCafeSurpriseMeSettingsResponseGuestThemeOneBackgroundRegEx
 export const getPublicCafeSurpriseMeSettingsResponseGuestThemeOneCoverPositionMin = 0;
 export const getPublicCafeSurpriseMeSettingsResponseGuestThemeOneCoverPositionMax = 100;
 
+export const getPublicCafeSurpriseMeSettingsResponseQuickRequestsItemMax = 48;
+
+export const getPublicCafeSurpriseMeSettingsResponseQuickRequestsMax = 12;
+
 
 
 export const GetPublicCafeSurpriseMeSettingsResponse = zod.object({
@@ -4794,6 +4813,7 @@ export const GetPublicCafeSurpriseMeSettingsResponse = zod.object({
   "allowedDiets": zod.array(zod.enum(['VEG', 'NON_VEG', 'BOTH'])),
   "mealStyles": zod.array(zod.enum(['FULL_MEAL', 'SNACKS', 'BEVERAGES', 'ANYTHING'])),
   "customPreferencesEnabled": zod.boolean(),
+  "quickRequests": zod.array(zod.string().min(1).max(getPublicCafeSurpriseMeSettingsResponseQuickRequestsItemMax)).max(getPublicCafeSurpriseMeSettingsResponseQuickRequestsMax),
   "taxInclusiveConfirmed": zod.boolean(),
   "allergenOptions": zod.array(zod.string()),
   "menuRevision": zod.int()

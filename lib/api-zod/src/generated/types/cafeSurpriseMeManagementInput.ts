@@ -14,6 +14,12 @@ export interface CafeSurpriseMeManagementInput {
   enabled: boolean;
   customPreferencesEnabled: boolean;
   /**
+     * @maxItems 12
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  quickRequests: string[];
+  /**
      * @minimum 1
      * @maximum 12
      */
