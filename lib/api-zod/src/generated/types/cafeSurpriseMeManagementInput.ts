@@ -18,7 +18,7 @@ export interface CafeSurpriseMeManagementInput {
      * @items.minLength 1
      * @items.maxLength 48
      */
-  quickRequests: string[];
+  quickRequests?: string[];
   /**
      * @minimum 1
      * @maximum 12

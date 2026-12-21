@@ -9393,7 +9393,7 @@ components:
           items: { type: string, minLength: 1, maxLength: 48 }
       required: [itemId, variantId, ingredientListComplete, verifiedIngredients, verifiedAllergenAbsence]
 
-    CafeSurpriseMeManagementInput:
+    CafeSurpriseMeManagementInput: &surpriseInput
       type: object
       properties:
         enabled: { type: boolean }
@@ -9440,6 +9440,10 @@ components:
           type: array
           maxItems: 6000
           items: { $ref: "#/components/schemas/CafeSurpriseMeItemMetadataInput" }
+      required: [enabled, customPreferencesEnabled, minPartySize, maxPartySize, minBudgetPaise, maxBudgetPaise, allowedDiets, mealStyles, excludedCategoryIds, excludedItemIds, prioritizeChefSpecials, preferCategoryDiversity, taxInclusiveConfirmed, categoryMetadata, itemMetadata]
+
+    CafeSurpriseMeSavedSettings:
+      <<: *surpriseInput
       required: [enabled, customPreferencesEnabled, quickRequests, minPartySize, maxPartySize, minBudgetPaise, maxBudgetPaise, allowedDiets, mealStyles, excludedCategoryIds, excludedItemIds, prioritizeChefSpecials, preferCategoryDiversity, taxInclusiveConfirmed, categoryMetadata, itemMetadata]
 
     CafeSurpriseMeCategoryMetadata:
@@ -9482,7 +9486,7 @@ components:
       properties:
         profileId: { type: string, format: uuid }
         canManage: { type: boolean }
-        settings: { $ref: "#/components/schemas/CafeSurpriseMeManagementInput" }
+        settings: { $ref: "#/components/schemas/CafeSurpriseMeSavedSettings" }
         settingsVersion: { type: integer, minimum: 1 }
         categories:
           type: array

@@ -257,6 +257,7 @@ export * from './cafeSurpriseMeRequestBudgetMode';
 export * from './cafeSurpriseMeResult';
 export * from './cafeSurpriseMeResultStatus';
 export * from './cafeSurpriseMeRevalidateInput';
+export * from './cafeSurpriseMeSavedSettings';
 export * from './cafeSurpriseMeUsageSummary';
 export * from './cafeTeamList';
 export * from './campaign';

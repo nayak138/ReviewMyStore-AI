@@ -545,6 +545,15 @@ test("RBAC: public Surprise Me is 404 until enabled; MANAGE can save verified me
       .length === 3,
   );
 
+  const { quickRequests: omitted, ...legacySettings } = saved.settings;
+  const legacySave = await fetch(`${base}/cafe-restaurant/profiles/${profileId}/surprise-me`, {
+    method: "PUT",
+    headers: authHeaders(managerClerkId),
+    body: JSON.stringify(legacySettings),
+  });
+  assert.equal(legacySave.status, 200);
+  assert.deepEqual((await readJson<typeof saved>(legacySave)).settings.quickRequests, omitted);
+
   // VIEW can read settings but verifiedIngredients are redacted and PUT is 403
   const viewRead = await fetch(
     `${base}/cafe-restaurant/profiles/${profileId}/surprise-me`,

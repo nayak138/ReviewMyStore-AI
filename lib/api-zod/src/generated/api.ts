@@ -4643,7 +4643,7 @@ export const updateCafeSurpriseMeSettingsBodyItemMetadataMax = 6000;
 export const UpdateCafeSurpriseMeSettingsBody = zod.object({
   "enabled": zod.boolean(),
   "customPreferencesEnabled": zod.boolean(),
-  "quickRequests": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyQuickRequestsItemMax)).max(updateCafeSurpriseMeSettingsBodyQuickRequestsMax),
+  "quickRequests": zod.array(zod.string().min(1).max(updateCafeSurpriseMeSettingsBodyQuickRequestsItemMax)).max(updateCafeSurpriseMeSettingsBodyQuickRequestsMax).optional(),
   "minPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMinPartySizeMax),
   "maxPartySize": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMaxPartySizeMax),
   "minBudgetPaise": zod.int().min(1).max(updateCafeSurpriseMeSettingsBodyMinBudgetPaiseMax),

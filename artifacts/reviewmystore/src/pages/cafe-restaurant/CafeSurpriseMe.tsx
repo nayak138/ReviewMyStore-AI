@@ -16,7 +16,7 @@ import {
   useGetCafeSurpriseMeSettings,
   useGetPublicCafeSurpriseMeSettings,
   useUpdateCafeSurpriseMeSettings,
-  type CafeSurpriseMeManagementInput,
+  type CafeSurpriseMeSavedSettings,
   type CafeSurpriseMeRequest,
   type CafeSurpriseMeResult,
   type CafeSurpriseMeDiet,
@@ -68,7 +68,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
   });
   const menu = useGetCafeRestaurantMenu(profileId, { query: { queryKey: getGetCafeRestaurantMenuQueryKey(profileId) } });
   const current = query.data;
-  const [form, setForm] = useState<CafeSurpriseMeManagementInput | null>(null);
+  const [form, setForm] = useState<CafeSurpriseMeSavedSettings | null>(null);
   const [saveMessage, setSaveMessage] = useState("");
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
   if (query.isLoading || menu.isLoading) return <section className={`${panel} p-5`} role="status" aria-label="Loading Waiter AI settings"><div className="h-5 w-48 animate-pulse rounded bg-[#e5ebe2]" /><div className="mt-4 h-24 animate-pulse rounded-xl bg-[#e5ebe2]" /></section>;
   if (query.isError || menu.isError || !current || !form) return <section className={`${panel} p-5`} role="alert"><h3 className="cafe-display text-xl">Waiter AI settings unavailable</h3><p className="mt-2 text-sm text-[#71827b]">Settings and current menu details could not be loaded.</p><button className={`${quietButton} mt-4`} onClick={() => { void query.refetch(); void menu.refetch(); }} data-testid="button-retry-surprise-management">Try again</button></section>;
 
-  const change = (patch: Partial<CafeSurpriseMeManagementInput>) => setForm((value) => value ? { ...value, ...patch } : value);
+  const change = (patch: Partial<CafeSurpriseMeSavedSettings>) => setForm((value) => value ? { ...value, ...patch } : value);
   const updateQuickRequest = (index: number, value: string) => change({
     quickRequests: form.quickRequests.map((entry, entryIndex) =>
       entryIndex === index ? value : entry,
@@ -110,16 +110,16 @@ export function CafeSurpriseMeManager({ profileId, slug, canManage }: { profileI
   const checkedToggle = (key: "allowedDiets" | "mealStyles", item: CafeSurpriseMeDiet | CafeSurpriseMeMealStyle) => {
     const values = form[key] as string[];
     const next = values.includes(item) ? values.filter((value) => value !== item) : [...values, item];
-    change({ [key]: next } as Partial<CafeSurpriseMeManagementInput>);
+    change({ [key]: next } as Partial<CafeSurpriseMeSavedSettings>);
   };
   const categoryMeta = (categoryId: string) => form.categoryMetadata.find((entry) => entry.categoryId === categoryId);
   const itemMeta = (itemId: string, variantId: string | null) => form.itemMetadata.find((entry) => entry.itemId === itemId && entry.variantId === variantId);
-  const updateCategoryMeta = (categoryId: string, patch: Partial<CafeSurpriseMeManagementInput["categoryMetadata"][number]>) => {
+  const updateCategoryMeta = (categoryId: string, patch: Partial<CafeSurpriseMeSavedSettings["categoryMetadata"][number]>) => {
     const existing = categoryMeta(categoryId);
     const next = existing ? form.categoryMetadata.map((entry) => entry.categoryId === categoryId ? { ...entry, ...patch } : entry) : [...form.categoryMetadata, { categoryId, cuisineTags: [], course: null, ...patch }];
     change({ categoryMetadata: next });
   };
-  const updateItemMeta = (itemId: string, variantId: string | null, patch: Partial<CafeSurpriseMeManagementInput["itemMetadata"][number]>) => {
+  const updateItemMeta = (itemId: string, variantId: string | null, patch: Partial<CafeSurpriseMeSavedSettings["itemMetadata"][number]>) => {
     const existing = itemMeta(itemId, variantId);
     const next = existing ? form.itemMetadata.map((entry) => entry.itemId === itemId && entry.variantId === variantId ? { ...entry, ...patch } : entry) : [...form.itemMetadata, { itemId, variantId, ingredientListComplete: false, verifiedIngredients: [], verifiedAllergenAbsence: [], ...patch }];
     change({ itemMetadata: next });

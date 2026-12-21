@@ -7,13 +7,13 @@
  */
 import type { CafeSurpriseMeCategoryMetadata } from './cafeSurpriseMeCategoryMetadata';
 import type { CafeSurpriseMeItemMetadata } from './cafeSurpriseMeItemMetadata';
-import type { CafeSurpriseMeManagementInput } from './cafeSurpriseMeManagementInput';
+import type { CafeSurpriseMeSavedSettings } from './cafeSurpriseMeSavedSettings';
 import type { CafeSurpriseMeUsageSummary } from './cafeSurpriseMeUsageSummary';
 
 export interface CafeSurpriseMeManagement {
   profileId: string;
   canManage: boolean;
-  settings: CafeSurpriseMeManagementInput;
+  settings: CafeSurpriseMeSavedSettings;
   /** @minimum 1 */
   settingsVersion: number;
   categories: CafeSurpriseMeCategoryMetadata[];

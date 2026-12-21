@@ -267,7 +267,6 @@ function validateInputBounds(input: CafeSurpriseMeManagementInput) {
   ) {
     throw new CafeInvalidInputError("Minimum values must not exceed maximum values.");
   }
-  normalizeQuickRequests(input.quickRequests);
 }
 
 function normalizeQuickRequests(values: string[]) {
@@ -304,7 +303,11 @@ export async function updateCafeSurpriseMeSettings(
     throw new CafeForbiddenError("Cafe manager permission is required.");
   }
   validateInputBounds(input);
-  const quickRequests = normalizeQuickRequests(input.quickRequests);
+  // Legacy clients omit the field. Use the DB default on insert and leave
+  // the current row untouched on conflict, including concurrent edits.
+  const suggestions = input.quickRequests === undefined
+    ? {}
+    : { quickRequests: normalizeQuickRequests(input.quickRequests) };
   const menu = await loadDraftMenu(profileId, user);
   const categoryById = new Map(menu.categories.map((category) => [category.id, category]));
   const itemById = new Map(
@@ -422,7 +425,7 @@ export async function updateCafeSurpriseMeSettings(
         profileId,
         enabled: input.enabled,
         customPreferencesEnabled: input.customPreferencesEnabled,
-        quickRequests,
+        ...suggestions,
         minPartySize: input.minPartySize,
         maxPartySize: input.maxPartySize,
         minBudgetPaise: input.minBudgetPaise,
@@ -441,7 +444,7 @@ export async function updateCafeSurpriseMeSettings(
         set: {
           enabled: input.enabled,
           customPreferencesEnabled: input.customPreferencesEnabled,
-          quickRequests,
+          ...suggestions,
           minPartySize: input.minPartySize,
           maxPartySize: input.maxPartySize,
           minBudgetPaise: input.minBudgetPaise,
