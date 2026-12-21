@@ -4629,6 +4629,64 @@ export interface CafeSurpriseMeManagementInput {
   enabled: boolean;
   customPreferencesEnabled: boolean;
   /**
+     * @maxItems 12
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  quickRequests?: string[];
+  /**
+     * @minimum 1
+     * @maximum 12
+     */
+  minPartySize: number;
+  /**
+     * @minimum 1
+     * @maximum 12
+     */
+  maxPartySize: number;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     */
+  minBudgetPaise: number;
+  /**
+     * @minimum 1
+     * @maximum 100000000
+     */
+  maxBudgetPaise: number;
+  /**
+     * @minItems 1
+     * @maxItems 3
+     */
+  allowedDiets: CafeSurpriseMeDiet[];
+  /**
+     * @minItems 1
+     * @maxItems 4
+     */
+  mealStyles: CafeSurpriseMeMealStyle[];
+  /** @maxItems 200 */
+  excludedCategoryIds: string[];
+  /** @maxItems 500 */
+  excludedItemIds: string[];
+  prioritizeChefSpecials: boolean;
+  preferCategoryDiversity: boolean;
+  taxInclusiveConfirmed: boolean;
+  /** @maxItems 200 */
+  categoryMetadata: CafeSurpriseMeCategoryMetadataInput[];
+  /** @maxItems 6000 */
+  itemMetadata: CafeSurpriseMeItemMetadataInput[];
+}
+
+export interface CafeSurpriseMeSavedSettings {
+  enabled: boolean;
+  customPreferencesEnabled: boolean;
+  /**
+     * @maxItems 12
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  quickRequests: string[];
+  /**
      * @minimum 1
      * @maximum 12
      */
@@ -4711,7 +4769,7 @@ export interface CafeSurpriseMeUsageSummary {
 export interface CafeSurpriseMeManagement {
   profileId: string;
   canManage: boolean;
-  settings: CafeSurpriseMeManagementInput;
+  settings: CafeSurpriseMeSavedSettings;
   /** @minimum 1 */
   settingsVersion: number;
   categories: CafeSurpriseMeCategoryMetadata[];
@@ -4731,6 +4789,12 @@ export interface PublicCafeSurpriseMeSettings {
   allowedDiets: CafeSurpriseMeDiet[];
   mealStyles: CafeSurpriseMeMealStyle[];
   customPreferencesEnabled: boolean;
+  /**
+     * @maxItems 12
+     * @items.minLength 1
+     * @items.maxLength 48
+     */
+  quickRequests: string[];
   taxInclusiveConfirmed: boolean;
   allergenOptions: string[];
   menuRevision: number;

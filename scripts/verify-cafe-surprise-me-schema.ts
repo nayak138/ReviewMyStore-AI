@@ -7,7 +7,7 @@ import {
 
 const expected: Record<string, string[]> = {
   cafe_restaurant_surprise_me_settings: [
-    "profile_id", "enabled", "custom_preferences_enabled", "min_party_size",
+    "profile_id", "enabled", "custom_preferences_enabled", "quick_requests", "min_party_size",
     "max_party_size", "min_budget_paise", "max_budget_paise", "allowed_diets",
     "meal_styles", "excluded_category_ids", "excluded_item_ids",
     "prioritize_chef_specials", "prefer_category_diversity",

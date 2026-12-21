@@ -75,6 +75,7 @@ function settingsFromRow(
   return {
     enabled: row.enabled,
     customPreferencesEnabled: row.customPreferencesEnabled,
+    quickRequests: row.quickRequests,
     minPartySize: row.minPartySize,
     maxPartySize: row.maxPartySize,
     minBudgetPaise: row.minBudgetPaise,
@@ -268,6 +269,29 @@ function validateInputBounds(input: CafeSurpriseMeManagementInput) {
   }
 }
 
+function normalizeQuickRequests(values: string[]) {
+  if (values.length > 12) {
+    throw new CafeInvalidInputError("Use no more than 12 guest request suggestions.");
+  }
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of values) {
+    const value = raw.normalize("NFKC").trim();
+    if (!value) continue;
+    if (value.length > 48 || /[\u0000-\u001f\u007f]/.test(value)) {
+      throw new CafeInvalidInputError(
+        "Each guest request suggestion must be 48 characters or fewer.",
+      );
+    }
+    const key = value.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(value);
+    }
+  }
+  return result;
+}
+
 export async function updateCafeSurpriseMeSettings(
   profileId: string,
   user: User,
@@ -279,6 +303,11 @@ export async function updateCafeSurpriseMeSettings(
     throw new CafeForbiddenError("Cafe manager permission is required.");
   }
   validateInputBounds(input);
+  // Legacy clients omit the field. Use the DB default on insert and leave
+  // the current row untouched on conflict, including concurrent edits.
+  const suggestions = input.quickRequests === undefined
+    ? {}
+    : { quickRequests: normalizeQuickRequests(input.quickRequests) };
   const menu = await loadDraftMenu(profileId, user);
   const categoryById = new Map(menu.categories.map((category) => [category.id, category]));
   const itemById = new Map(
@@ -396,6 +425,7 @@ export async function updateCafeSurpriseMeSettings(
         profileId,
         enabled: input.enabled,
         customPreferencesEnabled: input.customPreferencesEnabled,
+        ...suggestions,
         minPartySize: input.minPartySize,
         maxPartySize: input.maxPartySize,
         minBudgetPaise: input.minBudgetPaise,
@@ -414,6 +444,7 @@ export async function updateCafeSurpriseMeSettings(
         set: {
           enabled: input.enabled,
           customPreferencesEnabled: input.customPreferencesEnabled,
+          ...suggestions,
           minPartySize: input.minPartySize,
           maxPartySize: input.maxPartySize,
           minBudgetPaise: input.minBudgetPaise,
@@ -556,6 +587,7 @@ export async function getPublicCafeSurpriseMeSettings(
     allowedDiets: settings.allowedDiets,
     mealStyles: settings.mealStyles,
     customPreferencesEnabled: settings.customPreferencesEnabled,
+    quickRequests: settings.customPreferencesEnabled ? settings.quickRequests : [],
     taxInclusiveConfirmed: settings.taxInclusiveConfirmed,
     allergenOptions: ALLERGEN_OPTIONS,
     menuRevision: menu.publication.revision,

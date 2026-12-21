@@ -2,7 +2,7 @@ import type {
   CafeSurpriseMeCategoryMetadataInput,
   CafeSurpriseMeDiet,
   CafeSurpriseMeItemMetadataInput,
-  CafeSurpriseMeManagementInput,
+  CafeSurpriseMeSavedSettings,
   CafeSurpriseMeMealStyle,
   CafeSurpriseMeRequest,
   CafeChefSpecial,
@@ -15,9 +15,18 @@ import type {
   cafeRestaurantSurpriseMeItemMetadataTable,
 } from "@workspace/db";
 
-export const DEFAULT_SURPRISE_ME_SETTINGS: CafeSurpriseMeManagementInput = {
+export const DEFAULT_SURPRISE_ME_SETTINGS: CafeSurpriseMeSavedSettings = {
   enabled: false,
   customPreferencesEnabled: true,
+  quickRequests: [
+    "No rice",
+    "Two mocktails",
+    "Light / less spicy",
+    "Dessert for everyone",
+    "More starters, fewer mains",
+    "No mushrooms",
+    "Prefer North Indian",
+  ],
   minPartySize: 1,
   maxPartySize: 12,
   minBudgetPaise: 10_000,
@@ -33,7 +42,7 @@ export const DEFAULT_SURPRISE_ME_SETTINGS: CafeSurpriseMeManagementInput = {
   itemMetadata: [],
 };
 
-export type SurpriseSettings = CafeSurpriseMeManagementInput & {
+export type SurpriseSettings = CafeSurpriseMeSavedSettings & {
   profileId: string;
   version: number;
   updatedAt: Date;

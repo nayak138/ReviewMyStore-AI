@@ -9393,11 +9393,16 @@ components:
           items: { type: string, minLength: 1, maxLength: 48 }
       required: [itemId, variantId, ingredientListComplete, verifiedIngredients, verifiedAllergenAbsence]
 
-    CafeSurpriseMeManagementInput:
+    CafeSurpriseMeManagementInput: &surpriseInput
       type: object
       properties:
         enabled: { type: boolean }
         customPreferencesEnabled: { type: boolean }
+        quickRequests:
+          type: array
+          maxItems: 12
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 48 }
         minPartySize: { type: integer, minimum: 1, maximum: 12 }
         maxPartySize: { type: integer, minimum: 1, maximum: 12 }
         minBudgetPaise: { type: integer, minimum: 1, maximum: 100000000 }
@@ -9436,6 +9441,10 @@ components:
           maxItems: 6000
           items: { $ref: "#/components/schemas/CafeSurpriseMeItemMetadataInput" }
       required: [enabled, customPreferencesEnabled, minPartySize, maxPartySize, minBudgetPaise, maxBudgetPaise, allowedDiets, mealStyles, excludedCategoryIds, excludedItemIds, prioritizeChefSpecials, preferCategoryDiversity, taxInclusiveConfirmed, categoryMetadata, itemMetadata]
+
+    CafeSurpriseMeSavedSettings:
+      <<: *surpriseInput
+      required: [enabled, customPreferencesEnabled, quickRequests, minPartySize, maxPartySize, minBudgetPaise, maxBudgetPaise, allowedDiets, mealStyles, excludedCategoryIds, excludedItemIds, prioritizeChefSpecials, preferCategoryDiversity, taxInclusiveConfirmed, categoryMetadata, itemMetadata]
 
     CafeSurpriseMeCategoryMetadata:
       type: object
@@ -9477,7 +9486,7 @@ components:
       properties:
         profileId: { type: string, format: uuid }
         canManage: { type: boolean }
-        settings: { $ref: "#/components/schemas/CafeSurpriseMeManagementInput" }
+        settings: { $ref: "#/components/schemas/CafeSurpriseMeSavedSettings" }
         settingsVersion: { type: integer, minimum: 1 }
         categories:
           type: array
@@ -9508,12 +9517,16 @@ components:
           type: array
           items: { $ref: "#/components/schemas/CafeSurpriseMeMealStyle" }
         customPreferencesEnabled: { type: boolean }
+        quickRequests:
+          type: array
+          maxItems: 12
+          items: { type: string, minLength: 1, maxLength: 48 }
         taxInclusiveConfirmed: { type: boolean }
         allergenOptions:
           type: array
           items: { type: string }
         menuRevision: { type: integer }
-      required: [cafeName, minPartySize, maxPartySize, minBudgetPaise, maxBudgetPaise, allowedDiets, mealStyles, customPreferencesEnabled, taxInclusiveConfirmed, allergenOptions, menuRevision]
+      required: [cafeName, minPartySize, maxPartySize, minBudgetPaise, maxBudgetPaise, allowedDiets, mealStyles, customPreferencesEnabled, quickRequests, taxInclusiveConfirmed, allergenOptions, menuRevision]
 
     CafeSurpriseMeRequest:
       type: object

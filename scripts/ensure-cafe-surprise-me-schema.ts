@@ -28,6 +28,7 @@ try {
         profile_id text PRIMARY KEY REFERENCES cafe_restaurant_profiles(id) ON DELETE CASCADE,
         enabled boolean NOT NULL DEFAULT false,
         custom_preferences_enabled boolean NOT NULL DEFAULT true,
+        quick_requests text[] NOT NULL DEFAULT ARRAY['No rice','Two mocktails','Light / less spicy','Dessert for everyone','More starters, fewer mains','No mushrooms','Prefer North Indian']::text[],
         min_party_size integer NOT NULL DEFAULT 1,
         max_party_size integer NOT NULL DEFAULT 12,
         min_budget_paise integer NOT NULL DEFAULT 10000,
@@ -46,6 +47,11 @@ try {
         CONSTRAINT cafe_surprise_me_settings_budget_bounds_check
           CHECK (min_budget_paise > 0 AND max_budget_paise >= min_budget_paise)
       )
+    `);
+    await client.query(`
+      ALTER TABLE cafe_restaurant_surprise_me_settings
+      ADD COLUMN IF NOT EXISTS quick_requests text[] NOT NULL
+      DEFAULT ARRAY['No rice','Two mocktails','Light / less spicy','Dessert for everyone','More starters, fewer mains','No mushrooms','Prefer North Indian']::text[]
     `);
 
     await client.query(`

@@ -19,6 +19,7 @@ const mockState = {
     allowedDiets: ["VEG", "NON_VEG", "BOTH"] as const,
     mealStyles: ["FULL_MEAL", "SNACKS", "BEVERAGES", "ANYTHING"] as const,
     customPreferencesEnabled: true,
+    quickRequests: ["No rice", "Two mocktails"],
     taxInclusiveConfirmed: false,
     allergenOptions: ["peanut", "milk"],
     menuRevision: 3,
@@ -30,6 +31,7 @@ const mockState = {
     settings: {
       enabled: false,
       customPreferencesEnabled: true,
+      quickRequests: ["No rice", "Two mocktails"],
       minPartySize: 1,
       maxPartySize: 10,
       minBudgetPaise: 10_000,
@@ -274,6 +276,7 @@ describe("CafeSurpriseMe UI", () => {
 
     fireEvent.click(screen.getByTestId("button-add-request-no-rice"));
     expect(textarea.value).toBe("No rice");
+    expect(screen.getByTestId("button-add-request-two-mocktails")).toHaveTextContent("Two mocktails");
     expect(screen.getByTestId("text-surprise-character-count").textContent).toBe(
       "7/300",
     );
@@ -344,6 +347,27 @@ describe("CafeSurpriseMe UI", () => {
     const summary = screen.getByTestId("text-surprise-menu-serving-item-1-var-1");
     expect(summary.textContent).toBe("Serving range not specified");
     expect(summary.parentElement?.parentElement?.textContent).not.toMatch(/Private variant|Draft only| · VEG| · starter/);
+  });
+
+  it("lets managers edit, add, and remove guest request suggestions before saving", () => {
+    render(wrap(<CafeSurpriseMeManager profileId="profile-1" slug="spice-garden" canManage />));
+
+    fireEvent.change(screen.getByTestId("input-surprise-quick-request-0"), {
+      target: { value: "No onions" },
+    });
+    fireEvent.click(screen.getByTestId("button-remove-surprise-quick-request-1"));
+    fireEvent.click(screen.getByTestId("button-add-surprise-quick-request"));
+    fireEvent.change(screen.getByTestId("input-surprise-quick-request-1"), {
+      target: { value: "Mild only" },
+    });
+    fireEvent.click(screen.getByTestId("button-save-surprise-me-settings"));
+
+    expect(updateMutate).toHaveBeenCalledWith(expect.objectContaining({
+      profileId: "profile-1",
+      data: expect.objectContaining({
+        quickRequests: ["No onions", "Mild only"],
+      }),
+    }));
   });
 
   it("enforces read-only VIEW access in CafeSurpriseMeManager", () => {
