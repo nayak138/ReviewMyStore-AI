@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
+import { logger } from "../lib/logger";
 import type { Request, Response } from "express";
 import type { File } from "@google-cloud/storage";
 
@@ -68,6 +69,15 @@ export async function ensurePersistentCafeHeroDerivatives(
   source: File,
   contentType?: string,
 ): Promise<void> {
+  try {
+    await generateHeroDerivatives(source, contentType);
+  } catch {
+    // Optimization is optional. Original validation and ACL checks remain mandatory.
+    logger.warn("Cafe hero derivatives unavailable; retaining original artwork");
+  }
+}
+
+async function generateHeroDerivatives(source: File, contentType?: string) {
   const [metadata] = await source.getMetadata();
   const rawType = (contentType ?? metadata.contentType ?? "")
     .toString()
@@ -312,6 +322,11 @@ export function sendPublicImagePayload(
   res: Response,
   payload: PublicImagePayload,
 ) {
+  if (req.query.v !== undefined && req.query.v !== payload.version) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(404).end();
+    return;
+  }
   res.setHeader("ETag", payload.etag);
   // Revalidate every browser use so unpublishing or disabling a café takes
   // effect immediately; ETags keep authorized repeat visits byte-free.

@@ -267,3 +267,18 @@ test("sendPublicImagePayload requires browser revalidation and handles condition
   assert.equal(m3.getStatus(), 200);
   assert.equal(m3.headers.get("cache-control"), "public, max-age=0, must-revalidate");
 });
+
+
+test("optional derivative failures do not reject artwork", async () => {
+  const source = { async getMetadata() { throw new Error("storage unavailable"); } } as unknown as File;
+  await assert.doesNotReject(ensurePersistentCafeHeroDerivatives(source));
+});
+
+test("stale version cannot validate a replacement image", () => {
+  const mock = makeMockRes();
+  sendPublicImagePayload({ query: { v: "old" }, headers: { "if-none-match": "*" } } as unknown as Request,
+    mock.res, { buffer: Buffer.from("new"), version: "new", etag: '"new"', varyAccept: false, contentType: "image/webp" });
+  assert.equal(mock.getStatus(), 404);
+  assert.equal(mock.headers.get("cache-control"), "no-store");
+  assert.equal(mock.getBody(), undefined);
+});

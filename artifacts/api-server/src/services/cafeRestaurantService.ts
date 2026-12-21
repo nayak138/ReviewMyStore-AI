@@ -712,8 +712,7 @@ async function setAssetVisibility(
 
 async function ensureCafeHeroDerivatives(objectPath: string | null | undefined) {
   if (!objectPath) return;
-  const file = await objectStorage.getObjectEntityFile(objectPath);
-  await ensurePersistentCafeHeroDerivatives(file);
+  await ensurePersistentCafeHeroDerivatives(publicCafeObjectFile(objectPath));
 }
 
 function snapshotAssetPaths(snapshot: Record<string, unknown> | null) {
