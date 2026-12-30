@@ -107,8 +107,8 @@ export function ReviewProducts() {
                       decoding="async"
                       data-testid={`img-product-${product.id}`}
                     />
+                    <span className="landing-v2-product-photo-hint"><ZoomIn size={14} aria-hidden="true" /> View full photo</span>
                   </button>
-                  <span className="landing-v2-product-photo-hint"><ZoomIn size={14} aria-hidden="true" /> View full photo</span>
                 </div>
                 <div className="landing-v2-product-body">
                   <h3>{product.title}</h3>
@@ -139,7 +139,7 @@ export function ReviewProducts() {
           onCloseAutoFocus={(event) => { event.preventDefault(); openerRef.current?.focus(); }}
         >
           {enlargedProduct && <>
-            <DialogHeader>
+            <DialogHeader className="landing-product-image-dialog-header">
               <DialogTitle data-testid="dialog-product-image-title">{enlargedProduct.title} example</DialogTitle>
               <DialogDescription>Full product photograph. Checkout details are shown on the offer page.</DialogDescription>
             </DialogHeader>

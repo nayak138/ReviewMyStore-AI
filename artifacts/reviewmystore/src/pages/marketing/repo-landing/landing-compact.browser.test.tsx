@@ -67,9 +67,11 @@ describe("compact homepage default and on-demand details", () => {
       expect(box.width, photo.alt).toBeGreaterThan(0);
       expect(box.left, photo.alt).toBeGreaterThanOrEqual(-1);
       expect(box.right, photo.alt).toBeLessThanOrEqual(window.innerWidth + 1);
-      const adjacent = photo.parentElement?.querySelector<HTMLElement>(
-        ".landing-v2-phone, .landing-v2-product-body, .landing-v2-guest-phone",
-      );
+      const productCard = photo.closest<HTMLElement>(".landing-v2-product");
+      const adjacent = productCard?.querySelector<HTMLElement>(".landing-v2-product-body") ??
+        photo.parentElement?.querySelector<HTMLElement>(
+          ".landing-v2-phone, .landing-v2-product-body, .landing-v2-guest-phone",
+        );
       if (adjacent && adjacent.getBoundingClientRect().width > 0) {
         const other = adjacent.getBoundingClientRect();
         expect(box.right <= other.left + 1 || other.right <= box.left + 1 ||
@@ -98,14 +100,25 @@ describe("compact homepage default and on-demand details", () => {
     }
 
     for (const productId of ["QR_PDF", "NFC_STANDEE"]) {
-      fireEvent.click(screen.getByTestId(`button-enlarge-product-${productId}`));
+      const opener = screen.getByTestId(`button-enlarge-product-${productId}`);
+      const caption = opener.querySelector<HTMLElement>(".landing-v2-product-photo-hint");
+      if (!caption) throw new Error(`Photo caption missing for ${productId}`);
+      expect(opener.contains(caption)).toBe(true);
+      fireEvent.click(caption);
       await waitFor(() => expect(screen.getByRole("dialog")).toBeVisible());
       const enlargedPhoto = screen.getByTestId("img-enlarged-product") as HTMLImageElement;
       await waitFor(() => expect(enlargedPhoto.naturalWidth).toBeGreaterThan(0), { timeout: 5000 });
       expect(getComputedStyle(enlargedPhoto).objectFit).toBe("contain");
-      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      const closeButton = screen.getByRole("button", { name: "Close" });
+      const closeRect = closeButton.getBoundingClientRect();
+      expect(closeRect.width).toBeGreaterThanOrEqual(44);
+      expect(closeRect.height).toBeGreaterThanOrEqual(44);
+      const titleRect = screen.getByTestId("dialog-product-image-title").getBoundingClientRect();
+      expect(titleRect.right <= closeRect.left + 1 || closeRect.right <= titleRect.left + 1 ||
+        titleRect.bottom <= closeRect.top + 1 || closeRect.bottom <= titleRect.top + 1).toBe(true);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape", code: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      await waitFor(() => expect(screen.getByTestId(`button-enlarge-product-${productId}`)).toHaveFocus());
+      await waitFor(() => expect(opener).toHaveFocus());
     }
 
     if (window.innerWidth >= 1024) {
