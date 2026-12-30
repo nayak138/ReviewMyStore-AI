@@ -20,18 +20,60 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("homepage conversion pathways", () => {
   it("uses only an enabled live catalog and the existing checkout discount arithmetic", () => {
-    expect(getCatalogPrice(catalog, "NFC_STANDEE")).toEqual({ amount: 129_900, original: 149_900 });
-    expect(getCatalogPrice({ ...catalog, affordabilityOffer: null }, "QR_PDF")).toEqual({ amount: 99_900, original: null });
+    expect(getCatalogPrice(catalog, "NFC_STANDEE")).toEqual({ amount: 129_900, original: 199_900, checkoutDiscountApplied: true });
+    expect(getCatalogPrice(catalog, "QR_PDF")).toEqual({ amount: 79_900, original: 99_900, checkoutDiscountApplied: true });
+    expect(getCatalogPrice({ ...catalog, affordabilityOffer: null }, "NFC_STANDEE")).toEqual({ amount: 149_900, original: 199_900, checkoutDiscountApplied: false });
+    expect(getCatalogPrice({ ...catalog, affordabilityOffer: null }, "QR_PDF")).toEqual({ amount: 99_900, original: null, checkoutDiscountApplied: false });
     expect(getCatalogPrice({ ...catalog, mode: "TEST" }, "QR_PDF")).toBeNull();
     expect(getCatalogPrice({ ...catalog, checkoutEnabled: false }, "QR_PDF")).toBeNull();
     expect(getCatalogPrice(null, "NFC_STANDEE")).toBeNull();
   });
 
+  it("renders exact rupee amounts and the same NFC reference price as the product offer", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(catalog)));
+    render(<ReviewProducts />);
+    const qrPrice = screen.getByTestId("landing-price-QR_PDF");
+    const nfcPrice = screen.getByTestId("landing-price-NFC_STANDEE");
+
+    await waitFor(() => {
+      expect(qrPrice.querySelector("strong")?.textContent).toBe("₹799");
+      expect(nfcPrice.querySelector("strong")?.textContent).toBe("₹1,299");
+    });
+    expect(qrPrice.querySelector("s")?.textContent).toBe("₹999");
+    expect(nfcPrice.querySelector("s")?.textContent).toBe("₹1,999");
+    expect(qrPrice).toHaveTextContent("With current checkout offer");
+    expect(nfcPrice).toHaveTextContent("With current checkout offer");
+    expect(qrPrice).not.toHaveTextContent("₹79,900");
+    expect(nfcPrice).not.toHaveTextContent("₹1,29,900");
+  });
+
+  it("shows catalog prices without claiming a checkout discount when no offer is active", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ ...catalog, affordabilityOffer: null })));
+    render(<ReviewProducts />);
+    const qrPrice = screen.getByTestId("landing-price-QR_PDF");
+    const nfcPrice = screen.getByTestId("landing-price-NFC_STANDEE");
+    await waitFor(() => {
+      expect(qrPrice.querySelector("strong")?.textContent).toBe("₹999");
+      expect(nfcPrice.querySelector("strong")?.textContent).toBe("₹1,499");
+    });
+    expect(qrPrice.querySelector("s")).toBeNull();
+    expect(nfcPrice.querySelector("s")?.textContent).toBe("₹1,999");
+    expect(nfcPrice).not.toHaveTextContent("With current checkout offer");
+  });
+
+  it("does not advertise test catalog prices", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ ...catalog, mode: "TEST" })));
+    render(<ReviewProducts />);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(screen.getByTestId("landing-price-QR_PDF")).toHaveTextContent("View live price");
+    expect(screen.getByTestId("landing-price-NFC_STANDEE")).toHaveTextContent("View live price");
+  });
+
   it("keeps both product cards linked to the existing offer page even if pricing is unavailable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     render(<ReviewProducts />);
-    expect(screen.getByTestId("link-product-QR_PDF")).toHaveAttribute("href", "/product-offer");
-    expect(screen.getByTestId("link-product-NFC_STANDEE")).toHaveAttribute("href", "/product-offer");
+    expect(screen.getByTestId("link-product-QR_PDF")).toHaveAttribute("href", "/product-offer#qr-pdf");
+    expect(screen.getByTestId("link-product-NFC_STANDEE")).toHaveAttribute("href", "/product-offer#nfc-standee");
     await waitFor(() => expect(screen.getByTestId("landing-price-NFC_STANDEE")).toHaveTextContent("View live price"));
   });
 
@@ -40,6 +82,7 @@ describe("homepage conversion pathways", () => {
     for (const title of ["Digital Menu", "Surprise Me", "Guest Wi-Fi", "Table Games", "Offers & Discounts", "Google Reviews"]) {
       expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
     }
+    expect(screen.getByText("Guest engagement analytics")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Set up your restaurant" })).toHaveAttribute("href", "#restaurant-onboarding");
   });
 });
@@ -86,6 +129,33 @@ describe("restaurant setup request", () => {
     await screen.findByTestId("restaurant-onboarding-success");
     const request = fetchMock.mock.calls.find(([, options]) => options?.method === "POST")!;
     expect(JSON.parse(String(request[1]?.body)).message).toContain("Google Place ID: test-place-id");
+  });
+
+  it("keeps the same submit control and search panel mounted during and after successful submission", async () => {
+    let deliver!: (response: Response) => void;
+    const fetchMock = vi.fn((url: unknown, options?: RequestInit) => {
+      if (options?.method === "POST") return new Promise<Response>(resolve => { deliver = resolve; });
+      return Promise.resolve(jsonResponse({ suggestions: [] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<RestaurantOnboarding />);
+    enterManualVenue();
+    await screen.findByText("No matching listings. Enter your venue details below.");
+    const panel = screen.getByTestId("restaurant-google-suggestions");
+    const button = screen.getByTestId("button-restaurant-setup");
+    const form = screen.getByTestId("restaurant-onboarding-form");
+    fireEvent.submit(form);
+    expect(screen.getByTestId("restaurant-google-suggestions")).toBe(panel);
+    expect(screen.getByTestId("button-restaurant-setup")).toBe(button);
+    expect(button).toBeDisabled();
+    fireEvent.submit(form);
+    deliver(jsonResponse({ id: "test-lead" }, 201));
+    await screen.findByTestId("restaurant-onboarding-success");
+    expect(screen.getByTestId("restaurant-google-suggestions")).toBe(panel);
+    expect(screen.getByTestId("button-restaurant-setup")).toBe(button);
+    expect(button).toBeDisabled();
+    fireEvent.submit(form);
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
   });
 
   it("retains details on a rejected request and prevents an overlapping submit", async () => {

@@ -28,9 +28,11 @@ export function RestaurantOnboarding() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
+  const completed = useRef(false);
   const started = useRef(false);
   const phoneInput = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const locked = sending || success;
 
   useEffect(() => {
     const value = venue.trim();
@@ -80,7 +82,7 @@ export function RestaurantOnboarding() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy.current || success) return;
+    if (busy.current || completed.current) return;
     setError("");
     const normalizedPhone = validPhone(phone);
     if (!normalizedPhone) {
@@ -108,8 +110,9 @@ export function RestaurantOnboarding() {
       website: website || undefined,
     };
     busy.current = true;
+    // Keep the form and the search panel in place while sending. Closing the
+    // panel here moves the submit button beneath a second tap on mobile.
     setSending(true);
-    setLookupOpen(false);
     try {
       // Existing rate-limited lead capture: the team sees the restaurant source,
       // venue type, and optional Place ID in the admin request's message.
@@ -128,6 +131,7 @@ export function RestaurantOnboarding() {
         return;
       }
       trackEvent("restaurant_onboarding_succeeded", { placement: "homepage", google_listing_selected: Boolean(selected) });
+      completed.current = true;
       setSuccess(true);
     } catch {
       setError("We couldn't confirm your request. Check your connection and try again.");
@@ -138,20 +142,11 @@ export function RestaurantOnboarding() {
   };
 
   useEffect(() => {
-    if (success) resultRef.current?.focus();
+    if (success) resultRef.current?.focus({ preventScroll: true });
   }, [success]);
 
-  if (success) {
-    return <div className="landing-v2-form landing-v2-form-success" tabIndex={-1} ref={resultRef} role="status" data-testid="restaurant-onboarding-success">
-      <CheckCircle2 size={44}/>
-      <h3>Setup request received</h3>
-      <p>Thank you! Our team will contact you using the details you provided to discuss your restaurant's setup.</p>
-      <a href="#restaurants" className="landing-v2-btn landing-v2-outline">Explore restaurant features</a>
-    </div>;
-  }
-
   return (
-    <form onSubmit={submit} onFocusCapture={trackStarted} className="landing-v2-form" aria-label="Restaurant setup request" data-testid="restaurant-onboarding-form">
+    <form onSubmit={submit} onFocusCapture={trackStarted} className="landing-v2-form" aria-label="Restaurant setup request" aria-busy={sending} data-testid="restaurant-onboarding-form">
       <h3>Set up your restaurant</h3>
       <p>Tell us about your venue.</p>
       <div aria-hidden="true" className="landing-v2-honeypot">
@@ -160,12 +155,12 @@ export function RestaurantOnboarding() {
       </div>
       <fieldset className="landing-v2-venue-types">
         <legend>Business type</legend>
-        <div>{VENUE_TYPES.map(type => <label key={type}><input type="radio" name="restaurant-venue-type" value={type} checked={venueType === type} onChange={() => setVenueType(type)} disabled={sending}/><span>{type}</span></label>)}</div>
+        <div>{VENUE_TYPES.map(type => <label key={type}><input type="radio" name="restaurant-venue-type" value={type} checked={venueType === type} onChange={() => setVenueType(type)} disabled={locked}/><span>{type}</span></label>)}</div>
       </fieldset>
       <label htmlFor="restaurant-venue">Find your restaurant on Google</label>
       <div className="landing-v2-search">
         <Search size={19} aria-hidden="true"/>
-        <input id="restaurant-venue" name="company" type="search" value={venue} maxLength={200} required placeholder="Restaurant name or area" autoComplete="off" disabled={sending} aria-describedby="restaurant-search-help" onFocus={() => { if (!selected) setLookupOpen(true); }} onChange={event => {
+        <input id="restaurant-venue" name="company" type="search" value={venue} maxLength={200} required placeholder="Restaurant name or area" autoComplete="off" disabled={locked} aria-describedby="restaurant-search-help" onFocus={() => { if (!selected) setLookupOpen(true); }} onChange={event => {
           if (selected) setCity("");
           setSelected(null);
           setVenue(event.target.value);
@@ -174,28 +169,34 @@ export function RestaurantOnboarding() {
       </div>
       {selected ? <div className="landing-v2-selected-place" data-testid="restaurant-selected-place">
         <MapPin size={20} aria-hidden="true"/><div><strong>{selected.mainText}</strong><span>{selected.secondaryText}</span></div>
-        <button type="button" disabled={sending} onClick={() => { setSelected(null); setVenue(""); setCity(""); setLookupOpen(false); }}>Change</button>
+        <button type="button" disabled={locked} onClick={() => { setSelected(null); setVenue(""); setCity(""); setLookupOpen(false); }}>Change</button>
       </div> : <>
         {lookupOpen && venue.trim().length >= 3 && (
-          <div className="landing-v2-listings" aria-label="Google business suggestions">
+          <div className="landing-v2-listings" aria-label="Google business suggestions" data-testid="restaurant-google-suggestions">
             <p role="status" aria-live="polite">
-              {lookupStatus === "loading" ? "Searching Google listings…" : lookupStatus === "empty" ? "No matching listings. Enter your venue details below." : lookupStatus === "error" ? "Search is temporarily unavailable. You can enter your venue manually." : lookupStatus === "ready" ? "Choose the correct listing:" : ""}
+              {lookupStatus === "loading" || lookupStatus === "idle" ? "Searching Google listings…" : lookupStatus === "empty" ? "No matching listings. Enter your venue details below." : lookupStatus === "error" ? "Search is temporarily unavailable. You can enter your venue manually." : lookupStatus === "ready" ? "Choose the correct listing:" : ""}
             </p>
-            {suggestions.length > 0 && <ul>{suggestions.map(item => <li key={item.placeId}><button type="button" disabled={sending} onClick={() => chooseListing(item)}><MapPin size={17} aria-hidden="true"/><span><strong>{item.mainText}</strong><small>{item.secondaryText}</small></span></button></li>)}</ul>}
+            {suggestions.length > 0 && <ul>{suggestions.map(item => <li key={item.placeId}><button type="button" disabled={locked} onClick={() => chooseListing(item)}><MapPin size={17} aria-hidden="true"/><span><strong>{item.mainText}</strong><small>{item.secondaryText}</small></span></button></li>)}</ul>}
           </div>
         )}
         <p id="restaurant-search-help" className="landing-v2-form-help">Not listed? Enter your restaurant name and location manually.</p>
         <label htmlFor="restaurant-city">City / locality</label>
-        <input id="restaurant-city" value={city} onChange={event => setCity(event.target.value)} required disabled={sending} maxLength={200} placeholder="City or neighbourhood" autoComplete="address-level2"/>
+        <input id="restaurant-city" value={city} onChange={event => setCity(event.target.value)} required disabled={locked} maxLength={200} placeholder="City or neighbourhood" autoComplete="address-level2"/>
       </>}
       {selected && <p id="restaurant-search-help" className="landing-v2-form-help">Confirm the selected listing before submitting.</p>}
       <label htmlFor="restaurant-name">Contact name</label>
-      <input id="restaurant-name" value={name} onChange={event => setName(event.target.value)} required disabled={sending} maxLength={200} placeholder="Your name" autoComplete="name"/>
+      <input id="restaurant-name" value={name} onChange={event => setName(event.target.value)} required disabled={locked} maxLength={200} placeholder="Your name" autoComplete="name"/>
       <label htmlFor="restaurant-phone">Mobile / WhatsApp</label>
-      <input id="restaurant-phone" ref={phoneInput} value={phone} onChange={event => setPhone(event.target.value)} type="tel" required disabled={sending} maxLength={50} placeholder="+91 98765 43210" autoComplete="tel"/>
+      <input id="restaurant-phone" ref={phoneInput} value={phone} onChange={event => setPhone(event.target.value)} type="tel" required disabled={locked} maxLength={50} placeholder="+91 98765 43210" autoComplete="tel"/>
       <label htmlFor="restaurant-email">Email</label>
-      <input id="restaurant-email" value={email} onChange={event => setEmail(event.target.value)} type="email" required disabled={sending} maxLength={320} placeholder="name@example.com" autoComplete="email"/>
-      <button type="submit" disabled={sending} className="landing-v2-btn landing-v2-primary" data-testid="button-restaurant-setup">{sending ? "Sending request…" : "Request restaurant setup"} <ArrowRight size={18}/></button>
+      <input id="restaurant-email" value={email} onChange={event => setEmail(event.target.value)} type="email" required disabled={locked} maxLength={320} placeholder="name@example.com" autoComplete="email"/>
+      <button type="submit" disabled={locked} className="landing-v2-btn landing-v2-primary" data-testid="button-restaurant-setup">
+        {success ? "Setup request received" : sending ? "Sending request…" : "Request restaurant setup"} {success ? <CheckCircle2 size={18}/> : <ArrowRight size={18}/>}
+      </button>
+      {success && <div className="landing-v2-inline-success" tabIndex={-1} ref={resultRef} role="status" data-testid="restaurant-onboarding-success">
+        <strong>Setup request received</strong>
+        <p>Thank you! Our team will contact you using the details you provided to discuss your restaurant's setup.</p>
+      </div>}
       {error && <p role="alert" className="landing-v2-form-error">{error}</p>}
       <p className="landing-v2-form-help">By submitting, you agree that our team may contact you about 5-STAR.AI. <a href="/privacy">Privacy policy</a>.</p>
     </form>

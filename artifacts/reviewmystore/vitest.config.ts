@@ -17,7 +17,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
-    exclude: ['src/pages/cafe-restaurant/menu-import/SpreadsheetImportWizard.browser.test.tsx'],
+    exclude: ['src/pages/cafe-restaurant/menu-import/SpreadsheetImportWizard.browser.test.tsx', 'src/pages/marketing/repo-landing/restaurant-onboarding.browser.test.tsx'],
     css: false,
   },
 });

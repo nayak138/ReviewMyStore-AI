@@ -3,6 +3,8 @@ import type { ProductOffer } from "@workspace/api-client-react";
 import { ArrowRight, CheckCircle2, ChevronRight, Gamepad2, BookOpen, MessageSquare, Nfc, QrCode, Sparkles, Star, Tag, Utensils, Wifi, Contact, Headphones, MapPin, BarChart3 } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 import { loadPublicProductOffer } from "../../product-offer/public-product-offer";
+import { formatInr, NFC_STANDEE_ORIGINAL_PRICE_PAISE } from "../../product-offer/offer-display";
+import { PRODUCT_CONTENT } from "../../product-offer/product-schema";
 import { RestaurantOnboarding } from "./restaurant-onboarding";
 
 const products = [
@@ -19,18 +21,16 @@ const features = [
   { icon: Star, name: "Google Reviews", description: "Invite genuine, customer-controlled review drafts." },
 ] as const;
 
-export function getCatalogPrice(catalog: ProductOffer | null, id: "QR_PDF" | "NFC_STANDEE"): { amount: number; original: number | null } | null {
+export function getCatalogPrice(catalog: ProductOffer | null, id: "QR_PDF" | "NFC_STANDEE"): { amount: number; original: number | null; checkoutDiscountApplied: boolean } | null {
   if (!catalog || catalog.mode !== "LIVE" || !catalog.checkoutEnabled) return null;
   const product = catalog.products.find(p => p.id === id);
   if (!product || !Number.isFinite(product.total) || product.total <= 0) return null;
   const discount = catalog.razorpayKeyId ? catalog.affordabilityOffer?.discountAmount : undefined;
-  if (typeof discount === "number" && Number.isFinite(discount) && discount > 0 && discount < product.total) {
-    return { amount: product.total - discount, original: product.total };
-  }
-  return { amount: product.total, original: null };
+  const checkoutDiscountApplied = typeof discount === "number" && Number.isFinite(discount) && discount > 0 && discount < product.total;
+  const amount = checkoutDiscountApplied && typeof discount === "number" ? product.total - discount : product.total;
+  const referencePrice = id === "NFC_STANDEE" ? NFC_STANDEE_ORIGINAL_PRICE_PAISE : product.total;
+  return { amount, original: referencePrice > amount ? referencePrice : null, checkoutDiscountApplied };
 }
-
-const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: paise % 100 ? 2 : 0 }).format(paise);
 
 function useLiveCatalog() {
   const [catalog, setCatalog] = useState<ProductOffer | null>(null);
@@ -91,10 +91,10 @@ export function ReviewProducts() {
                 <h3>{product.title}</h3>
                 <p>{product.description}</p>
                 <div className="landing-v2-price" data-testid={"landing-price-" + product.id}>
-                  {price ? <><strong>{money(price.amount)}</strong>{price.original !== null && <><s>{money(price.original)}</s><small>With current checkout offer</small></>}</> : <strong>View live price</strong>}
+                  {price ? <><strong>{formatInr(price.amount)}</strong>{price.original !== null && <s>{formatInr(price.original)}</s>}{price.checkoutDiscountApplied && <small>With current checkout offer</small>}</> : <strong>View live price</strong>}
                 </div>
                 <ul>{product.benefits.map(benefit => <li key={benefit}><CheckCircle2 size={17} aria-hidden="true"/>{benefit}</li>)}</ul>
-                <a href="/product-offer" className="landing-v2-btn landing-v2-primary" data-testid={"link-product-" + product.id} onClick={() => trackEvent("landing_product_clicked", { placement: "product_card", product_id: product.id })}>View live offer <ArrowRight size={17}/></a>
+                <a href={"/product-offer#" + PRODUCT_CONTENT[product.id].fragment} className="landing-v2-btn landing-v2-primary" data-testid={"link-product-" + product.id} onClick={() => trackEvent("landing_product_clicked", { placement: "product_card", product_id: product.id })}>View live offer <ArrowRight size={17}/></a>
               </div>
             </article>;
           })}
@@ -140,7 +140,7 @@ export function RestaurantShowcase() {
           <span><CheckCircle2 size={19}/> Custom header &amp; branding</span>
           <span><MapPin size={19}/> Contact, social &amp; directions</span>
           <span><BookOpen size={19}/> Menu &amp; feature management</span>
-          <span><ChartNoAxesCombined size={19}/> Guest engagement analytics</span>
+          <span><BarChart3 size={19}/> Guest engagement analytics</span>
         </div>
         <a className="landing-v2-btn landing-v2-primary" href="#restaurant-onboarding" onClick={() => trackEvent("landing_restaurant_clicked", { placement: "showcase" })}>Set up your restaurant <ArrowRight size={18}/></a>
       </div>

@@ -142,7 +142,7 @@
 .landing-v2-selected-place > div { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; font-size: .81rem; }
 .landing-v2-selected-place span { font-size: .76rem; color: #425570; }
 .landing-v2-selected-place button { color: #1e48ad; padding: 6px; min-height: 44px; font-weight: 750; font-size: .77rem; cursor: pointer; }
-.landing-v2-listings { border: 1px solid #d1d9e8; border-radius: 10px; overflow: hidden; }
+.landing-v2-listings { border: 1px solid #d1d9e8; border-radius: 10px; height: 112px; overflow-y: auto; overscroll-behavior: contain; }
 .landing-v2-listings > p { padding: 8px; font-size: .76rem !important; }
 .landing-v2-listings ul { display: grid; list-style: none; margin: 0; padding: 0; }
 .landing-v2-listings li + li { border-top: 1px solid #e3e7ed; }
@@ -155,8 +155,10 @@
 .landing-v2-form-help a { color: #1e48ad; text-decoration: underline; }
 .landing-v2-form > button[type=submit] { margin-top: 10px; width: 100%; }
 .landing-v2-form-error { color: #a52329 !important; background: #fff2f2; border-radius: 8px; padding: 9px; }
-.landing-v2-form-success { text-align: center; align-items: center; gap: 16px; padding: 38px 20px; }
-.landing-v2-form-success > svg { color: #0d8054; }
+.landing-v2-inline-success { border: 1px solid #a6d8bc; background: #eefaf3; color: #165d3f; border-radius: 10px; padding: 12px; font-size: .86rem; }
+.landing-v2-inline-success p { color: #285941; margin-top: 4px; }
+.landing-v2-form > button[type=submit]:disabled { min-height: 48px; }
+.landing-v2-form[aria-busy="false"] > button[type=submit]:disabled { cursor: default; }
 @media (min-width: 640px) {
   .landing-v2-wrap { width: min(100% - 48px, 1220px); }
   .landing-v2-hero-actions { display: flex; flex-wrap: wrap; }
