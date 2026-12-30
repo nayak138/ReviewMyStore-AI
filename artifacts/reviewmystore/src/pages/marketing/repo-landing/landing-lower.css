@@ -1,0 +1,300 @@
+/* Scope: homepage after RestaurantSetupSection. Do not style the header,
+   hero, commerce cards, restaurant experience, onboarding or guest routes. */
+.landing-v2-lower {
+  --lower-ink: #101b31;
+  --lower-muted: #465369;
+  --lower-blue: #2155d9;
+  --lower-line: #dbe1e9;
+  background: #f9f8f4;
+  color: var(--lower-ink);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}
+
+.landing-v2-lower .landing-lower-section {
+  padding-block: 48px;
+  border-top: 1px solid #e3e6e8;
+}
+
+.landing-v2-lower .landing-lower-section > .max-w-7xl {
+  width: min(100% - 32px, 1220px);
+  max-width: none;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
+.landing-v2-lower .landing-lower-heading {
+  font-family: inherit;
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1.13;
+  text-wrap: balance;
+}
+
+.landing-v2-lower h2.landing-lower-heading {
+  font-size: clamp(1.85rem, 5.5vw, 3.15rem);
+  max-width: 760px;
+}
+
+.landing-v2-lower .landing-lower-intro {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  text-align: left;
+  justify-items: start;
+  min-width: 0;
+}
+
+.landing-v2-lower .landing-lower-intro > p {
+  max-width: 720px;
+  font-size: .95rem;
+  line-height: 1.65;
+}
+
+/* The old dark mockups retain the same data and events, now presented as
+   product surfaces with clear focus, accessible controls and mobile reflow. */
+.landing-v2-lower :is(button, input, select),
+.landing-lower-handoff button {
+  min-height: 44px;
+  min-width: 0;
+}
+
+.landing-v2-lower :is(button, a, textarea, input, select):focus-visible,
+.landing-lower-handoff :is(button, a):focus-visible {
+  outline: 2px solid #2155d9;
+  outline-offset: 3px;
+}
+
+.landing-v2-lower button {
+  line-height: 1.35;
+  font-weight: 650;
+  white-space: normal;
+}
+
+.landing-v2-lower button svg,
+.landing-lower-handoff button svg {
+  flex-shrink: 0;
+}
+
+.landing-v2-lower :is(input, select, textarea) {
+  color: var(--lower-ink);
+  min-width: 0;
+  max-width: 100%;
+  font-size: max(.85rem, 16px);
+}
+
+.landing-v2-lower textarea {
+  line-height: 1.65;
+}
+
+.landing-lower-primary {
+  background-color: #2155d9;
+  color: white;
+  transition: background-color .18s ease;
+}
+
+.landing-lower-primary:hover { background-color: #1741b8; }
+.landing-lower-primary > svg { color: currentColor; }
+
+.landing-lower-elevation {
+  box-shadow: 0 14px 40px rgb(16 27 49 / .08);
+}
+
+.landing-v2-lower .landing-lower-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-width: 560px;
+  gap: 4px;
+  padding: 4px;
+  background: #e9eef7;
+  border: 1px solid #dbe1e9;
+  border-radius: 14px;
+}
+.landing-v2-lower .landing-lower-intro > .pt-2 { width: 100%; }
+.landing-v2-lower .landing-lower-tabs > button {
+  min-width: 0;
+  padding: 10px 8px;
+  justify-content: center;
+  text-align: center;
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.landing-v2-lower .landing-lower-tabs > button:not(.landing-lower-primary):hover {
+  background: white;
+  color: var(--lower-blue);
+}
+
+.landing-v2-lower .landing-lower-preview-grid > div { min-width: 0; }
+.landing-v2-lower .landing-lower-step {
+  border-radius: 12px;
+  min-width: 0;
+}
+.landing-v2-lower .landing-lower-step > div:last-child { min-width: 0; }
+.landing-v2-lower .landing-lower-step h4 { font-weight: 750; }
+.landing-v2-lower .landing-lower-step p { font-size: .82rem; }
+.landing-v2-lower .landing-lower-device {
+  position: relative;
+  background-color: white;
+  border: 1px solid #cbd5e1;
+  border-top: 4px solid #2155d9;
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+}
+.landing-v2-lower .landing-lower-device [data-testid="textarea-product-sample"] {
+  font-size: .85rem;
+}
+.landing-v2-lower [data-testid="button-product-copy-draft"],
+.landing-v2-lower [data-testid="button-product-continue-demo"] {
+  justify-content: center;
+  text-align: center;
+}
+
+.landing-v2-lower .landing-lower-workspace {
+  background: white;
+  border-color: #cedaf0;
+  border-radius: 22px;
+}
+.landing-v2-lower .landing-lower-workspace-grid { padding: 14px; }
+.landing-v2-lower .landing-lower-rating {
+  display: flex;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid #dbe1e9;
+  border-radius: 12px;
+  background: white;
+  width: fit-content;
+  max-width: 100%;
+}
+.landing-v2-lower .landing-lower-rating-button {
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 8px;
+}
+.landing-v2-lower .landing-lower-rating-button:hover { background: #fff3d3; }
+.landing-v2-lower [data-testid="button-demo-generate"] {
+  width: 100%;
+  justify-content: center;
+}
+.landing-v2-lower .landing-lower-result {
+  min-height: 0;
+  background: #f1f5fd;
+}
+.landing-v2-lower .landing-lower-result textarea {
+  min-height: 160px;
+  resize: vertical;
+  font-size: .92rem;
+}
+.landing-v2-lower .landing-lower-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.landing-v2-lower .landing-lower-result-actions > button {
+  flex: 1 1 134px;
+  justify-content: center;
+}
+.landing-v2-lower [data-testid="select-demo-business"] { width: 100%; }
+
+.landing-v2-lower .landing-lower-flow-card {
+  position: relative;
+  min-width: 0;
+  border-top: 3px solid #b8c9ee;
+}
+.landing-v2-lower .landing-lower-flow-card:nth-child(4) {
+  background-color: #edf3ff;
+  border-top-color: #2155d9;
+}
+.landing-v2-lower .landing-lower-step-number {
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -.05em;
+  line-height: 1;
+  color: #234faf;
+}
+
+.landing-v2-lower .landing-lower-feature-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.landing-v2-lower .landing-lower-feature-card:first-child {
+  background: #edf3ff;
+  border-color: #cbd9f7;
+}
+.landing-v2-lower .landing-lower-feature-card:nth-child(2) {
+  background: #fffdf7;
+  border-color: #e8dfc8;
+}
+.landing-v2-lower .landing-lower-feature-card h3 {
+  letter-spacing: -.025em;
+  font-weight: 750;
+}
+
+.landing-v2-lower .landing-lower-pricing-grid { align-items: stretch; }
+.landing-v2-lower .landing-lower-plan {
+  border-top-width: 3px;
+  border-top-color: #dbe1e9;
+}
+.landing-v2-lower .landing-lower-plan[data-testid="pricing-plan-allFeatures"] {
+  border-color: #92a7d4;
+  border-top-color: #2155d9;
+}
+.landing-v2-lower .landing-lower-annual { box-shadow: none; }
+.landing-v2-lower .landing-lower-feature-list {
+  list-style: none;
+  padding: 0;
+  margin-top: 22px;
+  border-top: 1px solid #dbe1e9;
+}
+.landing-v2-lower .landing-lower-feature-row {
+  border-bottom: 1px solid #dbe1e9;
+  padding: 11px 0;
+  align-items: flex-start;
+}
+.landing-v2-lower .landing-lower-feature-row:last-child { border-bottom: 0; }
+.landing-v2-lower .landing-lower-feature-row[data-included="false"] {
+  color: #52647f;
+}
+.landing-v2-lower .landing-lower-feature-row span { overflow-wrap: anywhere; }
+
+.landing-v2-lower .landing-lower-consultation { box-shadow: 0 12px 32px rgb(16 27 49 / .05); }
+.landing-v2-lower .landing-lower-faq-layout { display: grid; gap: 22px; }
+.landing-v2-lower .landing-lower-faq-list { min-width: 0; }
+.landing-v2-lower .landing-lower-faq-list button > span:last-child { flex-shrink: 0; }
+.landing-v2-lower .landing-lower-final {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  box-shadow: none;
+  background: #edf3ff;
+}
+
+/* Keep the established dark brand footer as a compact, intentional endcap. */
+.repo-landing > footer#resources {
+  padding-block: 36px;
+}
+
+@media (min-width: 640px) {
+  .landing-v2-lower .landing-lower-section { padding-block: 64px; }
+  .landing-v2-lower .landing-lower-workspace-grid { padding: 28px; }
+  .landing-v2-lower [data-testid="select-demo-business"] { width: auto; }
+  .landing-v2-lower .landing-lower-tabs > button { padding-inline: 16px; font-size: .87rem; }
+  .landing-v2-lower .landing-lower-result { min-height: 340px; }
+}
+@media (min-width: 1024px) {
+  .landing-v2-lower .landing-lower-section { padding-block: 76px; }
+  .landing-v2-lower .landing-lower-faq-layout {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr);
+    gap: 36px;
+    align-items: start;
+  }
+  .landing-v2-lower .landing-lower-final { margin-top: 0; }
+  .repo-landing > footer#resources { padding-block: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-lower-primary { transition: none; }
+}

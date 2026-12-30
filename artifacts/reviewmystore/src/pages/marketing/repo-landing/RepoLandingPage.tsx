@@ -4,6 +4,7 @@ import { DEFAULT_META } from "../route-meta";
 import { usePageMeta } from "../use-page-meta";
 import "./repo-landing.css";
 import "./landing-refresh.css";
+import "./landing-lower.css";
 import { ProductPathways, ReviewProducts, RestaurantShowcase, RestaurantSetupSection } from "./commerce-sections";
 import {
   FAQSection,
@@ -34,13 +35,15 @@ export const RepoLandingPage: FC<RepoLandingPageProps> = ({ onRequestTrial }) =>
         <ReviewProducts />
         <RestaurantShowcase />
         <RestaurantSetupSection />
-        <ProductPreview />
-        <ReviewGeneratorDemo />
-        <HowItWorks onRequestTrial={() => onRequestTrial("final_cta")} />
-        <Features />
-        <PricingSection onRequestTrial={() => onRequestTrial("pricing")} />
-        <TrialRequestSection onRequestTrial={() => onRequestTrial("final_cta")} />
-        <FAQSection onRequestTrial={() => onRequestTrial("final_cta")} />
+        <div className="landing-v2-lower">
+          <ProductPreview />
+          <ReviewGeneratorDemo />
+          <HowItWorks onRequestTrial={() => onRequestTrial("final_cta")} />
+          <Features />
+          <PricingSection onRequestTrial={() => onRequestTrial("pricing")} />
+          <TrialRequestSection onRequestTrial={() => onRequestTrial("final_cta")} />
+          <FAQSection onRequestTrial={() => onRequestTrial("final_cta")} />
+        </div>
       </main>
       <Footer onRequestTrial={() => onRequestTrial("footer_team")} />
     </div>
