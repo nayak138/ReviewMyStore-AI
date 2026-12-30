@@ -40,16 +40,16 @@ function FeatureList({
   tierName: string;
 }) {
   return (
-    <ul className="mt-6 space-y-3.5" aria-label={`Features in ${tierName}`}>
+    <ul className="landing-lower-feature-list" aria-label={`Features in ${tierName}`}>
       {PRICING_FEATURES.map((feature) => {
         const included = feature.included[tier];
         return (
           <li
             key={feature.id}
-            className={`flex gap-3 rounded-xl border px-3 py-3 ${
+            className={`landing-lower-feature-row flex gap-2 ${
               included
-                ? "border-white/[0.07] bg-white/[0.025]"
-                : "border-transparent bg-white/[0.012] opacity-75"
+                ? "text-[#101b31]"
+                : "text-[#52647f]"
             }`}
             data-testid={`feature-${tier}-${feature.id}`}
             data-included={included}
@@ -58,8 +58,8 @@ function FeatureList({
             <span
               className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                 included
-                  ? "bg-emerald-400/15 text-emerald-300"
-                  : "bg-slate-700/50 text-slate-400"
+                  ? "bg-[#e9f8ef] text-[#08774a]"
+                  : "bg-[#edf1f6] text-[#52647f]"
               }`}
               aria-hidden="true"
             >
@@ -73,17 +73,17 @@ function FeatureList({
               <span
                 className={`block text-[13px] font-semibold leading-snug ${
                   included
-                    ? "text-slate-100"
-                    : "text-slate-300 line-through decoration-slate-400"
+                    ? "text-[#101b31]"
+                    : "text-[#465369] line-through decoration-[#52647f]"
                 }`}
               >
                 {feature.name}
               </span>
               <span
-                className={`mt-1 block text-[11px] leading-relaxed ${
+                className={`mt-1 block text-xs leading-relaxed ${
                   included
-                    ? "text-slate-400"
-                    : "text-slate-400 line-through decoration-slate-500"
+                    ? "text-[#52647f]"
+                    : "text-[#52647f] line-through decoration-[#52647f]"
                 }`}
               >
                 {feature.detail}
@@ -108,37 +108,37 @@ function AnnualOffer({
 }) {
   return (
     <div
-      className={`pricing-offer-glow relative mt-5 overflow-hidden rounded-2xl border p-4 ${
+      className={`landing-lower-annual relative mt-4 rounded-xl border p-4 ${
         tier === "allFeatures"
-          ? "border-sky-400/40 bg-gradient-to-br from-sky-500/15 via-blue-500/10 to-indigo-500/10"
-          : "border-sky-400/25 bg-gradient-to-br from-sky-500/10 to-blue-500/[0.04]"
+          ? "border-[#92a7d4] bg-[#edf3ff]"
+          : "border-[#dbe1e9] bg-[#f6f8fc]"
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-[0.13em] text-sky-200">
+        <p className="text-[11px] font-bold uppercase tracking-[0.13em] text-[#234faf]">
           Early annual offer
         </p>
-        <span className="inline-flex items-center gap-1 rounded-full bg-sky-300 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-950">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#e4edff] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[#14213c]">
           <Sparkles className="h-3 w-3" aria-hidden="true" />
           50% off
         </span>
       </div>
-      <p className="mt-3 text-xs font-medium text-slate-400">First 50 annual customers</p>
+      <p className="mt-3 text-xs font-medium text-[#52647f]">First 50 annual customers</p>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span
-          className="text-sm text-slate-400 line-through"
+          className="text-sm text-[#52647f] line-through"
           data-testid={`price-${tier}-annual-standard`}
         >
           {standard}/year
         </span>
         <strong
-          className="text-2xl font-bold tracking-tight text-white"
+          className="text-2xl font-bold tracking-tight text-[#101b31]"
           data-testid={`price-${tier}-annual-offer`}
         >
           {offer}/year
         </strong>
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
+      <p className="mt-2 text-[11px] leading-relaxed text-[#465369]">
         50% off the first annual term. Standard price applies at renewal.
       </p>
     </div>
@@ -155,26 +155,22 @@ export const PricingSection: FC<{
     <section
       id="pricing"
       aria-labelledby="pricing-heading"
-      className="relative overflow-hidden border-t border-[#162035]/80 bg-[#090D1A] py-16 lg:py-24"
+      className="relative border-t border-[#dbe1e9] bg-white landing-lower-section"
       data-testid="section-pricing"
     >
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-96 bg-[radial-gradient(ellipse_at_top,rgba(26,115,232,0.16),transparent_65%)]"
-        aria-hidden="true"
-      />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-300">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#234faf]">
               Plans &amp; Pricing
             </p>
             <h2
               id="pricing-heading"
-              className="repo-serif mt-3 text-4xl leading-tight text-white sm:text-5xl"
+              className="landing-lower-heading mt-3 text-4xl leading-tight text-[#101b31] sm:text-5xl"
             >
               Pick your way to better reviews.
             </h2>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#465369] sm:text-base">
               Compare the full feature set across business plans and the agency base.
               Business pricing is per business; Agency base covers up to 100 businesses.
             </p>
@@ -184,7 +180,7 @@ export const PricingSection: FC<{
             <div
               role="group"
               aria-label="Pricing display currency"
-              className="inline-flex w-fit rounded-full border border-[#263352] bg-[#0D1322] p-1"
+              className="inline-flex w-fit rounded-full border border-[#cbd5e1] bg-white p-1"
             >
               {(["INR", "USD"] as const).map((option) => (
                 <button
@@ -193,36 +189,36 @@ export const PricingSection: FC<{
                   aria-pressed={currency === option}
                   data-testid={`button-pricing-currency-${option}`}
                   onClick={() => setCurrency(option)}
-                  className={`min-h-10 rounded-full px-5 text-sm font-semibold transition-colors ${
+                  className={`min-h-11 rounded-full px-5 text-sm font-semibold transition-colors ${
                     currency === option
-                      ? "bg-[#1A73E8] text-white shadow-lg shadow-blue-950/40"
-                      : "text-slate-300 hover:bg-[#162035]"
+                      ? "landing-lower-primary shadow-lg "
+                      : "text-[#465369] hover:bg-[#edf2f9]"
                   }`}
                 >
                   {option}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-slate-400">Prices include applicable taxes.</p>
+            <p className="text-xs text-[#52647f]">Prices include applicable taxes.</p>
           </div>
         </div>
 
-        <div className="mb-6 overflow-hidden rounded-2xl border border-sky-300/35 bg-gradient-to-r from-sky-500/15 via-blue-500/10 to-indigo-500/15 p-[1px]">
-          <div className="flex flex-col gap-3 rounded-[15px] bg-[#0C1425]/95 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mb-6 rounded-2xl border border-[#b4c7f4] bg-[#edf3ff]">
+          <div className="flex flex-col gap-3 rounded-[15px] bg-[#edf3ff] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-300 text-slate-950">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e4edff] text-[#14213c]">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-sm font-bold text-white">
+                <p className="text-sm font-bold text-[#101b31]">
                   The first 50 annual customers get 50% off
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                <p className="mt-1 text-xs leading-relaxed text-[#465369]">
                   Offer applies to the first annual term; standard annual pricing applies at renewal.
                 </p>
               </div>
             </div>
-            <span className="w-fit rounded-full border border-sky-200/25 bg-sky-300/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-sky-200">
+            <span className="w-fit rounded-full border border-[#b4c7f4] bg-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#234faf]">
               Annual offer
             </span>
           </div>
@@ -230,27 +226,27 @@ export const PricingSection: FC<{
 
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#52647f]">
               Compare every capability
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[#57677e]">
               The same feature list appears in every plan.
             </p>
           </div>
-          <div className="flex items-center gap-4 text-[11px] font-medium text-slate-400">
+          <div className="flex items-center gap-4 text-[11px] font-medium text-[#52647f]">
             <span className="inline-flex items-center gap-1.5">
-              <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              <Check className="h-3.5 w-3.5 text-[#08774a]" aria-hidden="true" />
               Included
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Minus className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              <span className="line-through decoration-slate-500">Not included</span>
+              <Minus className="h-3.5 w-3.5 text-[#57677e]" aria-hidden="true" />
+              <span className="line-through decoration-[#52647f]">Not included</span>
             </span>
           </div>
         </div>
 
         <div
-          className="grid items-stretch gap-4 lg:grid-cols-3 lg:gap-5"
+          className="landing-lower-pricing-grid grid items-start gap-5 lg:grid-cols-3"
           aria-live="polite"
           data-testid="pricing-plans"
         >
@@ -262,36 +258,36 @@ export const PricingSection: FC<{
             return (
               <article
                 key={tier.id}
-                className={`relative flex h-full flex-col rounded-2xl border p-5 transition duration-300 hover:-translate-y-1 sm:p-6 ${
+                className={`landing-lower-plan relative flex min-w-0 flex-col rounded-2xl border p-5 sm:p-6 ${
                   isFeatured
-                    ? "border-sky-400/45 bg-gradient-to-b from-[#10213A] to-[#0B1221] shadow-xl shadow-sky-950/20"
-                    : "border-[#263352] bg-[#0D1322] hover:border-slate-500/70"
+                    ? "border-[#8ba9eb] bg-[#f4f7ff] landing-lower-elevation"
+                    : "border-[#cbd5e1] bg-white hover:border-[#92a7d4]"
                 }`}
                 data-testid={`pricing-plan-${tier.id}`}
               >
                 {isFeatured && (
-                  <span className="absolute right-5 top-0 -translate-y-1/2 rounded-full border border-sky-300/50 bg-[#0D2642] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-sky-200">
+                  <span className="mb-3 w-fit rounded-full border border-[#b4c7f4] bg-[#e5edff] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#234faf]">
                     Complete toolkit
                   </span>
                 )}
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#234faf]">
                     {tier.eyebrow}
                   </p>
-                  <h3 className="repo-serif mt-2 text-[25px] font-semibold text-white">
+                  <h3 className="landing-lower-heading mt-2 text-[25px] font-semibold text-[#101b31]">
                     {tier.name}
                   </h3>
-                  <p className="mt-2 min-h-[3.5rem] text-xs leading-relaxed text-slate-300">
+                  <p className="mt-2 text-sm leading-relaxed text-[#465369]">
                     {tier.description}
                   </p>
 
                   {businessTier && price ? (
                     <>
-                      <div className="mt-5 border-b border-white/[0.08] pb-4">
-                        <p className="text-4xl font-semibold tracking-tight text-white">
+                      <div className="mt-5 border-b border-[#dbe1e9] pb-4">
+                        <p className="text-4xl font-semibold tracking-tight text-[#101b31]">
                           <span data-testid={`price-${businessTier}-monthly`}>{price.monthly}</span>
                         </p>
-                        <p className="mt-1 text-xs text-slate-400">per business / month</p>
+                        <p className="mt-1 text-xs text-[#52647f]">per business / month</p>
                       </div>
                       <AnnualOffer
                         tier={businessTier}
@@ -300,12 +296,41 @@ export const PricingSection: FC<{
                       />
                     </>
                   ) : (
-                    <div className="mt-5 border-b border-white/[0.08] pb-4">
-                      <p className="text-4xl font-semibold tracking-tight text-white">
+                    <div className="mt-5 border-b border-[#dbe1e9] pb-4">
+                      <p className="text-4xl font-semibold tracking-tight text-[#101b31]">
                         <span data-testid="price-agency-monthly">{prices.agencyMonthly}</span>
                       </p>
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-[#52647f]">
                         per month · up to 100 businesses
+                      </p>
+                    </div>
+                  )}
+
+                  {isAgency ? (
+                    <button
+                      type="button"
+                      onClick={() => onRequestTrial("pricing")}
+                      className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#92a7d4] px-4 text-sm font-semibold text-[#101b31] transition-colors hover:bg-[#edf2f9]"
+                      data-testid="button-pricing-contact-sales"
+                    >
+                      Request a Call <ArrowUpRight className="h-4 w-4" aria-hidden />
+                    </button>
+                  ) : (
+                    <div className="mt-6">
+                      <button
+                        type="button"
+                        onClick={() => onRequestTrial("pricing")}
+                        data-testid={`button-pricing-request-${businessTier === "reviews" ? 0 : 1}`}
+                        className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors ${
+                          isFeatured
+                            ? "landing-lower-primary shadow-lg hover:bg-[#1741b8]"
+                            : "border border-[#92a7d4] bg-[#edf2f9] text-[#101b31] hover:bg-[#e4ecff]"
+                        }`}
+                      >
+                        Request a Call <ArrowRight className="h-4 w-4" aria-hidden />
+                      </button>
+                      <p className="mt-2 text-center text-[10px] text-[#52647f]">
+                        Talk with our team about setup
                       </p>
                     </div>
                   )}
@@ -313,62 +338,34 @@ export const PricingSection: FC<{
                   <FeatureList tier={tier.id} tierName={tier.name} />
 
                   {isAgency && (
-                    <p className="mt-4 rounded-xl border border-[#263352] bg-[#11182A] p-3.5 text-xs leading-relaxed text-slate-300">
+                    <p className="mt-4 rounded-xl border border-[#cbd5e1] bg-[#f1f5fb] p-3.5 text-xs leading-relaxed text-[#465369]">
                       Need social media scheduling or a scope beyond 100 businesses? Contact
                       sales for a written quote.
                     </p>
                   )}
                 </div>
 
-                {isAgency ? (
-                  <button
-                    type="button"
-                    onClick={() => onRequestTrial("pricing")}
-                    className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#34445F] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#162035]"
-                    data-testid="button-pricing-contact-sales"
-                  >
-                    Request a Call <ArrowUpRight className="h-4 w-4" aria-hidden />
-                  </button>
-                ) : (
-                  <div className="mt-6">
-                    <button
-                      type="button"
-                      onClick={() => onRequestTrial("pricing")}
-                      data-testid={`button-pricing-request-${businessTier === "reviews" ? 0 : 1}`}
-                      className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors ${
-                        isFeatured
-                          ? "bg-[#1A73E8] text-white shadow-lg shadow-blue-950/35 hover:bg-[#247FEF]"
-                          : "border border-[#34445F] bg-[#162035] text-slate-100 hover:bg-[#1B2942]"
-                      }`}
-                    >
-                      Request a Call <ArrowRight className="h-4 w-4" aria-hidden />
-                    </button>
-                    <p className="mt-2 text-center text-[10px] text-slate-400">
-                      Talk with our team about setup
-                    </p>
-                  </div>
-                )}
               </article>
             );
           })}
         </div>
 
         <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
-          <Link href="/terms" className="text-blue-300 hover:underline" data-testid="link-pricing-terms">
+          <Link href="/terms" className="text-[#234faf] hover:underline" data-testid="link-pricing-terms">
             Terms
           </Link>
           <a
             href={USAGE_GUIDE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-blue-300 hover:underline"
+            className="inline-flex items-center gap-1 text-[#234faf] hover:underline"
             data-testid="link-pricing-usage"
           >
             Usage guide <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
           </a>
         </div>
 
-        <p className="mt-5 max-w-4xl text-sm leading-relaxed text-slate-400">
+        <p className="mt-5 max-w-4xl text-sm leading-relaxed text-[#52647f]">
           Want help choosing the right plan? Request a call and our team can walk you through the options.
         </p>
       </div>

@@ -40,6 +40,7 @@ export default defineConfig({
       "src/auth/SessionExpiryWatcher.browser.test.tsx",
       "src/pages/QrReviewJourney.browser.test.tsx",
       "src/pages/marketing/repo-landing/restaurant-onboarding.browser.test.tsx",
+      "src/pages/marketing/repo-landing/landing-lower.browser.test.tsx",
       "src/pages/cafe-restaurant/menu-import/SpreadsheetImportWizard.browser.test.tsx",
     ],
     css: true,
