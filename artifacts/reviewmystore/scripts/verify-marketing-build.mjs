@@ -99,7 +99,7 @@ console.log(
 const titles = new Set();
 const descriptions = new Set();
 const prerenderedCanonicalUrls = [];
-const sections = ["top", "product-preview", "demo-generator", "how-it-works", "features", "pricing", "trial-request", "faq", "resources"];
+const sections = ["top", "review-products", "restaurants", "restaurant-onboarding", "product-preview", "demo-generator", "how-it-works", "features", "pricing", "trial-request", "faq", "resources"];
 
 for (const file of files) {
   const html = await readFile(file, "utf8");
