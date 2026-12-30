@@ -94,13 +94,35 @@
 }
 .landing-compact .landing-v2-product-grid { gap: 10px; }
 .landing-compact .landing-v2-product {
-  grid-template-columns: minmax(0,.83fr) minmax(0,1.17fr);
+  grid-template-columns: minmax(0,.95fr) minmax(0,1.05fr);
   align-items: center;
   padding: 8px;
   gap: 6px;
   border-radius: 15px;
 }
-.landing-compact .landing-v2-product > img {
+.landing-compact .landing-v2-product-photo-frame {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.landing-compact .landing-v2-product-photo-button {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: zoom-in;
+  line-height: 0;
+}
+.landing-compact .landing-v2-product-photo-button:focus-visible {
+  outline: 2px solid var(--compact-blue);
+  outline-offset: 3px;
+}
+.landing-compact .landing-v2-product-photo-button > img {
   display: block;
   width: 100%;
   height: auto;
@@ -111,11 +133,21 @@
   object-position: center;
   border-radius: 8px;
 }
+.landing-compact .landing-v2-product-photo-hint {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  color: var(--compact-muted);
+  font-size: .64rem;
+  line-height: 1.25;
+  text-align: center;
+}
 .landing-compact .landing-v2-product-body {
   padding: 6px 4px;
   min-width: 0;
   gap: 6px;
-  align-self: stretch;
+  align-self: start;
 }
 .landing-compact .landing-v2-product h3 {
   font-size: clamp(1rem, 3vw, 1.25rem);
@@ -138,6 +170,22 @@
   padding: 9px 6px;
   gap: 5px;
   font-size: .78rem;
+  margin-top: 0;
+}
+.landing-product-image-dialog {
+  width: min(calc(100vw - 24px), 900px);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 18px;
+  gap: 12px;
+}
+.landing-product-image-dialog > img {
+  display: block;
+  width: 100%;
+  max-height: calc(92dvh - 140px);
+  object-fit: contain;
+  border-radius: 10px;
+  background: #f7f6f2;
 }
 .landing-compact .landing-v2-benefits {
   margin-top: 12px;
@@ -229,6 +277,12 @@
 .landing-compact .landing-v2-restaurant-admin span { font-size: .72rem; gap: 5px; line-height: 1.35; }
 .landing-compact .landing-v2-restaurant-admin span svg { width: 16px; height: 16px; }
 .landing-compact .landing-v2-restaurants .landing-v2-btn { min-height: 44px; padding: 10px 14px; }
+@media (max-width: 639px) {
+  /* The detailed cards below keep every feature available without repeating
+     the same six links inside the illustrative phone on narrow screens. */
+  .landing-compact .landing-v2-guest-phone { display: none; }
+  .landing-compact .landing-v2-restaurant-visual { gap: 0; }
+}
 .landing-compact .landing-compact-setup {
   padding: 0 0 18px;
   background: white;

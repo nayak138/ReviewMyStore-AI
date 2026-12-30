@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ProductOffer } from "@workspace/api-client-react";
-import { ArrowRight, CheckCircle2, ChevronRight, Gamepad2, BookOpen, MessageSquare, Nfc, QrCode, Sparkles, Star, Tag, Utensils, Wifi, Contact, Headphones, MapPin, BarChart3 } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, Gamepad2, BookOpen, MessageSquare, Nfc, QrCode, Sparkles, Star, Tag, Utensils, Wifi, Contact, Headphones, MapPin, BarChart3, ZoomIn } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { loadPublicProductOffer } from "../../product-offer/public-product-offer";
 import { formatInr, NFC_STANDEE_ORIGINAL_PRICE_PAISE } from "../../product-offer/offer-display";
 import { PRODUCT_CONTENT } from "../../product-offer/product-schema";
@@ -75,42 +76,82 @@ export function ProductPathways() {
 
 export function ReviewProducts() {
   const catalog = useLiveCatalog();
+  const [enlargedProduct, setEnlargedProduct] = useState<(typeof products)[number] | null>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
   return (
-    <section id="review-products" className="landing-v2-light landing-v2-section">
-      <div className="landing-v2-wrap">
-        <div className="landing-v2-section-heading">
-          <div><p className="landing-v2-eyebrow">For every local business</p><h2>Make every scan count.</h2></div>
-          <p>One-time payment · Unlimited AI review drafts · No app download</p>
-        </div>
-        <div className="landing-v2-product-grid">
-          {products.map((product) => {
-            const price = getCatalogPrice(catalog, product.id);
-            return <article key={product.id} className="landing-v2-product">
-              <img src={product.image} alt={product.alt} width={720} height={720} loading="lazy" decoding="async"/>
-              <div className="landing-v2-product-body">
-                
-                <h3>{product.title}</h3>
-                <p>{product.description}</p>
-                <div className="landing-v2-price" data-testid={"landing-price-" + product.id}>
-                  {price ? <><strong>{formatInr(price.amount)}</strong>{price.original !== null && <s>{formatInr(price.original)}</s>}{price.checkoutDiscountApplied && <small>With current checkout offer</small>}</> : <strong>View live price</strong>}
+    <>
+      <section id="review-products" className="landing-v2-light landing-v2-section">
+        <div className="landing-v2-wrap">
+          <div className="landing-v2-section-heading">
+            <div><p className="landing-v2-eyebrow">For every local business</p><h2>Make every scan count.</h2></div>
+            <p>One-time payment · Unlimited AI review drafts · No app download</p>
+          </div>
+          <div className="landing-v2-product-grid">
+            {products.map((product) => {
+              const price = getCatalogPrice(catalog, product.id);
+              return <article key={product.id} className="landing-v2-product">
+                <div className="landing-v2-product-photo-frame">
+                  <button
+                    className="landing-v2-product-photo-button"
+                    type="button"
+                    aria-label={`Enlarge ${product.title} example photo`}
+                    data-testid={`button-enlarge-product-${product.id}`}
+                    onClick={(event) => { openerRef.current = event.currentTarget; setEnlargedProduct(product); }}
+                  >
+                    <img
+                      src={product.image}
+                      alt={product.alt}
+                      width={720}
+                      height={720}
+                      loading="lazy"
+                      decoding="async"
+                      data-testid={`img-product-${product.id}`}
+                    />
+                  </button>
+                  <span className="landing-v2-product-photo-hint"><ZoomIn size={14} aria-hidden="true" /> View full photo</span>
                 </div>
-                <ul>{product.benefits.map(benefit => <li key={benefit}><CheckCircle2 size={17} aria-hidden="true"/>{benefit}</li>)}</ul>
-                <a href={"/product-offer#" + PRODUCT_CONTENT[product.id].fragment} className="landing-v2-btn landing-v2-primary" data-testid={"link-product-" + product.id} onClick={() => trackEvent("landing_product_clicked", { placement: "product_card", product_id: product.id })}>View offer <ArrowRight size={17}/></a>
-              </div>
-            </article>;
-          })}
+                <div className="landing-v2-product-body">
+                  <h3>{product.title}</h3>
+                  <p>{product.description}</p>
+                  <div className="landing-v2-price" data-testid={"landing-price-" + product.id}>
+                    {price ? <><strong>{formatInr(price.amount)}</strong>{price.original !== null && <s>{formatInr(price.original)}</s>}{price.checkoutDiscountApplied && <small>With current checkout offer</small>}</> : <strong>View live price</strong>}
+                  </div>
+                  <ul>{product.benefits.map(benefit => <li key={benefit}><CheckCircle2 size={17} aria-hidden="true"/>{benefit}</li>)}</ul>
+                  <a href={"/product-offer#" + PRODUCT_CONTENT[product.id].fragment} className="landing-v2-btn landing-v2-primary" data-testid={"link-product-" + product.id} onClick={() => trackEvent("landing_product_clicked", { placement: "product_card", product_id: product.id })}>View offer <ArrowRight size={17}/></a>
+                </div>
+              </article>;
+            })}
+          </div>
+          <div className="landing-v2-benefits">
+            {[
+              { icon: Contact, title: "Digital business card", description: "Share contact and social links." },
+              { icon: MessageSquare, title: "Private feedback", description: "Listen to concerns without blocking reviews." },
+              { icon: Headphones, title: "WhatsApp support", description: "Get help with setup and usage." },
+              { icon: Sparkles, title: "Experience highlights", description: "Draft from customers' own experiences." },
+            ].map(item => <div key={item.title}><item.icon size={23} className="landing-v2-icon"/><strong>{item.title}</strong></div>)}
+          </div>
+          <p className="landing-v2-catalog-note">Live prices and checkout discounts are confirmed on the offer page. QR products are separate from software subscriptions.</p>
         </div>
-        <div className="landing-v2-benefits">
-          {[
-            { icon: Contact, title: "Digital business card", description: "Share contact and social links." },
-            { icon: MessageSquare, title: "Private feedback", description: "Listen to concerns without blocking reviews." },
-            { icon: Headphones, title: "WhatsApp support", description: "Get help with setup and usage." },
-            { icon: Sparkles, title: "Experience highlights", description: "Draft from customers' own experiences." },
-          ].map(item => <div key={item.title}><item.icon size={23} className="landing-v2-icon"/><strong>{item.title}</strong></div>)}
-        </div>
-        <p className="landing-v2-catalog-note">Live prices and checkout discounts are confirmed on the offer page. QR products are separate from software subscriptions.</p>
-      </div>
-    </section>
+      </section>
+      <Dialog open={enlargedProduct !== null} onOpenChange={(open) => { if (!open) setEnlargedProduct(null); }}>
+        <DialogContent
+          className="landing-product-image-dialog"
+          onCloseAutoFocus={(event) => { event.preventDefault(); openerRef.current?.focus(); }}
+        >
+          {enlargedProduct && <>
+            <DialogHeader>
+              <DialogTitle data-testid="dialog-product-image-title">{enlargedProduct.title} example</DialogTitle>
+              <DialogDescription>Full product photograph. Checkout details are shown on the offer page.</DialogDescription>
+            </DialogHeader>
+            <img
+              src={enlargedProduct.image}
+              alt={enlargedProduct.alt}
+              data-testid="img-enlarged-product"
+            />
+          </>}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

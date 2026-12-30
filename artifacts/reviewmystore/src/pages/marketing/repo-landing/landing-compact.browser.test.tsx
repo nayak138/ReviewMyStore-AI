@@ -55,7 +55,7 @@ describe("compact homepage default and on-demand details", () => {
     assertInsideViewport(root);
 
     const photos = root.querySelectorAll<HTMLImageElement>(
-      ".landing-v2-hero-photo, .landing-v2-product > img, .landing-v2-restaurant-visual > img",
+      ".landing-v2-hero-photo, .landing-v2-product-photo-button > img, .landing-v2-restaurant-visual > img",
     );
     expect(photos).toHaveLength(4);
     for (const photo of photos) {
@@ -75,6 +75,45 @@ describe("compact homepage default and on-demand details", () => {
         expect(box.right <= other.left + 1 || other.right <= box.left + 1 ||
           box.bottom <= other.top + 1 || other.bottom <= box.top + 1,
           photo.alt + " has an overlapping display panel").toBe(true);
+      }
+    }
+
+    const saffronPhoto = root.querySelector<HTMLImageElement>(".landing-v2-restaurant-visual > img");
+    if (!saffronPhoto) throw new Error("Saffron Courtyard photo missing");
+    // The lazy image must paint after it scrolls into view, not only report a
+    // decoded natural size while the full-page capture is still offscreen.
+    saffronPhoto.scrollIntoView({ block: "center" });
+    await saffronPhoto.decode();
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const saffronRect = saffronPhoto.getBoundingClientRect();
+    expect(getComputedStyle(saffronPhoto).visibility).toBe("visible");
+    expect(Number(getComputedStyle(saffronPhoto).opacity)).toBeGreaterThan(0);
+    expect(document.elementFromPoint(saffronRect.left + saffronRect.width / 2, saffronRect.top + saffronRect.height / 2)).toBe(saffronPhoto);
+
+    const guestPhone = root.querySelector<HTMLElement>(".landing-v2-guest-phone");
+    if (!guestPhone) throw new Error("Restaurant preview missing");
+    expect(getComputedStyle(guestPhone).display === "none").toBe(window.innerWidth < 640);
+    for (const title of ["Digital Menu", "Surprise Me", "Guest Wi-Fi", "Table Games", "Offers & Discounts", "Google Reviews"]) {
+      expect(screen.getByRole("heading", { name: title })).toBeVisible();
+    }
+
+    for (const productId of ["QR_PDF", "NFC_STANDEE"]) {
+      fireEvent.click(screen.getByTestId(`button-enlarge-product-${productId}`));
+      await waitFor(() => expect(screen.getByRole("dialog")).toBeVisible());
+      const enlargedPhoto = screen.getByTestId("img-enlarged-product") as HTMLImageElement;
+      await waitFor(() => expect(enlargedPhoto.naturalWidth).toBeGreaterThan(0), { timeout: 5000 });
+      expect(getComputedStyle(enlargedPhoto).objectFit).toBe("contain");
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId(`button-enlarge-product-${productId}`)).toHaveFocus());
+    }
+
+    if (window.innerWidth >= 1024) {
+      for (const productId of ["QR_PDF", "NFC_STANDEE"]) {
+        const body = root.querySelector<HTMLElement>(`[data-testid="landing-price-${productId}"]`)?.parentElement;
+        const offer = screen.getByTestId(`link-product-${productId}`).getBoundingClientRect();
+        if (!body) throw new Error(`Product details missing for ${productId}`);
+        expect(body.getBoundingClientRect().bottom - offer.bottom).toBeLessThanOrEqual(14);
       }
     }
 
