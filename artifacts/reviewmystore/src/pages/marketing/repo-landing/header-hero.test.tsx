@@ -23,6 +23,8 @@ describe("homepage header navigation", () => {
     const mobileNavigation = within(mobileMenu);
     const productLink = mobileNavigation.getByTestId("link-mobile-product");
     expect(productLink).toHaveAttribute("href", "/product-offer");
+    expect(mobileNavigation.getByTestId("link-mobile-for-restaurants")).toHaveAttribute("href", "#restaurants");
+    expect(screen.getByTestId("link-nav-for-restaurants")).toHaveAttribute("href", "#restaurants");
     expect(mobileNavigation.getByTestId("link-mobile-how-it-works")).toBeVisible();
     expect(mobileNavigation.getByTestId("link-mobile-for-agencies")).toBeVisible();
     expect(mobileNavigation.getByTestId("link-mobile-pricing")).toBeVisible();

@@ -26,6 +26,7 @@ import { PRODUCT_OFFER_META } from "./route-meta";
 import { FALLBACK_PRODUCTS, formatInr, loadAttempt, type ProductId } from "../product-offer/offer-model";
 import type { IslandView } from "../product-offer/offer-island";
 import { PRODUCT_CONTENT } from "../product-offer/product-schema";
+import { NFC_STANDEE_ORIGINAL_PRICE_PAISE } from "../product-offer/offer-display";
 import { loadPublicProductOffer } from "../product-offer/public-product-offer";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -283,6 +284,15 @@ export default function ProductOffer() {
     };
   }, [catalogLoadAttempt]);
 
+  // Resolve a product-card deep link only after hydration. The static
+  // product page retains its NFC default; an existing order takes precedence.
+  useEffect(() => {
+    if (loadAttempt()?.orderId) return;
+    const fragment = window.location.hash.slice(1);
+    if (fragment === PRODUCT_CONTENT.QR_PDF.fragment) setProductId("QR_PDF");
+    else if (fragment === PRODUCT_CONTENT.NFC_STANDEE.fragment) setProductId("NFC_STANDEE");
+  }, []);
+
   useEffect(() => {
     const openRecoveryFromHash = () => {
       if (window.location.hash !== "#recover-order") return;
@@ -400,8 +410,8 @@ export default function ProductOffer() {
                       </span>
                       <strong className="text-lg font-extrabold tabular-nums leading-none sm:text-xl" data-testid={`text-product-price-${p.id}`}>
                         {p.id === "NFC_STANDEE" ? (
-                          <s className="po-original-price" aria-label={`Original price ${formatInr(199_900)}`}>
-                            {formatInr(199_900)}
+                          <s className="po-original-price" aria-label={`Original price ${formatInr(NFC_STANDEE_ORIGINAL_PRICE_PAISE)}`}>
+                            {formatInr(NFC_STANDEE_ORIGINAL_PRICE_PAISE)}
                           </s>
                         ) : formatInr(p.price)}
                       </strong>
@@ -421,7 +431,7 @@ export default function ProductOffer() {
                   serverNow={catalog.serverNow}
                   receivedAt={catalogFetchedAt}
                   salePrice={129_900}
-                  originalPrice={199_900}
+                  originalPrice={NFC_STANDEE_ORIGINAL_PRICE_PAISE}
                 />
               )}
               <div className="po-offer-panel" data-testid={nativeOffer && catalog?.razorpayKeyId && (catalog.mode === "LIVE" || catalog.mode === "TEST") ? "banner-razorpay-offer" : "panel-payment-offer"}>

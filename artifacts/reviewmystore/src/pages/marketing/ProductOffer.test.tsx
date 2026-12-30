@@ -79,6 +79,26 @@ describe("product-offer funnel analytics", () => {
     expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveTextContent("FREE Delivery");
   });
 
+  it("preselects QR PDF from the homepage product fragment, with the correct amount", async () => {
+    mockState.nativeOffer = true;
+    window.history.replaceState({}, "", "/product-offer#qr-pdf");
+    await renderProductOfferReady();
+    expect(screen.getByTestId("pill-product-QR_PDF")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTestId("product-info-column")).toHaveAttribute("data-product-type", "pdf");
+    expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy Now — ₹799");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("pill-product-NFC_STANDEE"));
+    expect(screen.getByTestId("button-buy-now")).toHaveTextContent("Buy Now — ₹1,299");
+  });
+
+  it("keeps the NFC standee selected for its product fragment", async () => {
+    window.history.replaceState({}, "", "/product-offer#nfc-standee");
+    await renderProductOfferReady();
+    expect(screen.getByTestId("pill-product-NFC_STANDEE")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("product-info-column")).toHaveAttribute("data-product-type", "standee");
+  });
+
   it("keeps checkout closed until a buyer opens it", async () => {
     await renderProductOfferReady();
 

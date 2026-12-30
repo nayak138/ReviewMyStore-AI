@@ -30,9 +30,13 @@ describe("marketing prerender contract", () => {
     const html = await renderMarketingRoute("/");
     const document = new DOMParser().parseFromString(html, "text/html");
     expect(document.querySelector("h1")?.textContent).toContain(
-      "AI powered Google Reviews",
+      "Turn every customer visit into an opportunity.",
     );
     expect(document.querySelectorAll("#demo-generator")).toHaveLength(1);
+    for (const anchor of ["#review-products", "#restaurants", "#restaurant-onboarding"]) {
+      expect(document.querySelectorAll(anchor)).toHaveLength(1);
+    }
+    expect(document.querySelector('[data-testid="link-hero-buy-qr"]')?.getAttribute("href")).toBe("/product-offer");
     expect(document.querySelector('[data-testid="button-hero-request-trial"]')).not.toBeNull();
     expect(document.body.textContent).toContain("Illustrative");
     expect(document.body.textContent).toContain("No Commitment");

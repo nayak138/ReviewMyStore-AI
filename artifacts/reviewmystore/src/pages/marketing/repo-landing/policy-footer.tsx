@@ -151,6 +151,8 @@ export const Footer: FC<{
         <FooterLinks
           title="Solutions"
           links={[
+            ["For Cafés & Restaurants", "#restaurants"],
+            ["Restaurant Setup", "#restaurant-onboarding"],
             ["For Teams & Agencies", "#for-agencies"],
             ["Plans & Pricing", "#pricing"],
             ["FAQ", "#faq"],

@@ -18,15 +18,7 @@ import { validateReviewKeywordSelection } from "@workspace/product-catalog";
 /** Prerender and checkout share the maintained catalog; live checkout still confirms payment readiness. */
 export const FALLBACK_PRODUCTS: ProductOfferItem[] = STANDARD_PRODUCT_LIST;
 
-export function formatInr(paise: number): string {
-  const rupees = paise / 100;
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: Number.isInteger(rupees) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(rupees);
-}
+export { formatInr } from "./offer-display";
 
 export interface BusinessDraft {
   name: string;
