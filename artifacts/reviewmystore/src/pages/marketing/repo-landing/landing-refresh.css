@@ -153,11 +153,11 @@
 .landing-v2-listings small { color: #52647b; font-size: .76rem; }
 .landing-v2-form-help { font-size: .74rem !important; line-height: 1.5 !important; }
 .landing-v2-form-help a { color: #1e48ad; text-decoration: underline; }
-.landing-v2-form > button[type=submit] { margin-top: 10px; width: 100%; }
+.landing-v2-form > button[type=submit] { margin-top: 10px; width: 100%; height: 64px; min-height: 64px; padding-block: 8px; }
 .landing-v2-form-error { color: #a52329 !important; background: #fff2f2; border-radius: 8px; padding: 9px; }
 .landing-v2-inline-success { border: 1px solid #a6d8bc; background: #eefaf3; color: #165d3f; border-radius: 10px; padding: 12px; font-size: .86rem; }
 .landing-v2-inline-success p { color: #285941; margin-top: 4px; }
-.landing-v2-form > button[type=submit]:disabled { min-height: 48px; }
+.landing-v2-form > button[type=submit]:disabled { min-height: 64px; }
 .landing-v2-form[aria-busy="false"] > button[type=submit]:disabled { cursor: default; }
 @media (min-width: 640px) {
   .landing-v2-wrap { width: min(100% - 48px, 1220px); }

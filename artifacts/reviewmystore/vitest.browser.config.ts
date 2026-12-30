@@ -28,7 +28,10 @@ export default defineConfig({
       instances: [
         { browser: "chromium", name: "desktop", viewport: { width: 1440, height: 1000 } },
         { browser: "chromium", name: "tablet", viewport: { width: 900, height: 1000 } },
-        { browser: "chromium", name: "mobile", viewport: { width: 390, height: 844 } },
+        { browser: "chromium", name: "mobile-320", viewport: { width: 320, height: 844 } },
+        { browser: "chromium", name: "mobile-360", viewport: { width: 360, height: 844 } },
+        { browser: "chromium", name: "mobile-390", viewport: { width: 390, height: 844 } },
+        { browser: "chromium", name: "mobile-430", viewport: { width: 430, height: 844 } },
       ],
     },
     setupFiles: ["./src/test/setup.ts"],

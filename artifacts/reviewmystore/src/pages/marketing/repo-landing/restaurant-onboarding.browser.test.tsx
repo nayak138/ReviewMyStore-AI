@@ -43,9 +43,12 @@ describe("restaurant onboarding touch layout", () => {
     const assertStableTap = () => {
       const current = button.getBoundingClientRect();
       expect(Math.abs(current.top - original.top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(current.left - original.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(current.width - original.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(current.height - original.height)).toBeLessThanOrEqual(1);
       expect(document.elementFromPoint(tapX, tapY)?.closest("button")).toBe(button);
     };
+    expect(original.height).toBe(64);
     assertStableTap();
     fireEvent.submit(form);
     await waitFor(() => expect(button).toBeDisabled());
