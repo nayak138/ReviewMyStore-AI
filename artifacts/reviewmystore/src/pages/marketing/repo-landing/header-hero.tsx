@@ -68,7 +68,7 @@ export const Hero: FC<{ onRequestTrial: () => void; onScrollToDemo: () => void }
           <span aria-hidden="true">·</span>
           <button type="button" onClick={onRequestTrial} data-testid="button-hero-request-trial">Request a Call</button>
         </div>
-        <p className="landing-v2-note"><Check size={15} aria-hidden="true" /> No Commitment when requesting a call. Personalized setup available.</p>
+        <p className="landing-v2-note"><Check size={15} aria-hidden="true" /> No Commitment when requesting a call.</p>
       </div>
       <div className="landing-v2-hero-visual">
         <img src="/product-offer/standee-examples/brightsmile-720.webp" srcSet="/product-offer/standee-examples/brightsmile-320.webp 320w, /product-offer/standee-examples/brightsmile-720.webp 720w, /product-offer/standee-examples/brightsmile-1200.webp 1200w" sizes="(min-width: 900px) 530px, 90vw" width={720} height={720} alt="Example customized Google review QR and NFC standee at a dental practice" fetchPriority="high" decoding="async" className="landing-v2-hero-photo" />

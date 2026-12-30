@@ -6,10 +6,11 @@ import { loadPublicProductOffer } from "../../product-offer/public-product-offer
 import { formatInr, NFC_STANDEE_ORIGINAL_PRICE_PAISE } from "../../product-offer/offer-display";
 import { PRODUCT_CONTENT } from "../../product-offer/product-schema";
 import { RestaurantOnboarding } from "./restaurant-onboarding";
+import { CompactDisclosure } from "./compact-disclosure";
 
 const products = [
-  { id: "QR_PDF", title: "Standard QR PDF", description: "Print your personalised Google review QR wherever customers can find it.", image: "/product-offer/qr-pdf-examples/canva-fitzone-800.webp", alt: "Example print-ready Google review QR PDF", icon: QrCode, benefits: ["One-time payment", "Unlimited AI review drafts", "Print-ready softcopy"] },
-  { id: "NFC_STANDEE", title: "NFC Standee", description: "A customised tabletop standee customers can scan or tap.", image: "/product-offer/standee-examples/mirchi-masala-720.webp", alt: "Example custom QR and NFC standee in a restaurant", icon: Nfc, benefits: ["One-time payment", "Unlimited AI review drafts", "Free delivery"] },
+  { id: "QR_PDF", title: "Standard QR PDF", description: "Print your personalised Google review QR wherever customers can find it.", image: "/product-offer/qr-pdf-examples/canva-fitzone-800.webp", alt: "Example print-ready Google review QR PDF", icon: QrCode, benefits: ["Print-ready softcopy"] },
+  { id: "NFC_STANDEE", title: "NFC Standee", description: "A customised tabletop standee customers can scan or tap.", image: "/product-offer/standee-examples/mirchi-masala-720.webp", alt: "Example custom QR and NFC standee in a restaurant", icon: Nfc, benefits: ["Free delivery"] },
 ] as const;
 
 const features = [
@@ -79,7 +80,7 @@ export function ReviewProducts() {
       <div className="landing-v2-wrap">
         <div className="landing-v2-section-heading">
           <div><p className="landing-v2-eyebrow">For every local business</p><h2>Make every scan count.</h2></div>
-          <p>Give customers a simple way to share honest feedback and connect with your business, without downloading an app.</p>
+          <p>One-time payment · Unlimited AI review drafts · No app download</p>
         </div>
         <div className="landing-v2-product-grid">
           {products.map((product) => {
@@ -87,14 +88,14 @@ export function ReviewProducts() {
             return <article key={product.id} className="landing-v2-product">
               <img src={product.image} alt={product.alt} width={720} height={720} loading="lazy" decoding="async"/>
               <div className="landing-v2-product-body">
-                <product.icon size={25} className="landing-v2-icon"/>
+                
                 <h3>{product.title}</h3>
                 <p>{product.description}</p>
                 <div className="landing-v2-price" data-testid={"landing-price-" + product.id}>
                   {price ? <><strong>{formatInr(price.amount)}</strong>{price.original !== null && <s>{formatInr(price.original)}</s>}{price.checkoutDiscountApplied && <small>With current checkout offer</small>}</> : <strong>View live price</strong>}
                 </div>
                 <ul>{product.benefits.map(benefit => <li key={benefit}><CheckCircle2 size={17} aria-hidden="true"/>{benefit}</li>)}</ul>
-                <a href={"/product-offer#" + PRODUCT_CONTENT[product.id].fragment} className="landing-v2-btn landing-v2-primary" data-testid={"link-product-" + product.id} onClick={() => trackEvent("landing_product_clicked", { placement: "product_card", product_id: product.id })}>View live offer <ArrowRight size={17}/></a>
+                <a href={"/product-offer#" + PRODUCT_CONTENT[product.id].fragment} className="landing-v2-btn landing-v2-primary" data-testid={"link-product-" + product.id} onClick={() => trackEvent("landing_product_clicked", { placement: "product_card", product_id: product.id })}>View offer <ArrowRight size={17}/></a>
               </div>
             </article>;
           })}
@@ -105,9 +106,9 @@ export function ReviewProducts() {
             { icon: MessageSquare, title: "Private feedback", description: "Listen to concerns without blocking reviews." },
             { icon: Headphones, title: "WhatsApp support", description: "Get help with setup and usage." },
             { icon: Sparkles, title: "Experience highlights", description: "Draft from customers' own experiences." },
-          ].map(item => <div key={item.title}><item.icon size={23} className="landing-v2-icon"/><strong>{item.title}</strong><p>{item.description}</p></div>)}
+          ].map(item => <div key={item.title}><item.icon size={23} className="landing-v2-icon"/><strong>{item.title}</strong></div>)}
         </div>
-        <p className="landing-v2-catalog-note">Prices and any checkout discounts are confirmed on the product-offer page. One-time QR products are separate from business subscription plans.</p>
+        <p className="landing-v2-catalog-note">Live prices and checkout discounts are confirmed on the offer page. QR products are separate from software subscriptions.</p>
       </div>
     </section>
   );
@@ -119,18 +120,18 @@ export function RestaurantShowcase() {
       <div className="landing-v2-wrap">
         <div className="landing-v2-section-heading">
           <div><p className="landing-v2-eyebrow">For cafés &amp; restaurants</p><h2>One QR. Your entire restaurant experience.</h2></div>
-          <p>Give guests everything they need, right from their table. Build a mobile-first guest page with your own restaurant branding.</p>
+          <p>A branded digital guest page that brings everything to the table.</p>
         </div>
         <div className="landing-v2-restaurant-layout">
           <div className="landing-v2-restaurant-visual" id="restaurant-preview">
             <img src="/downloads/cafe-hero-example.webp" width={900} height={650} alt="Example restaurant header photography" loading="lazy" decoding="async"/>
             <div className="landing-v2-guest-phone" aria-label="Illustrative restaurant guest page">
-              <div className="landing-v2-guest-phone-photo"><img src="/downloads/cafe-hero-example.webp" alt="" loading="lazy" width={400} height={240}/></div>
+              
               <div className="landing-v2-guest-phone-body"><strong>Saffron Courtyard</strong><span className="landing-v2-guest-example">Illustrative venue</span>
                 {features.map(feature => <div className="landing-v2-guest-row" key={feature.name}><feature.icon size={16}/><span>{feature.name}</span><ChevronRight size={14}/></div>)}
               </div>
             </div>
-            <span className="landing-v2-example-label">Example guest experience · Customisable venue theme</span>
+            <span className="landing-v2-example-label">Illustrative guest experience · Your own venue branding</span>
           </div>
           <div className="landing-v2-restaurant-feature-grid">
             {features.map(feature => <article key={feature.name}><feature.icon size={24} aria-hidden="true"/><h3>{feature.name}</h3><p>{feature.description}</p></article>)}
@@ -149,15 +150,17 @@ export function RestaurantShowcase() {
 }
 
 export function RestaurantSetupSection() {
-  return <section id="restaurant-onboarding" className="landing-v2-light landing-v2-section landing-v2-setup">
-    <div className="landing-v2-wrap landing-v2-setup-grid">
-      <div className="landing-v2-setup-copy">
-        <p className="landing-v2-eyebrow">Get started</p>
-        <h2>Make your restaurant's next visit a digital experience.</h2>
-        <p>Find your restaurant and tell us who to contact. Our team will help you discuss setup and the right features for your venue.</p>
-        <ul>{["Your own branded guest page", "QR access to menu and guest tools", "Setup assistance from the 5-STAR.AI team"].map(text => <li key={text}><CheckCircle2 size={21}/>{text}</li>)}</ul>
-      </div>
-      <RestaurantOnboarding />
+  return <section id="restaurant-onboarding" className="landing-v2-light landing-compact-setup">
+    <div className="landing-v2-wrap">
+      <CompactDisclosure title="Restaurant setup form" description="Find your venue and let us help you get started." testId="compact-restaurant-form">
+        <div className="landing-v2-setup-grid landing-compact-form-open">
+          <div className="landing-v2-setup-copy">
+            <h2>Bring your restaurant online.</h2>
+            <p>Find your restaurant and tell us who to contact. Our team can help with your branded guest page, menu and setup.</p>
+          </div>
+          <RestaurantOnboarding />
+        </div>
+      </CompactDisclosure>
     </div>
   </section>;
 }
